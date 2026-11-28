@@ -1153,7 +1153,9 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     return d
 
 
-SOURCE_MIN = 60        # AI javobi mazmunli so'zlarining shuncha foizi yozuv javobida bo'lsa — javob shu yozuvdan
+SOURCE_MIN = 70        # AI javobi mazmunli so'zlarining shuncha foizi yozuv javobida bo'lsa — javob shu yozuvdan
+#                        (prod, 28.11: aniq mosliklar 73–100%; «Этот вопрос решает X — опишите вопрос» kabi umumiy
+#                        uzatish iborasi boshqa yozuvlarga ~62% mos keladi — yorliq bo'lmasligi kerak)
 SOURCE_KEEP = 40       # FAQ topgan yozuv AI javobiga kamida shuncha mos bo'lsa — yorliq u (eng mosidan SOURCE_TIE dan past emas)
 SOURCE_TIE = 10        # eng mosga shuncha yaqin yozuvlardan — AI'ga birinchi berilgani (savolga eng o'xshashi)
 SOURCE_MIN_WORDS = 6   # «Yaxshi, sog' bo'ling!» kabi qisqa javobni yozuvga bog'lab bo'lmaydi

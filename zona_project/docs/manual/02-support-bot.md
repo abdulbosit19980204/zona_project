@@ -36,7 +36,8 @@ Bot eng arzon va eng aniq bosqichdan boshlaydi:
    ro'yxatiga tayanib javob tuzadi. Ishonchi past bo'lsa — javob bermaydi.
    **AI javobining yorlig'i** (savolning «Turi», tahlil, mas'ul va vazifa shundan) — AI javobi aynan qaysi yozuvdan
    tuzilgan bo'lsa, o'sha. Bot javob matnini AI'ga berilgan yozuvlar javoblari bilan solishtiradi: javob so'zlarining
-   kamida 60% i bir yozuvda bo'lsa — yorliq o'sha yozuv. O'xshash savol qidiruvi topgan yozuv AI javobiga mos kelmasa
+   kamida 70% i bir yozuvda bo'lsa — yorliq o'sha yozuv («Bu savolni X hal qiladi — batafsil yozing» kabi umumiy
+   uzatish javobi hech bir yozuvga bog'lanmaydi). O'xshash savol qidiruvi topgan yozuv AI javobiga mos kelmasa
    (masalan, javob aksiya haqida, topilgani esa PRBC «Данные контрагента не получены»), yorliq u bo'lmaydi.
    Hech biriga mos kelmasa — yorliqsiz AI javobi.
 6. **Odamga uzatish** — hech biri ishonchli bo'lmasa: "qabul qilindi", mas'ul @ bilan belgilanadi va
