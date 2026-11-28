@@ -184,6 +184,11 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 - Kartada: ariza holati, 1C kodlari, **Marshrut**, **ProTarget**, **Bo'linma** holati (1C izohi bilan), 1C rad etgan
   bo'lsa — sababi tushunarli tilda va **nima qilish kerak**; "mavjud nuqtalarni marshrutga qo'shish" so'rovi holati.
 - Telefon, aloqa shaxsi, koordinata guruhga chiqmaydi.
+- **Karta faqat mijoz / ariza holati savoliga beriladi.** Savol matni boshqa ish haqida bo'lsa — lokatsiya/vizit, aksiya,
+  zakaz, to'lov, dostavka, qoldiq, tovar, login, hisobot yoki ma'lumotni o'zgartirish («изменить локацию», «nomini
+  o'zgartiring») — kod skrinshotda bo'lsa ham karta berilmaydi va PRBC so'ralmaydi: savol shu mavzuning standart javobi
+  yoki mas'uliga ketadi. Faqat savol matni hisoblanadi (TT kartasi skrinshotida «Активный визит» doim bor). Matnsiz
+  skrinshotda karta avvalgidek beriladi.
 - Holatlar ma'nosi (PRBC qo'llanmasi 12-bob):
 
 | Ustun | Qiymat | Ma'nosi |

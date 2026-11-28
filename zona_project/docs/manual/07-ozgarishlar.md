@@ -4,6 +4,10 @@
 
 ## 2026-11-28
 
+- **PRBC holat kartasi faqat holat savoliga.** «Можете этому клиенту изменить локацию?» + TT skrinshoti (UZ-00034372)
+  savoliga bot faqat «Статус в PRBC» kartasini bergan edi. Endi savol matni lokatsiya, aksiya, zakaz, to'lov va boshqa
+  ish haqida bo'lsa, karta berilmaydi — savol o'z mavzusi bo'yicha javob/mas'ulga ketadi.
+
 - **AI javobining yorlig'i — javob tuzilgan yozuv.** Avval AI javobiga o'xshash savol qidiruvi topgan yozuv yorliq
   bo'lardi, AI esa boshqa yozuvdan javob yozgan bo'lishi mumkin edi. 28558 da AI aksiya javobini bergan, yorliq PRBC
   «Данные контрагента не получены» bo'lgan: toifa «client» → Pro-target chiqqan va vazifa ochilmagan. Endi yorliq — javob

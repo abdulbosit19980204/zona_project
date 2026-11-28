@@ -139,6 +139,23 @@ class BotLiveTests(TestCase):
         self.assertIn("Moderatsiyani kuting.", d.text)
         self.assertIn("1C da yaratildi", engine.vary(d, "uz", Settings.load()))
 
+    def test_other_topic_gets_no_card(self):
+        # 28.11: «Можете этому клиенту изменить локацию?» + TT kartasi skrinshoti — javob faqat PRBC kartasi bo'lgan
+        ocr = "Активный визит 27.11.2026 Информация UZ-00034372 ИНН 309035202"
+        for q in ("@Guzel_Taipova Самарканд К-1 Можете этому клиенту изменить локацию?",
+                  "309035202 shu klientga aksiya chiqmayapti", "UZ-00034372 zakaz ketmayapti",
+                  "309035202 klient nomini o'zgartirib bering"):
+            d = engine.decide(q, "ru", text=q, ocr=ocr, live=True)
+            self.assertNotEqual(getattr(d, "stage", ""), "prbc", q)
+            self.assertNotIn("1C da yaratildi", getattr(d, "text", "") or "", q)
+        self.assertEqual(self.fake.calls, [])  # PRBC so'ralmaydi ham
+
+    def test_status_wording_still_gets_card(self):
+        for q in ("309035202 klient protargetda chiqmayapti", "309035202 заявка статус", "Shu klient qo'shildimi 309035202"):
+            outlets._cache.clear()
+            d = engine.decide(q, "uz", text=q, live=True)
+            self.assertEqual(d.stage, "prbc", q)
+
     def test_off_switches(self):
         q = "309035202 klient holati qanday"
         d = engine.decide(q, "uz", text=q)  # live=False (tarix, tahlil, testlar) — PRBC so'ralmaydi

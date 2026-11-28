@@ -788,6 +788,27 @@ def decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr=""
     return live_prbc(d, raw, text, ocr, lang) if live else d
 
 
+# PRBC ariza holati kartasi faqat mijoz/nuqta/ariza holati savoliga javob. Savol matni boshqa ish haqida bo'lsa
+# (lokatsiya, aksiya, zakaz, to'lov, qoldiq, login...) — karta berilmaydi, savol odatdagi yo'ldan ketadi.
+# Faqat savol MATNI tekshiriladi: TT kartasi skrinshotida «Активный визит» doim bor.
+OTHER_INTENTS = ("visit", "promo", "payment", "delivery", "order", "stock", "product", "login", "report", "network")
+CHANGE_RX = re.compile(r"измен|поменя|исправ|o.zgartir|ozgartir|almashtir|to.g.rla|togirla|удал|o.chir|ochir", re.I)
+
+
+def other_intent(text):
+    """Savol matni PRBC ariza holatidan boshqa mavzudami -> mavzu nomi ('' — holat savoli yoki aniqlanmadi)."""
+    from . import systems
+    t = text or ""
+    if not t.strip():
+        return ""
+    for key, rx in systems.CAT_RX:
+        if key in OTHER_INTENTS and rx.search(t):
+            return key
+    if CHANGE_RX.search(t) and not systems.prbc_outlet(t):
+        return "change"  # «nomini/manzilini o'zgartiring» — ma'lumotni o'zgartirish so'rovi, holat savoli emas
+    return ""
+
+
 def live_prbc(d, raw, text, ocr, lang):
     """Savolda/skrinshotda mijozning STIR, JShShIR yoki 1C kodi bo'lsa — arizaning PRBC'dagi haqiqiy holati (prbc.outlets).
 
@@ -795,6 +816,13 @@ def live_prbc(d, raw, text, ocr, lang):
     topilmagan yoki faqat AI/qoida bo'lsa — javob shu karta (aniq ma'lumot taxmindan ustun). PRBC o'chiq, javob bermadi
     yoki ariza topilmadi — avvalgi qaror o'zgarmaydi."""
     import logging
+    asked = other_intent(text if text is not None else raw)
+    if asked:
+        # «Можете этому клиенту изменить локацию?» + TT kartasi skrinshoti: savol lokatsiya haqida, ariza holati emas —
+        # PRBC kartasi javob o'rnini egallamaydi (28.11: UZ-00034372 ga faqat «Статус в PRBC» berilgan edi)
+        if d is not None:
+            d.note = (f"PRBC holat kartasi berilmadi — savol mavzusi: {asked}. " + d.note)[:300]
+        return d
     try:
         from prbc import outlets
         card, ids = outlets.status_for("\n".join(x for x in (text, ocr) if x) or raw, lang)
