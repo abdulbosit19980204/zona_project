@@ -799,6 +799,8 @@ class Handler:
             if mode == MODE_LIVE and not self.history:
                 acc = self._outlet_access(q, d)  # «yangi tochka qo'sha olmayapman» — PRBC ruxsatlari (prbc.access)
                 if acc is None:
+                    acc = self._existing_outlets(q, d, skip_ask)  # «ИНН уже есть в 1С» — 1C'dagi nuqtalar (prbc.existing)
+                if acc is None:
                     acc = self._promo_check(q, d, skip_ask)  # aksiya so'rovi: yetishmagan ma'lumot (support.promo)
                 if acc == "asked":
                     return q
@@ -859,6 +861,40 @@ class Handler:
             return engine.Decision("prbc", None, 100, r.text, True, list(d.responsible), note=r.note, live=r.text)
         return engine.Decision("prbc", None, 100, r.text, False, [], note=r.note)
 
+    def _ask_once(self, q, d, text):
+        """Bot ma'lumot so'raydi (bir marta): guruhga yozadi, savol «ask» bosqichida — javob kelgach qayta ishlanadi."""
+        from . import systems
+        head = engine.mention_html(q.user) + ", " if self.settings.mention_asker and q.user else ""
+        body = head + engine.to_html(text)
+        sent = self._pg().finish(body) or self._safe_send(q.chat_id, body, reply_to=q.message_id)
+        q.stage, q.status, q.answer_text, q.entry, q.confidence = "ask", Message.NEW, text, d.entry, d.confidence
+        systems.apply(q, d.entry)
+        if sent:
+            q.bot_reply_id = sent.get("message_id")
+        q.save()
+        return "asked"
+
+    def _existing_outlets(self, q, d, skip_ask):
+        """«Этот ИНН/ПИНФЛ уже есть в 1С» (prbc.existing, KOORDINATSIYA 3d P2): STIR bo'yicha 1C'dagi kontragent va
+        nuqtalari (turi, faolligi, kimning marshrutida) — javob boshiga; STIR yo'q bo'lsa — bir marta so'raladi.
+        Qaytaradi: None — bu holat emas / PRBC javob bermadi; "asked"; yoki Decision."""
+        try:
+            from prbc import existing
+            r = existing.handle(q.text or "", q.ocr_text or "", q.lang, d.entry.title if d.entry is not None else "",
+                                asked=skip_ask or q.stage == "ask")
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("1C'dagi nuqtalar")
+            return None
+        if r is None:
+            return None
+        if r.kind == "ask":
+            return self._ask_once(q, d, r.text)
+        if d.text and not d.needs_human:  # shablon («marshrutingizga qo'shib olasiz») yoki PRBC ariza kartasi — ostida
+            d.text, d.live = f"{r.text}\n\n{d.text}", r.text
+            d.note = (r.note + ". " + d.note)[:300]
+            return d
+        return engine.Decision("prbc", d.entry, 100, r.text, False, list(d.responsible), note=r.note, live=r.text)
+
     def _promo_check(self, q, d, skip_ask):
         """Aksiya / skidka so'rovi (support.promo, KOORDINATSIYA 3c): nuqta, aksiya, hudud (va «ishlamayapti»da tovar)
         yetishmasa — bitta xabarda faqat yetishmayotganini so'raydi (bir marta); to'liq bo'lsa yoki so'ralgandan keyin —
@@ -882,16 +918,7 @@ class Handler:
             return None
         owner = d.responsible[0].get("name", "") if d.responsible else ""
         if info.missing and not skip_ask and q.stage != "ask":
-            text = promo.ask_text(info, q.lang, owner)
-            head = engine.mention_html(q.user) + ", " if self.settings.mention_asker and q.user else ""
-            body = head + engine.to_html(text)
-            sent = self._pg().finish(body) or self._safe_send(q.chat_id, body, reply_to=q.message_id)
-            q.stage, q.status, q.answer_text, q.entry, q.confidence = "ask", Message.NEW, text, d.entry, d.confidence
-            systems.apply(q, d.entry)
-            if sent:
-                q.bot_reply_id = sent.get("message_id")
-            q.save()
-            return "asked"
+            return self._ask_once(q, d, promo.ask_text(info, q.lang, owner))
         reason = promo.check(info)  # 1C tekshiruvi (3e tayyor bo'lgach) — hozircha None
         text = promo.summary_text(info, q.lang, owner) + (f"\n\n{reason}" if reason else "")
         note = "aksiya: " + (("yetishmadi — " + ", ".join(info.missing)) if info.missing else "ma'lumot to'liq")

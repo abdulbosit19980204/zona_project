@@ -4,6 +4,9 @@
 
 ## 2026-11-28
 
+- **«Этот ИНН уже есть в 1С» — bot 1C'dagi nuqtalarni ko'rsatadi.** STIR / JShShIR bo'yicha PRBC orqali 1C'dagi kontragent
+  va nuqtalar o'qiladi: kod, nomi, hudud, TT turi, faol/yopiq, kimning marshrutida va qaysi kunlari — agent yangi ariza
+  ochmasdan mavjud nuqtani marshrutiga qo'shadi. STIR yozilmagan bo'lsa — bot so'raydi. Faqat o'qish.
 - **Aksiya so'rovi: bot yetishmagan ma'lumotni so'raydi.** «Skidka yoqib bering», «13% скидка не выходит» kabi savolda
   bot nuqta, aksiya, hudud (va «chiqmayapti»da tovar) bormi tekshiradi; yo'q bo'lsa bitta xabarda faqat shularni so'raydi,
   bor bo'lsa — nima qabul qilinganini yozib, Saidabror'ga shu ma'lumot bilan vazifa ochadi. Avval bot har safar bir xil

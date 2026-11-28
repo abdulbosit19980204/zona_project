@@ -203,6 +203,24 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 - PRBC sozlamalarida kalit bilan o'chiriladi; **"Mijoz holatini tekshirish"** oynasida STIR yozib bot javobini oldindan
   ko'rish mumkin.
 
+### «Этот ИНН уже есть в 1С» — mijoz 1C'da allaqachon bor
+
+- Agent PRBC'da «Этот ИНН/ПИНФЛ уже есть в 1C как контрагент» (yoki «1C da allaqachon bor») xabarini yuborsa, bot shu
+  **STIR / JShShIR** bo'yicha 1C'dagi kontragent va uning nuqtalarini PRBC orqali o'qiydi (`existing-outlets/lookup` —
+  faqat o'qish; 1C'da hech narsa o'zgarmaydi) va javob boshiga qo'yadi:
+  - har bir 1C bazasi (food, nonfood) bo'yicha kontragent nomi (faol emas bo'lsa — ❗);
+  - nuqtalar (5 tagacha): **kod (UZ-…), nomi, hudud, TT turi, faol / ❗ yopiq**;
+  - kimning marshrutida va qaysi kunlari («0.01 Владимир Ким (Du, Chor)») yoki «hech kimning marshrutida emas»;
+  - marshrutga qo'shish arizasi ko'rib chiqilayotgan bo'lsa — shu haqida;
+  - «👉 Yangi ariza ochmang: kerakli nuqtani kodi bo'yicha marshrutingizga qo'shing».
+  Ostida — bilim bazasidagi «klient 1C'da allaqachon bor» standarti.
+- STIR / JShShIR yozilmagan va skrinshotda ko'rinmasa — bot bir marta so'raydi («STIR (9 raqam) yoki JShShIR (14 raqam)ini
+  yozing»), javob kelgach kartani beradi.
+- Agent yozgan STIR bo'yicha 1C'da hech narsa topilmasa — «topilmadi, raqamni tekshiring». Raqam faqat skrinshotdan
+  o'qilgan va topilmasa — karta berilmaydi (rasm matni xato o'qilgan bo'lishi mumkin), standart javob qoladi.
+- Koordinata va telefon javobga chiqmaydi. PRBC'da 1C bazasining «mavjud nuqtalar» kaliti o'chiq bo'lsa yoki PRBC javob
+  bermasa (8 soniya) — karta yo'q, bot oddiy javob beradi. Natija 10 daqiqa keshda.
+
 ## Yangi tochka ruxsatlari (bot tekshiradi va ruxsat bilan tuzatadi)
 
 Belgi: savdo vakili PRBC ilovasida **«Заявки на точки»**ni ochadi va «Заявок пока нет. Для вашей организации ещё не
