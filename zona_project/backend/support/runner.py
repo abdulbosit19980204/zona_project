@@ -807,6 +807,8 @@ class Handler:
                 if acc is None:
                     acc = self._order_status(q, d, skip_ask)  # «zakaz №… отменен» — 1C'dagi holati (onec.orders)
                 if acc is None:
+                    acc = self._stock_check(q, d, skip_ask)  # «недостаточно остатка», «tovar yo'q» — 1C qoldiq (onec.stock)
+                if acc is None:
                     acc = self._promo_check(q, d, skip_ask)  # aksiya so'rovi: yetishmagan ma'lumot (support.promo)
                 if acc == "asked":
                     return q
@@ -929,6 +931,26 @@ class Handler:
         out = self._with_card(d, r.text, "1C: zakaz holati", stage="onec")
         if r.escalate:
             out.needs_human = True  # bekor/rad yoki ProTarget xabari — mas'ul (toifa egasi) belgilanadi, 1C kartasi ustida
+        return out
+
+    def _stock_check(self, q, d, skip_ask):
+        """«Заказ не оформлен: недостаточно остатка» (1C-1) va «tovar programmada yo'q» (1C-3) — onec.stock: 1C'dagi
+        qoldiq (va ombor aniq bo'lsa narx). Narx 0 / qoldiq 0 — mas'ul belgilanadi. None — 1C ulanmagan / kesh yo'q."""
+        try:
+            from onec import stock
+            r = stock.handle(q.text or "", q.ocr_text or "", q.lang, asked=skip_ask or q.stage == "ask")
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("1C qoldiq")
+            return None
+        if r is None:
+            return None
+        if r[0] == "ask":
+            if not d.needs_human and d.entry is not None:
+                return None  # bot aniq standart topgan — tovar kodi so'ralmaydi
+            return self._ask_once(q, d, r[1])
+        out = self._with_card(d, r[0], "1C: qoldiq / tovar", stage="onec")
+        if r[1]:
+            out.needs_human = True  # narx yo'q / qoldiq 0 — toifa mas'uli (Saidabror) belgilanadi
         return out
 
     def _my_requests(self, q, d):

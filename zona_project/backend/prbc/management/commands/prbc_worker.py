@@ -19,6 +19,8 @@ from prbc.models import Connection
 log = logging.getLogger("prbc")
 TICK, TASK_EVERY, PUSH_EVERY = 10, 120, 30
 ONEC_EVERY = 1200  # 1C zakazlar ro'yxati keshini isitish (onec.orders: kesh 30 daqiqa) — PRBC'dan mustaqil
+STOCK_EVERY = 3600  # 1C qoldiq (onec.stock, NONFOOD ~30 s) — soatiga; katalog/omborlar — sutkada (keshda yo'q bo'lsa)
+CATALOG_EVERY = 24 * 3600
 
 
 def warm_onec():
@@ -27,6 +29,22 @@ def warm_onec():
         orders.warm()
     except Exception:  # noqa: BLE001 — 1C xatosi PRBC ishini to'xtatmasin
         log.exception("1C zakazlar keshi")
+
+
+def warm_stock(force_catalog):
+    """Alohida oqimda: qoldiq 30 s gacha — PRBC navbatini (vazifalar) to'xtatib turmasin."""
+    import threading
+
+    def run():
+        close_old_connections()
+        try:
+            from onec import stock
+            stock.warm(force_catalog=force_catalog)
+        except Exception:  # noqa: BLE001
+            log.exception("1C qoldiq keshi")
+        finally:
+            close_old_connections()
+    threading.Thread(target=run, name="onec-stock", daemon=True).start()
 
 
 def scan_access():
@@ -58,13 +76,19 @@ class Command(BaseCommand):
             return
         stop = {"flag": False}
         signal.signal(signal.SIGTERM, lambda *_: stop.update(flag=True))
-        last_task = last_push = last_onec = 0.0
+        last_task = last_push = last_onec = last_stock = last_catalog = 0.0
         self.stdout.write("PRBC worker ishga tushdi")
         while not stop["flag"]:
             close_old_connections()
             if time.time() - last_onec >= ONEC_EVERY:
                 last_onec = time.time()
                 warm_onec()  # «zakaz №… отменен» savoliga 1C'ni kutmasdan javob (keshdan)
+            if time.time() - last_stock >= STOCK_EVERY:
+                last_stock = time.time()
+                full = time.time() - last_catalog >= CATALOG_EVERY
+                if full:
+                    last_catalog = time.time()
+                warm_stock(full)  # «недостаточно остатка», «tovar yo'q» — qoldiq soatiga, katalog sutkada
             try:
                 conn = Connection.get()
                 Connection.objects.filter(pk=1).update(worker_beat=timezone.now())

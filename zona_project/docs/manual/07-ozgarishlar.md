@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **Qoldiq va tovar 1C'dan.** «Заказ не оформлен: недостаточно остатка» skrinshotiga bot shu ombordagi hozirgi qoldiqni
+  aytadi (yetsa — «Повторить отправку», yetmasa — miqdorni kamaytirish); «tovar programmada yo'q» savoliga — qaysi
+  omborlarda qancha bor va ombor aniq bo'lsa narxi (narx qo'yilmagan / qoldiq 0 — Saidabror). Qoldiq har soatda, katalog
+  har sutkada yangilanadi. Batafsil — [1C ulanishi](/docs/1c).
 - **«Отклонена» ekrani — «kuting, moderatsiyada» javobi berilmaydi.** «Уведомления» ro'yxatida «Заявка на регистрацию ТТ
   отклонена» bo'lgan skrinshot rasmi «moderatsiyaga yuborilgan» ekraniga o'xshagani uchun bot «kuting, o'zi tasdiqlanadi»
   degan edi. Endi ekranda «отклонен» / «rad etildi» bo'lsa va tanilgan javob rad etish haqida bo'lmasa — rasm o'xshashligiga
