@@ -1307,10 +1307,21 @@ def meaningful(text):
 OCR_GENERIC = {"prbc", "protarget", "x", "orqaga", "назад"}  # ilova sarlavhasi — holat haqida hech narsa demaydi
 
 
+REJECT_RX = re.compile(r"отклон[её]н|отклонил|rad etil|rad qilin|отказан|rejected", re.I)
+
+
 def ocr_contradicts(e, ocr):
     """Rasm o'xshashligi bo'yicha tanilgan SHABLON ekrandagi matnga zid: ekran siyrak (2-15 mazmunli so'z — o'qish oson,
     xesh esa ishonchsiz), shablon shartlaridan birortasi ham yo'q va matnda shablon mavzusidan bitta so'z ham yo'q.
-    Tarixdagi ~750 ta rasm javobida faqat xato deb belgilanganlarini rad etadi."""
+    Tarixdagi ~750 ta rasm javobida faqat xato deb belgilanganlarini rad etadi.
+
+    Rad etish: ekranda «отклонен(а)» / «rad etildi» bor, tanilgan yozuv esa rad etish haqida emas (sarlavha, shart,
+    savol ko'rinishlarida yo'q) — masalan «Уведомления» ro'yxatida «Заявка на регистрацию ТТ отклонена» turibdi, rasm esa
+    «moderatsiyaga yuborilgan» ekraniga o'xshaydi (29.11, xabar 28595). Bunday rasm javobiga ishonilmaydi."""
+    if REJECT_RX.search(ocr or ""):
+        head = " ".join([e.title or "", *(e.triggers or []), *(e.questions or [])])
+        if not REJECT_RX.search(head):
+            return True
     if e.kind != Entry.TEMPLATE or not e.triggers:
         return False
     words = [w for w in meaningful(ocr) if w not in OCR_GENERIC]

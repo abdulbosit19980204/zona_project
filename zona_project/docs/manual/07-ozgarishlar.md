@@ -4,6 +4,12 @@
 
 ## 2026-11-29
 
+- **«Отклонена» ekrani — «kuting, moderatsiyada» javobi berilmaydi.** «Уведомления» ro'yxatida «Заявка на регистрацию ТТ
+  отклонена» bo'lgan skrinshot rasmi «moderatsiyaga yuborilgan» ekraniga o'xshagani uchun bot «kuting, o'zi tasdiqlanadi»
+  degan edi. Endi ekranda «отклонен» / «rad etildi» bo'lsa va tanilgan javob rad etish haqida bo'lmasa — rasm o'xshashligiga
+  ishonilmaydi. Bilim bazasiga yangi shablon: «Заявка на регистрацию ТТ отклонена» (sababi bildirishnomada, ko'p uchraydigan
+  sabablar, tuzatib qayta yuborish; tushunarsiz bo'lsa — Pro-target).
+
 - **Zakaz holati 1C'dan.** «Заказ №254966 отменен», «359649/1 отклонен», «yetkazildimi» — bot 1C'dagi holatni aytadi
   (qabul qilingan / yig'ilmoqda / yetkazishda / yetkazilgan / bekor / rad etilgan). Ilovada «отменен», 1C'da joyida bo'lsa —
   «xabar ProTarget tomonidan». Raqam yo'q — so'raydi. 1C ulanishi yoqilgach ishlaydi. Batafsil — [1C ulanishi](/docs/1c).

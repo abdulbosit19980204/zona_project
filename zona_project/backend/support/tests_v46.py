@@ -69,3 +69,27 @@ class StrictTemplateTests(TestCase):
         with mock.patch("support.ai_review._run", return_value={"items": []}) as run:
             ai_review.write_variants(job)
         run.assert_not_called()  # yagona yozuv shablon — AI chaqirilmadi
+
+
+class RejectedScreenTests(TestCase):
+    """29.11 (xabar 28595): «Уведомления» ro'yxatida «Заявка на регистрацию ТТ отклонена» — rasm «moderatsiyaga
+    yuborilgan» ekraniga o'xshagani uchun «kuting, o'zi tasdiqlanadi» javobi berilgan edi."""
+    OCR = ("15:58 < Уведомления Поиск Заявка на регистрацию ТТ отклонена Торговая точка отклонена. 27.11.2026 14:47 "
+           "Статус заказа изменен Изменился статус заказа на отклонен, номер заказа 364350 Открыть Визиты")
+
+    def test_waiting_screen_not_used_for_rejected_notification(self):
+        mod = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, auto_close=5,
+                                   title="ProTarget: yangi nuqta moderatsiyaga yuborilgan",
+                                   triggers=["на модерацию", "отправлена на модерацию", "moderatsiyaga"],
+                                   answer="Точка отправлена на модерацию — это нормально (подтверждена или отклонена).")
+        self.assertTrue(engine.ocr_contradicts(mod, self.OCR))
+        d = engine.decide("", images=[(mod, 70, 0)], text="", ocr=self.OCR)
+        self.assertFalse(d is not None and d.entry is not None and d.entry.pk == mod.pk)
+
+    def test_rejection_entry_still_matches(self):
+        rej = Entry.objects.create(kind=Entry.FAQ, status=Entry.APPROVED, title="Klient nega rad etildi? (заявка отклонена)",
+                                   answer="Sababi bildirishnomada.")
+        self.assertFalse(engine.ocr_contradicts(rej, self.OCR))
+        mod_ok = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="moderatsiyaga yuborilgan",
+                                      triggers=["на модерацию"], answer="kuting")
+        self.assertFalse(engine.ocr_contradicts(mod_ok, "Торговая точка отправлена на модерацию"))

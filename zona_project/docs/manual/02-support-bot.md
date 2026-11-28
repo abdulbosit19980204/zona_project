@@ -202,6 +202,10 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 | Bot javoblari skrinshotlari | 90 kun |
 | O'rgatilmagan savol rasmlari fayli (iz va OCR qoladi) | 30 kun (0 — doim) |
 
+**Rasm o'xshashligidan ekrandagi matn ustun.** Rasm tanish ekran turiga o'xshasa ham, ekrandagi matn boshqa holatni aytsa —
+javob matn bo'yicha. Xususan, ekranda «отклонен(а)» / «rad etildi» yozilgan bo'lsa va tanilgan javob rad etish haqida
+bo'lmasa (masalan «moderatsiyada, kuting»), rasm javobi berilmaydi.
+
 **Rasmlar qanday saqlanadi.** Aynan shu rasm (fayl) avval kelgan bo'lsa — vizual iz, OCR matni va qizil xato qatori
 qayta hisoblanmaydi (oldingisidan olinadi, savolga javob tezroq). Yangi rasm tanish ekran turiga tushsa va shu turda
 6 ta namuna fayli allaqachon bo'lsa — fayl serverga yozilmaydi («slim»): iz, OCR va Telegram'dagi fayl havolasi qoladi.
