@@ -27,7 +27,7 @@ _lock = threading.Lock()
 # ------------------------------------------------------------------ identifikatorlar
 _INN = re.compile(r"(?<![\d+])(\d{3})[ \-]?(\d{3})[ \-]?(\d{3})(?![\d])")
 _PINFL = re.compile(r"(?<![\d+])(\d{14})(?![\d])")
-_CODE = re.compile(r"(?<![\w])(?:UZ|УЗ)[ \-]?(\d{4,8})(?![\d])", re.I)
+_CODE = re.compile(r"(?<![\w])(?:UZ|УЗ)[ \-]?(\d{4,9})(?![\d])", re.I)  # NONFOOD — 9 raqam: UZ-000010703
 _PHONE_BEFORE = re.compile(r"(\+?998|tel|тел|phone|nomer|номер)[\s:.\-]*$", re.I)
 _MONEY_AFTER = re.compile(r"^\s*(so.?m|сум|sum|uzs)", re.I)
 
@@ -41,13 +41,17 @@ def find_ids(text):
         if v not in out:
             out.append(v)
 
+    spans = []
     for m in _CODE.finditer(text):
         add("UZ-" + m.group(1).zfill(8))
+        spans.append(m.span())
+    inside = lambda m: any(a <= m.start() < b for a, b in spans)  # noqa: E731 — UZ-kod ichidagi raqam STIR emas
     for m in _PINFL.finditer(text):
-        add(m.group(1))
+        if not inside(m):
+            add(m.group(1))
     for m in _INN.finditer(text):
         before, after = text[max(0, m.start() - 12):m.start()], text[m.end():m.end() + 6]
-        if _PHONE_BEFORE.search(before) or _MONEY_AFTER.match(after):
+        if inside(m) or _PHONE_BEFORE.search(before) or _MONEY_AFTER.match(after):
             continue
         add("".join(m.groups()))
     return out[:MAX_IDS]

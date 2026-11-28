@@ -1008,7 +1008,7 @@ class Handler:
         owner = d.responsible[0].get("name", "") if d.responsible else ""
         if info.missing and not skip_ask and q.stage != "ask":
             return self._ask_once(q, d, promo.ask_text(info, q.lang, owner))
-        reason = promo.check(info)  # 1C tekshiruvi (3e tayyor bo'lgach) — hozircha None
+        reason = promo.check(info, q.text or "", q.ocr_text or "", q.lang, q.group.title if q.group_id else "")  # 1C: TT yopilgan, TT turi, qoldiq (3c b)
         text = promo.summary_text(info, q.lang, owner) + (f"\n\n{reason}" if reason else "")
         note = "aksiya: " + (("yetishmadi — " + ", ".join(info.missing)) if info.missing else "ma'lumot to'liq")
         return engine.Decision("promo", d.entry, d.confidence or 100, text, True, list(d.responsible), note=note,

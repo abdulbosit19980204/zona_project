@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **Aksiya so'rovida 1C faktlari.** Bot aksiya so'rovi javobiga 1C'dan qo'shadi: TT yopilgan («Закрыто»), TT turi (FOOD;
+  «Strong» emas va h.k.), aksiya tovari qoldig'i 0. 30 kundagi 39 aksiya so'rovidan 13 tasida shunday fakt topildi
+  (masalan, «скидку можно sr2 Urgench» — TT 1C'da yopilgan). NONFOOD'ning 9 raqamli UZ-kodlari (UZ-000010703) endi
+  taniladi — avval bot ularni ko'rmay, kodni qayta so'rardi.
 - **O'zbekcha (kirill) yozgan agentga — o'zbekcha javob.** Rus klaviaturasida ў/қ/ғ/ҳ siz yozilgan o'zbekcha («бошка
   клиентларга ишлаяпти», «скидка чикмаяпти») endi o'zbekcha deb aniqlanadi (avval ruscha javob borardi). Faqat skrinshot
   yoki juda qisqa matn bo'lsa — javob tili savol beruvchining oldingi savollaridan, bo'lmasa o'zbekcha (ekrandagi ilova

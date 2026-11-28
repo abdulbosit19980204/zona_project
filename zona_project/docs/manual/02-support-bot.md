@@ -69,9 +69,9 @@ Qo'shimcha:
   - Aksiya shartlari, ro'yxati, yangi aksiya taklifi, «ikki aksiya birga ishlamaydi» kabi aniq standart javobi bor
     savollar — avvalgidek standart bilan.
   - Yoqish/o'chirish: Sozlamalar → **Avval so'raladigan ma'lumot** (shu tugma). Panelda bosqich — «Aksiya tekshiruvi».
-  - Hozircha bot 1C'ni o'zi tekshirmaydi (TT turi, qoldiq, aksiya shartlari): 1C o'qish ulanishi va aksiyalar ro'yxati
-    (1C dasturchisi R1–R3) tayyor bo'lgach javob sabab bilan bo'ladi («TT turi Elit — aksiya faqat Strong'ga», «qoldiq 0»)
-    yoki «1C'da to'g'ri — ilovani sinxronlang».
+  - 1C tekshiruvi (javob ostida «1C tekshiruvi:»): TT 1C'da yopilganmi, TT turi (FOOD; aksiya turiga mos kelmasa —
+    aytiladi), aksiya tovari omborda bormi. Aksiya shartlarining o'zi (limit, ro'yxat, muddat) 1C dasturchisining
+    `promo-check` so'rovidan keyin — shungacha «1C'da to'g'ri» deyilmaydi. Batafsil — [1C ulanishi](/docs/1c).
 - **Ma'lumot ekrani:** skrinshot "Торговая точка … отправлена на модерацию!" bo'lsa, ostidagi "Qo'shib bering, Navoiy
   SRZ" / "Tasdiqlab bering" kabi iltimos alohida savol hisoblanmaydi. Bot xodimga uzatmaydi, **moderatsiya standart
   javobini** beradi: nuqtani Pro-target tasdiqlaydi va u o'zi qo'shiladi. Matn bilim bazasidagi boshqa savolga aniq mos

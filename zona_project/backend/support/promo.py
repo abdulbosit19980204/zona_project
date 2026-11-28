@@ -119,6 +119,48 @@ def summary_text(info, lang="uz", owner=""):
     return "\n".join([head, *rows])
 
 
-def check(info):
-    """1C tekshiruvi (3e tayyor bo'lgach): (sabab matni yoki None). Hozircha — None (tekshiruv yo'q)."""
-    return None
+def _t(lang, uz, ru):
+    return ru if lang == "ru" else uz
+
+
+def check(info, text="", ocr="", lang="uz", group=""):
+    """1C tekshiruvi (KOORDINATSIYA 3c b, 1C_API_AVTO_SAVOLLAR §4.2) — faqat aniq faktlar: TT 1C'da yopilganmi, TT turi
+    (FOOD; aksiya turi Strong/Elit bilan mos kelmasa — shu aytiladi), aksiya tovari hech qaysi omborda yo'qmi. «1C'da
+    to'g'ri, skrinshot eski» xulosasi 1C dasturchisining `promo-check` (R2) so'rovisiz aytilmaydi. Matn yoki None."""
+    from onec import outlets as tt, stock
+    from onec.orders import bases
+    from .engine import fold
+    full = f"{text or ''}\n{ocr or ''}"
+    lines = []
+    want = (KIND_RX.search(fold(info.promo or "")) or KIND_RX.search(fold(text or "")))
+    want = want.group(1) if want else ""
+    base = tt.base_hint(group)  # bir UZ raqami FOOD va NONFOOD'da turli TT — guruh brendidan baza
+    for num in tt.nums(full)[:2]:
+        found = tt.find(num, base)
+        for conn, guid, name in found:
+            where = f" ({conn.code})" if len(found) > 1 else ""
+            if tt.closed(name):
+                lines.append(_t(lang, f"❗ TT «{name}» 1C'da ({conn.code}) yopilgan — aksiya ishlamaydi.",
+                                f"❗ ТТ «{name}» в 1С ({conn.code}) закрыта — акция не работает."))
+                continue
+            kinds = tt.types(conn, guid)
+            if kinds:
+                line = _t(lang, f"• TT «{name}»{where} turi 1C'da: {', '.join(kinds)}",
+                          f"• Тип ТТ «{name}»{where} в 1С: {', '.join(kinds)}")
+                if want and not any(want[:4] in fold(k) for k in kinds):
+                    line += _t(lang, f" — «{want.capitalize()}» emas (aksiya turi bilan mos kelmasa, chegirma chiqmaydi)",
+                               f" — не «{want.capitalize()}» (если тип не подходит под акцию, скидка не выходит)")
+                lines.append(line)
+    for conn in bases():
+        data = stock._data(conn)
+        if data is None:
+            continue
+        cat, stocks, _whs = data
+        for c in stock.products_in(full, cat)[:2]:
+            code, name, _brand, _art = cat["items"][c]
+            if not stocks.get(c):
+                lines.append(_t(lang, f"📦 {name} ({code}) 1C'da hech qaysi omborda yo'q (0) — aksiya tovari qoldig'i yo'q.",
+                                f"📦 {name} ({code}) в 1С нет ни на одном складе (0) — остатка акционного товара нет."))
+    if not lines:
+        return None
+    return _t(lang, "1C tekshiruvi:", "Проверка в 1С:") + "\n" + "\n".join(lines)
