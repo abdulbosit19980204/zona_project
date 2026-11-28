@@ -4,6 +4,10 @@
 
 ## 2026-11-28
 
+- **Aksiya so'rovi: bot yetishmagan ma'lumotni so'raydi.** «Skidka yoqib bering», «13% скидка не выходит» kabi savolda
+  bot nuqta, aksiya, hudud (va «chiqmayapti»da tovar) bormi tekshiradi; yo'q bo'lsa bitta xabarda faqat shularni so'raydi,
+  bor bo'lsa — nima qabul qilinganini yozib, Saidabror'ga shu ma'lumot bilan vazifa ochadi. Avval bot har safar bir xil
+  uzun ro'yxatni so'rardi (agent hammasini yozgan bo'lsa ham). 1C tekshiruvi — 1C ulanishidan keyin.
 - **O'xshash savol qidiruvi shovqinga chidamli.** Salom, hudud/pozivnoy (Sr1, K4), shahar nomi va «куриб беринг» kabi
   so'zlar o'xshashlikni pasaytirmaydi — savol yadrosi bo'yicha ham solishtiriladi. 14 kunlik 217 jonli savolda 11 tasi
   endi bazadan to'g'ri javob topadi («SR1 Andijon perechesleniya qo'shib berilar» → perechisleniya, «Акция для аптек не

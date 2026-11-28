@@ -241,7 +241,8 @@ def build_text(q, title, assignee):
     link = q.group.message_link(q.message_id) if q.group_id else ""
     if link:
         lines.append(f"Havola: {link}")
-    if q.answer_text and q.status == Message.ANSWERED:
+    if q.answer_text and (q.status == Message.ANSWERED or q.stage == "promo"):
+        # «promo» — bot agentdan yig'gan aksiya ma'lumoti (nuqta, aksiya, tovar, hudud): ijrochi qayta so'ramasin
         lines.append(f"Bot javobi: {q.answer_text[:1500]}")
     return "\n".join(lines)[:3900], link
 

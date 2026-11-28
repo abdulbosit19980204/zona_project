@@ -798,6 +798,8 @@ class Handler:
             self._t_start = t_start
             if mode == MODE_LIVE and not self.history:
                 acc = self._outlet_access(q, d)  # «yangi tochka qo'sha olmayapman» — PRBC ruxsatlari (prbc.access)
+                if acc is None:
+                    acc = self._promo_check(q, d, skip_ask)  # aksiya so'rovi: yetishmagan ma'lumot (support.promo)
                 if acc == "asked":
                     return q
                 if acc is not None:
@@ -856,6 +858,45 @@ class Handler:
         if r.kind == "escalate":
             return engine.Decision("prbc", None, 100, r.text, True, list(d.responsible), note=r.note, live=r.text)
         return engine.Decision("prbc", None, 100, r.text, False, [], note=r.note)
+
+    def _promo_check(self, q, d, skip_ask):
+        """Aksiya / skidka so'rovi (support.promo, KOORDINATSIYA 3c): nuqta, aksiya, hudud (va «ishlamayapti»da tovar)
+        yetishmasa — bitta xabarda faqat yetishmayotganini so'raydi (bir marta); to'liq bo'lsa yoki so'ralgandan keyin —
+        nima qabul qilinganini aytib, toifa mas'uliga (Saidabror) shu ma'lumot bilan uzatadi (PRBC vazifa ochiladi).
+        Qaytaradi: None — aksiya so'rovi emas; "asked"; yoki yangi Decision."""
+        from . import promo, systems
+        if not self.settings.ask_first_prompt or d.stage == "prbc":
+            return None
+        if not d.needs_human and d.entry is not None and not d.entry.creates_task:
+            return None  # bot aniq holatni standart bilan hal qilgan (xato ekrani, «ikki aksiya birga ishlamaydi»)
+        try:
+            if systems.detect(q.text or "", q.ocr_text or "", d.entry.title if d.entry is not None else "")["category"] != "promo":
+                return None
+            if self._duplicate_of(q, d):
+                return None  # albomning takror rasmi — oldingi savolga qo'shiladi (_respond), qayta so'ralmaydi
+            info = promo.analyse(q.text or "", q.ocr_text or "", bool(q.photo_file_id), q.user)
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("aksiya tekshiruvi")
+            return None
+        if info is None:
+            return None
+        owner = d.responsible[0].get("name", "") if d.responsible else ""
+        if info.missing and not skip_ask and q.stage != "ask":
+            text = promo.ask_text(info, q.lang, owner)
+            head = engine.mention_html(q.user) + ", " if self.settings.mention_asker and q.user else ""
+            body = head + engine.to_html(text)
+            sent = self._pg().finish(body) or self._safe_send(q.chat_id, body, reply_to=q.message_id)
+            q.stage, q.status, q.answer_text, q.entry, q.confidence = "ask", Message.NEW, text, d.entry, d.confidence
+            systems.apply(q, d.entry)
+            if sent:
+                q.bot_reply_id = sent.get("message_id")
+            q.save()
+            return "asked"
+        reason = promo.check(info)  # 1C tekshiruvi (3e tayyor bo'lgach) — hozircha None
+        text = promo.summary_text(info, q.lang, owner) + (f"\n\n{reason}" if reason else "")
+        note = "aksiya: " + (("yetishmadi — " + ", ".join(info.missing)) if info.missing else "ma'lumot to'liq")
+        return engine.Decision("promo", d.entry, d.confidence or 100, text, True, list(d.responsible), note=note,
+                               owner=bool(d.responsible), live=text)
 
     # ---------------------------------------------------------------- «raqam boshqa akkauntga bog'langan» (prbc.binding)
     BIND_START = "bind"

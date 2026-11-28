@@ -58,6 +58,20 @@ Qo'shimcha:
   orqali ochilgan yangi) topadi, xavfsizlik shartlarini tekshiradi; panelda ruxsat berilgan bo'lsa xodimdan raqamini
   bot shaxsiy chatida tugma orqali so'raydi va 1C xodimini yangi akkauntga ko'chiradi. Standart holatda faqat aniqlab
   mutaxassisga yozadi. Batafsil — [PRBC → Raqam boshqa akkauntga bog'langan](/docs/prbc).
+- **Aksiya / skidka so'rovi** («skidka yoqib bering», «13% скидка не выходит», «акция кушилмаяпти»): bot kerakli
+  ma'lumot bormi tekshiradi — **nuqta** (UZ-kod / STIR yoki do'kon skrinshoti), **qaysi aksiya** (nomi, turi yoki foizi:
+  «Strong 13%», «Элит», «Max Fun 26+4»), **hudud va pozivnoy** («Samarqand SR4»; agent kartasida hudud bo'lsa —
+  so'ralmaydi) va «chiqmayapti» so'rovida **tovar** (nomi yoki zakaz skrinshoti).
+  - Yetishmasa — bitta xabarda **faqat yetishmayotganini** so'raydi (bir marta). Agent javob yozgach savol qayta ishlanadi.
+  - To'liq bo'lsa (yoki so'ralgandan keyin) — «🎁 Aksiya so'rovi — 1C'da tekshiriladi: nuqta …, aksiya …, hudud …» deb
+    yozadi, toifa mas'uli (Saidabror) belgilanadi va unga shu ma'lumot bilan PRBC vazifa ochiladi (vazifa tavsifida
+    «Bot javobi» qatori).
+  - Aksiya shartlari, ro'yxati, yangi aksiya taklifi, «ikki aksiya birga ishlamaydi» kabi aniq standart javobi bor
+    savollar — avvalgidek standart bilan.
+  - Yoqish/o'chirish: Sozlamalar → **Avval so'raladigan ma'lumot** (shu tugma). Panelda bosqich — «Aksiya tekshiruvi».
+  - Hozircha bot 1C'ni o'zi tekshirmaydi (TT turi, qoldiq, aksiya shartlari): 1C o'qish ulanishi va aksiyalar ro'yxati
+    (1C dasturchisi R1–R3) tayyor bo'lgach javob sabab bilan bo'ladi («TT turi Elit — aksiya faqat Strong'ga», «qoldiq 0»)
+    yoki «1C'da to'g'ri — ilovani sinxronlang».
 - **Ma'lumot ekrani:** skrinshot "Торговая точка … отправлена на модерацию!" bo'lsa, ostidagi "Qo'shib bering, Navoiy
   SRZ" / "Tasdiqlab bering" kabi iltimos alohida savol hisoblanmaydi. Bot xodimga uzatmaydi, **moderatsiya standart
   javobini** beradi: nuqtani Pro-target tasdiqlaydi va u o'zi qo'shiladi. Matn bilim bazasidagi boshqa savolga aniq mos
