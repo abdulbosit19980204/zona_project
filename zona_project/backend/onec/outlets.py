@@ -58,19 +58,28 @@ def find(num, base=None):
     return out
 
 
-def base_hint(group_title):
-    """Guruh nomidagi brend -> 1C bazasi («LOREAL ROP» -> nonfood, «HEINZ ROP» -> food) yoki None (aniqlanmadi)."""
+_GROUP_STOP = {"rop", "region", "target", "protarget", "pro", "filial", "filiallar", "filialy", "tashkent", "toshkent",
+               "dobavleniya", "dobavlenie", "tochek", "tochki", "zapusk", "novoy", "bazy", "star", "group", "food", "nonfood",
+               "podderjka", "merchendayzeri"}
+
+
+def _words(s):
     from support.engine import fold
-    g = re.sub(r"[^a-z0-9]", "", fold(group_title or ""))
-    if not g:
+    return {w for w in re.findall(r"[a-z0-9]+", re.sub(r"['’`]", "", fold(s or ""))) if len(w) >= 3}
+
+
+def base_hint(group_title):
+    """Guruh nomidagi brend -> 1C bazasi («LOREAL ROP» -> nonfood: brend «L'Oreal Paris»; «MDLZ ROP» -> food: «MDLZ
+    оборудование»; «COSMOPROF-EVELIN ROP» -> nonfood: «Eveline») yoki None (aniqlanmadi / ikkala bazada)."""
+    words = _words(group_title) - _GROUP_STOP
+    if not words:
         return None
     hits = []
     for conn in bases():
-        for name in (cache.get(f"onec:brands:{conn.code}") or {}):
-            b = re.sub(r"[^a-z0-9]", "", fold(name))
-            if len(b) >= 3 and b in g:
-                hits.append(conn.code)
-                break
+        brand_words = set().union(*[_words(n) for n in (cache.get(f"onec:brands:{conn.code}") or {})] or [set()])
+        if any(g == b or (len(g) >= 4 and len(b) >= 4 and (b.startswith(g) or g.startswith(b)))
+               for g in words for b in brand_words):
+            hits.append(conn.code)
     return hits[0] if len(hits) == 1 else None
 
 

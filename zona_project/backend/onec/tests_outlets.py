@@ -62,12 +62,15 @@ class BaseHintTests(TestCase):
         cache.clear()
         Connection.ensure()
         Connection.objects.update(enabled=True, login="bot", password_enc=encrypt("x"))
-        cache.set("onec:brands:food", {"Heinz": "g1", "Mondelez": "g2"})
-        cache.set("onec:brands:nonfood", {"L'Oreal": "g3", "BIC": "g4"})
+        cache.set("onec:brands:food", {"Heinz": "g1", "MDLZ оборудование": "g2", "MILKA": "g5"})
+        cache.set("onec:brands:nonfood", {"L'Oreal Paris": "g3", "BIC": "g4", "JOHNSON": "g6", "Eveline": "g7"})
         cache.set("onec:outlets:food", {"34771": ["gf", "AZAMAT OPTOM"]})
         cache.set("onec:outlets:nonfood", {"34771": ["gn", "АЛИШЕР ОПТОМ"]})
         self.assertEqual(outlets.base_hint("LOREAL ROP"), "nonfood")
         self.assertEqual(outlets.base_hint("HEINZ ROP"), "food")
         self.assertIsNone(outlets.base_hint("VAZIFALAR"))
+        for g, want in (("MDLZ ROP", "food"), ("J&J-JOHNSON ROP", "nonfood"), ("COSMOPROF-EVELIN ROP", "nonfood"),
+                        ("BIC-SILVER-СХЗ ROP", "nonfood"), ("Мерчендайзери фоод/нонфоод", None)):
+            self.assertEqual(outlets.base_hint(g), want, g)
         self.assertEqual([c.code for c, _g, _n in outlets.find("34771", "nonfood")], ["nonfood"])
         self.assertEqual(len(outlets.find("34771")), 2)  # baza aniqlanmasa — ikkalasi (javobda baza nomi bilan)
