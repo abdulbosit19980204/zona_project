@@ -257,6 +257,26 @@ Qolgan vazifa sozlamalari — [PRBC sozlamalari](/docs/prbc#sozlamalar).
 Telegram akkaunt orqali **faqat o'qish** rejimida guruh tarixi olinadi (API ID/hash). Necha kunlik (30), rasmlarni ham
 o'qish, bitta guruhdan ko'pi bilan (5000), tungi oyna (22:00–07:00).
 
+## AI limitlari — admin chatiga xabar
+
+Bot AI provayderlarining (Claude, OpenAI, Gemini) holatini kuzatadi va **admin chatiga** yozadi. Provayderlar qolgan
+balansni API orqali bermaydi — holat ularning xato javoblaridan va so'rovlar jurnalidan (Panel → AI so'rovlar jurnali)
+aniqlanadi.
+
+| Xabar | Qachon |
+|---|---|
+| 🔴 **balans tugagan** | oxirgi 30 daqiqada kamida 3 ta so'rov «credit balance is too low» / «no credits» bilan qaytgan va bitta ham muvaffaqiyatli yo'q — qayerda to'ldirish yoziladi |
+| 🟠 **limit tugagan (429)** | xuddi shunday, «exceeded your current quota» / 429 (Gemini bepul tarifi ertasi kuni tiklanadi) |
+| 🟠 **model topilmadi** | sozlamadagi model provayderda yo'q — modelni almashtirish kerak |
+| 🟢 **yana ishlayapti** | shu provayderdan yana muvaffaqiyatli javob kelganda |
+| ⚠️ **Support boti hozir AI'siz ishlayapti** | asosiy va zaxira provayder ikkalasi ham ishlamayapti (bot faqat bilim bazasidan javob beradi) |
+| 🟡 / 🟠 / 🔴 **AI kunlik limiti** | ichki limit («AI: kunlik so'rov limiti», support so'rovlari, oxirgi 24 soat) 50%, 80%, 95%, 100% ga yetganda — ishlatilgan / limit / qolgan |
+| 📊 **AI hisobot** | har kuni 09:00 dan keyin bir marta: har provayder — so'rovlar (✅/❌), tokenlar, oy boshidan tokenlar, oxirgi muvaffaqiyatli javob, holati; ichki limit |
+
+Har xabar holat o'zgarganda **bir marta** keladi (takrorlanmaydi). Vaqtinchalik xatolar (503 «high demand», vaqt tugadi)
+xabar bermaydi. Admin chati — bot sozlamalaridagi «Admin chat ID». Serverda qo'lda ko'rish: `manage.py support_ai_status`
+(`--send` — admin chatiga ham).
+
 ## Dam olish kunlari
 
 Ish kunlari va soatlari — Sozlamalar → Ish vaqti (standart: dushanba–juma, 9:00–19:00). Ish kuni bo'lmagan kunda:

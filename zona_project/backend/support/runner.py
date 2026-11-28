@@ -2222,7 +2222,22 @@ class BotWorker(threading.Thread):
                 review.collapse_due(client, bot_id=self.bot_id)
             except Exception:  # noqa: BLE001
                 log.exception("collapse failed")
+            try:  # AI limitlari: balans/limit tugadi, qayta ishladi, kunlik hisobot — admin chatiga
+                self._ai_watch(client)
+            except Exception:  # noqa: BLE001
+                log.exception("ai watch failed")
         close_old_connections()
+
+    def _ai_watch(self, client):
+        from . import ai_watch
+        bot = Bot.objects.filter(pk=self.bot_id).only("admin_chat_id").first()
+        if not bot or not bot.admin_chat_id:
+            return
+        # bir nechta bot bo'lsa ham xabar bir marta: faqat admin chati bor eng kichik id'li bot yuboradi
+        first = Bot.objects.exclude(admin_chat_id=None).order_by("pk").values_list("pk", flat=True).first()
+        if first != self.bot_id:
+            return
+        ai_watch.tick(lambda text: client.send(bot.admin_chat_id, text))
 
     @staticmethod
     def _warm(bot, client):

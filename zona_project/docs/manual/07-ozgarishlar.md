@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **AI limitlari — admin chatiga xabar.** Bot AI provayderi balansi yoki limiti tugaganda (🔴/🟠), qayta ishlaganda (🟢),
+  ikkala provayder ham ishlamay bot AI'siz qolganda (⚠️) va ichki kunlik limit 50/80/95/100% ga yetganda admin chatiga
+  yozadi; har kuni ertalab 📊 AI hisobot (so'rovlar, tokenlar, holat). Batafsil — [Support bot](/docs/support-bot).
+
 - **Agent marshruti 1C'dan.** «Agentda 19 nuqta o'rniga 4», «marshrut kunlar bo'yicha emas» — bot 1C'dagi marshrutni
   kunlar bo'yicha ko'rsatadi («Du 22, Se 32 … Bugun (Pay) — 32 nuqta»); agent — matndagi pozivnoy yoki savol beruvchining
   kartasidan. Ostida PRBC'dagi marshrut muddati. Batafsil — [1C ulanishi](/docs/1c).
