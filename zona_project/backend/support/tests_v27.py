@@ -133,7 +133,9 @@ class StaffButtonsTests(OpenBase):
         self.assertEqual(self.tg.sent[-1]["reply_to"], 5)
         self.assertEqual(resolution.followups(self.tg, now=NOON + dt.timedelta(minutes=242)), 1)
         # remind_max=2 marta eslatildi — admin chatiga bir marta xabar; "jarayonda" savol yechilguncha eslatiladi
-        self.assertEqual(resolution.followups(self.tg, now=NOON + dt.timedelta(hours=22)), 1)  # ertasi kuni 10:00
+        # NOON — juma; ertasi (shanba) dam kuni — mutaxassis bezovta qilinmaydi, dushanba 10:00 da eslatiladi
+        self.assertEqual(resolution.followups(self.tg, now=NOON + dt.timedelta(hours=22)), 0)
+        self.assertEqual(resolution.followups(self.tg, now=NOON + dt.timedelta(days=3, hours=-2)), 1)
         self.assertTrue(any(m["chat"] == 555 and "ochiq qolmoqda" in m["text"] for m in self.tg.sent))
         self.qq.refresh_from_db()
         self.assertIsNotNone(self.qq.next_ask_at)

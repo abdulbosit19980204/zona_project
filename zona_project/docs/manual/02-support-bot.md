@@ -228,3 +228,14 @@ Qolgan vazifa sozlamalari — [PRBC sozlamalari](/docs/prbc#sozlamalar).
 ### Tarix (eski xabarlardan o'rganish)
 Telegram akkaunt orqali **faqat o'qish** rejimida guruh tarixi olinadi (API ID/hash). Necha kunlik (30), rasmlarni ham
 o'qish, bitta guruhdan ko'pi bilan (5000), tungi oyna (22:00–07:00).
+
+## Dam olish kunlari
+
+Ish kunlari va soatlari — Sozlamalar → Ish vaqti (standart: dushanba–juma, 9:00–19:00). Ish kuni bo'lmagan kunda:
+
+- bot o'zi javob bera olsa — odatdagidek javob beradi;
+- javob topilmasa — savol egasiga: «Savolingiz qabul qilindi 🙌 Bugun mutaxassislar uchun dam olish kuni. Yechimni
+  bazadan o'zim qidirdim, aniq javob topilmadi — dushanba kuni ertalab @mas'ul ga qayta eslataman, savol yo'qolmaydi.»;
+- mutaxassislarga dam kuni eslatma yuborilmaydi; keyingi ish kuni 9:05 dan guruhda savolga reply bilan eslatiladi
+  («🗓 … dam olish kunida tushgan va javob kutyapti»), keyin odatdagi eslatmalar.
+

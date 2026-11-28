@@ -4,6 +4,10 @@
 
 ## 2026-11-28
 
+- **Dam olish kunlari.** Ish kuni bo'lmagan kunda (Sozlamalar → Ish vaqti → ish kunlari; standart dushanba–juma) bot javob
+  topa olmay savolni mutaxassisga uzatsa, savol egasiga qisqa yozadi: bugun mutaxassislar uchun dam olish kuni, yechimni
+  bazadan o'zi qidirdi, topilmadi — keyingi ish kuni ertalab mas'ulga qayta eslatadi. Dam kuni mutaxassislar guruhda
+  bezovta qilinmaydi; keyingi ish kuni ertalab (9:05) guruhda «🗓 dam olish kunida tushgan savol» deb eslatiladi.
 - **Deploy endi Redis'ni qayta ishga tushirmaydi** (faqat `foydali-redis` unit fayli o'zgarsa yoki to'xtagan bo'lsa) —
   avval har deployda ochiq jonli ulanishlar uzilib, jurnalda «Connection closed by server» xatolari chiqardi.
 - **Serverda fayli saqlanmagan («slim») rasmlar — barcha yo'llar tekshirildi.** Albomda 2-rasm (fayli yo'q) eng yaxshi

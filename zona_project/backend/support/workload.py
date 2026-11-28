@@ -38,6 +38,45 @@ def work_hours():
     return _HOURS["v"]
 
 
+DAY_NAMES = {"uz": ("dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"),
+             "ru": ("понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье")}
+
+
+def is_day_off(now=None):
+    """Bugun (Toshkent) ish kuni emasmi — sozlamalardagi ish kunlari bo'yicha (standart: dushanba–juma)."""
+    now = local(now or timezone.now())
+    return now.weekday() not in work_hours()[2]
+
+
+def next_work_start(now=None):
+    """Keyingi ish kunining boshlanishi (Toshkent, sozlamadagi soat): dam kuni — keyingi ish kuni ertalab."""
+    now = local(now or timezone.now())
+    start, _end, days = work_hours()
+    d = now.date()
+    for i in range(1, 15):
+        nd = d + timedelta(days=i)
+        if nd.weekday() in days:
+            return datetime.combine(nd, time(start, 5), tzinfo=TZ)
+    return now + timedelta(days=1)
+
+
+def day_name(dt, lang="uz"):
+    return DAY_NAMES["ru" if lang == "ru" else "uz"][local(dt).weekday()]
+
+
+def offday_ack(lang, tags=""):
+    """Dam kuni odamga uzatilgan savol: qisqa va aniq — bot qidirdi, topmadi, ish kuni mas'ulga qayta eslatadi."""
+    nxt = next_work_start()
+    day = day_name(nxt, lang)
+    if lang == "ru":
+        who = f" {tags}" if tags else " ответственному"
+        return (f"Ваш вопрос принят 🙌 Сегодня у специалистов выходной. Я поискал решение в базе сам, но точного ответа "
+                f"не нашёл — в {day} утром напомню{who}, вопрос не потеряется.")
+    who = f" {tags} ga" if tags else " mas'ulga"
+    return (f"Savolingiz qabul qilindi 🙌 Bugun mutaxassislar uchun dam olish kuni. Yechimni bazadan o'zim qidirdim, "
+            f"aniq javob topilmadi — {day} kuni ertalab{who} qayta eslataman, savol yo'qolmaydi.")
+
+
 def work_secs(a, b, hours=None):
     """Savol va javob orasidagi kutish — faqat ish vaqtida (tun, dam olish kunlari hisoblanmaydi). Kechqurun 21:00 da
     kelib, ertasi 9:10 da javob berilgan savol — 10 daqiqa. Ikkalasi ham ish vaqtidan tashqarida va o'sha oraliqda ish vaqti

@@ -1093,8 +1093,12 @@ class Handler:
                          s=settings)
         if settings.escalation_ack or d.live:
             ack = ("Ваш вопрос принят." if q.lang == "ru" else "Savolingiz qabul qilindi.")
-            if settings.mention_responsible and d.responsible and d.responsible[0].get("telegram"):
-                tags = engine.owner_tags(d.responsible, q.lang)
+            tags = (engine.owner_tags(d.responsible, q.lang) if settings.mention_responsible and d.responsible
+                    and d.responsible[0].get("telegram") else "")
+            from .workload import is_day_off, offday_ack
+            if is_day_off():  # dam kuni: mutaxassislar yo'q — bot qidirganini va ish kuni eslatishini aytadi
+                ack = offday_ack(q.lang, tags)
+            elif tags:
                 ack += (" Ответит: " if q.lang == "ru" else " Javob beradi: ") + tags
             if d.live:  # PRBC'dagi tekshiruv natijasi (nima topildi, nima qilindi) — xodim ham ko'radi
                 ack = d.live + "\n\n" + ack

@@ -83,6 +83,9 @@ class PersistentTests(PeopleBase):
             at = q.next_ask_at + dt.timedelta(minutes=1)
             if at.astimezone(resolution.TZ).hour >= 20:
                 at = at.replace(hour=5, minute=0) + dt.timedelta(days=1)  # ertasi 10:00 (Toshkent)
+            from . import workload
+            if workload.is_day_off(at):  # dam kuni mutaxassis bezovta qilinmaydi — keyingi ish kuni
+                at = workload.next_work_start(at) + dt.timedelta(minutes=55)
             self.assertEqual(resolution.followups(self.tg, now=at), 1)
         t = (at - NOON).total_seconds() / 60 + 5
         self.assertEqual(len(sent_group()) - n0, 4)

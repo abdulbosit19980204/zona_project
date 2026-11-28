@@ -338,6 +338,13 @@ def _topic(q):
 def _staff_prompt(q, staff):
     a = _mention(q.user) if q.user_id else ""
     ago = elapsed(q)
+    from .workload import is_day_off
+    if q.created_at and is_day_off(q.created_at):  # dam kunida tushgan — ish kuni ertalab birinchi eslatma
+        if q.lang == "ru":
+            return (f"🗓 {', '.join(staff)}, вопрос {a} «{_topic(q)}» пришёл в выходной ({ago} назад) и ждёт ответа. "
+                    f"Посмотрите, пожалуйста: «✅ Ответ дан» или «⏳ В работе».")
+        return (f"🗓 {', '.join(staff)}, {a} savoli «{_topic(q)}» dam olish kunida tushgan ({ago} oldin) va javob kutyapti. "
+                f"Ko'rib chiqing: «✅ Javob berildi» yoki «⏳ Jarayonda».")
     if q.stage == "handoff":  # so'rov xodimga uzatilgan — ish bajarildimi, xodimning o'zidan
         if q.lang == "ru":
             return (f"{', '.join(staff)}, запрос {a} «{_topic(q)}» ждёт уже {ago}. Выполнено? "
@@ -390,6 +397,9 @@ def followups(tg, s=None, now=None, limit=5, bot_id=None):
         return 0
     now = now or timezone.now()
     if not (WORK_HOURS[0] <= now.astimezone(TZ).hour < WORK_HOURS[1]):
+        return 0
+    from .workload import is_day_off
+    if is_day_off(now):  # dam olish kuni — mutaxassislar bezovta qilinmaydi; savollar ish kuni ertalab eslatiladi
         return 0
     qs = (Message.objects.filter(kind=Message.QUESTION, source="live", resolution__in=[ASKED, NO, WORK],
                                  next_ask_at__isnull=False, next_ask_at__lte=now,
@@ -542,7 +552,12 @@ def handoff_text(q, member, now=None, ask_first=""):
     tag = (" (" + " ".join("@" + html.escape(t) for t in tgs) + ")") if tgs else ""
     head = (f"✅ Запрос передан: {who}{tag}." if ru else f"✅ So'rovingiz {who}{tag}ga yetkazildi.")
     eta_secs = (med or 1800) * (1 + max(0, n - 1) / 3)
-    if not (WORK_HOURS[0] <= hour < WORK_HOURS[1]):
+    from .workload import day_name, is_day_off, next_work_start
+    if is_day_off(now):
+        day = day_name(next_work_start(now), "ru" if ru else "uz")
+        load = (f"🗓 Сегодня у специалистов выходной — в {day} утром напомню, запрос не потеряется." if ru
+                else f"🗓 Bugun mutaxassislar uchun dam olish kuni — {day} kuni ertalab eslataman, so'rov yo'qolmaydi.")
+    elif not (WORK_HOURS[0] <= hour < WORK_HOURS[1]):
         load = ("🌙 Сейчас нерабочее время — ответ будет в рабочее время (с 9:00)." if ru
                 else "🌙 Hozir ish vaqti emas — ish vaqtida (9:00 dan) javob beriladi.")
     elif n >= 3:
@@ -569,7 +584,11 @@ def track(q, handler=None, now=None, s=None):
     if q.entry_id and q.entry.auto_close:
         return q
     now = now or timezone.now()
-    upd = {"resolution": ASKED, "next_ask_at": now + timezone.timedelta(minutes=s.ask_staff_after or 60), "remind_count": 0}
+    nxt = now + timezone.timedelta(minutes=s.ask_staff_after or 60)
+    from .workload import is_day_off, next_work_start
+    if is_day_off(now):  # dam kuni: mutaxassisga keyingi ish kuni ertalab eslatiladi (guruhda), dam kuni bezovta qilinmaydi
+        nxt = max(nxt, next_work_start(now))
+    upd = {"resolution": ASKED, "next_ask_at": nxt, "remind_count": 0}
     if handler is not None:
         upd["handler"] = handler
     Message.objects.filter(pk=q.pk).update(**upd)
