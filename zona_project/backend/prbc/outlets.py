@@ -419,12 +419,62 @@ def resend_failed(found, client=None, conn=None, lang="uz", dry=False):
     return lines
 
 
+REFRESH_AFTER = 3600            # 1C natijasi shundan eski bo'lsa — qayta so'raladi; har ariza soatiga bir marta
+REFRESH_STATES = ("sent", "duplicate")
+_refreshed: dict = {}
+
+
+def _stale(row):
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+    at = parse_datetime(row.get("outcome_at") or "") if row.get("outcome_at") else None
+    return at is None or (timezone.now() - at).total_seconds() > REFRESH_AFTER
+
+
+def refresh(found, client):
+    """1C'da yaratilgan / mavjud nuqtaning HOZIRGI holati (marshrut, ProTarget, bo'linma) — 1C natijasi eskirgan arizalar
+    uchun ``POST /integrations/outlet-requests/{id}/refresh-outcome/`` (KOORDINATSIYA 3d P1). PRBC: «faqat o'qiydi»,
+    30 s ichida takror — 429; 1C javob bermasa — 502 (hech narsa o'zgarmaydi). Qaytaradi: yangilangan arizalar soni."""
+    n = 0
+    if client is None or not hasattr(client, "post"):
+        return 0
+    for res in found.values():
+        rows = res.get("requests") or []
+        for i, row in enumerate(rows[:MAX_ROWS]):
+            rid = row.get("id")
+            if not rid or row.get("status") not in REFRESH_STATES or not _stale(row):
+                continue
+            with _lock:
+                if time.time() - _refreshed.get(rid, 0) < REFRESH_AFTER:
+                    continue
+                _refreshed[rid] = time.time()
+            try:
+                new = client.post(f"/integrations/outlet-requests/{rid}/refresh-outcome/", {})
+            except PrbcError as e:
+                log.info("refresh-outcome %s: %s", rid, e)
+                continue
+            if isinstance(new, dict) and new.get("id") == rid:
+                rows[i] = new  # keshdagi natija ham yangilanadi
+                n += 1
+    return n
+
+
 def status_for(text, lang="uz", client=None):
     """Matn/skrinshot matnidan identifikator topib, PRBC holati kartasini qaytaradi ("" — yo'q yoki o'chiq)."""
     ids = find_ids(text)
     if not ids:
         return "", []
+    if client is None:
+        conn = connection()
+        if conn is None:
+            return "", ids
+        client = Client(conn)
+        client.timeout = TIMEOUT
     found = lookup(ids, client=client)
+    try:
+        refresh(found, client)  # «ProTarget'da chiqmayapti»: kartada 1C'ning hozirgi javobi (eski emas)
+    except Exception:  # noqa: BLE001 — qo'shimcha: xatosi holat kartasini to'xtatmasin
+        log.exception("PRBC 1C natijasini yangilash")
     text_out = card(found, lang)
     if text_out:
         try:

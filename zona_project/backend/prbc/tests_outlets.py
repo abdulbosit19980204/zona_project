@@ -184,3 +184,48 @@ class BotLiveTests(TestCase):
         self.assertIn("1C da yaratildi", r.json()["text"])
         self.assertIn("Создана в 1С", r.json()["text_ru"])
         self.assertEqual(api.get("/api/prbc/outlet-status/", {"q": "salom"}).status_code, 400)
+
+
+class RefreshOutcomeTests(TestCase):
+    """3d P1: «ProTarget'da chiqmayapti» — kartada 1C'ning hozirgi javobi (refresh-outcome), soatiga bir marta."""
+
+    def setUp(self):
+        outlets._cache.clear()
+        outlets._refreshed.clear()
+
+    def fake(self, rows, post_result=None, post_error=None):
+        f = FakeOutlets(rows)
+        f.posts = []
+
+        def post(path, body=None):
+            f.posts.append(path)
+            if post_error:
+                raise post_error
+            return post_result
+        f.post = post
+        return f
+
+    def test_stale_outcome_refreshed_once_per_hour(self):
+        fresh = {**SENT, "protarget_state": "sent", "outcome_at": "2026-11-28T21:00:00+05:00"}
+        f = self.fake([dict(SENT)], post_result=fresh)
+        text, _ids = outlets.status_for("STIR 309035202", "uz", client=f)
+        self.assertEqual(f.posts, ["/integrations/outlet-requests/3601/refresh-outcome/"])
+        self.assertIn("28.11", text)  # 1C natijasi olingan: hozirgi sana
+        outlets.status_for("STIR 309035202", "uz", client=f)
+        self.assertEqual(len(f.posts), 1)  # soatiga bir marta
+
+    def test_errors_keep_old_card_and_other_states_not_refreshed(self):
+        f = self.fake([dict(SENT)], post_error=PrbcError("outcome_refresh_too_soon", 429))
+        text, _ids = outlets.status_for("STIR 309035202", "uz", client=f)
+        self.assertIn("TEST SAVDO", text)  # eski holat bilan karta
+        outlets._cache.clear()
+        f2 = self.fake([dict(FAILED)], post_result={})
+        outlets.status_for("STIR 301111111", "uz", client=f2)
+        self.assertEqual(f2.posts, [])  # 1C rad etgan ariza — yangilanadigan natija yo'q
+        outlets._cache.clear()
+        recent = {**SENT, "id": 3700, "inn": "309035210"}
+        from django.utils import timezone
+        recent["outcome_at"] = timezone.now().isoformat()
+        f3 = self.fake([recent], post_result={})
+        outlets.status_for("STIR 309035210", "uz", client=f3)
+        self.assertEqual(f3.posts, [])  # natija yangi — so'ralmaydi

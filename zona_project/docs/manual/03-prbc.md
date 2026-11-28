@@ -184,6 +184,10 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 - Kartada: ariza holati, 1C kodlari, **Marshrut**, **ProTarget**, **Bo'linma** holati (1C izohi bilan), 1C rad etgan
   bo'lsa — sababi tushunarli tilda va **nima qilish kerak**; "mavjud nuqtalarni marshrutga qo'shish" so'rovi holati.
 - Telefon, aloqa shaxsi, koordinata guruhga chiqmaydi.
+- **1C'ning hozirgi javobi.** Ariza «1C da yaratildi» yoki «1C da allaqachon bor» bo'lsa va 1C natijasi (marshrut,
+  ProTarget, bo'linma) 1 soatdan eski bo'lsa, bot kartadan oldin 1C'dan nuqtaning hozirgi holatini qayta so'raydi
+  (PRBC `refresh-outcome` — faqat o'qish; har ariza soatiga bir marta). Kartada «1C natijasi olingan: …» — shu vaqt.
+  PRBC rad etsa (30 soniya ichida takror, 1C javob bermadi) — oxirgi saqlangan holat ko'rsatiladi.
 - **Karta faqat mijoz / ariza holati savoliga beriladi.** Savol matni boshqa ish haqida bo'lsa — lokatsiya/vizit, aksiya,
   zakaz, to'lov, dostavka, qoldiq, tovar, login, hisobot yoki ma'lumotni o'zgartirish («изменить локацию», «nomini
   o'zgartiring») — kod skrinshotda bo'lsa ham karta berilmaydi va PRBC so'ralmaydi: savol shu mavzuning standart javobi

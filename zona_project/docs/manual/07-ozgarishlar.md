@@ -4,6 +4,9 @@
 
 ## 2026-11-28
 
+- **Mijoz kartasida 1C'ning hozirgi holati.** «ProTarget'da / marshrutda chiqmayapti» savolida ariza kartasidagi marshrut,
+  ProTarget va bo'linma holati endi 1C'dan qayta so'raladi (natija 1 soatdan eski bo'lsa, har ariza soatiga bir marta) —
+  avval kunlar oldingi holat ko'rinardi.
 - **«Agentda 19 nuqta o'rniga 4», «marshrut tugagan» — bot 1C marshrutini tekshiradi.** Savol beruvchining 1C'dagi marshrut
   hujjati (muddati, nuqtalar soni, amalda / tez tugaydi / tugagan) PRBC orqali o'qiladi; tugagan bo'lsa — supervayzer
   uzaytirishi aytiladi. Faqat o'qish.
