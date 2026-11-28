@@ -8,7 +8,7 @@
   mas'uli, mavzu mas'uli, agent @belgilagan xodim). Avval savolga birinchi javob yozgan xodim va bilim bazasidagi yozuv
   mas'uli oldin turardi, shuning uchun bugun 6 vazifadan 2 tasi noto'g'ri odamga tushdi (TASK-3283, TASK-3286).
   Xodim javobi faqat o'zi bajarayotgan bo'lsa hisoblanadi: «@Guzel_Taipova», «@StargroupSaid караб бер», «Eldar»,
-  «manga emas bu», «guruhga yozing» — uzatish, javob emas. Ichki xodimga uzatilsa — vazifa o'sha xodimga; tashqi jamoaga
+  «manga emas bu», «guruhga yozing», faqat @belgidan iborat xabar — uzatish, javob emas. Ichki xodimga uzatilsa — vazifa o'sha xodimga; tashqi jamoaga
   (Pro-target) uzatilgan savolga vazifa ochilmaydi.
 - **Dam olish kunlari.** Ish kuni bo'lmagan kunda (Sozlamalar → Ish vaqti → ish kunlari; standart dushanba–juma) bot javob
   topa olmay savolni mutaxassisga uzatsa, savol egasiga qisqa yozadi: bugun mutaxassislar uchun dam olish kuni, yechimni

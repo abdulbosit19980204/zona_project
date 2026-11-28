@@ -429,9 +429,9 @@ def reply_kind(conn, q, r, cache=None):
             targets.append(t)
     if targets:
         return "redirect", targets
-    if REDIRECT_RX.search(text):
-        return "redirect", []
     words = toks(MENTION_RE.sub(" ", text))
+    if REDIRECT_RX.search(text) or (not words and MENTION_RE.search(text)):
+        return "redirect", []  # rad etish / faqat @belgi (kimni bo'lsa ham) — javob emas
     if 1 <= len(words) <= _NAME_REDIRECT_WORDS:
         if "names" not in cache:
             cache["names"] = _staff_names()

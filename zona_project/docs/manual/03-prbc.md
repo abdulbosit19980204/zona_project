@@ -67,7 +67,8 @@ Vazifa tavsifida «👤 Ijrochi tanlandi: …» qatori qaysi qoida ishlaganini k
 - faqat ism bilan («Eldar», «шухрат», «eldar поможите»);
 - rad etish yoki yo'naltirish («manga emas bu», «guruhga yozing», «не ко мне», «к саиду», «operatoringizga ayting»).
 
-Savol egasini (agentni) belgilash — uzatish emas, oddiy javob. Bir nechta uzatish bo'lsa — **oxirgisi** hisoblanadi.
+Savol egasini (agentni) matn bilan belgilash («@agent region kodingizni yozing») — oddiy javob. Faqat @belgidan
+iborat xabar (kim belgilangan bo'lsa ham) — javob emas. Bir nechta uzatish bo'lsa — **oxirgisi** hisoblanadi.
 
 **Tashqi jamoaga uzatilgan savol — vazifa ochilmaydi.** Xodim savolni Pro-target'ga uzatgan bo'lsa («@Guzel_Taipova»,
 «Eldar») va ichki xodim o'zi javob yozmagan bo'lsa, navbatdagi vazifa PRBC'ga yuborilmaydi (holati «o'tkazib

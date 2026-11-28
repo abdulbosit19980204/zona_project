@@ -118,6 +118,10 @@ class StaffReplyTests(AssigneeBase):
         self.assertFalse(control.staff_route(self.conn, q)["pid"])
         self.reply(q, self.xus_tg, "Eldar")  # ism bilan tashqi jamoaga
         self.assertTrue(control.staff_route(self.conn, q)["ext"])
+        q2 = self.question("Zakaz o'tmayapti")
+        self.reply(q2, self.it_tg, "@Shokhrux_Sherzodovich")  # xodim emas, lekin faqat @belgi — javob emas
+        self.reply(q2, self.said_tg, "@agent_bobur")  # savol egasining o'zini belgilash ham (matnsiz)
+        self.assertEqual(control.staff_route(self.conn, q2), {"pid": None, "why": "", "ext": False})
 
     def test_real_answers_count(self):
         for text in ("ko'ryapman", "Готово", "tekshiring", "@agent_bobur region kodingizni yozing ulab beraman"):
