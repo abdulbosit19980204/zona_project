@@ -394,10 +394,17 @@ def process_support_queue(conn=None, client=None, limit=10):
     for st in SupportTask.objects.filter(status=SupportTask.QUEUED, attempts__lt=3).select_related(
             "message", "message__user", "message__group", "message__bot", "entry").order_by("created_at")[:limit]:
         st.attempts += 1
-        from .control import pick_assignees
-        ids, why = pick_assignees(conn, st, st.message if st.message_id else None)
-        body = "\n".join(line for line in (st.text or "").splitlines() if not line.startswith("/vazifa")).strip()
+        from .control import pick_assignees, staff_route
         q = st.message if st.message_id else None
+        route = staff_route(conn, q)
+        if route["ext"]:
+            # xodim savolni tashqi jamoaga (Pro-target) uzatgan — ularga PRBC vazifa ochilmaydi (egasi, 0p 28.11)
+            st.status = SupportTask.SKIPPED
+            st.error = f"Vazifa ochilmadi: {route['why']} (tashqi jamoaga PRBC vazifa ochilmaydi)."[:250]
+            st.save(update_fields=["attempts", "status", "error"])
+            continue
+        ids, why = pick_assignees(conn, st, q, route)
+        body = "\n".join(line for line in (st.text or "").splitlines() if not line.startswith("/vazifa")).strip()
         title = st.title or "Savol"
         if q is not None:
             title = problem_text(q, title, st.entry)

@@ -9,6 +9,7 @@
 
 Hammasi prbc_worker'da ishlaydi (bot PRBC'ni kutmaydi). PRBC'da webhook yo'q — holat davriy so'rov bilan."""
 import logging
+import re
 from datetime import datetime, time as dtime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -163,11 +164,11 @@ def push_status(conn=None, client=None, limit=40):
                 n += 1
             continue
         if sync.get("assignee_why") == "standart ijrochi" and not sync.get("reassigned"):
-            r = Message.objects.filter(question=q, kind=Message.STAFF).select_related("user").order_by("created_at").first()
-            pid = _prbc_of_tg(r.user, conn) if r else None
+            route = staff_route(conn, q)  # faqat o'zi javob yozgan yoki xodim uzatgan ichki xodim (@belgi — javob emas)
+            pid = route["pid"]
             if pid and pid not in {p_["id"] for p_ in t.people or [] if p_.get("role") == "assignee"}:
                 try:
-                    t = reassign(conn, client, t, pid, f"👤 Ijrochi: {r.user.name} — savolga u javob yozdi.")
+                    t = reassign(conn, client, t, pid, f"👤 Ijrochi almashtirildi — {route['why']}.")
                     sync = {**sync, "reassigned": pid}
                     Task.objects.filter(pk=t.pk).update(sync={**(t.sync or {}), **sync})
                     n += 1
@@ -348,27 +349,149 @@ def _member_ids(m, conn):
     return []
 
 
-def pick_assignees(conn, st, q):
-    """Vazifa kimga tegishli — (PRBC id'lar, sabab). Tartib: savolga javob yozgan xodim -> mavzu mas'uli (bilim bazasi)
-    -> toifa mas'uli (aksiya, to'lov, login...) -> guruh ijrochisi (sozlama) -> standart. «Guruhda ko'p javob beradigan
-    xodim» yo'li olib tashlandi (KOORDINATSIYA 0n, 2026-11-28): u toifa egasi qoidasini chetlab o'tib, savolni mavzuga
-    aloqasiz xodimga (masalan ROP guruhidagi faol xodimga) tushirardi."""
-    from support.engine import category_owner
-    from support.models import Message
+# ------------------------------------------------------------------ xodim javobi: o'zi bajaryaptimi yoki uzatdimi
+MENTION_RE = re.compile(r"@([A-Za-z0-9_]{4,32})")
+# «manga emas bu», «guruhga yozing», «не ко мне», «к саиду», «buni operatorizga etasz» — xodim savolni o'zi olmadi
+REDIRECT_RX = re.compile(
+    r"\b(manga|menga|mega|mani|meni)\s+(emas|tegishli\s+emas|aloqa\w*\s+yo.q)|\bmen(ing)?\s+ishim\s+emas|"
+    r"\b(man|men)\s+(qilmiman|qilmayman|qilolmayman)|"
+    r"guruh\w*\s+(yoz|tashla|jo.nat|yubor)|"
+    r"не\s+ко\s+мне|не\s+по\s+адресу|"
+    r"(в|во)\s+(общую\s+)?групп\w*\s+(на)?пиш|(на)?пишите\s+в\s+(общую\s+)?групп|"
+    r"operator\w*\s+(et|yet|ayt|yoz|murojaat)|оператор\w*\s+(обрат|напиш|скаж)|"
+    r"murojaat\s+qiling|обратитесь\s+к|^\W*к\s+\w+\W*$", re.I)
+_NAME_REDIRECT_WORDS = 3  # «Eldar», «шухрат», «eldar поможите» — ism bilan uzatish (shuncha so'zgacha)
+
+
+def _staff_names():
+    """Xodim va jamoa kontaktlari ismining birinchi so'zi (lotinga o'girilgan) -> Member yoki TeamContact."""
+    from support.engine import toks
+    from zona.models import Member, TeamContact
+    out = {}
+    for obj in [*Member.objects.filter(is_team=False).exclude(name=""),
+                *TeamContact.objects.select_related("member", "operator")]:
+        w = toks(obj.name or "")
+        if w and len(w[0]) >= 3:
+            out.setdefault(w[0], obj)
+    return out
+
+
+def _target(conn, username="", obj=None):
+    """Uzatilgan odam -> (PRBC id yoki None, ism, tashqi jamoami) yoki None (xodim emas: agent, savol egasining
+    hamkasbi — unga murojaat uzatish emas). username — @belgi; obj — ism bo'yicha topilgan Member/TeamContact."""
+    from support.models import TgUser
+    from zona.models import Member, TeamContact
     from .tasks import assignee_ids_for
-    if q is not None:
-        for r in Message.objects.filter(question=q, kind=Message.STAFF).select_related("user").order_by("created_at")[:5]:
+    if username:
+        u = TgUser.objects.filter(username__iexact=username).select_related(
+            "member", "contact__member", "contact__operator").first()
+        if u is not None and (u.member_id or u.contact_id):
+            ext = is_external_user(u)
+            return (None if ext else _prbc_of_tg(u, conn)), (u.name or username), ext
+        obj = (Member.objects.filter(telegram__iexact=username).first()
+               or Member.objects.filter(telegram__iexact=f"@{username}").first()
+               or TeamContact.objects.filter(telegram__iexact=username).select_related("member", "operator").first())
+        if obj is None:
+            ids = assignee_ids_for(username, conn)  # qo'lda moslash / PRBC'ga bog'langan shaxs
+            return (ids[0], username, False) if ids else None
+    if obj is None:
+        return None
+    if isinstance(obj, TeamContact):
+        if obj.operator_id:
+            ids = _member_ids(obj.operator, conn)
+            return (ids[0] if ids else None), obj.name, False
+        if obj.member.level == "EXT":
+            return None, obj.name, True
+        ids = assignee_ids_for(obj.telegram, conn) if obj.telegram else []
+        return (ids[0] if ids else None), obj.name, False
+    if obj.level == "EXT":
+        return None, obj.name, True
+    ids = _member_ids(obj, conn)
+    return (ids[0] if ids else None), obj.name, False
+
+
+def reply_kind(conn, q, r, cache=None):
+    """Xodim javobi: ("answer", []) — o'zi javob yozdi / ish boshladi; ("redirect", [(pid, ism, tashqi), ...]) —
+    boshqa xodimga uzatdi: @belgi, faqat ism («Eldar», «шухрат»), «manga emas», «guruhga yozing» (oxirgilarida
+    ro'yxat bo'sh). Savol egasi, javob yozganning o'zi, botlar va xodim bo'lmaganlarni belgilash — uzatish emas."""
+    from support.engine import toks
+    cache = {} if cache is None else cache
+    text = " ".join((r.text or "").split())
+    if not text:
+        return "answer", []  # rasm / fayl bilan javob — xodim o'zi ishlayapti
+    skip = {((r.user.username if r.user_id else "") or "").lower(), ((q.user.username if q.user_id else "") or "").lower()}
+    targets = []
+    for n in dict.fromkeys(MENTION_RE.findall(text)):
+        if n.lower() in skip or n.lower().endswith("bot"):
+            continue
+        t = _target(conn, username=n)
+        if t is not None:
+            targets.append(t)
+    if targets:
+        return "redirect", targets
+    if REDIRECT_RX.search(text):
+        return "redirect", []
+    words = toks(MENTION_RE.sub(" ", text))
+    if 1 <= len(words) <= _NAME_REDIRECT_WORDS:
+        if "names" not in cache:
+            cache["names"] = _staff_names()
+        hit = next((cache["names"][w] for w in words if w in cache["names"]), None)
+        if hit is not None:
+            t = _target(conn, obj=hit)
+            return "redirect", [t] if t is not None else []
+    return "answer", []
+
+
+def staff_route(conn, q, limit=10):
+    """Savolga xodimlar nima qildi: {"pid", "why", "ext"}. O'zi javob yozgan birinchi ichki xodim — ijrochi; bunday
+    javob bo'lmasa — oxirgi uzatish: ichki xodimga (pid) yoki tashqi jamoaga (ext=True: PRBC vazifa ochilmaydi).
+    Tashqi jamoa a'zosining o'z javobi hisobga olinmaydi (u PRBC ijrochisi emas), uning ichki xodimga uzatishi — olinadi."""
+    from support.models import Message
+    out = {"pid": None, "why": "", "ext": False}
+    if q is None or not q.pk:
+        return out
+    cache, last = {}, None
+    for r in Message.objects.filter(question=q, kind=Message.STAFF).select_related("user").order_by("created_at")[:limit]:
+        kind, targets = reply_kind(conn, q, r, cache)
+        if kind == "answer":
             pid = _prbc_of_tg(r.user, conn)
             if pid:
-                return [pid], f"savolga javob yozgan: {r.user.name}"
+                return {"pid": pid, "why": f"savolga javob yozgan: {r.user.name}", "ext": False}
+        elif targets:
+            last = (r, targets)
+    if last is not None:
+        r, targets = last
+        inner = next(((pid, name) for pid, name, ext in targets if pid and not ext), None)
+        if inner is not None:
+            who = r.user.name if r.user_id else "xodim"
+            return {"pid": inner[0], "why": f"xodim yo'naltirdi ({who}): {inner[1]}", "ext": False}
+        ext = next((name for _pid, name, ext in targets if ext), None)
+        if ext is not None:
+            return {"pid": None, "why": f"xodim tashqi jamoaga yo'naltirdi: {ext}", "ext": True}
+    return out
+
+
+def pick_assignees(conn, st, q, route=None):
+    """Vazifa kimga tegishli — (PRBC id'lar, sabab). Tartib (KOORDINATSIYA 0p, 2026-11-28):
+    1) support qarori — SupportTask.assignee (support/tasks.decide_task: toifa egasi, mavzu mas'uli, @belgilangan xodim);
+    2) savolga o'zi javob yozgan ichki xodim (faqat @belgi, «manga emas», «guruhga yozing» — javob emas);
+    3) xodim uzatgan ichki xodim; 4) mavzu mas'uli; 5) toifa mas'uli; 6) guruh ijrochisi (sozlama); 7) standart.
+    Ilgari xodim javobi va mavzu mas'uli support qaroridan oldin edi — vazifa support tanlagan odamga emas,
+    «@Guzel_Taipova» deb uzatgan IT SUPPORT operatoriga yoki noto'g'ri yozuv mas'uliga tushardi (TASK-3283, 3286).
+    «Guruhda ko'p javob beradigan xodim» yo'li yo'q (0n)."""
+    from support.engine import category_owner
+    from .tasks import assignee_ids_for
+    if st is not None and st.assignee and st.assignee.lstrip("@").lower() not in GENERIC:
+        ids = assignee_ids_for(st.assignee, conn)
+        if ids:
+            return ids, f"support qarori: @{st.assignee.lstrip('@')}"
+    route = route if route is not None else staff_route(conn, q)
+    if route["pid"]:
+        return [route["pid"]], route["why"]
     if st is not None and st.entry_id and st.entry.responsible_id:
         ids = _member_ids(st.entry.responsible, conn)
         if ids:
             return ids, f"mavzu mas'uli: {st.entry.responsible.name}"
-    if st is not None and st.assignee and st.assignee.lstrip("@").lower() not in GENERIC:
-        ids = assignee_ids_for(st.assignee, conn)
-        if ids:
-            return ids, f"mas'ul: @{st.assignee.lstrip('@')}"
     if q is not None and q.category:
         owner = category_owner(q.category)
         ids = _member_ids(owner, conn) if owner is not None else []  # xodim (Member) yoki jamoa a'zosi (ContactOwner)

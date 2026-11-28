@@ -333,7 +333,7 @@ class OwnerTests(Base):
         t.refresh_from_db()
         self.assertEqual([p["id"] for p in t.people if p["role"] == "assignee"], [51])  # javob yozgan Said — ijrochi
         self.assertEqual(t.status_category, "in_progress")
-        self.assertTrue(any("Said Abror — savolga u javob yozdi" in c[1] for c in self.fake.comments))
+        self.assertTrue(any("Ijrochi almashtirildi — savolga javob yozgan: Said Abror" in c[1] for c in self.fake.comments))
 
     def test_group_table_api(self):
         api = APIClient()

@@ -48,15 +48,38 @@ Menyu: **Support bot → PRBC vazifalar** (Vazifalar nazorati, Vazifalar, 1C xod
 
 Tartib (birinchi topilgani):
 
-1. Savolga **allaqachon javob yozgan xodim**.
-2. **Mavzu mas'uli** (bilim bazasidagi yozuv mas'uli).
-3. **Toifa mas'uli** — Support sozlamasidagi "toifa bo'yicha mas'ul": aksiya, to'lov, qoldiq → **Saidabror**;
+1. **Support qarori** — savol kelganda support boti tanlagan mas'ul (toifa mas'uli, mavzu mas'uli yoki agent
+   @belgilagan xodim). Bu ijrochining asosiy manbasi: PRBC'da shu odam turadi.
+2. Savolga **o'zi javob yozgan xodim** (pastdagi «javob nima» qoidasi bo'yicha).
+3. Xodim **uzatgan ichki xodim** — masalan, IT SUPPORT «@StargroupSaid караб бер» deb yozgan bo'lsa, Saidabror.
+4. **Mavzu mas'uli** (bilim bazasidagi yozuv mas'uli).
+5. **Toifa mas'uli** — Support sozlamasidagi "toifa bo'yicha mas'ul": aksiya, to'lov, qoldiq → **Saidabror**;
    login → **Xusniddin**.
-4. **Guruh ijrochisi** — PRBC sozlamalari → Guruh → loyiha jadvalida qo'lda tanlangan.
-5. **Standart ijrochi** (sozlamada; hozir Xusniddin).
+6. **Guruh ijrochisi** — PRBC sozlamalari → Guruh → loyiha jadvalida qo'lda tanlangan.
+7. **Standart ijrochi** (sozlamada; hozir Xusniddin).
+
+Vazifa tavsifida «👤 Ijrochi tanlandi: …» qatori qaysi qoida ishlaganini ko'rsatadi («support qarori: @…»,
+«savolga javob yozgan: …», «xodim yo'naltirdi (…): …»).
+
+**Xodim javobi nima hisoblanadi.** Ijrochi faqat **o'zi bajarayotgan** xodim bo'ladi: javob, «ko'ryapman», «готово»,
+«tekshiring», agentdan ma'lumot so'rash, rasm. Quyidagilar javob **emas** — bu uzatish:
+- boshqa xodimni @belgilash («@Guzel_Taipova», «@StargroupSaid караб бер», «@X можете помочь»);
+- faqat ism bilan («Eldar», «шухрат», «eldar поможите»);
+- rad etish yoki yo'naltirish («manga emas bu», «guruhga yozing», «не ко мне», «к саиду», «operatoringizga ayting»).
+
+Savol egasini (agentni) belgilash — uzatish emas, oddiy javob. Bir nechta uzatish bo'lsa — **oxirgisi** hisoblanadi.
+
+**Tashqi jamoaga uzatilgan savol — vazifa ochilmaydi.** Xodim savolni Pro-target'ga uzatgan bo'lsa («@Guzel_Taipova»,
+«Eldar») va ichki xodim o'zi javob yozmagan bo'lsa, navbatdagi vazifa PRBC'ga yuborilmaydi (holati «o'tkazib
+yuborildi», sababi yoziladi). Keyin Pro-target savolni ichki xodimga qaytarsa («@StargroupSaid») — vazifa o'sha xodimga.
 
 «Guruhda eng ko'p javob beradigan xodim» yo'li **yo'q** (2026-11-28): u toifa egasi qoidasini chetlab o'tib, savolni
 mavzuga aloqasiz xodimga tushirardi. Ijrochi faqat yuqoridagi qoidalar bo'yicha.
+
+Muammo bo'lsa: vazifa noto'g'ri odamga tushgan bo'lsa, tavsifdagi «Ijrochi tanlandi» qatoriga qarang. «support
+qarori» bo'lsa — Support sozlamalaridagi toifa mas'ulini yoki bilim bazasidagi yozuv mas'ulini tuzating.
+«savolga javob yozgan» bo'lsa — o'sha xodim javobi uzatish edimi, tekshiring; uzatish bo'lsa, matnni
+dasturchiga yuboring (qoidaga qo'shiladi).
 
 - Umumiy **IT SUPPORT** akkaunti (@IT_StarGroup) o'zi ijrochi bo'lmaydi: «Asosiy operator» belgilangan bo'lsa
   (hozir — Xusniddin), undan yozilgan javob uchun ijrochi — operator.
@@ -64,8 +87,9 @@ mavzuga aloqasiz xodimga tushirardi. Ijrochi faqat yuqoridagi qoidalar bo'yicha.
   (toifa mas'uli yoki bilim bazasidagi mas'ul) tashqi jamoa bo'lsa, vazifa umuman ochilmaydi — boshqa xodimga ham
   «tushirilmaydi». Tashqi jamoa a'zosi javob yozgan bo'lsa ham ijrochi, kuzatuvchi yoki zaxira sifatida PRBC'ga
   qo'shilmaydi; savol guruhda ular tomonidan hal qilinadi.
-- Standart ijrochiga tushgan vazifaga boshqa xodim javob yozsa, vazifa avtomatik o'sha xodimga o'tadi
-  (PRBC'da izoh qoldiriladi). Qo'lda o'zgartirilgan ijrochiga tegilmaydi.
+- Standart ijrochiga tushgan vazifaga boshqa xodim o'zi javob yozsa (yoki uni ichki xodimga uzatsa), vazifa
+  avtomatik o'sha xodimga o'tadi (PRBC'da «Ijrochi almashtirildi — …» izohi). Faqat @belgilash yoki «manga emas» —
+  ijrochini almashtirmaydi. Qo'lda o'zgartirilgan ijrochiga tegilmaydi.
 - Telegram → PRBC moslash: xodim PRBC'dagi shaxsga bog'langan bo'lsa (1C xodimlari), sozlamadagi qo'lda moslash
   yoki zona xodimi ismi PRBC'da yagona bo'lsa.
 
