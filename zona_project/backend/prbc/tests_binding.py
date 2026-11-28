@@ -163,7 +163,8 @@ class DefaultDiagnoseTests(Base):
         r = self.run_bind(text="Этот номер привязан к другой учётной записи PRBC +998 91 269 77 07")
         self.assertEqual(r.kind, "escalate")
         self.assertEqual(self.p.writes, [])
-        self.assertIn("✅ G2.", r.text)
+        self.assertIn("Eski (1C dan kelgan) akkaunt: ABDRAXMANOVA", r.text)
+        self.assertNotIn("G2.", r.text)                       # G-ro'yxat xodimga emas (panel/mutaxassis uchun)
         self.assertNotIn("G1.", r.text)                       # raqam so'ralmagan — G1 tekshirilmaydi
         self.assertIn("kerak: /staff → «Bog'lanishni uzish»", r.text)
         self.assertIn("Avtomatik o'zgartirish o'chiq", r.text)
@@ -172,7 +173,7 @@ class DefaultDiagnoseTests(Base):
 
     def test_name_fallback_without_phone(self):
         r = self.run_bind()
-        self.assertIn("✅ G6.", r.text)
+        self.assertIn("Eski (1C dan kelgan) akkaunt: ABDRAXMANOVA", r.text)
         self.assertEqual(self.p.writes, [])
 
 
@@ -230,7 +231,7 @@ class FixTests(Base):
         self.verify(user_id=1)
         r = self.run_bind()                                   # 3 marta begona kontakt — mutaxassisga
         self.assertEqual(r.kind, "escalate")
-        self.assertIn("❌ G1.", r.text)
+        self.assertIn("G1 — ", r.note)
         self.assertEqual(self.p.writes, [])
 
     def test_contact_phone_must_match_old_account(self):
@@ -250,7 +251,8 @@ class GateTests(Base):
     def assert_stops(self, code, **kw):
         r = self.run_bind(**kw)
         self.assertEqual(r.kind, "escalate", r.text)
-        self.assertIn(f"❌ {code}.", r.text)
+        self.assertIn(f"{code} — ", r.note)                    # mutaxassis kartasida — aniq shart
+        self.assertIn("Avtomatik bog'lab bo'lmaydi:", r.text)   # xodimga — oddiy tilda sabab
         self.assertEqual(self.p.writes, [])
         self.assertIn("hech narsa o'zgartirilmadi", r.text)
         return r

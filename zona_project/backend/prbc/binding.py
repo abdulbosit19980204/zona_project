@@ -364,6 +364,39 @@ def _gate_lines(pr, lang):
     return out
 
 
+def _who(u):
+    if not u:
+        return ""
+    return (u.get("full_name") or u.get("telegram_full_name") or "—") + f" (#{u.get('id')})"
+
+
+# bajarilmagan shart -> xodim tushunadigan sabab
+PLAIN = {
+    "G1": ("raqam xodimning o'zi tomonidan tasdiqlanmagan", "номер не подтверждён самим сотрудником"),
+    "G2": ("eski akkauntga boshqa Telegram ulangan", "к старому аккаунту привязан другой Telegram"),
+    "G3": ("eski akkaunt allaqachon ishlatilgan", "старый аккаунт уже использовался"),
+    "G4": ("eski akkauntga 1C xodimi bog'lanmagan yoki xodim 1C'da bo'shatilgan",
+           "к старому аккаунту не привязан сотрудник 1С или он уволен в 1С"),
+    "G5": ("yangi (Telegram) akkaunt bo'sh emas — u avvaldan ishlatilgan yoki 1C'ga bog'langan",
+           "новый (Telegram) аккаунт не пустой — уже использовался или связан с 1С"),
+    "G6": ("bu raqam bo'yicha akkaunt aniq topilmadi", "по этому номеру аккаунт однозначно не найден"),
+    "G7": ("ikki akkauntdagi ism bir odamniki emas", "имена в двух аккаунтах не совпадают"),
+}
+
+
+def plain_lines(pr, lang):
+    """Xodimga tushunarli: qaysi akkauntlar topildi va (bo'lsa) nega avtomatik bog'lab bo'lmaydi — 2–3 qisqa qator."""
+    out = [_t(lang, "• Eski (1C dan kelgan) akkaunt: ", "• Старый аккаунт (из 1С): ") + (_who(pr.a) or _t(lang, "topilmadi", "не найден")),
+           _t(lang, "• Yangi (Telegram) akkaunt: ", "• Новый аккаунт (Telegram): ") + (_who(pr.b) or _t(lang, "topilmadi", "не найден"))]
+    bad = [c for c, ok, _w in pr.gates if not ok and c in PLAIN]
+    if pr.a is None:
+        bad = [c for c in bad if c not in ("G2", "G3", "G4", "G7")]  # A yo'q — undan kelib chiqadigan sabablar takrorlanmaydi
+    if bad:
+        out.append(_t(lang, "Avtomatik bog'lab bo'lmaydi: ", "Автоматически связать нельзя: ")
+                   + "; ".join(_t(lang, *PLAIN[c]) for c in bad[:3]) + ".")
+    return out
+
+
 def admin_card(pr, tg_id=None):
     """Mutaxassis uchun: kim, raqam, A/B havolalari, bajarilmagan shartlar."""
     a, b = pr.a or {}, pr.b or {}
@@ -449,7 +482,8 @@ def handle(text, ocr="", tg_id=None, username="", name="", lang="uz", question=N
                       note="Raqam bog'lash: akkauntlarni topish uchun raqam so'raldi")
     if not (can_fix or dry):  # faqat aniqlash: raqam so'ralmagan — G1 tekshirilmaydi (o'zgarish yo'q)
         pr.gates = [g for g in pr.gates if g[0] != "G1"]
-    lines = [_t(lang, *HEAD)] + _gate_lines(pr, lang)
+    # xodimga — oddiy tilda (nima topildi, nega avtomatik bo'lmaydi); G1–G7 ro'yxati — panel sinovi va mutaxassis kartasida
+    lines = [_t(lang, *HEAD)] + (_gate_lines(pr, lang) if dry else plain_lines(pr, lang))
     card = admin_card(pr, tg_id)
     who = pr.a or pr.b or {"id": None, "full_name": name}
     if pr.failed():

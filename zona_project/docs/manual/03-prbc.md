@@ -373,3 +373,16 @@ PRBC sozlamalari sahifasi:
 | «Raqam boshqa akkauntga bog'langan» — bot hal qilmadi | Javobda ❌ bo'lgan shart (G1–G7) sababi; amallar o'chiq bo'lsa — admin qo'lda (yuqoridagi bo'lim). Jurnalda xato bo'lsa — o'zgarishlar avtomatik qaytarilgan |
 | Pozivnoy biriktirilmadi | Jurnalda sababi: boshqa xodimda (supervayzer bilan aniqlang), 1C ro'yxatida yo'q (Integratsiyalar → «Ma'lumotnomalarni yangilash», bo'lmasa 1C mas'uli) |
 | PRBC "Request was throttled" | PRBC so'rovlarni vaqtincha cheklagan — tizim keyingi aylanishda qayta uradi |
+
+## «Account is disabled» — akkaunt to'xtatilgan
+
+Xodim PRBC botiga kira olmay «Sign-in failed · Account is disabled» ni ko'rsa va support guruhiga yozsa, bot (faqat o'qish):
+
+1. Akkauntni topadi: skrinshot/matndagi raqam → so'ragan odamning Telegram'i (o'zi to'xtatilgan bo'lsa) → F.I.Sh.
+   Hech biri bo'lmasa — bir marta raqam va F.I.Sh. so'raydi.
+2. Yozadi: F.I.Sh., Telegram, bo'lim, holat, **qachondan** to'xtatilgan, **sabab** (PRBC `blocks`: administrator qo'lda,
+   1C'da bo'shatilgan, guruhdan chiqqan, uzoq kirilmagan, takror akkaunt), akkaunt ochilgan sana.
+3. 1C xodimi (Kadrlar) qaysi akkauntga bog'langanini tekshiradi: boshqa **faol** akkauntga bog'langan bo'lsa — «o'sha
+   akkaunt (Telegram @…) bilan kiring»; 1C'da bo'shatilgan bo'lsa — «Kadrlar bo'limiga».
+4. PRBC'da hech narsa o'zgartirilmaydi — qayta yoqish IT mutaxassisi qarori (vazifa ochiladi). Jurnal: `disabled_check`.
+

@@ -826,6 +826,10 @@ class Handler:
                                lang=q.lang, question=q.pk)
             if r is not None and r.kind == "contact":
                 return self._bind_ask(q, r)
+            if r is None:  # «Account is disabled» — akkaunt to'xtatilgan: sababi va sanasi PRBC'dan (prbc.disabled)
+                from prbc import disabled
+                r = disabled.handle(q.text or "", q.ocr_text or "", tg_id=u.tg_id if u else None, lang=q.lang,
+                                    question=q.pk)
             if r is None:
                 r = access.handle(q.text or "", q.ocr_text or "", tg_id=u.tg_id if u else None,
                                   username=u.username if u else "",

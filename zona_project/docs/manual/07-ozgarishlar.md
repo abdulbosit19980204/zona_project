@@ -4,6 +4,13 @@
 
 ## 2026-11-28
 
+- **«Account is disabled» (PRBC akkaunti to'xtatilgan) — bot sababini aytadi.** Skrinshot yoki matn bo'yicha bot PRBC'dan
+  akkauntni topadi va yozadi: kimning akkaunti, bo'lim, qachondan to'xtatilgan, sabab (administrator qo'lda / 1C'da
+  bo'shatilgan / guruhdan chiqqan…), 1C xodimi qaysi akkauntga bog'langan (boshqa faol akkaunt bo'lsa — o'sha bilan kirish
+  kerak) va nima qilish kerak. Kimniki ekanini aniqlab bo'lmasa — raqam va F.I.Sh. so'raydi. PRBC'da hech narsa
+  o'zgartirilmaydi; savol IT mutaxassisiga vazifa bilan.
+- **«Raqam boshqa akkauntda» javobi oddiy tilda.** Xodimga G1–G7 ro'yxati o'rniga: qaysi akkauntlar topildi va nega
+  avtomatik bog'lab bo'lmaydi (1–3 sabab). To'liq shartlar — mutaxassis kartasida va panel sinovida.
 - **«Bu raqam boshqa PRBC akkauntiga bog'langan»: ma'lumot yetmasa bot so'raydi.** Skrinshotda raqam bo'lmasa va bot
   PRBC'da ikkala akkauntni topa olmasa — xodimning telefon raqami va F.I.Sh.ni so'raydi, javobdan keyin PRBC'dan
   tekshirib aniq natija beradi. Avval bu so'rov faqat avtomatik amallar yoqilganda bo'lardi. Skrinshotni ROP/supervayzer
