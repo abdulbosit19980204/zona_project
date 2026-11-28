@@ -4,6 +4,9 @@
 
 ## 2026-11-29
 
+- **Agent marshruti 1C'dan.** «Agentda 19 nuqta o'rniga 4», «marshrut kunlar bo'yicha emas» — bot 1C'dagi marshrutni
+  kunlar bo'yicha ko'rsatadi («Du 22, Se 32 … Bugun (Pay) — 32 nuqta»); agent — matndagi pozivnoy yoki savol beruvchining
+  kartasidan. Ostida PRBC'dagi marshrut muddati. Batafsil — [1C ulanishi](/docs/1c).
 - **Qoldiq va tovar 1C'dan.** «Заказ не оформлен: недостаточно остатка» skrinshotiga bot shu ombordagi hozirgi qoldiqni
   aytadi (yetsa — «Повторить отправку», yetmasa — miqdorni kamaytirish); «tovar programmada yo'q» savoliga — qaysi
   omborlarda qancha bor va ombor aniq bo'lsa narxi (narx qo'yilmagan / qoldiq 0 — Saidabror). Qoldiq har soatda, katalog

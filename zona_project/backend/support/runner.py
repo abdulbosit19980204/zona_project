@@ -973,11 +973,16 @@ class Handler:
             return None
         try:
             from prbc import routes
-            card = routes.handle(q.text or "", q.user, q.lang)
+            if not routes.is_question(q.text or ""):
+                return None
+            card = routes.handle(q.text or "", q.user, q.lang)  # PRBC: savol beruvchining marshrut muddati
+            from onec import visits
+            days = visits.handle(q.text or "", q.user, q.lang)  # 1C-4: kunlar bo'yicha nuqtalar (matndagi pozivnoy ham)
         except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
             log.exception("agent marshruti")
             return None
-        return self._with_card(d, card, "PRBC: 1C marshrut muddati") if card else None
+        card = "\n\n".join(x for x in (days, card) if x)
+        return self._with_card(d, card, "1C/PRBC: marshrut") if card else None
 
     def _promo_check(self, q, d, skip_ask):
         """Aksiya / skidka so'rovi (support.promo, KOORDINATSIYA 3c): nuqta, aksiya, hudud (va «ishlamayapti»da tovar)

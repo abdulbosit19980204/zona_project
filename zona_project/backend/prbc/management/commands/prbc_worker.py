@@ -38,10 +38,11 @@ def warm_stock(force_catalog):
     def run():
         close_old_connections()
         try:
-            from onec import stock
+            from onec import stock, visits
             stock.warm(force_catalog=force_catalog)
+            visits.warm()  # 1C-4: agent marshrutlari (plan-visits, ~5–7 s) — soatiga
         except Exception:  # noqa: BLE001
-            log.exception("1C qoldiq keshi")
+            log.exception("1C qoldiq / marshrut keshi")
         finally:
             close_old_connections()
     threading.Thread(target=run, name="onec-stock", daemon=True).start()
