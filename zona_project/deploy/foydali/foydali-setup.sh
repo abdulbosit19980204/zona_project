@@ -181,9 +181,17 @@ nbuild || { echo "  build qayta urinilmoqda"; nbuild; }
 cd "$SRC"
 
 step "systemd servislari"
+redis_unit_before=$(md5sum /etc/systemd/system/foydali-redis.service 2>/dev/null || true)
 for f in "$HERE"/systemd/*; do sed "s|__SRC__|$SRC|g" "$f" > "/etc/systemd/system/$(basename "$f")"; done
 systemctl daemon-reload
-if [[ -x /usr/bin/redis-server ]]; then systemctl enable foydali-redis >/dev/null 2>&1; systemctl restart foydali-redis; fi
+# Redis faqat unit o'zgarganda yoki to'xtagan bo'lsa qayta ishga tushadi: har deployda restart ochiq WebSocket'larni
+# uzardi (va «Connection closed by server» traceback'lari)
+if [[ -x /usr/bin/redis-server ]]; then
+  systemctl enable foydali-redis >/dev/null 2>&1
+  if [[ "$redis_unit_before" != "$(md5sum /etc/systemd/system/foydali-redis.service)" ]] || ! systemctl is-active -q foydali-redis; then
+    systemctl restart foydali-redis
+  fi
+fi
 for u in foydali-backend foydali-qrdrive-api foydali-qrdrive-worker foydali-qrdrive-bot foydali-support-bot foydali-prbc; do
   systemctl enable "$u" >/dev/null 2>&1; systemctl restart "$u"
 done

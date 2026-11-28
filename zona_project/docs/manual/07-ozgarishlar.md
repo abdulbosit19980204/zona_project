@@ -4,6 +4,8 @@
 
 ## 2026-11-28
 
+- **Deploy endi Redis'ni qayta ishga tushirmaydi** (faqat `foydali-redis` unit fayli o'zgarsa yoki to'xtagan bo'lsa) —
+  avval har deployda ochiq jonli ulanishlar uzilib, jurnalda «Connection closed by server» xatolari chiqardi.
 - **Serverda fayli saqlanmagan («slim») rasmlar — barcha yo'llar tekshirildi.** Albomda 2-rasm (fayli yo'q) eng yaxshi
   moslik bo'lsa, OCR endi o'z rasmidan o'qiladi (avval asosiy rasm matni olinardi). Eskizga almashgan rasm qayta
   ishlanganda OCR eskizdan emas, Telegram'dagi aslidan. PRBC vazifasi, admin xabari va javob biriktirmasi — asli
