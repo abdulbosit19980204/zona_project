@@ -4,6 +4,10 @@
 
 ## 2026-11-28
 
+- **O'xshash savol qidiruvi shovqinga chidamli.** Salom, hudud/pozivnoy (Sr1, K4), shahar nomi va «куриб беринг» kabi
+  so'zlar o'xshashlikni pasaytirmaydi — savol yadrosi bo'yicha ham solishtiriladi. 14 kunlik 217 jonli savolda 11 tasi
+  endi bazadan to'g'ri javob topadi («SR1 Andijon perechesleniya qo'shib berilar» → perechisleniya, «Акция для аптек не
+  работает … Urgench SR 1» → aksiya); AI'siz baholash 41% → 46%.
 - **PRBC holat kartasi faqat holat savoliga.** «Можете этому клиенту изменить локацию?» + TT skrinshoti (UZ-00034372)
   savoliga bot faqat «Статус в PRBC» kartasini bergan edi. Endi savol matni lokatsiya, aksiya, zakaz, to'lov va boshqa
   ish haqida bo'lsa, karta berilmaydi — savol o'z mavzusi bo'yicha javob/mas'ulga ketadi.

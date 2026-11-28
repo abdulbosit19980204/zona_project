@@ -563,15 +563,53 @@ def _entry_tokens(entries):
     return _INDEX["tok"]
 
 
+# Savol yadrosi (FAQ qidiruvi): muammo haqida hech narsa demaydigan, lekin har savolda boshqacha bo'lgan so'zlar —
+# shahar/viloyat/tuman nomi va iltimos so'zlari. «Ассаламу аликум Нукус Sr1 Подключения чикмаяпди» -> «подключения
+# чикмаяпди» (0j: shu shovqin tufayli to'g'ri yozuvga 50% o'xshash chiqardi, chegara 72%).
+REGION_STEMS = ("toshkent", "tashkent", "samarq", "samark", "buxor", "buxar", "bukhar", "navoi", "navoiy", "nukus",
+                "xorazm", "xorezm", "khorezm", "urganch", "urgench", "fargon", "fergan", "andij", "namangan", "qarshi",
+                "karshi", "termiz", "termez", "jizza", "dzhizak", "gulist", "sirdar", "qashqa", "kashka", "surxon",
+                "surkhan", "qoraqalp", "karakalp", "chilanzar", "chilonzor", "yunusobod", "yunusabad", "sergeli",
+                "olmaliq", "almalyk", "chirchiq", "chirchik", "angren", "qoqon", "kokand", "margilon", "margilan",
+                "shahrisabz", "nurafshon", "zarafshon", "beruniy", "denov", "yakkasaroy", "yakkasaray", "mirzo")
+POLITE_TEXT = ("korib kurib ko'rib ber bering beringlar berila berilar beringiz iltimos iltimas pojaluysta pozhaluysta "
+               "pojalusta пожалуйста помогите pomogite посмотрите posmotrite проверьте proverte tezroq srochno срочно "
+               "pls plz aka opa brat uka")
+_POLITE: set = set()
+_LEAD_GREET = _GREET_PREFIX + ("alik", "alaik", "aleik", "aloyk")  # «Ассаламу аликум», «алаикум»
+
+
+def query_core(text):
+    """Savolning muammo haqidagi so'zlari: boshidagi salom, @murojaat, havola, lokatsiya, UZ-kod, mijoz nomi (BOSH
+    HARFLAR), hudud/pozivnoy (Sr4, K3), raqamlar, shahar nomi va iltimos so'zlarisiz (tokenlar)."""
+    from .dedupe import _VARIABLE
+    from .tasks import strip_greeting
+    if not _POLITE:
+        _POLITE.update(toks(POLITE_TEXT))
+    t = strip_greeting(text or "")
+    for p in _VARIABLE:
+        t = re.sub(p, " ", t)
+    words = toks(t)
+    i = 0
+    while i < len(words) and (words[i].startswith(_LEAD_GREET) or words[i] in GREETING):
+        i += 1  # boshidagi salom (regex tanimagan imlo: «Ассаламу аликум») — faqat boshida, matn ichidagi «kun» qoladi
+    return [w for w in dict.fromkeys(words[i:]) if w not in _POLITE and not w.startswith(REGION_STEMS)][:MAX_TOKENS]
+
+
 def match_faq(raw, entries):
-    """Eng o'xshash yozuv. Teng ballda — savolga so'zma-so'z mos ko'rinish, keyin umumiy so'zlari ko'pi ustun."""
+    """Eng o'xshash yozuv. Teng ballda — savolga so'zma-so'z mos ko'rinish, keyin umumiy so'zlari ko'pi ustun.
+    Ball — to'liq matn va savol yadrosi (query_core: salom, hudud, iltimos so'zlarisiz) o'xshashligining kattasi."""
     raw_t = list(dict.fromkeys(toks(raw)))[:MAX_TOKENS]
+    core = query_core(raw)
+    core = core if 2 <= len(core) < len(raw_t) else None  # yadro kamida 2 so'z va matndan qisqa bo'lsagina
     target, raw_set = " ".join(raw_t), set(raw_t)
     index = _entry_tokens(entries)
     best, key = None, (0, 0, 0)
     for e in entries:
         for qt in index.get(e.pk) or []:
             s = _dice(raw_t, qt)
+            if core is not None:
+                s = max(s, _dice(core, qt))
             if not s:
                 continue
             k = (s, int(" ".join(qt) == target), len(set(qt) & raw_set))

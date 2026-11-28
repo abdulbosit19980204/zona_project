@@ -26,6 +26,10 @@ Bot eng arzon va eng aniq bosqichdan boshlaydi:
    ustun (masalan, "Tasdiq kutilmoqda" "Request was throttled" bilan adashmaydi).
 3. **Qizil xato yozuvi** — skrinshotdagi qizil matn eng aniq belgi; javob shu bo'yicha.
 4. **Bilim bazasidan o'xshash savol** — savol ko'rinishlari bilan o'xshashlik chegarasidan (standart 72%) yuqori bo'lsa.
+   O'xshashlik savolning **yadrosi** bo'yicha ham hisoblanadi: boshidagi salom, @murojaat, havola, UZ-kod, mijoz nomi,
+   hudud/pozivnoy (Sr4, K3), shahar nomi (Nukus, Samarqand, Andijon…) va iltimos so'zlari («куриб беринг»,
+   «пожалуйста») hisobga olinmaydi. Masalan, «Ассаламу аликум Нукус Sr1 Подключения чикмаяпди» — «подключения
+   чикмаяпди» bo'yicha qidiriladi.
 4a. **Semantik qidiruv (AI'siz, yoqilgan bo'lsa)** — so'zlari mos kelmasa ham **ma'nosi** eng yaqin tasdiqlangan javob:
    serverning o'zidagi kichik ko'p tilli model (o'zbek lotin/kirill, rus), AI va internetga bog'liq emas. Indeks —
    yozuvlarning sarlavhasi, savol ko'rinishlari va agent «hal bo'ldi» degan bot javoblarining savollari. Javob
