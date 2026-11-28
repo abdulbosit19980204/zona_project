@@ -920,14 +920,43 @@ def owner_line(text, ocr=""):
             f"{m.name} o'zi hal qiladi, hal qila olmasa — kerakli odamga o'zi uzatadi.")
 
 
+def named_staff(text):
+    """Javob matnida nomi aytilgan YAGONA ichki xodim («… — Saidabror ko'rib chiqadi») yoki None (hech kim / bir nechta)."""
+    words = set(toks(text or ""))
+    if not words:
+        return None
+    hits = {}
+    for m in Member.objects.filter(is_team=False).exclude(level="EXT").exclude(name=""):
+        first = (toks(m.name) or [""])[0]
+        if len(first) >= 4 and first in words:
+            hits[m.pk] = m
+    return next(iter(hits.values())) if len(hits) == 1 else None
+
+
+def inner_owner(d):
+    """Toifa egasi tashqi jamoa (Pro-target) bo'lganda ichki mas'ul: yozuv mas'uli (EXT emas) yoki javob matnida aytilgan
+    ichki xodim. KOORDINATSIYA 0q: «client» toifasi -> Pro-target, lekin PRBC «Данные контрагента не получены» yozuvi
+    Xusniddinniki — toifa egasi yozuv mas'ulidan ustun bo'lmasin (vazifa ochilmay qolardi)."""
+    e = d.entry
+    if e is not None and e.responsible_id and e.responsible.level != "EXT":
+        return e.responsible
+    return named_staff(d.text)
+
+
 def apply_owner(d, text, ocr=""):
-    """Toifa mas'uli belgilangan bo'lsa — javobdagi mas'ul, @belgilash va vazifa ijrochisi faqat u (supervayzer/dasturchi emas)."""
+    """Toifa mas'uli belgilangan bo'lsa — javobdagi mas'ul, @belgilash va vazifa ijrochisi faqat u (supervayzer/dasturchi emas).
+    Toifa mas'uli tashqi jamoa bo'lsa-yu, yozuv yoki javob ichki xodimniki bo'lsa — o'sha xodim (inner_owner)."""
     s = Settings.load()
     if not s.category_owners:
         return d
     from .systems import detect
     cat = detect(text or "", ocr or "", d.entry.title if d.entry is not None else "")["category"]
     m = category_owner(cat, s)
+    if m is not None and getattr(m, "level", "") == "EXT":
+        inner = inner_owner(d)
+        if inner is not None:
+            d.responsible, d.owner = [_person(inner)], True
+            return d
     if m is not None:
         main = _person(m)
         b = category_backup(cat, s)
@@ -1070,12 +1099,14 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     approved_ctx = [x for x in ranked if x.status == Entry.APPROVED]
 
     ai = None
+    seen_by_ai = [*[x[0] for x in distinct], *approved_ctx][:6]  # ai_answer'ga berilgan yozuvlar (shu tartibda)
     if ai_first:
         # AI asosiy: javobni bilim bazasidagi eng yaqin javoblar va qoidaga tayanib tuzadi (Claude; zaxira — Gemini)
         ai = ai_answer(qtext, lang, approved_ctx, task, settings, ocr=ocr if strong_text else "",
                        image_entries=[d[0] for d in distinct], asker=asker, history=history, alert=alert)
         if ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence:
-            top = e if faq_ok else None
+            # yorliq — AI javobi tuzilgan yozuv (FAQ topgani javobga mos kelmasa — u emas): 0q, 28558
+            top = ai_source(ai["text"], [*([e] if faq_ok else []), *seen_by_ai], keep=e if faq_ok else None)
             return Decision("ai", top, ai["confidence"], ai["text"], False, own(top) if top else resp, note=ai["reason"])
     if faq_ok:
         return Decision("faq", e, score, render_answer(e, {}, lang), False, own(e), {}, e.status != Entry.APPROVED)
@@ -1085,12 +1116,55 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         ai = ai_answer(qtext, lang, approved_ctx, task, settings, ocr=ocr if strong_text else "",
                        image_entries=[d[0] for d in distinct], asker=asker, history=history, alert=alert)
         if ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence:
-            return Decision("ai", None, ai["confidence"], ai["text"], False, resp, note=ai["reason"])
+            src = ai_source(ai["text"], seen_by_ai)
+            return Decision("ai", src, ai["confidence"], ai["text"], False, own(src) if src else resp, note=ai["reason"])
     d = Decision("", None, max(score, rule_conf), "", True, resp)
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"
         d.text = ai["text"]  # admin uchun qoralama sifatida ko'rsatiladi
     return d
+
+
+SOURCE_MIN = 60        # AI javobi mazmunli so'zlarining shuncha foizi yozuv javobida bo'lsa — javob shu yozuvdan
+SOURCE_KEEP = 40       # FAQ topgan yozuv AI javobiga kamida shuncha mos bo'lsa — yorliq u (eng mosidan SOURCE_TIE dan past emas)
+SOURCE_TIE = 10        # eng mosga shuncha yaqin yozuvlardan — AI'ga birinchi berilgani (savolga eng o'xshashi)
+SOURCE_MIN_WORDS = 6   # «Yaxshi, sog' bo'ling!» kabi qisqa javobni yozuvga bog'lab bo'lmaydi
+
+
+def _answer_words(text):
+    return {w for w in meaningful(text or "") if len(w) >= 3}
+
+
+def answer_overlap(words, e):
+    """0..100: AI javobi so'zlarining qanchasi yozuv javobida (o'zbekcha yoki ruscha) bor."""
+    if not words or e is None:
+        return 0
+    best = max((len(words & _answer_words(a)) for a in (e.answer, e.answer_ru) if a), default=0)
+    return round(100 * best / len(words))
+
+
+def ai_source(text, candidates, keep=None):
+    """AI javobi qaysi yozuvdan tuzilgan (Message.entry yorlig'i): keep (FAQ topgan yozuv) javobga mos bo'lsa — u;
+    bo'lmasa AI ko'rgan yozuvlardan javob matniga eng mosi (≥ SOURCE_MIN); hech biri mos emas — None (yorliqsiz AI
+    javobi). Avval FAQ topgan yozuv tekshirilmay yorliq bo'lardi: 28558 da AI aksiya standartini berdi, yorliq esa
+    PRBC «Данные контрагента не получены» (#389) — toifa, mas'ul va vazifa shu yorliqdan noto'g'ri chiqdi."""
+    words = _answer_words(text)
+    if len(words) < SOURCE_MIN_WORDS:
+        return None
+    scored, seen = [], set()
+    for x in candidates:
+        if x is not None and x.pk not in seen:
+            seen.add(x.pk)
+            scored.append((answer_overlap(words, x), x))
+    top = max((s for s, _x in scored), default=0)
+    if keep is not None:
+        k = next((s for s, x in scored if x.pk == keep.pk), None)
+        k = answer_overlap(words, keep) if k is None else k
+        if k >= SOURCE_KEEP and k + SOURCE_TIE >= top:
+            return keep
+    if top < SOURCE_MIN:
+        return None
+    return next(x for s, x in scored if s >= top - SOURCE_TIE)
 
 
 def semantic_decision(qtext, lang, entries, settings, own):

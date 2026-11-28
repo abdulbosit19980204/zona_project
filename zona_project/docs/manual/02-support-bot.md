@@ -34,6 +34,11 @@ Bot eng arzon va eng aniq bosqichdan boshlaydi:
    o'tadi). Javob — bazadagi matn, aynan. Tezligi: savolga ~45 ms.
 5. **AI** — bilim bazasidagi eng yaqin javoblar, xodimlarning o'xshash savollarga bergan javoblari va mas'ullar
    ro'yxatiga tayanib javob tuzadi. Ishonchi past bo'lsa — javob bermaydi.
+   **AI javobining yorlig'i** (savolning «Turi», tahlil, mas'ul va vazifa shundan) — AI javobi aynan qaysi yozuvdan
+   tuzilgan bo'lsa, o'sha. Bot javob matnini AI'ga berilgan yozuvlar javoblari bilan solishtiradi: javob so'zlarining
+   kamida 60% i bir yozuvda bo'lsa — yorliq o'sha yozuv. O'xshash savol qidiruvi topgan yozuv AI javobiga mos kelmasa
+   (masalan, javob aksiya haqida, topilgani esa PRBC «Данные контрагента не получены»), yorliq u bo'lmaydi.
+   Hech biriga mos kelmasa — yorliqsiz AI javobi.
 6. **Odamga uzatish** — hech biri ishonchli bo'lmasa: "qabul qilindi", mas'ul @ bilan belgilanadi va
    [PRBC vazifasi](/docs/prbc) ochiladi.
 
@@ -156,7 +161,7 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 | Javoblarni har safar biroz boshqacha yozish | — | Standart holatlarga ta'sir qilmaydi |
 | Sekin javobda oraliq xabar | — | "ko'ryapman…" |
 | Javobni yig'ish | 3 daqiqa | O'qilgach, javob bir qatorga yig'iladi |
-| Toifa bo'yicha mas'ul | aksiya, to'lov, qoldiq → Saidabror; login → Xusniddin | Butun tizimda ustun; vazifa ijrochisi ham shundan. Xodim, jamoa a'zosi yoki butun jamoa (masalan Pro-target — Guzel va Eldar) tanlanadi. Har toifaga **zaxira mas'ul** ham qo'yiladi (javobda birga belgilanadi, PRBC'da kuzatuvchi) |
+| Toifa bo'yicha mas'ul | aksiya, to'lov, qoldiq → Saidabror; login → Xusniddin | Butun tizimda ustun; vazifa ijrochisi ham shundan. Xodim, jamoa a'zosi yoki butun jamoa (masalan Pro-target — Guzel va Eldar) tanlanadi. Har toifaga **zaxira mas'ul** ham qo'yiladi (javobda birga belgilanadi, PRBC'da kuzatuvchi). **Istisno:** toifa mas'uli tashqi jamoa (Pro-target) bo'lsa-yu, savol tanilgan yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa (masalan, «client» → Pro-target, lekin PRBC «Данные контрагента не получены» — Xusniddin), mas'ul o'sha ichki xodim |
 | Toifa qanday aniqlanadi | — | Savol matnidagi so'zlar bo'yicha. Avval **PRBC: yangi nuqta** tekshiriladi: PRBC orqali yangi nuqta qo'shish («Заявки на точки», «ИНН уже есть в 1С», «magazin dabavit qilolmayapman», «новая точка не добавляется») — bu IT support (Xusniddin) ishi; matnda ProTarget podklyucheniyesi/moderatsiya/vizit bo'lsa — bu toifa emas. «✅ Торговая точка создана в 1С» (muvaffaqiyat ekrani) ham bu toifa emas — nuqta qo'shilgan, bot PRBC jonli holatini aytadi, keyingi qadam ProTarget. Keyin: «ТТ», «точка», «tochka», «klient», «подключение» → Klient; «доступ», «dostup», «ruxsat», «позывной», «pozivnoy», «parol», «login» → Kirish; «aksiya» → Aksiya. Birinchi mos kelgan toifa olinadi (Aksiya, To'lov, Zakaz, Klient… tartibida) |
 
 ### Jonli rejim

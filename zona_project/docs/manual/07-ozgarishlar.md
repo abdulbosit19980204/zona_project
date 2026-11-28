@@ -4,6 +4,12 @@
 
 ## 2026-11-28
 
+- **AI javobining yorlig'i — javob tuzilgan yozuv.** Avval AI javobiga o'xshash savol qidiruvi topgan yozuv yorliq
+  bo'lardi, AI esa boshqa yozuvdan javob yozgan bo'lishi mumkin edi. 28558 da AI aksiya javobini bergan, yorliq PRBC
+  «Данные контрагента не получены» bo'lgan: toifa «client» → Pro-target chiqqan va vazifa ochilmagan. Endi yorliq — javob
+  matni mos kelgan yozuv (mos kelmasa — yorliqsiz). Oxirgi 7 kundagi AI javoblari yorliqlari qayta hisoblandi.
+- **Toifa mas'uli Pro-target bo'lsa ham, ichki xodimning ishi unda qoladi.** Tanilgan yozuv mas'uli yoki javobda nomi
+  aytilgan xodim ichki xodim bo'lsa — mas'ul va PRBC vazifasi o'shanga (avval «Pro-target» deb vazifa ochilmasdi).
 - **PRBC ijrochisi = support qarori.** Vazifa endi birinchi navbatda support boti tanlagan mas'ulga ochiladi (toifa
   mas'uli, mavzu mas'uli, agent @belgilagan xodim). Avval savolga birinchi javob yozgan xodim va bilim bazasidagi yozuv
   mas'uli oldin turardi, shuning uchun bugun 6 vazifadan 2 tasi noto'g'ri odamga tushdi (TASK-3283, TASK-3286).

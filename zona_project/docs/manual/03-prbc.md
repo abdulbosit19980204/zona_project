@@ -87,7 +87,9 @@ dasturchiga yuboring (qoidaga qo'shiladi).
 - **Tashqi jamoa (Pro-target — Guzel, Eldar; daraja EXT) ga PRBC vazifa ochilmaydi.** Savolning asosiy mas'uli
   (toifa mas'uli yoki bilim bazasidagi mas'ul) tashqi jamoa bo'lsa, vazifa umuman ochilmaydi — boshqa xodimga ham
   «tushirilmaydi». Tashqi jamoa a'zosi javob yozgan bo'lsa ham ijrochi, kuzatuvchi yoki zaxira sifatida PRBC'ga
-  qo'shilmaydi; savol guruhda ular tomonidan hal qilinadi.
+  qo'shilmaydi; savol guruhda ular tomonidan hal qilinadi. **Istisno:** toifa egasi Pro-target bo'lsa-yu, tanilgan
+  yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa — vazifa o'sha xodimga ochiladi
+  (masalan, «client» toifasidagi PRBC «Данные контрагента не получены» — Xusniddin).
 - Standart ijrochiga tushgan vazifaga boshqa xodim o'zi javob yozsa (yoki uni ichki xodimga uzatsa), vazifa
   avtomatik o'sha xodimga o'tadi (PRBC'da «Ijrochi almashtirildi — …» izohi). Faqat @belgilash yoki «manga emas» —
   ijrochini almashtirmaydi. Qo'lda o'zgartirilgan ijrochiga tegilmaydi.
