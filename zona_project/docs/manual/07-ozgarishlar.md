@@ -4,6 +4,10 @@
 
 ## 2026-11-28
 
+- **«Bu raqam boshqa PRBC akkauntiga bog'langan»: ma'lumot yetmasa bot so'raydi.** Skrinshotda raqam bo'lmasa va bot
+  PRBC'da ikkala akkauntni topa olmasa — xodimning telefon raqami va F.I.Sh.ni so'raydi, javobdan keyin PRBC'dan
+  tekshirib aniq natija beradi. Avval bu so'rov faqat avtomatik amallar yoqilganda bo'lardi. Skrinshotni ROP/supervayzer
+  yuborgan bo'lsa ham akkauntlar xodimning o'zi bo'yicha topiladi.
 - **Ketma-ket yuborilgan ikki xil skrinshot — ikki alohida javob.** Agent 1–2 daqiqa ichida ikki turli ekran yuborsa
   (masalan 1C «Таблица ProTarget» va PRBC «This number belongs to another account»), ikkinchisi birinchisining «davomi»
   deb javobsiz yopilardi. Endi ekran turi yoki ekrandagi matn farq qilsa — alohida savol, alohida javob.

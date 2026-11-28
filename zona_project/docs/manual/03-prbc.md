@@ -277,7 +277,11 @@ yangi bo'sh akkaunt ochadi (**B**: login `tg_<telegram id>`). B ga raqam yozilmo
 **Bot nima qiladi.**
 1. Savolni taniydi (rus / ingliz / o'zbek matn yoki skrinshot). Bu savol «yangi tochka» savolidan oldin tekshiriladi.
 2. B ni savol bergan xodimning Telegram ID si bo'yicha, A ni raqam (bo'lmasa F.I.Sh.) bo'yicha topadi, A ga
-   bog'langan 1C xodimini `/hr/persons/` dan oladi.
+   bog'langan 1C xodimini `/hr/persons/` dan oladi. Skrinshotni boshqa odam (ROP, supervayzer) yuborgan bo'lsa —
+   raqam bo'yicha A topilgach, B shu xodim ismli Telegram'li akkaunt sifatida topiladi (so'ragan odamniki emas).
+   **Ikkala akkaunt topilmasa va skrinshotda raqam yo'q bo'lsa** — bot taxmin qilmaydi: xodimning telefon raqami va
+   F.I.Sh.ni so'raydi (bir marta); javob savolga qo'shilib, qayta tekshiriladi. Avtomatik amallar o'chiq bo'lsa ham —
+   aniq natija (nima topildi, nima qilish kerak) javobda, savol mutaxassisga (vazifa bilan).
 3. Xavfsizlik shartlarini tekshiradi — **hammasi** bajarilsagina o'zgartiradi:
 
 | # | Shart | Bajarilmasa |

@@ -419,3 +419,22 @@ class BotFlowTests(FlowBase):
     def test_plain_private_message_unaffected(self):
         self.h().handle(self.private(1, TG, "/start"))
         self.assertIn("support botman", self.tg.sent[-1]["text"])
+
+
+class AskWhenUnknownTests(Base):
+    """28.11 (egasi): skrinshotda raqam yo'q va akkauntlar topilmasa — bot taxmin qilmaydi, agentdan so'raydi;
+    skrinshotni boshqa odam (ROP) yuborgan bo'lsa ham raqam bo'yicha to'g'ri juftlik topiladi."""
+    def test_asks_phone_when_pair_not_found(self):
+        r = self.run_bind(tg_id=999, name="To'ychiyev Abdulbosit")       # boshqa odam yuborgan skrinshot, raqamsiz
+        self.assertEqual(r.kind, "ask")
+        self.assertIn("telefon raqamini", r.text)
+        self.assertEqual(self.p.writes, [])
+        r2 = self.run_bind(tg_id=999, name="To'ychiyev Abdulbosit")      # ikkinchi marta so'ramaydi
+        self.assertNotEqual(r2.kind, "ask")
+
+    def test_forwarded_screenshot_found_by_phone(self):
+        r = self.run_bind(text="Этот номер привязан к другой учётной записи PRBC\n+998 91 269 77 07", tg_id=30,
+                          name="BOSHQA XODIM")
+        self.assertEqual(r.kind, "escalate")                             # avtomatik amallar o'chiq — aniq natija
+        self.assertIn("settings?tab=users&user=20", r.note)
+        self.assertIn("settings?tab=users&user=21", r.note)              # B — so'ragan odam emas, agentning akkaunti

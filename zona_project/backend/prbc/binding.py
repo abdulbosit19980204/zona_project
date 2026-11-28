@@ -188,6 +188,16 @@ def find_pair(client, users, tg_id=None, b_id=None, phone="", verified=False, na
         pr.many = len(hits)
         if len(hits) == 1:
             pr.a, pr.by = hits[0], "name"
+    if pr.a is not None and pr.by == "phone":
+        # skrinshotni boshqa odam (ROP/supervayzer) yuborgan bo'lishi mumkin: so'ragan odamning Telegram akkaunti — B emas.
+        # B — eski akkaunt egasi bilan bir xil ismli, Telegram'li boshqa akkaunt (aniq bitta bo'lsa)
+        a_name = pr.a.get("full_name") or ""
+        b_name = (pr.b or {}).get("full_name") or (pr.b or {}).get("telegram_full_name") or ""
+        if a_name and (pr.b is None or not same_person(b_name, a_name)):
+            cands = [u for u in users if u.get("telegram_id") and u.get("id") != pr.a.get("id")
+                     and same_person(u.get("full_name") or u.get("telegram_full_name") or "", a_name)]
+            if len(cands) == 1:
+                pr.b = cands[0]
     if pr.a is not None:
         pr.a_detail = detail(client, pr.a["id"])
         pr.person = person_of(client, pr.a.get("employee_id"), pr.a.get("full_name"))
@@ -338,6 +348,10 @@ ASK_CONTACT = ("📱 Raqamingizni tasdiqlash kerak. Pastdagi tugmani bosib botga
                "(raqam Telegram'dan o'zi olinadi).",
                "📱 Нужно подтвердить ваш номер. Нажмите кнопку ниже, перейдите в бот и нажмите «📱 Отправить номер» "
                "(номер возьмётся из Telegram сам).")
+ASK_PHONE = ("Akkauntlarni PRBC'da topishim uchun shu xatoni olgan xodimning **telefon raqamini** (masalan +998 90 123 45 67) "
+             "va **ism-familiyasini** shu xabarga javob qilib yozing.",
+             "Чтобы найти аккаунты в PRBC, ответьте на это сообщение: **номер телефона** сотрудника, у которого эта ошибка "
+             "(например +998 90 123 45 67), и его **ФИО**.")
 DONE = ("✅ Akkauntingiz 1C ma'lumotlaringiz bilan bog'landi. PRBC ilovasini to'liq yopib qayta oching.",
         "✅ Ваш аккаунт связан с данными 1С. Полностью закройте и заново откройте PRBC.")
 
@@ -427,6 +441,12 @@ def handle(text, ocr="", tg_id=None, username="", name="", lang="uz", question=N
     except PrbcError as e:
         log.warning("PRBC bog'lash: %s", e)
         return None
+    if (pr.a is None or pr.b is None) and not (ver or seen) and not dry and question             and asks_so_far(question) < 1:
+        # ikkala akkaunt topilmadi va skrinshotda raqam yo'q — taxmin qilmasdan, agentdan so'raymiz (egasi 28.11).
+        # Javob savolga qo'shiladi va qayta tekshiriladi (runner: stage "ask")
+        _log("bot", {"id": None, "full_name": name}, "bind_ask", True, "Raqam/ism matn bilan so'raldi", question=question)
+        return Result("ask", "\n".join([_t(lang, *HEAD), "", _t(lang, *ASK_PHONE)]),
+                      note="Raqam bog'lash: akkauntlarni topish uchun raqam so'raldi")
     if not (can_fix or dry):  # faqat aniqlash: raqam so'ralmagan — G1 tekshirilmaydi (o'zgarish yo'q)
         pr.gates = [g for g in pr.gates if g[0] != "G1"]
     lines = [_t(lang, *HEAD)] + _gate_lines(pr, lang)
