@@ -85,11 +85,11 @@ def send(tg, chat_id, q, body, buttons=None):
             kind = m.kind if m.kind in ("photo", "video", "document", "animation") else "document"
             if fid:
                 items.append({"kind": kind, "name": m.name, "file_id": fid})
-            elif m.path:
-                try:
-                    items.append({"kind": kind, "name": m.name or "file", "data": open(m.path, "rb").read()})
-                except OSError:
-                    continue
+            else:
+                from . import slim
+                data = slim.best_bytes(m)  # asl fayl; slim bo'lsa — Telegram'dan asli; oxirgi chora — eskiz
+                if data:
+                    items.append({"kind": kind, "name": m.name or "file", "data": data})
         if items:
             try:
                 tg.send_media(chat_id, items)

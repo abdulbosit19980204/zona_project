@@ -47,18 +47,38 @@ def thumb_bytes(data, side=THUMB_SIDE):
         return None, ""
 
 
-def cached_thumb(m):
-    """Panel ro'yxati uchun eskiz (asl fayl o'zgarmaydi): media/thumbcache/<sha>.webp — bir marta yasaladi.
-    Qaytaradi: (bayt, mime) yoki (None, "")."""
+def _thumbcache(m):
     from .runner import media_dir
-    folder = media_dir() / "thumbcache" / (m.sha256 or "xx")[:2]
+    return media_dir() / "thumbcache" / (m.sha256 or "xx")[:2], f"{m.sha256 or m.pk}"
+
+
+def _thumbcache_get(m):
+    folder, stem = _thumbcache(m)
     for ext, mime in ((".webp", "image/webp"), (".jpg", "image/jpeg")):
-        p = folder / f"{m.sha256 or m.pk}{ext}"
+        p = folder / f"{stem}{ext}"
         if p.exists():
             try:
                 return p.read_bytes(), mime
             except OSError:
                 break
+    return None, ""
+
+
+def _thumbcache_put(m, small, mime):
+    folder, stem = _thumbcache(m)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{stem}{'.webp' if mime == 'image/webp' else '.jpg'}").write_bytes(small)
+    except OSError:
+        pass
+
+
+def cached_thumb(m):
+    """Panel ro'yxati uchun eskiz (asl fayl o'zgarmaydi): media/thumbcache/<sha>.webp — bir marta yasaladi.
+    Qaytaradi: (bayt, mime) yoki (None, "")."""
+    hit = _thumbcache_get(m)
+    if hit[0]:
+        return hit
     try:
         data = Path(m.path).read_bytes()
     except OSError:
@@ -66,12 +86,69 @@ def cached_thumb(m):
     small, mime = thumb_bytes(data, side=240)
     if not small or len(small) >= len(data):
         return data, m.mime or "image/jpeg"
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{m.sha256 or m.pk}{'.webp' if mime == 'image/webp' else '.jpg'}").write_bytes(small)
-    except OSError:
-        pass
+    _thumbcache_put(m, small, mime)
     return small, mime
+
+
+def remote_thumb(m):
+    """Diskda fayli yo'q (slim) rasm uchun panel eskizi: asli bot orqali Telegram'dan olinadi, faqat kichik eskiz
+    (≈10 KB) keshlanadi — asl rasm serverga yozilmaydi. Qaytaradi: (bayt, mime) yoki (None, "")."""
+    hit = _thumbcache_get(m)
+    if hit[0]:
+        return hit
+    data = full_bytes(m)
+    if not data:
+        return None, ""
+    small, mime = thumb_bytes(data, side=240)
+    if not small:
+        return None, ""
+    _thumbcache_put(m, small, mime)
+    return small, mime
+
+
+def _file_id(m):
+    """Rasmning Telegram file_id'si (savol kelgan bot uchun): albom bo'lagi — faqat o'zi saqlagani."""
+    msg = m.message
+    if msg is None or not msg.bot_id:
+        return ""
+    return (m.tg_file_ids or {}).get(str(msg.bot_id)) or ("" if (m.name or "").startswith("album:") else msg.photo_file_id)
+
+
+def fetchable(m):
+    """Diskda asli yo'q, lekin Telegram'dan olsa bo'ladi (panelda ko'rsatish uchun)."""
+    return m.kind == Media.PHOTO and not m.path and bool(m.message_id) and bool(_file_id(m))
+
+
+def best_bytes(m, tg=None, bot_id=None, remote=True):
+    """Rasmning eng yaxshi baytlari (OCR, qizil yozuv, PRBC biriktirma, admin xabari):
+    xotiradagi (slim, endi kelgan) → diskdagi asl fayl → Telegram'dan asli → diskdagi eskiz (oxirgi chora). Yo'q — None.
+    `tg` + `bot_id` — o'sha botning file_id'si bilan yuklash; bo'lmasa savol kelgan bot orqali."""
+    data = getattr(m, "raw_bytes", None)
+    if data:
+        return data
+    if m.path and not m.slim:
+        try:
+            return Path(m.path).read_bytes()
+        except OSError:
+            pass
+    data = None
+    if remote:
+        fid = (m.tg_file_ids or {}).get(str(bot_id)) if (tg is not None and bot_id) else ""
+        if fid:
+            try:
+                data = tg.download(fid, max_bytes=10 * 1024 * 1024)
+            except Exception:  # noqa: BLE001 — Telegram'da yo'q / tarmoq
+                data = None
+        if not data and m.message_id:
+            data = full_bytes(m)
+    if not data and m.path:  # eskiz — sifati past, lekin hech narsadan yaxshi
+        try:
+            data = Path(m.path).read_bytes()
+        except OSError:
+            data = None
+    if data:
+        m.raw_bytes = data  # shu obyekt bilan keyingi o'qishlar (OCR → qizil yozuv) qayta yuklamaydi
+    return data
 
 
 def _unlink_if_unused(path, pk):
@@ -171,11 +248,9 @@ def full_bytes(m):
         try:
             return Path(m.path).read_bytes()
         except OSError:
-            return None
+            pass  # fayl yo'qolgan — Telegram'dan
     msg = m.message
-    if msg is None or not msg.bot_id:
-        return None
-    fid = (m.tg_file_ids or {}).get(str(msg.bot_id)) or ("" if (m.name or "").startswith("album:") else msg.photo_file_id)
+    fid = _file_id(m)
     if not fid:
         return None
     try:

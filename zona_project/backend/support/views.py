@@ -1527,9 +1527,11 @@ def _protarget(questions, since, end=None):
 def media_dict(m):
     from . import slim
     lean = m.slim or not m.path  # asl nusxa serverda yo'q — Telegram havolasi (va jonli bo'lsa — bot orqali asli)
+    # fayli diskda yo'q slim rasm ham panelda ko'rinadi: eskiz va asli bot orqali Telegram'dan (media_file)
+    available = bool(m.path) or (m.slim and slim.fetchable(m))
     return {"id": m.id, "kind": m.kind, "name": m.name, "mime": m.mime, "size": m.size, "width": m.width, "height": m.height,
             "label": m.label_id, "label_title": m.label.title if m.label_id else "", "label_auto": m.label_auto,
-            "ocr": (m.ocr_text or "")[:300], "source": m.source, "created_at": m.created_at, "available": bool(m.path),
+            "ocr": (m.ocr_text or "")[:300], "source": m.source, "created_at": m.created_at, "available": available,
             "slim": m.slim, "link": slim.link(m) if lean and m.message_id else ""}
 
 
@@ -1588,6 +1590,14 @@ def media_file(request, pk):
         if data:
             resp = HttpResponse(data, content_type="image/jpeg")
             resp["Cache-Control"] = "private, max-age=3600"
+            return resp
+    if m and m.slim and not m.path and m.kind == Media.PHOTO and request.query_params.get("thumb") == "1":
+        # fayli diskda yo'q rasm: ro'yxat uchun eskiz asli (Telegram) dan bir marta yasaladi va keshlanadi
+        from . import slim
+        data, mime = slim.remote_thumb(m)
+        if data:
+            resp = HttpResponse(data, content_type=mime)
+            resp["Cache-Control"] = "private, max-age=604800"
             return resp
     if not m or not m.path:
         raise Http404

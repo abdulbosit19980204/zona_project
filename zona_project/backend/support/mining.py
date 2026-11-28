@@ -43,8 +43,10 @@ def _ngrams(words, lo=2, hi=4):
 def ensure_ocr(entry, limit=12):
     """Rasm namunalarining matni (yo'q bo'lsa — o'qib saqlaydi)."""
     out = []
-    for m in Media.objects.filter(label=entry, kind=Media.PHOTO).exclude(path="").order_by("-id")[:limit]:
-        if not m.ocr_text:
+    # slim (fayli diskda yo'q yoki eskiz) namunalarning ham matni bazada bor — ular tashlab yuborilmaydi;
+    # yangidan OCR faqat to'liq fayldan (480 px eskizdan o'qilgan matn ishonchsiz)
+    for m in Media.objects.filter(label=entry, kind=Media.PHOTO).order_by("-id")[:limit]:
+        if not m.ocr_text and m.path and not m.slim:
             try:
                 m.ocr_text = ocr.read_text(open(m.path, "rb").read()) or ""
                 Media.objects.filter(pk=m.pk).update(ocr_text=m.ocr_text)

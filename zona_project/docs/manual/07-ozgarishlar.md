@@ -4,6 +4,12 @@
 
 ## 2026-11-28
 
+- **Serverda fayli saqlanmagan («slim») rasmlar — barcha yo'llar tekshirildi.** Albomda 2-rasm (fayli yo'q) eng yaxshi
+  moslik bo'lsa, OCR endi o'z rasmidan o'qiladi (avval asosiy rasm matni olinardi). Eskizga almashgan rasm qayta
+  ishlanganda OCR eskizdan emas, Telegram'dagi aslidan. PRBC vazifasi, admin xabari va javob biriktirmasi — asli
+  (eskiz emas, fayl yo'q bo'lsa ham). Panel: fayli yo'q rasm endi eskiz bilan ko'rinadi (avval faqat «Telegram» havolasi).
+  O'rganish: fayli o'chgan namunalarning OCR matni tashlab yuborilmaydi. Eski rasmlarni tozalash bir xil rasmni ishlatayotgan
+  yangi savolning faylini o'chirmaydi.
 - **«Account is disabled» (PRBC akkaunti to'xtatilgan) — bot sababini aytadi.** Skrinshot yoki matn bo'yicha bot PRBC'dan
   akkauntni topadi va yozadi: kimning akkaunti, bo'lim, qachondan to'xtatilgan, sabab (administrator qo'lda / 1C'da
   bo'shatilgan / guruhdan chiqqan…), 1C xodimi qaysi akkauntga bog'langan (boshqa faol akkaunt bo'lsa — o'sha bilan kirish

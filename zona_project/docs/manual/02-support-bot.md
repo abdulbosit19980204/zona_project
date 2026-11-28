@@ -180,9 +180,17 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 
 **Rasmlar qanday saqlanadi.** Aynan shu rasm (fayl) avval kelgan bo'lsa — vizual iz, OCR matni va qizil xato qatori
 qayta hisoblanmaydi (oldingisidan olinadi, savolga javob tezroq). Yangi rasm tanish ekran turiga tushsa va shu turda
-6 ta namuna fayli allaqachon bo'lsa — fayl serverga yozilmaydi: iz, OCR va Telegram'dagi fayl havolasi qoladi; panelda
-«Telegram» havolasi, PRBC vazifasiga esa rasm Telegram'dan olinib biriktiriladi. Noyob va yangi ekranlar o'qitish uchun
-to'liq saqlanadi. **Panelda** rasmlar faqat ekranda ko'ringanda yuklanadi va ro'yxatda kichik eskiz (≈10 KB)
+6 ta namuna fayli allaqachon bo'lsa — fayl serverga yozilmaydi («slim»): iz, OCR va Telegram'dagi fayl havolasi qoladi.
+Noyob va yangi ekranlar o'qitish uchun to'liq saqlanadi. Eski rasmlar fonda eskizga almashadi yoki fayli o'chadi (yuqoridagi
+muddatlar). Bunday rasm kerak bo'lganda **asli bot orqali Telegram'dan** olinadi (serverga yozilmaydi):
+- bot OCR va qizil xato yozuvini aslidan o'qiydi (eskizdan emas); albomdagi har rasm — o'z fayli bilan;
+- PRBC vazifasiga, admin xabariga va javob biriktirmasiga — asli; Telegram'da ham bo'lmasa — eskiz;
+- panelda ro'yxatda kichik eskiz (bir marta yasaladi va keshlanadi), bosilsa — asli; Telegram'dan olib bo'lmaydigan
+  (albom bo'lagi, eski) rasm uchun «Telegram» havolasi;
+- o'rganishda (namunalar matni) fayli o'chgan rasmlarning bazadagi OCR matni ham ishlatiladi.
+
+Muammo bo'lsa: rasm panelda «Telegram» deb chiqsa — asli faqat guruhda; OCR bo'sh bo'lsa — botning loglarida
+«Fayl olinmadi» (Telegram fayli eskirgan) bo'ladi. **Panelda** rasmlar faqat ekranda ko'ringanda yuklanadi va ro'yxatda kichik eskiz (≈10 KB)
 ko'rsatiladi; asl nusxa faqat rasm bosilganda olinadi; ro'yxat yangilanganda rasmlar qayta yuklanmaydi (kesh).
 
 ### Savol yopilishi

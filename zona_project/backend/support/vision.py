@@ -197,10 +197,12 @@ def cleanup(days):
             continue
         if m.pk in attached or Media.objects.filter(sha256=m.sha256).exclude(pk=m.pk).filter(label__isnull=False).exists():
             continue
-        try:
-            Path(m.path).unlink(missing_ok=True)
-        except OSError:
-            continue
+        # bir xil rasm (sha256) — bitta fayl: uni yangiroq savol ham ishlatsa, fayl qoladi, faqat shu yozuv uziladi
+        if not Media.objects.filter(path=m.path).exclude(pk=m.pk).exists():
+            try:
+                Path(m.path).unlink(missing_ok=True)
+            except OSError:
+                continue
         Media.objects.filter(pk=m.pk).update(path="")
         n += 1
     return n

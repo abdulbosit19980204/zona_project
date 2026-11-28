@@ -17,7 +17,7 @@ from django.utils import timezone
 from zona import conf
 from zona.crypto import decrypt
 
-from . import contacts, conversation, engine, ocr, resolution, review, systems, translit, vision
+from . import contacts, conversation, engine, ocr, resolution, review, slim, systems, translit, vision
 from .models import (MODE_COLLECT, MODE_LIVE, MODE_OFF, MODE_SHADOW, Bot, Entry, EntryVersion, Group, HistoryJob,
                      Media, Message, Settings, TgUser)
 from .telegram import Client, TelegramError
@@ -1337,9 +1337,9 @@ class Handler:
         # albom bo'laklari (album:<id>) asosiy rasmdan oldin saqlanib qolishi mumkin — ularni asosiy rasm deb olmaymiz
         existing = Media.objects.filter(message=q).exclude(name__startswith="album:").first()
         if existing:
-            if not existing.path and existing.kind == Media.PHOTO and not self.history:
-                # slim rasm (diskka yozilmagan) qayta ishlanmoqda — masalan izoh kutilib (defer) qaytilganda: OCR uchun
-                # baytlar xotirada yo'q, Telegram'dan qayta olinadi (aks holda savol «bo'sh» deb e'tiborsiz qolardi)
+            if (not existing.path or existing.slim) and existing.kind == Media.PHOTO and not self.history:
+                # slim rasm (diskka yozilmagan yoki eskizga almashgan) qayta ishlanmoqda — masalan izoh kutilib (defer)
+                # qaytilganda: OCR uchun asli Telegram'dan qayta olinadi (aks holda savol «bo'sh» / eskizdan o'qilardi)
                 data = self.photo_bytes.get(q.message_id)
                 fid = q.photo_file_id or next(iter((existing.tg_file_ids or {}).values()), "")
                 if data is None and fid:
@@ -1368,11 +1368,17 @@ class Handler:
         q.photo_path = m.path
         return m
 
+    def _media_bytes(self, q, media):
+        """Rasm baytlari (OCR, qizil yozuv): xotiradagi → diskdagi asl → Telegram'dan asli → eskiz (slim.best_bytes).
+        `photo_bytes[q.message_id]` — faqat savolning ASOSIY rasmi: albom bo'lagiga boshqa rasmning matni yozilmasin."""
+        main = not (media.name or "").startswith("album:")
+        data = getattr(media, "raw_bytes", None) or (self.photo_bytes.get(q.message_id) if main else None)
+        if data:
+            return data
+        return slim.best_bytes(media, self.tg, self.bot.pk, remote=not self.history)
+
     def _start_ocr(self, q, media):
-        try:
-            data = open(media.path, "rb").read() if media.path else (getattr(media, "raw_bytes", None) or self.photo_bytes.get(q.message_id))
-        except OSError:
-            data = self.photo_bytes.get(q.message_id)
+        data = self._media_bytes(q, media)
         if not data:
             return None
 
@@ -1399,10 +1405,7 @@ class Handler:
                 return
             except Exception:  # noqa: BLE001 — fonda o'qilmadi: odatdagidek
                 pass
-        try:
-            data = open(media.path, "rb").read() if media.path else (getattr(media, "raw_bytes", None) or self.photo_bytes.get(q.message_id))
-        except OSError:
-            data = self.photo_bytes.get(q.message_id)
+        data = self._media_bytes(q, media)
         with _OCR_SLOTS:  # OCR protsessorni ko'p yeydi — bir vaqtda cheklangan son (qolgan ishlar to'xtamaydi)
             q.ocr_text = ocr.read_text(data or b"")
         Media.objects.filter(pk=media.pk).update(ocr_text=q.ocr_text)
@@ -1413,10 +1416,7 @@ class Handler:
         if prev is not None:  # aynan shu rasm avval o'qilgan — qayta OCR qilinmaydi
             q.alert_text = prev
             return
-        try:
-            data = open(media.path, "rb").read() if media.path else (getattr(media, "raw_bytes", None) or self.photo_bytes.get(q.message_id))
-        except OSError:
-            data = self.photo_bytes.get(q.message_id)
+        data = self._media_bytes(q, media)
         if not data:
             return
         with _OCR_SLOTS:
@@ -1473,9 +1473,9 @@ class Handler:
                 fid = (m.tg_file_ids or {}).get(str(self.bot.id))
                 data = None
                 if not fid:
-                    try:
-                        data = open(m.path, "rb").read()
-                    except OSError:
+                    # diskdagi fayl; yo'q bo'lsa (slim — asli Telegram'da) boshqa bot orqali olinadi
+                    data = slim.best_bytes(m)
+                    if not data:
                         continue
                 items.append({"kind": m.kind, "name": m.name or f"file{m.id}", "data": data, "file_id": fid})
                 order.append(m)

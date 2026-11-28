@@ -223,13 +223,16 @@ def _info(q):
 def _file_bytes(m, q, cache):
     import os
 
+    from support import slim
     from support.runner import media_dir
-    if m.path:
+    if m.path and not m.slim:  # slim'da path — kichik eskiz: avval Telegram'dagi asli olinadi
         p = os.path.join(media_dir(), m.path)
         if os.path.isfile(p) and os.path.getsize(p) <= MAX_FILE:
             with open(p, "rb") as f:
                 return f.read()
     fid = (m.tg_file_ids or {}).get(str(q.bot_id)) if q.bot_id else None
+    if not fid and m.slim and m.message_id:
+        fid = slim._file_id(m)  # albomdan tashqari: savol xabarining file_id'si
     if fid:
         if "tg" not in cache:
             cache["tg"] = _bot_client(q)
@@ -238,6 +241,9 @@ def _file_bytes(m, q, cache):
                 return cache["tg"].download(fid, max_bytes=MAX_FILE)
             except Exception as e:  # noqa: BLE001 — fayl o'chirilgan yoki juda katta
                 log.info("media %s download: %s", m.pk, e)
+    if m.path and m.slim and os.path.isfile(m.path):  # Telegram'da ham yo'q — hech bo'lmasa eskiz
+        with open(m.path, "rb") as f:
+            return f.read()
     return None
 
 
