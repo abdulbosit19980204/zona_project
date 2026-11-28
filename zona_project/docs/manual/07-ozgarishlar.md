@@ -4,6 +4,9 @@
 
 ## 2026-11-29
 
+- **Zakaz holati 1C'dan.** «Заказ №254966 отменен», «359649/1 отклонен», «yetkazildimi» — bot 1C'dagi holatni aytadi
+  (qabul qilingan / yig'ilmoqda / yetkazishda / yetkazilgan / bekor / rad etilgan). Ilovada «отменен», 1C'da joyida bo'lsa —
+  «xabar ProTarget tomonidan». Raqam yo'q — so'raydi. 1C ulanishi yoqilgach ishlaydi. Batafsil — [1C ulanishi](/docs/1c).
 - **1C ulanishi sozlamasi.** Support bot → Sozlash → **1C ulanishi** (`/onec`): FOOD va NONFOOD bazalari uchun manzil,
   login, parol (faqat yoziladi, shifrlangan), yoqish va «Ulanishni tekshirish» (`ping`). Bot 1C'dan faqat o'qiydi —
   zakaz yaratish, status o'zgartirish, vizit va vozvrat so'rovlari kodda bloklangan. Batafsil — [1C ulanishi](/docs/1c).

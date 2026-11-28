@@ -18,6 +18,15 @@ from prbc.models import Connection
 
 log = logging.getLogger("prbc")
 TICK, TASK_EVERY, PUSH_EVERY = 10, 120, 30
+ONEC_EVERY = 1200  # 1C zakazlar ro'yxati keshini isitish (onec.orders: kesh 30 daqiqa) — PRBC'dan mustaqil
+
+
+def warm_onec():
+    try:
+        from onec import orders
+        orders.warm()
+    except Exception:  # noqa: BLE001 — 1C xatosi PRBC ishini to'xtatmasin
+        log.exception("1C zakazlar keshi")
 
 
 def scan_access():
@@ -49,10 +58,13 @@ class Command(BaseCommand):
             return
         stop = {"flag": False}
         signal.signal(signal.SIGTERM, lambda *_: stop.update(flag=True))
-        last_task = last_push = 0.0
+        last_task = last_push = last_onec = 0.0
         self.stdout.write("PRBC worker ishga tushdi")
         while not stop["flag"]:
             close_old_connections()
+            if time.time() - last_onec >= ONEC_EVERY:
+                last_onec = time.time()
+                warm_onec()  # «zakaz №… отменен» savoliga 1C'ni kutmasdan javob (keshdan)
             try:
                 conn = Connection.get()
                 Connection.objects.filter(pk=1).update(worker_beat=timezone.now())

@@ -805,6 +805,8 @@ class Handler:
                 if acc is None:
                     acc = self._my_route(q, d)  # «19 nuqta o'rniga 4», «marshrut tugagan» — 1C marshrut (prbc.routes)
                 if acc is None:
+                    acc = self._order_status(q, d, skip_ask)  # «zakaz №… отменен» — 1C'dagi holati (onec.orders)
+                if acc is None:
                     acc = self._promo_check(q, d, skip_ask)  # aksiya so'rovi: yetishmagan ma'lumot (support.promo)
                 if acc == "asked":
                     return q
@@ -896,13 +898,38 @@ class Handler:
         return self._with_card(d, r.text, r.note)
 
     @staticmethod
-    def _with_card(d, card, note):
-        """PRBC jonli kartasi javob boshiga: bot javobi bo'lsa — ustiga, bo'lmasa karta o'zi javob."""
+    def _with_card(d, card, note, stage="prbc"):
+        """PRBC / 1C jonli kartasi javob boshiga: bot javobi bo'lsa — ustiga, bo'lmasa karta o'zi javob."""
         if d.text and not d.needs_human:  # shablon («marshrutingizga qo'shib olasiz») yoki PRBC ariza kartasi — ostida
             d.text, d.live = f"{card}\n\n{d.text}", card
             d.note = (note + ". " + d.note)[:300]
             return d
-        return engine.Decision("prbc", d.entry, 100, card, False, list(d.responsible), note=note, live=card)
+        return engine.Decision(stage, d.entry, 100, card, False, list(d.responsible), note=note, live=card)
+
+    def _order_status(self, q, d, skip_ask):
+        """«Zakaz №254966 отменен», «359649/1 отклонен» (onec.orders, KOORDINATSIYA 1C-2): 1C'dagi holati. Raqam yo'q —
+        bir marta so'raladi; bekor/rad yoki «ilovada отменен, 1C'da joyida» — mas'ul belgilanadi. None — 1C ulanmagan."""
+        try:
+            from onec import orders
+            r = orders.handle(q.text or "", q.ocr_text or "", q.lang, asked=skip_ask or q.stage == "ask")
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("1C zakaz holati")
+            return None
+        if r is None:
+            return None
+        if r.kind == "ask":
+            if not d.needs_human and d.entry is not None:
+                return None  # bot aniq standart topgan («Заказ не оформлен: остаток» va h.k.) — raqam so'ralmaydi
+            return self._ask_once(q, d, r.text)
+        if r.app_cancel_ok and orders.mass_event() and self.bot.admin_chat_id:
+            # 26.11 kabi: bir soatda ≥3 agent «отменен» deb yozdi, 1C'da zakazlar joyida — ProTarget tomonidagi holat
+            self._safe_send(self.bot.admin_chat_id, engine.html.escape(
+                f"⚠️ Bir soatda {orders.MASS_N}+ ta «zakaz отменен» savoli — 1C'da zakazlar joyida (yig'ilgan/yetkazilgan). "
+                f"Ilovadagi xabar ProTarget tomonidan, Pro-target'ga ayting. Oxirgisi: {', '.join(s for s, _ in r.found)}"))
+        out = self._with_card(d, r.text, "1C: zakaz holati", stage="onec")
+        if r.escalate:
+            out.needs_human = True  # bekor/rad yoki ProTarget xabari — mas'ul (toifa egasi) belgilanadi, 1C kartasi ustida
+        return out
 
     def _my_requests(self, q, d):
         """«Ariza moderatsiyada qachon o'tadi» — kodsiz (prbc.mine, KOORDINATSIYA 3d P4): savol beruvchining PRBC'dagi
