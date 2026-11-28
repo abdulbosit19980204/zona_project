@@ -4,6 +4,11 @@
 
 ## 2026-11-28
 
+- **«Agentda 19 nuqta o'rniga 4», «marshrut tugagan» — bot 1C marshrutini tekshiradi.** Savol beruvchining 1C'dagi marshrut
+  hujjati (muddati, nuqtalar soni, amalda / tez tugaydi / tugagan) PRBC orqali o'qiladi; tugagan bo'lsa — supervayzer
+  uzaytirishi aytiladi. Faqat o'qish.
+- **«Arizam qachon o'tadi?» — kod yozmasa ham.** Agent ariza holatini so'rasa-yu UZ-kod / STIR yozmasa, bot uning PRBC'dagi
+  so'nggi arizalarini (14 kun) o'qib, holati va nima qilish kerakligini aytadi (agent PRBC'ga bog'langan bo'lsa).
 - **«Этот ИНН уже есть в 1С» — bot 1C'dagi nuqtalarni ko'rsatadi.** STIR / JShShIR bo'yicha PRBC orqali 1C'dagi kontragent
   va nuqtalar o'qiladi: kod, nomi, hudud, TT turi, faol/yopiq, kimning marshrutida va qaysi kunlari — agent yangi ariza
   ochmasdan mavjud nuqtani marshrutiga qo'shadi. STIR yozilmagan bo'lsa — bot so'raydi. Faqat o'qish.

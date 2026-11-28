@@ -801,6 +801,10 @@ class Handler:
                 if acc is None:
                     acc = self._existing_outlets(q, d, skip_ask)  # «ИНН уже есть в 1С» — 1C'dagi nuqtalar (prbc.existing)
                 if acc is None:
+                    acc = self._my_requests(q, d)  # «ariza qachon o'tadi» — kodsiz: agentning o'z arizalari (prbc.mine)
+                if acc is None:
+                    acc = self._my_route(q, d)  # «19 nuqta o'rniga 4», «marshrut tugagan» — 1C marshrut (prbc.routes)
+                if acc is None:
                     acc = self._promo_check(q, d, skip_ask)  # aksiya so'rovi: yetishmagan ma'lumot (support.promo)
                 if acc == "asked":
                     return q
@@ -889,11 +893,42 @@ class Handler:
             return None
         if r.kind == "ask":
             return self._ask_once(q, d, r.text)
+        return self._with_card(d, r.text, r.note)
+
+    @staticmethod
+    def _with_card(d, card, note):
+        """PRBC jonli kartasi javob boshiga: bot javobi bo'lsa — ustiga, bo'lmasa karta o'zi javob."""
         if d.text and not d.needs_human:  # shablon («marshrutingizga qo'shib olasiz») yoki PRBC ariza kartasi — ostida
-            d.text, d.live = f"{r.text}\n\n{d.text}", r.text
-            d.note = (r.note + ". " + d.note)[:300]
+            d.text, d.live = f"{card}\n\n{d.text}", card
+            d.note = (note + ". " + d.note)[:300]
             return d
-        return engine.Decision("prbc", d.entry, 100, r.text, False, list(d.responsible), note=r.note, live=r.text)
+        return engine.Decision("prbc", d.entry, 100, card, False, list(d.responsible), note=note, live=card)
+
+    def _my_requests(self, q, d):
+        """«Ariza moderatsiyada qachon o'tadi» — kodsiz (prbc.mine, KOORDINATSIYA 3d P4): savol beruvchining PRBC'dagi
+        so'nggi arizalari holati. Qaytaradi: None — bu holat emas / bog'lanmagan / arizasi yo'q; yoki Decision."""
+        if d.stage == "prbc" or d.live:
+            return None  # kod bilan PRBC kartasi allaqachon bor
+        try:
+            from prbc import mine
+            card = mine.handle(q.text or "", q.ocr_text or "", q.user, q.lang)
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("agent arizalari")
+            return None
+        return self._with_card(d, card, "PRBC: savol beruvchining arizalari") if card else None
+
+    def _my_route(self, q, d):
+        """«Agentda 19 nuqta o'rniga 4», «marshrut tugagan» (prbc.routes, KOORDINATSIYA 3d P3): savol beruvchining 1C
+        marshrut hujjati — muddati, nuqtalar soni; tugagan bo'lsa supervayzer uzaytiradi. None — bu holat emas / yo'q."""
+        if d.stage == "prbc" or d.live:
+            return None
+        try:
+            from prbc import routes
+            card = routes.handle(q.text or "", q.user, q.lang)
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("agent marshruti")
+            return None
+        return self._with_card(d, card, "PRBC: 1C marshrut muddati") if card else None
 
     def _promo_check(self, q, d, skip_ask):
         """Aksiya / skidka so'rovi (support.promo, KOORDINATSIYA 3c): nuqta, aksiya, hudud (va «ishlamayapti»da tovar)

@@ -203,6 +203,29 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 - PRBC sozlamalarida kalit bilan o'chiriladi; **"Mijoz holatini tekshirish"** oynasida STIR yozib bot javobini oldindan
   ko'rish mumkin.
 
+### «Arizam qachon o'tadi?» — kodsiz: agentning o'z arizalari
+
+- Agent ariza holatini so'rasa («tochkam moderatsiyada, qachon o'tadi», «Ожидает проверки», «когда одобрят заявку»),
+  lekin UZ-kod / STIR yozmagan bo'lsa — bot savol beruvchining PRBC'dagi **so'nggi 14 kunda yaratgan arizalarini** (3
+  tagacha) o'qiydi (`outlet-requests/?created_by=` — faqat o'qish) va yuqoridagi karta bilan javob beradi: holat, 1C,
+  marshrut, ProTarget, bo'linma va nima qilish kerak.
+- Shart: savol beruvchi PRBC'ga bog'langan (1C xodimlari → Telegram, yoki qo'lda moslash). 28.11 da shunday
+  savollarning ~57% i bog'langan agentlardan. Bog'lanmagan, arizasi yo'q yoki PRBC javob bermasa — oddiy javob.
+- PRBC akkaunti / profil tasdig'i haqidagi savol («hisobim tasdiq kutilmoqda») bu emas — u «Yangi tochka ruxsatlari»
+  bo'limida. Savolda kod bo'lsa — kod bo'yicha karta (yuqorida).
+
+### «Agentda 19 nuqta o'rniga 4», «marshrut tugagan» — 1C marshrut muddati
+
+- Savol matnida marshrut va muammo bo'lsa («marshrutda nuqtalar kam chiqyapti», «маршрут не отображается», «marshrut
+  muddati tugadimi»), bot savol beruvchining 1C'dagi **marshrut hujjatini** PRBC orqali o'qiydi (`employee-mappings` →
+  1C xodimi, `route-periods` — 1C'dan jonli, ~1 soniya, faqat o'qish) va yozadi: hujjat raqami, muddati, nuqtalar soni,
+  holati — 🟢 amalda (necha kun qoldi) / ⚠️ 3 kunda tugaydi / ❗ muddati tugagan.
+- Nima qilish kerak: tugagan bo'lsa — supervayzer PRBC → «Marshrut muddatlari» da uzaytiradi, keyin sinxronizatsiya;
+  amalda bo'lsa — sinxronizatsiya va «Podklyucheniya» dagi nuqtalarni faollashtirish, tashrif kunini supervayzer
+  tekshiradi. Bot marshrutni o'zi **uzaytirmaydi**.
+- Shart: savol beruvchi PRBC'da 1C xodimiga bog'langan (PRBC → Integratsiyalar → xodimlar moslamasi). Bog'lanmagan yoki
+  PRBC javob bermasa — oddiy javob. Faqat savol matni hisoblanadi (skrinshotda «Маршрут» so'zi doim bor).
+
 ### «Этот ИНН уже есть в 1С» — mijoz 1C'da allaqachon bor
 
 - Agent PRBC'da «Этот ИНН/ПИНФЛ уже есть в 1C как контрагент» (yoki «1C da allaqachon bor») xabarini yuborsa, bot shu
