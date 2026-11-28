@@ -33,3 +33,16 @@ class UzCyrillicTests(TestCase):
                                text="Здравствуйте, почему не выходит скидка на эту точку?")
         q3 = Message.objects.create(bot=bot, group=g, chat_id=-1, message_id=5, user=u2, kind=Message.QUESTION, text="К6")
         self.assertEqual(engine.lang_for(q3), "ru")
+
+
+class GenericAskScreenTests(TestCase):
+    def test_generic_question_lets_screen_template_decide(self):
+        from .models import Entry
+        sel = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="Выбор акции — kesishgan aksiyalar",
+                                   triggers=["пересекающиеся акции", "выбранная акция недоступна"], answer="bittasini tanlang")
+        Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="Товары в подарок",
+                             triggers=["товары в подарок"], answer="sovg'a tanlang")
+        ocr = "Выбор акции На некоторые товары в корзине имеются пересекающиеся акции. Выбранная акция недоступна"
+        for text in ("бу нима дегани килолмаяпман", "что это значит", "tushunmadim"):
+            d = engine.decide(text + "\n" + ocr, "uz", text=text, ocr=ocr)
+            self.assertEqual(d.entry.pk if d.entry else None, sel.pk, text)

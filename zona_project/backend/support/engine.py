@@ -1146,7 +1146,7 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         te, tfields, tconf = match_template(ocr, templates)
         if te and tconf >= 95:
             topic = set(toks(" ".join([te.title, *(te.triggers or []), *(te.questions or [])])))
-            if set(toks(text)) & topic:
+            if set(toks(text)) & topic or GENERIC_ASK.search(text):
                 tfields = extract_fields(te, raw)
                 return Decision("template", te, tconf, render_answer(te, tfields, lang), False, own(te), tfields,
                                 te.status != Entry.APPROVED, note="ekrandagi aniq xabar (OCR) umumiy matndan ustun")
@@ -1346,6 +1346,12 @@ OCR_GENERIC = {"prbc", "protarget", "x", "orqaga", "назад"}  # ilova sarlav
 
 
 REJECT_RX = re.compile(r"отклон[её]н|отклонил|rad etil|rad qilin|отказан|rejected", re.I)
+
+
+# «Bu nima degani», «что делать», «qilolmayapman» — umumiy so'roq: ekrandagi aniq xabar (shablon) javobni hal qiladi
+GENERIC_ASK = re.compile(r"нима\s*(деган|килай|қилай|кил|бу)|nima\s*(degan|qilay|qil)|что\s*(это|делать|значит|такое)|"
+                         r"как\s*(быть|сделать|выбрать)|не\s*(могу|получается|понимаю)|tushunmad|тушунмад|"
+                         r"qilolmay|килолмай|қилолмай|qila\s*olmay|кила\s*олмай|ishlamay|ишламай|yordam|ёрдам|помогите", re.I)
 
 
 def ocr_contradicts(e, ocr):

@@ -9,6 +9,8 @@
   yoki juda qisqa matn bo'lsa — javob tili savol beruvchining oldingi savollaridan, bo'lmasa o'zbekcha (ekrandagi ilova
   ruscha bo'lgani bilan agent o'zbek bo'lishi mumkin). Bilim bazasiga ikki standart (uz + ru): «Товары в подарок» (sovg'a
   tanlash, jami N dona) va «Выбор акции» / «Выбранная акция недоступна» (kesishgan aksiyalar, bittasini tanlash).
+  Skrinshotga «bu nima degani», «что делать», «qilolmayapman» kabi umumiy savol yozilsa — javobni ekrandagi aniq xabar hal
+  qiladi.
 
 - **AI limitlari — admin chatiga xabar.** Bot AI provayderi balansi yoki limiti tugaganda (🔴/🟠), qayta ishlaganda (🟢),
   ikkala provayder ham ishlamay bot AI'siz qolganda (⚠️) va ichki kunlik limit 50/80/95/100% ga yetganda admin chatiga
