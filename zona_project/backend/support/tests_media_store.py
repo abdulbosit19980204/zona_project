@@ -117,3 +117,17 @@ class StoreTests(ControlsBase):
             h._ocr(q, m)
         rt.assert_called_once_with(data)
         self.assertIn("UZ-00069329", q.ocr_text)
+
+    def test_two_different_screens_are_two_questions(self):
+        # 28.11: 1C «Таблица ProTarget» va 1,5 daqiqadan keyin PRBC «This number belongs to another account» — takror emas
+        from .runner import Handler
+        a, b = self.q(), self.q()
+        a.ocr_text = "Таблица ProTarget в 1С (9) ТТН: Район «ГОРОД АНДИЖАН» без расстояния (КМ)"
+        b.ocr_text = "PRBC Complete your profile Phone number This number belongs to another PRBC account. Please contact"
+        self.assertTrue(Handler._other_screen(b, a))
+        b.ocr_text = a.ocr_text
+        self.assertFalse(Handler._other_screen(b, a))
+        t1, t2 = ScreenType.objects.create(title="A"), ScreenType.objects.create(title="B")
+        Media.objects.create(kind=Media.PHOTO, message=a, screen=t1, sha256="a1")
+        Media.objects.create(kind=Media.PHOTO, message=b, screen=t2, sha256="b1")
+        self.assertTrue(Handler._other_screen(b, a))

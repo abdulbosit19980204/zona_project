@@ -724,6 +724,8 @@ class Handler:
         if media and settings.image_match:
             # albomdagi HAR BIR rasm alohida tanib olinadi (turli mavzudagi ekranlar bo'lishi mumkin)
             photos = sorted(Media.objects.filter(message=q, kind=Media.PHOTO).exclude(dhash="")[:10], key=_album_order)
+            # bazadan qayta olingan nusxa o'rniga — xotiradagi obyekt (slim rasmning baytlari shunda; aks holda OCR bo'sh)
+            photos = [media if m.pk == media.pk else m for m in photos]
             best = None
             for idx, m in enumerate(photos):
                 entry, dist, _ex = vision.match(m, settings.image_threshold, include_unapproved=unapproved)
@@ -953,9 +955,21 @@ class Handler:
             return None
         if d.entry and prev.entry_id == d.entry.id and prev.status == Message.ANSWERED:
             return prev
-        if d.entry is None and not (q.text or "").strip() and prev.status in (Message.ESCALATED, Message.ANSWERED, Message.NEW):
+        if (d.entry is None and not (q.text or "").strip() and d.needs_human and not d.live
+                and prev.status in (Message.ESCALATED, Message.ANSWERED, Message.NEW) and not self._other_screen(q, prev)):
             return prev  # tanilmagan matnsiz qo'shimcha rasm — oldingi savolning davomi
         return None  # boshqa turdagi ekran — alohida javob
+
+    @staticmethod
+    def _other_screen(q, prev):
+        """Ikki rasm turli ekran: ekran turlari farq qiladi yoki yangi rasmda o'z matni (OCR) bor va oldingisidan boshqa.
+        Masalan 28.11: 1C «Таблица ProTarget» va PRBC «This number belongs to another account» — ikki xil savol."""
+        a = Media.objects.filter(message=q, kind=Media.PHOTO).values_list("screen_id", flat=True).first()
+        b = Media.objects.filter(message=prev, kind=Media.PHOTO).values_list("screen_id", flat=True).first()
+        if a and b and a != b:
+            return True
+        mine, theirs = (q.ocr_text or "").strip(), (prev.ocr_text or "").strip()
+        return bool(engine.substantive(mine) and mine[:200] != theirs[:200])
 
     _answered: dict = {}  # (chat, user, yozuv) -> (vaqt, savol id): parallel kelgan bir xil rasmlar ikkalasi javob olmasin
     _answered_lock = threading.Lock()

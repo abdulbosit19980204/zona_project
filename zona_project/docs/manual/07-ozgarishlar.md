@@ -4,6 +4,11 @@
 
 ## 2026-11-28
 
+- **Ketma-ket yuborilgan ikki xil skrinshot — ikki alohida javob.** Agent 1–2 daqiqa ichida ikki turli ekran yuborsa
+  (masalan 1C «Таблица ProTarget» va PRBC «This number belongs to another account»), ikkinchisi birinchisining «davomi»
+  deb javobsiz yopilardi. Endi ekran turi yoki ekrandagi matn farq qilsa — alohida savol, alohida javob.
+- **Tanilgan ekranda ham matn o'qiladi.** Rasm o'xshashlik bo'yicha tanilganda (diskka yozilmagan rasm) OCR bo'sh qolib,
+  bot faqat rasm o'xshashligiga (85%) tayanib noto'g'ri standart javob berardi. Endi matn ham o'qiladi va hal qiladi.
 - **Backend 5 ta worker bilan (panel parallel so'rovlarda kutmaydi).** Yangi servis `foydali-redis` (faqat unix socket,
   TCP yo'q, diskka yozmaydi) — worker'lar o'rtasida WebSocket xabarlari va kesh. Endi bitta og'ir so'rov (AI, rasm
   guruhlash) sahifadagi boshqa so'rovlarni kutdirmaydi. Bir vaqtda faqat bitta worker AI tarjima qiladi (takror AI
