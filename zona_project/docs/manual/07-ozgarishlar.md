@@ -4,6 +4,12 @@
 
 ## 2026-11-29
 
+- **O'zbekcha (kirill) yozgan agentga — o'zbekcha javob.** Rus klaviaturasida ў/қ/ғ/ҳ siz yozilgan o'zbekcha («бошка
+  клиентларга ишлаяпти», «скидка чикмаяпти») endi o'zbekcha deb aniqlanadi (avval ruscha javob borardi). Faqat skrinshot
+  yoki juda qisqa matn bo'lsa — javob tili savol beruvchining oldingi savollaridan, bo'lmasa o'zbekcha (ekrandagi ilova
+  ruscha bo'lgani bilan agent o'zbek bo'lishi mumkin). Bilim bazasiga ikki standart (uz + ru): «Товары в подарок» (sovg'a
+  tanlash, jami N dona) va «Выбор акции» / «Выбранная акция недоступна» (kesishgan aksiyalar, bittasini tanlash).
+
 - **AI limitlari — admin chatiga xabar.** Bot AI provayderi balansi yoki limiti tugaganda (🔴/🟠), qayta ishlaganda (🟢),
   ikkala provayder ham ishlamay bot AI'siz qolganda (⚠️) va ichki kunlik limit 50/80/95/100% ga yetganda admin chatiga
   yozadi; har kuni ertalab 📊 AI hisobot (so'rovlar, tokenlar, holat). Batafsil — [Support bot](/docs/support-bot).

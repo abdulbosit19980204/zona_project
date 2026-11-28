@@ -17,7 +17,7 @@ from zona.models import AITaskConfig, AIUsage, Member, StaffPerson, Task, TeamCo
 from zona.search import search as run_search
 from zona.search.normalize import fold, tokens
 
-from .models import Entry, Settings, TgUser
+from .models import Entry, Message, Settings, TgUser
 from .ocr import fix_homoglyphs
 
 GREETING = {"salom", "assalomu", "alaykum", "rahmat", "raxmat", "spasibo", "privet", "zdravstvuyte", "ok", "okey",
@@ -50,7 +50,45 @@ def detect_lang(text):
     if cyr / len(letters) < 0.5:
         return "uz"
     # o'zbek kirill harflari bo'lsa — o'zbekcha
-    return "uz" if re.search(r"[ўқғҳЎҚҒҲ]", text) else "ru"
+    if re.search(r"[ўқғҳЎҚҒҲ]", text):
+        return "uz"
+    # rus klaviaturasida yozilgan o'zbekcha (ў/қ/ғ/ҳ siz): «бошка клиентларга ишлаяпти», «скидка чикмаяпти» — so'z va
+    # qo'shimchalar bo'yicha; rus so'zlari ko'proq bo'lsa — ruscha (29.11: o'zbek agentlarga ruscha javob borardi)
+    low = text.lower()
+    uz = len(UZ_CYR_WORDS.findall(low)) + len(UZ_CYR_ENDINGS.findall(low))
+    ru = len(RU_WORDS.findall(low))
+    return "uz" if uz and uz >= ru else "ru"
+
+
+UZ_CYR_WORDS = re.compile(
+    r"(?<![а-яё])(шу|бу|нима|нимага|учун|керак|йук|йок|эмас|экан|билан|канака|кандай|качон|манга|менга|бизга|сизга|"
+    r"бошка|хам|лекин|агар|ёки|йўк|рахмат|ассалому|алайкум|ака|опа|илтимос|ёрдам|бугун|эртага|кеча|"
+    r"бор|йўқ|хали|жуда|факат|хаммаси|нега|кимга|каерда|канча|мана|шунака|бундай)(?![а-яё])")
+UZ_CYR_ENDINGS = re.compile(
+    r"[а-яё]{2,}(япти|ябди|ябти|маяпти|маябди|маяпди|япман|япмиз|ялмаяпти|ялмаябди|олмаяпман|олмаяпмиз|"
+    r"беринг|бериш|бердим|бердик|кушдим|кушиб|килиб|килдим|килдик|килинг|килиш|булди|булмаяпти|булмади|"
+    r"ингиз|инглар|ганман|ганмиз|ганди|ганми|моқда|мокда|ларга|ларни|ларда|ларим|нинг|ятпти)(?![а-яё])")
+RU_WORDS = re.compile(
+    r"(?<![а-яё])(и|в|не|на|что|как|это|у|по|с|для|есть|нет|пожалуйста|можно|почему|когда|где|если|уже|ещё|еще|"
+    r"или|но|так|только|надо|нужно|помогите|подскажите|здравствуйте|добрый|день|спасибо|коллеги|точка|точку|"
+    r"заказ|не\s?выходит|выходит|работает|почему-то|теперь|сейчас|мне|нам|вам|его|её|их)(?![а-яё])")
+
+
+def lang_for(q):
+    """Javob tili: savol matni bo'yicha; matn yo'q yoki juda qisqa bo'lsa («К6 фаргона», faqat skrinshot) — savol
+    beruvchining oldingi savollari tili (skrinshotdagi ilova ruscha bo'lgani bilan agent o'zbek bo'lishi mumkin),
+    bo'lmasa — o'zbekcha."""
+    t = (q.text or "").strip()
+    if len(meaningful(t)) >= 3 or len(t) >= 25:
+        return detect_lang(t)
+    if q.user_id:
+        prev = (Message.objects.filter(user_id=q.user_id, kind=Message.QUESTION).exclude(pk=q.pk)
+                .exclude(text="").order_by("-pk").values_list("text", flat=True)[:8])
+        for p in prev:
+            p = (p or "").strip()
+            if len(meaningful(p)) >= 3 or len(p) >= 25:
+                return detect_lang(p)
+    return detect_lang(t) if t else "uz"
 
 
 REPORT_START = re.compile(r"^\s*(✅|☑️|🌅|📊|📅|📌|📢|🔔|⚡|🟢|🔴|#)")

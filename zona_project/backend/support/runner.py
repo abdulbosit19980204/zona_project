@@ -709,7 +709,7 @@ class Handler:
         pg = self.progress = Progress(self.tg, q, mode == MODE_LIVE and settings.progress_messages and not self.history,
                                       existing=(q.timing or {}).get("ph"))
         if pg.enabled:
-            q.lang = engine.detect_lang(q.text) if (q.text or "").strip() else (q.lang or "uz")
+            q.lang = engine.lang_for(q)
             pg.begin()  # har bir savolga darhol reply va animatsiya
 
         def mark(name):
@@ -742,7 +742,7 @@ class Handler:
             self.defer()  # ekran tanilmadi — izoh kelishini 3 s kutamiz (worker band bo'lmaydi), keyin qayta ishlanadi
             marks["deferred"] = 1
             return q
-        q.lang = engine.detect_lang(q.text or q.ocr_text)
+        q.lang = engine.lang_for(q)
         if mode == MODE_LIVE:
             self.tg.typing(q.chat_id)
         d = None
@@ -776,7 +776,7 @@ class Handler:
                 q.status = Message.IGNORED
                 q.save()
                 return q
-            q.lang = engine.detect_lang(q.text or q.ocr_text)
+            q.lang = engine.lang_for(q)
             pg.phase("think")
             d = engine.decide(raw, q.lang, allow_unapproved=unapproved, text=q.text, ocr=q.ocr_text, images=images,
                               asker=_asker(q), fast=True, alert=q.alert_text, leader=leader, live=not self.history)  # avval tez (shablon/baza)

@@ -83,6 +83,10 @@ Qo'shimcha:
 - **Albom va ketma-ket xabarlar** bitta savol sifatida olinadi (sozlamada soniya).
 - **Takror savol** — shu odam shu savolni qisqa vaqtda qayta yuborsa, bot ikkinchi marta javob bermaydi.
 
+**Javob tili.** Savol matni bo'yicha: lotin yoki o'zbek kirill (ў/қ/ғ/ҳ, yoki «-япти», «беринг», «керак», «бошка» kabi
+so'zlar) — o'zbekcha; rus so'zlari ko'p bo'lsa — ruscha. Faqat skrinshot yoki 1–2 so'z bo'lsa — savol beruvchining oldingi
+savollari tili, ular bo'lmasa — o'zbekcha.
+
 ## Bilim bazasi
 
 Har yozuv — bitta mavzu.
