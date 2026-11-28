@@ -2,6 +2,12 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-11-29
+
+- **1C ulanishi sozlamasi.** Support bot → Sozlash → **1C ulanishi** (`/onec`): FOOD va NONFOOD bazalari uchun manzil,
+  login, parol (faqat yoziladi, shifrlangan), yoqish va «Ulanishni tekshirish» (`ping`). Bot 1C'dan faqat o'qiydi —
+  zakaz yaratish, status o'zgartirish, vizit va vozvrat so'rovlari kodda bloklangan. Batafsil — [1C ulanishi](/docs/1c).
+
 ## 2026-11-28
 
 - **Mijoz kartasida 1C'ning hozirgi holati.** «ProTarget'da / marshrutda chiqmayapti» savolida ariza kartasidagi marshrut,

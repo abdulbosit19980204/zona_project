@@ -88,7 +88,9 @@
     "docsTech": "Server and technical",
     "docsChanges": "Change history",
     "docsSettings": "Settings (with screenshots)",
-    "prbcAccess": "New outlet access"
+    "prbcAccess": "New outlet access",
+    "onecSettings": "1C connection",
+    "docsOnec": "1C connection"
   },
   "top": {
     "search": "Search…",
@@ -1543,5 +1545,28 @@
     "oldPending": "Pending 1C accounts: {n}",
     "open": "Open in PRBC",
     "manual": "Manually: /staff → “Unlink” (from A) → clear the login phone on A → link the 1C person to B → the employee re-sends the number in the bot."
+  },
+  "onec": {
+    "title": "1C connection",
+    "desc": "1C (DMS) bases — the bot only reads: order status, stock, outlet data, routes. Enter the login and password here.",
+    "help": "The password is write-only: after saving it is not shown, only “set ✓”. Requests that write to 1C (create order, change status, visit, refund) are blocked in code.",
+    "url": "Publication URL",
+    "login": "Login",
+    "password": "Password",
+    "passwordSet": "Password set ✓ (type a new one to change it)",
+    "passwordEmpty": "No password",
+    "enabled": "Enabled (the bot reads from this base)",
+    "save": "Save",
+    "saved": "Saved",
+    "check": "Test connection",
+    "checkOk": "Connection works — {ms} ms",
+    "checkFail": "Could not connect: {error}",
+    "lastCheck": "Last check",
+    "never": "not checked yet",
+    "allowed": "Allowed (read)",
+    "blocked": "Blocked (writes to 1C)",
+    "ready": "Ready",
+    "notReady": "Not configured",
+    "by": "changed by"
   }
 }

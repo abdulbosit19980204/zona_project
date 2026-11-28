@@ -88,7 +88,9 @@
     "docsTech": "Server va texnik",
     "docsChanges": "O'zgarishlar tarixi",
     "docsSettings": "Sozlamalar (skrinshotlar)",
-    "prbcAccess": "Yangi tochka ruxsatlari"
+    "prbcAccess": "Yangi tochka ruxsatlari",
+    "onecSettings": "1C ulanishi",
+    "docsOnec": "1C ulanishi"
   },
   "top": {
     "search": "Qidirish…",
@@ -1543,5 +1545,28 @@
     "oldPending": "Kutilayotgan 1C akkauntlari: {n}",
     "open": "PRBC'da ochish",
     "manual": "Admin qo'lda: /staff → «Bog'lanishni uzish» (A dan) → A da Kirish telefonini tozalash → 1C xodimini B ga bog'lash → xodim botda raqamni qayta yuboradi."
+  },
+  "onec": {
+    "title": "1C ulanishi",
+    "desc": "1C (DMS) bazalari — bot faqat o'qiydi: zakaz holati, qoldiq, TT ma'lumoti, marshrut. Login va parolni shu yerga kiriting.",
+    "help": "Parol faqat yoziladi: saqlangach ko'rsatilmaydi, faqat «o'rnatilgan ✓». 1C'da yozadigan so'rovlar (zakaz yaratish, status o'zgartirish, vizit, vozvrat) kodda bloklangan.",
+    "url": "Publikatsiya manzili",
+    "login": "Login",
+    "password": "Parol",
+    "passwordSet": "Parol o'rnatilgan ✓ (o'zgartirish uchun yangisini yozing)",
+    "passwordEmpty": "Parol kiritilmagan",
+    "enabled": "Yoqilgan (bot shu bazadan o'qiydi)",
+    "save": "Saqlash",
+    "saved": "Saqlandi",
+    "check": "Ulanishni tekshirish",
+    "checkOk": "Ulanish ishlayapti — {ms} ms",
+    "checkFail": "Ulanmadi: {error}",
+    "lastCheck": "Oxirgi tekshiruv",
+    "never": "hali tekshirilmagan",
+    "allowed": "Ruxsat etilgan (o'qish)",
+    "blocked": "Bloklangan (1C'da yozadi)",
+    "ready": "Tayyor",
+    "notReady": "Sozlanmagan",
+    "by": "o'zgartirdi"
   }
 }

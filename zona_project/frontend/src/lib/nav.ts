@@ -1,5 +1,5 @@
 import {
-  Activity, BadgeCheck, BookOpen, ClipboardCheck, FileSpreadsheet, KeyRound, Laptop, Smartphone, BookOpenCheck, Bot, BotMessageSquare, Building2, ChartColumn, ChartPie, FileChartColumn, FolderOpen, Gauge, Grid3x3, HardDrive, History, LayoutDashboard, ListChecks, MessageCircleQuestion, Network, Orbit, PlugZap, QrCode, ScrollText, Settings, ShieldAlert, Inbox, Signpost, Sparkles, SlidersHorizontal, TriangleAlert, UserPlus, Users, UsersRound, Wand2, Workflow, RefreshCcwDot, type LucideIcon,
+  Activity, BadgeCheck, BookOpen, ClipboardCheck, FileSpreadsheet, KeyRound, Laptop, Smartphone, BookOpenCheck, Bot, BotMessageSquare, Building2, ChartColumn, ChartPie, FileChartColumn, FolderOpen, Gauge, Grid3x3, HardDrive, History, LayoutDashboard, ListChecks, MessageCircleQuestion, Network, Orbit, PlugZap, QrCode, ScrollText, Settings, ShieldAlert, Inbox, Signpost, Sparkles, SlidersHorizontal, TriangleAlert, UserPlus, Users, UsersRound, Wand2, Workflow, RefreshCcwDot, Database, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -116,6 +116,7 @@ export const SUPPORT_NAV: NavGroup[] = [
     items: [
       { href: "/support/settings", key: "supSettings", icon: SlidersHorizontal, perm: "admin" },
       { href: "/prbc/settings", key: "prbcSettings", icon: RefreshCcwDot, perm: "admin" },
+      { href: "/onec", key: "onecSettings", icon: Database, perm: "admin" },
     ],
   },
 ];
@@ -151,6 +152,7 @@ export const DOCS_NAV: NavGroup[] = [
       { href: "/docs", key: "docsOverview", icon: BookOpen },
       { href: "/docs/support-bot", key: "docsSupport", icon: BotMessageSquare },
       { href: "/docs/prbc", key: "docsPrbc", icon: RefreshCcwDot },
+      { href: "/docs/1c", key: "docsOnec", icon: Database },
       { href: "/docs/inventarizatsiya", key: "docsInventory", icon: ClipboardCheck },
       { href: "/docs/zona", key: "docsZona", icon: Orbit },
       { href: "/docs/sozlamalar", key: "docsSettings", icon: SlidersHorizontal },
@@ -185,7 +187,7 @@ export function activeNav(pathname: string): NavItem | undefined {
 
 export function moduleOf(pathname: string): NavModule {
   if (pathname === "/qr" || pathname.startsWith("/qr/")) return MODULES[1];
-  if (pathname === "/support" || pathname.startsWith("/support/") || pathname === "/prbc" || pathname.startsWith("/prbc/")) return MODULES[2];
+  if (pathname === "/support" || pathname.startsWith("/support/") || pathname === "/prbc" || pathname.startsWith("/prbc/") || pathname === "/onec") return MODULES[2];
   if (pathname === "/inv" || pathname.startsWith("/inv/")) return MODULES[3];
   if (pathname === "/docs" || pathname.startsWith("/docs/")) return MODULES[4];
   return MODULES[0];

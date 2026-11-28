@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "zona",
     "support",  # Telegram support bot (alohida jadvallar: support_*)
     "inventory",  # IT inventarizatsiya (alohida jadvallar: inventory_*)
+    "onec",  # 1C (DMS) ulanishi — faqat o'qish (tapi), sozlama paneldan
     "prbc",  # PRBC integratsiyasi: xodimlar sinxronlashi, vazifalar API orqali (alohida jadvallar: prbc_*)
 ]
 

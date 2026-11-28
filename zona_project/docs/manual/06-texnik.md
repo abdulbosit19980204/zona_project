@@ -102,6 +102,7 @@ natijani shu jadvalga yozing. Sekinlashsa: avval N+1 (har qatorga so'rov), keyin
 |---|---|
 | `backend/support/` | Support bot: `engine.py` (javob tanlash), `runner.py` (Telegram oqimi), `tasks.py` (vazifa qarori), `resolution.py` (hal bo'ldimi), `ocr.py`, `vision.py` |
 | `backend/prbc/` | PRBC: `client.py` (API), `tasks.py` (vazifa yaratish, kuzatish), `control.py` (SLA, holat sinxroni, ijrochi tanlash), `outlets.py` (mijoz holati), `people.py` (1C xodimlari), `management/commands/prbc_worker.py` |
+| `backend/onec/` | 1C (DMS) ulanishi — faqat o'qish: `models.py` (FOOD/NONFOOD, shifrlangan parol), `client.py` (`tapi`, ruxsat ro'yxati; yozadigan so'rovlar bloklangan; 8 s / 180 s), `views.py` (`/api/onec/`, faqat admin) |
 | `backend/inventory/` | Inventarizatsiya: `views.py`, `io.py` (Excel), `acks.py` (tasdiqnoma), `catalog_extra.py` |
 | `backend/zona/` | Platforma: modellar, qidiruv, AI, `docs.py` (qo'llanma API) |
 | `frontend/src/components/` | `support/`, `views/prbc*.tsx`, `inventory/`, `docs/` |
