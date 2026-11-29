@@ -1292,6 +1292,17 @@ def analytics_asker_one(request, pk):
 
 
 @zona_api(["GET"], [CanView])
+def home_view(request):
+    """Bosh sahifa — bot tahlili bir joyda (K-1): savollar, L1/L2, xodimlar, PRBC vazifalari, tasdiq so'rovlari, AI, ulanishlar."""
+    from .home import home
+    try:
+        days = int(request.query_params.get("days") or 7)
+    except ValueError:
+        days = 7
+    return Response(home(days))
+
+
+@zona_api(["GET"], [CanView])
 def analytics_speed(request):
     """Bot tezligi: savoldan javobgacha soniyalar, bosqichlar, soatlar, eng sekin savollar."""
     from .workload import speed

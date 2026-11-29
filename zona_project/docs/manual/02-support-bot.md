@@ -393,6 +393,26 @@ Bot javob topmagan va xabarda muammo mazmuni yo'q bo'lsa — izohsiz yoki «ko'r
 - Matnli, mazmunli savolga (masalan, «Klient qo'shishda STIR xato chiqyapti») aniqlovchi savol berilmaydi.
 - O'chirish: Sozlamalar → «Kerakli ma'lumot yo'q bo'lsa avval so'rash».
 
+## Bosh sahifa — bot tahlili
+
+Panelning bosh sahifasi (`/`) — botning ishi bir joyda; har bo'lim o'z sahifasiga «Batafsil» havolasi bilan. Davr: 1 / 7 /
+30 kun (o'tgan davr bilan solishtiriladi). Raqamlar mavjud hisoblardan (holat paneli, L1/L2, Tahlil → Xodimlar, PRBC
+nazorati) — boshqa sahifalardagi bilan bir xil. Har daqiqada yangilanadi; telefonda (375 px) bitta ustun.
+
+| Bo'lim | Nima ko'rsatadi | Batafsil |
+|---|---|---|
+| **Savollar / Bot hal qildi** | savollar soni (o'tgan davr), bot javob bergan va uzatilmagan ulush (maqsad 80%), oxirgi baholash (hammasi / mustaqil) | /support |
+| **L1 — bot o'zi** | L1 savollarning bot yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni, L2 soni | /support |
+| **Ochiq (odamda)** | odamga uzatilgan va hali hal bo'lmagan savollar | /support → «Odamga uzatilgan» |
+| **PRBC vazifalari** | ochiq, muddati o'tgan, bugun bajarilgan, me'yorda %, vazifasiz; ijrochi bo'yicha jadval | /prbc |
+| **Xodimlar yuklamasi** | javoblar, uzatgani, median javob vaqti (eng faollar) | Tahlil |
+| **Xodimga ketgan L1 — sababi** | sabablar (standart yo'q / tekshiruv yo'q / kontekst / AI yo'q) va 5 ta savol | /support |
+| **«Tasdiq bilan» so'rovlari** | holatlar soni va kutayotganlari (qachon bekor bo'ladi) | PRBC → Yangi tochka ruxsatlari |
+| **AI holati** | har provayder: ishlayapti / so'rov yo'q / balans yoki limit tugagan; kunlik limit | Sozlamalar → AI |
+| **Ulanishlar** | bot (oxirgi aloqa, xato), PRBC (oxirgi sinxron), 1C bazalari (oxirgi tekshiruv) | PRBC sozlamalari / 1C ulanishi |
+
+Bir bo'lim ma'lumoti olinmasa — o'rnida «Ma'lumot yo'q», qolganlari ko'rinadi.
+
 ## L1 va L2 — savol darajasi
 
 Har savolga daraja beriladi (toifa, tanilgan yozuv va xodim javobi bo'yicha):

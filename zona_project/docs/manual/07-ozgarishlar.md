@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Bosh sahifa — bot tahlili.** Panelga kirganda endi bot tahlili ochiladi: savollar va bot ulushi, L1, ochiq savollar,
+  PRBC vazifalari xodim bo'yicha, xodimlar yuklamasi, «Tasdiq bilan» so'rovlari, AI holati va ulanishlar — bir sahifada,
+  telefonda ham. Mas'uliyat platformasining umumiy ko'rinishi — `/zona`.
 - **Marshrut muddatini uzaytirish — supervayzer tasdig'i bilan.** Muddati tugagan marshrut haqida so'ralsa va amal
   yoqilgan bo'lsa, bot yangi sanani hisoblaydi (eski muddat + davr uzunligi, 1C ruxsat bergan eng kech sanadan oshmaydi) va
   agentning supervayzeriga ✅ / ✖ kartasini yuboradi; ✅ — bot uzaytiradi. Standart o'chiq, avtomatik rejimi yo'q.

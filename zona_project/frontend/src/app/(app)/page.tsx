@@ -1,5 +1,6 @@
-import { Overview } from "@/components/views/overview";
+import { Home } from "@/components/views/home";
 
-export default function OverviewPage() {
-  return <Overview />;
+/** Bosh sahifa — bot tahlili (K-1). Mas'uliyat platformasining umumiy ko'rinishi — /zona. */
+export default function HomePage() {
+  return <Home />;
 }

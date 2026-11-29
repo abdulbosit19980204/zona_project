@@ -10,7 +10,7 @@ hammasi shu yerdagi xodim va jamoalardan olinadi.
 
 | Bo'lim | Nima uchun |
 |---|---|
-| **Bosh sahifa** | Umumiy ko'rinish va ogohlantirishlar |
+| **Umumiy ko'rinish** (`/zona`) | Platformaning umumiy ko'rinishi va ogohlantirishlar (panelning bosh sahifasi endi — bot tahlili) |
 | **Tashkilot** | Bo'lim → jamoa → xodim tuzilmasi (xarita) |
 | **Mas'uliyat xaritasi** | Xodim yoki jarayon tanlab, uning barcha aloqalarini ko'rish |
 | **Bo'limlar, Xodimlar** | Ro'yxatlar; xodim kartasi (360°): vazifalari, vakolatlari, jarayonlari |

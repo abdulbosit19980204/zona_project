@@ -19,7 +19,7 @@ export const NAV: NavGroup[] = [
   {
     key: "main",
     items: [
-      { href: "/", key: "overview", icon: LayoutDashboard },
+      { href: "/zona", key: "overview", icon: LayoutDashboard },
       { href: "/organization", key: "organization", icon: Network },
       { href: "/responsibility-map", key: "responsibilityMap", icon: Orbit },
       { href: "/departments", key: "departments", icon: Building2 },
@@ -93,6 +93,7 @@ export const SUPPORT_NAV: NavGroup[] = [
   {
     key: "supMain",
     items: [
+      { href: "/", key: "home", icon: ChartPie },
       { href: "/support", key: "supInbox", icon: Inbox },
       { href: "/support/review", key: "supReview", icon: BookOpenCheck },
       { href: "/support/knowledge", key: "supKnowledge", icon: BotMessageSquare },
@@ -170,9 +171,9 @@ export interface NavModule {
 
 /** Chap menyu: har bir loyiha (vazifa) — alohida ochiladigan menyu, ichida o'z bo'limlari. */
 export const MODULES: NavModule[] = [
+  { key: "support", icon: BotMessageSquare, groups: SUPPORT_NAV },  // bosh sahifa — bot tahlili (K-1)
   { key: "zona", icon: Orbit, groups: NAV },
   { key: "qrdrive", icon: QrCode, groups: QR_NAV },
-  { key: "support", icon: BotMessageSquare, groups: SUPPORT_NAV },
   { key: "inventory", icon: ClipboardCheck, groups: INVENTORY_NAV },
   { key: "docs", icon: BookOpen, groups: DOCS_NAV },
 ];
@@ -180,17 +181,20 @@ export const MODULES: NavModule[] = [
 export const ALL_NAV = MODULES.flatMap((m) => m.groups.flatMap((g) => g.items));
 
 export function activeNav(pathname: string): NavItem | undefined {
-  if (pathname === "/") return ALL_NAV[0];
+  if (pathname === "/") return ALL_NAV.find((i) => i.href === "/");
   return ALL_NAV.filter((i) => i.href !== "/" && (pathname === i.href || pathname.startsWith(i.href + "/")))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
+const mod = (key: NavModule["key"]) => MODULES.find((m) => m.key === key)!;
+
 export function moduleOf(pathname: string): NavModule {
-  if (pathname === "/qr" || pathname.startsWith("/qr/")) return MODULES[1];
-  if (pathname === "/support" || pathname.startsWith("/support/") || pathname === "/prbc" || pathname.startsWith("/prbc/") || pathname === "/onec") return MODULES[2];
-  if (pathname === "/inv" || pathname.startsWith("/inv/")) return MODULES[3];
-  if (pathname === "/docs" || pathname.startsWith("/docs/")) return MODULES[4];
-  return MODULES[0];
+  if (pathname === "/qr" || pathname.startsWith("/qr/")) return mod("qrdrive");
+  if (pathname === "/" || pathname === "/support" || pathname.startsWith("/support/") || pathname === "/prbc"
+    || pathname.startsWith("/prbc/") || pathname === "/onec") return mod("support");
+  if (pathname === "/inv" || pathname.startsWith("/inv/")) return mod("inventory");
+  if (pathname === "/docs" || pathname.startsWith("/docs/")) return mod("docs");
+  return mod("zona");
 }
 
 export function groupOf(item: NavItem | undefined): { module: NavModule; group: NavGroup } | undefined {
