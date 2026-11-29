@@ -37,6 +37,10 @@ interface LogRow {
   reversible: boolean; reverted_at: string | null; reverted_by: string; asker?: string;
 }
 type Mode = "off" | "approve" | "auto";
+interface ApprovalReq {
+  id: number; question: number; asker: string; status: string; actions: string[]; created_at: string; expires_at: string;
+  decided_at: string | null; decided_by: string;
+}
 interface Rule { mode: Mode; per_hour: number; per_day: number; work_hours: boolean; groups: number[] }
 interface Action {
   key: string; group: string; title: string; does: string; api: string; reversible: boolean; enabled: boolean;
@@ -46,7 +50,7 @@ interface Planned { key: string; title: string; does: string; api: string }
 interface AccessData {
   access_bot: boolean; access_scan_minutes: number; scan_at: string | null; scan_requested: boolean;
   report: Report; ready: boolean; log: LogRow[]; actions: Action[]; planned: Planned[];
-  paused: boolean; groups: { id: number; title: string }[];
+  paused: boolean; groups: { id: number; title: string }[]; requests?: ApprovalReq[];
   bind_bot: boolean; bind_strict_name: boolean; bind_report: BindReport;
 }
 interface CheckItem { id: number; name: string; position: string; telegram: string; checks: { key: Key; ok: boolean; value: string }[] }
@@ -153,6 +157,37 @@ export function PrbcAccess() {
           </div>
         )}
         <p className="text-xs text-muted-foreground">{t("approveNote")}</p>
+        {(d.requests ?? []).length > 0 && (
+          <div className="space-y-2 rounded-lg border p-3">
+            <div className="text-sm font-medium">{t("reqTitle")}</div>
+            <p className="text-xs text-muted-foreground">{t("reqHint")}</p>
+            <div className="max-h-72 overflow-auto">
+              <Table>
+                <TableHeader><TableRow>
+                  <TableHead>{t("when")}</TableHead><TableHead>{t("asker")}</TableHead><TableHead>{t("action")}</TableHead>
+                  <TableHead>{t("result")}</TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {(d.requests ?? []).map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell className="whitespace-nowrap text-xs">{dt(r.created_at)}</TableCell>
+                      <TableCell className="text-xs">{r.asker || `#${r.question}`}</TableCell>
+                      <TableCell className="text-xs">{r.actions.join(", ")}</TableCell>
+                      <TableCell className="text-xs">
+                        <Badge variant="outline" className={cn(r.status === "done" && "border-success/40 text-success",
+                          r.status === "pending" && "border-warning/50 text-warning",
+                          ["failed", "rejected"].includes(r.status) && "border-destructive/40 text-destructive")}>
+                          {t.has(`req_${r.status}`) ? t(`req_${r.status}`) : r.status}
+                        </Badge>
+                        {r.decided_by && <span className="ml-1 text-muted-foreground">{r.decided_by}</span>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        )}
       </Card>
 
       <Simulator ready={d.ready} />

@@ -364,7 +364,7 @@ def resend_failed(found, client=None, conn=None, lang="uz", dry=False):
     """«1C rad etdi» + vaqtinchalik sabab (baza band, javob yo'q) -> arizani qayta yuborish (amal «outlet_resend»).
     Ruxsat o'chiq bo'lsa — faqat «kerak» qatori (mutaxassis bajaradi). Qaytaradi: javobga qo'shiladigan qatorlar."""
     from .access import _log
-    from .actions import allowed
+    from .actions import allowed, off_note
     lines = []
     for ident, res in found.items():
         for row in res.get("requests") or []:
@@ -374,8 +374,9 @@ def resend_failed(found, client=None, conn=None, lang="uz", dry=False):
                 continue
             name = row.get("outlet_name") or row.get("counterparty_name") or ident
             if dry or not allowed(conn, "outlet_resend"):
-                lines.append(_t(lang, f"🧪 «{name}»: arizani 1C ga qayta yuborish kerak (avtomatik o'chiq — mutaxassis bajaradi)",
-                                f"🧪 «{name}»: нужно отправить заявку в 1С повторно (автоматически выключено — сделает специалист)"))
+                note = off_note(conn, "outlet_resend")
+                lines.append(_t(lang, f"🧪 «{name}»: arizani 1C ga qayta yuborish kerak ({note[0]})",
+                                f"🧪 «{name}»: нужно отправить заявку в 1С повторно ({note[1]})"))
                 continue
             try:
                 if client is None:
@@ -401,9 +402,9 @@ def resend_failed(found, client=None, conn=None, lang="uz", dry=False):
                 continue
             name = row.get("counterparty_name") or ident
             if dry or not allowed(conn, "route_resend"):
-                lines.append(_t(lang, f"🧪 «{name}»: marshrutga qo'shish so'rovini qayta yuborish kerak (avtomatik o'chiq — "
-                                      "mutaxassis bajaradi)",
-                                f"🧪 «{name}»: нужно повторить добавление в маршрут (автоматически выключено — сделает специалист)"))
+                note = off_note(conn, "route_resend")
+                lines.append(_t(lang, f"🧪 «{name}»: marshrutga qo'shish so'rovini qayta yuborish kerak ({note[0]})",
+                                f"🧪 «{name}»: нужно повторить добавление в маршрут ({note[1]})"))
                 continue
             try:
                 if client is None:

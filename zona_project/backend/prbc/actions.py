@@ -105,14 +105,37 @@ DEFAULT_RULE = {"mode": OFF, "per_hour": 0, "per_day": 0, "work_hours": False, "
 _CTX = contextvars.ContextVar("prbc_action_ctx", default=None)
 
 
+_APPROVED = contextvars.ContextVar("prbc_action_approved", default=frozenset())
+
+
 @contextmanager
 def context(question=None, group=None):
-    """Bot savoli doirasi: allowed() guruh cheklovini shu bo'yicha tekshiradi."""
-    token = _CTX.set({"question": question, "group": group})
+    """Bot savoli doirasi: allowed() guruh cheklovini shu bo'yicha tekshiradi va «Tasdiq bilan» rejimidagi kerakli
+    amallarni ``want`` ga yig'adi (savol uzatilsa — mas'ulga tasdiq kartasi, prbc.approvals). -> doira lug'ati."""
+    ctx = {"question": question, "group": group, "want": set()}
+    token = _CTX.set(ctx)
+    try:
+        yield ctx
+    finally:
+        _CTX.reset(token)
+
+
+@contextmanager
+def approved(keys):
+    """Mas'ul ✅ bosgan amallar: shu doirada allowed() ular uchun True (rejim hali ham «Tasdiq bilan» va cheklov yo'q
+    bo'lsa). Savol qayta ishlanadi — amallar bajariladi va agentga javob ketadi."""
+    token = _APPROVED.set(frozenset(keys or ()))
     try:
         yield
     finally:
-        _CTX.reset(token)
+        _APPROVED.reset(token)
+
+
+def off_note(conn, key):
+    """Amal bajarilmagani haqidagi izoh (uz, ru): «Tasdiq bilan» — mas'ul tasdiqlasa bot bajaradi; aks holda — mutaxassis."""
+    if conn is not None and mode(conn, key) == APPROVE:
+        return ("mas'ul tasdiqlasa bot bajaradi", "бот выполнит после подтверждения ответственного")
+    return ("avtomatik o'zgartirish o'chiq — mutaxassis bajaradi", "автоматическое изменение выключено — сделает специалист")
 
 
 def rule(conn, key):
@@ -170,6 +193,16 @@ def mode(conn, key, now=None):
 
 
 def allowed(conn, key):
-    """Bot amalni hozir o'zi bajarsinmi (rejim «Avtomatik» va cheklov yo'q). «Tasdiq bilan» — bu yerda yo'q:
-    amal tayyorlanadi va mas'ul tasdiqlaydi (approval). Standart — o'chiq."""
-    return mode(conn, key) == AUTO
+    """Bot amalni hozir o'zi bajarsinmi: rejim «Avtomatik» (cheklov yo'q) yoki «Tasdiq bilan» va mas'ul tasdiqlagan
+    (approved doirasi). «Tasdiq bilan» va hali tasdiqlanmagan — bajarilmaydi, savol doirasida «kerak» deb yoziladi.
+    Standart — o'chiq."""
+    m = mode(conn, key)
+    if m == AUTO:
+        return True
+    if m == APPROVE:
+        if key in _APPROVED.get():
+            return True
+        ctx = _CTX.get()
+        if ctx is not None and ctx.get("question"):
+            ctx["want"].add(key)
+    return False

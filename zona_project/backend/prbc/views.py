@@ -607,10 +607,10 @@ def _log_row(x, askers=None):
             "reverted_by": x.reverted_by}
 
 
-def _askers(rows):
-    """Jurnal: kim so'radi — savol egasi va guruhi (support savoli id bo'yicha)."""
+def _askers(ids):
+    """Jurnal: kim so'radi — savol egasi va guruhi (support savoli id'lari bo'yicha)."""
     from support.models import Message
-    ids = {x.question for x in rows if x.question}
+    ids = {i for i in ids if i}
     out = {}
     for m in Message.objects.filter(pk__in=ids).select_related("user", "group").only("id", "user__name", "group__title"):
         who = m.user.name if m.user_id and m.user else ""
@@ -654,14 +654,27 @@ def _access_payload(c):
     from .models import AccessLog
     from support.models import Group
     rows = list(AccessLog.objects.all()[:200])
-    askers = _askers(rows)
+    askers = _askers(x.question for x in rows)
     return {**{f: getattr(c, f) for f in ACCESS_FIELDS}, "scan_at": c.access_scan_at,
             "scan_requested": c.access_scan_requested, "report": c.access_report or {},
             "bind_report": c.bind_report or {},
             "ready": not not_ready(c), "paused": c.actions_paused,
             "actions": _rule_payload(c), "planned": PLANNED,
             "groups": [{"id": g.id, "title": g.title} for g in Group.objects.filter(is_active=True).only("id", "title")],
+            "requests": _requests_payload(),
             "log": [_log_row(x, askers) for x in rows]}
+
+
+def _requests_payload(limit=30):
+    """«Tasdiq bilan» so'rovlari (L2-2): holati, amallar, kim so'radi, kim qaror qildi."""
+    from .actions import CATALOG
+    from .models import ActionRequest
+    titles = {a["key"]: a["title"] for a in CATALOG}
+    reqs = list(ActionRequest.objects.all()[:limit])
+    askers = _askers(r.question for r in reqs)
+    return [{"id": r.id, "question": r.question, "asker": askers.get(r.question, ""), "status": r.status,
+             "actions": [titles.get(k, k) for k in r.keys], "created_at": r.created_at, "expires_at": r.expires_at,
+             "decided_at": r.decided_at, "decided_by": r.decided_by} for r in reqs]
 
 
 @zona_api(["GET", "PATCH"], ADMIN)

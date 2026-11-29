@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, field
 
 from .access import _log, _t, find_target, fold, make_client, connection
-from .actions import allowed
+from .actions import allowed, off_note
 from .client import PrbcError, items_of
 
 log = logging.getLogger("prbc")
@@ -119,8 +119,8 @@ def handle(text, ocr="", tg_id=None, username="", lang="uz", question=None, clie
         body = "\n".join([head, f"🔧 {lv(cur)} → {lv(got)} " + _t(lang, "(berildi)", "(выдан)"), "",
                           _t(lang, "👉 PRBC ilovasini yopib qayta oching.", "👉 Закройте и заново откройте приложение PRBC.")])
         return Result("answer", body, note=f"PRBC {mod} ruxsati berildi", fixed=[m["action"]])
-    off = "" if dry and allowed(conn, m["action"]) else _t(lang, " (avtomatik o'zgartirish o'chiq — mutaxassis bajaradi)",
-                                                           " (автоматическое изменение выключено — сделает специалист)")
+    note = off_note(conn, m["action"])
+    off = "" if dry and allowed(conn, m["action"]) else _t(lang, f" ({note[0]})", f" ({note[1]})")
     body = "\n".join([head, f"{'🧪' if dry and allowed(conn, m['action']) else '❌'} "
                       + _t(lang, f"ruxsat: {lv(cur)} — kerak: {lv('member')}", f"доступ: {lv(cur)} — нужно: {lv('member')}") + off,
                       "", _t(lang, "IT mutaxassisi ko'rib chiqadi.", "Посмотрит IT-специалист."), *test])

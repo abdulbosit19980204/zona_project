@@ -207,3 +207,22 @@ class AccessLog(models.Model):
     class Meta:
         ordering = ["-at"]
         verbose_name = "PRBC ruxsat jurnali"
+
+
+class ActionRequest(models.Model):
+    """«Tasdiq bilan» rejimidagi amal so'rovi (KOORDINATSIYA L2-2): bot savolda kerakli amallarni tayyorladi, mas'ul
+    Telegram kartasida ✅ Bajarish / ✖ Rad bosadi; 24 soatda javob bo'lmasa — bekor (savol xodimda qoladi)."""
+    PENDING, RUNNING, DONE, FAILED, REJECTED, EXPIRED = "pending", "running", "done", "failed", "rejected", "expired"
+    question = models.IntegerField(db_index=True)  # support Message id
+    keys = models.JSONField(default=list)  # prbc.actions kalitlari
+    text = models.TextField(blank=True)  # bot tekshiruvi: hozirgi holat va nima kerak (oldin → keyin)
+    status = models.CharField(max_length=10, default=PENDING, db_index=True)
+    cards = models.JSONField(default=list, blank=True)  # [[chat_id, message_id], ...] — tahrirlash uchun
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.CharField(max_length=150, blank=True)
+    result = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-id"]

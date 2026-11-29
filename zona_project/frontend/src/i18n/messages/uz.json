@@ -1541,7 +1541,15 @@
     "resumeAll": "Qayta yoqish",
     "pauseConfirm": "Barcha avtomatik amallarni to'xtatasizmi? Bot faqat aniqlaydi va mas'ulga uzatadi (rejimlar saqlanadi).",
     "pausedBanner": "Barcha avtomatik amallar to'xtatilgan — bot faqat aniqlaydi va mas'ulga uzatadi. Rejimlar saqlangan: «Qayta yoqish» bosilsa, avvalgidek ishlaydi.",
-    "asker": "So'radi"
+    "asker": "So'radi",
+    "reqTitle": "Tasdiq bilan — so'rovlar",
+    "reqHint": "Bot tayyorlagan amallar: mas'ul Telegram kartasida ✅ Bajarish / ✖ Rad bosadi; 24 soatda javob bo'lmasa — bekor.",
+    "req_pending": "kutilmoqda",
+    "req_running": "bajarilmoqda",
+    "req_done": "bajarildi",
+    "req_failed": "bajarilmadi",
+    "req_rejected": "rad etildi",
+    "req_expired": "muddati o'tdi"
   },
   "prbcBind": {
     "title": "Telegram bog'lash — «raqam boshqa akkauntga bog'langan»",

@@ -335,6 +335,22 @@ soat va kunda nechta bajarilgani.
 **«Hammasini to'xtatish»** (bo'lim tepasida) — barcha amallar darhol o'chiq kabi ishlaydi, rejimlar saqlanadi;
 «Qayta yoqish» — avvalgidek. Har rejim / cheklov o'zgarishi PRBC o'zgarishlar tarixiga yoziladi (kim, nima → nima).
 
+#### «Tasdiq bilan» qanday ishlaydi
+
+1. Agent savol yozadi (masalan, «PRBC'da vazifalar ko'rinmayapti»). Bot tekshiradi va amal kerakligini aniqlaydi —
+   agentga javobda «kerak: A'zo (mas'ul tasdiqlasa bot bajaradi)», savol odatdagidek mas'ulga o'tadi (PRBC vazifa).
+2. Bot **tasdiq kartasini** yuboradi — admin chatiga va mas'ulning o'ziga (toifa mas'uli yoki yozuv mas'uli; botga
+   /start yozgan bo'lsa): kim so'radi, guruh, savolga havola, amallar, bot tekshiruvi (hozir → kerak) va tugmalar
+   **✅ Bajarish** / **✖ Rad**. PRBC vazifasiga ham izoh qo'shiladi.
+3. **✅ Bajarish** — bot amalni bajaradi (jurnalga oldin → keyin bilan yoziladi, qaytariladigan amallarda «Ortga
+   qaytarish» bor) va agentga guruhda javob beradi; karta «✅ Bajarildi — tasdiqladi: …» ga o'zgaradi, PRBC vazifasiga izoh.
+4. **✖ Rad** — hech narsa o'zgarmaydi, savol xodimda qoladi (karta «✖ Rad etildi»).
+5. **24 soatda** hech kim bosmasa — so'rov bekor bo'ladi (karta «⌛ Muddati o'tdi»), savol xodimda.
+
+Tugmani faqat xodim (yoki admin chatida) bosa oladi. Bosish paytida rejim o'zgargan bo'lsa (masalan «O'chiq») yoki
+cheklov ishlasa («Hammasini to'xtatish», limit, ish vaqti) — amal bajarilmaydi, kartada sababi yoziladi. Barcha
+so'rovlar holati — shu sahifada «Tasdiq bilan — so'rovlar» jadvalida (kutilmoqda / bajarildi / rad etildi / muddati o'tdi).
+
 | Amal | Nima qiladi | Ortga qaytariladimi |
 |---|---|---|
 | «Integratsiyalar» ruxsati — Xodim | Ruxsati yo'q / Ko'ruvchi savdo vakiliga Xodim. Admin va tekshiruvchiga tegilmaydi | ha |

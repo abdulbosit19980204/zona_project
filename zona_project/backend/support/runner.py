@@ -704,8 +704,11 @@ class Handler:
         from prbc import actions as prbc_actions
         try:
             # PRBC amallari: guruh cheklovi va jurnal shu savol bo'yicha (prbc.actions.context, L2-1)
-            with prbc_actions.context(question=q.pk, group=q.group_id):
-                return self._process_question(q, mode, skip_ask, marks)
+            with prbc_actions.context(question=q.pk, group=q.group_id) as act_ctx:
+                res = self._process_question(q, mode, skip_ask, marks)
+                if act_ctx["want"] and mode == MODE_LIVE and not self.history:
+                    self._propose_actions(q, act_ctx["want"])
+                return res
         finally:
             pg = getattr(self, "progress", None)
             if pg is not None and not marks.get("deferred"):
@@ -1144,6 +1147,27 @@ class Handler:
         self._bg("_bind_continue", q.pk, chat_id)
         return q
 
+    def _propose_actions(self, q, keys):
+        """«Tasdiq bilan» rejimidagi PRBC amali kerak va savol mas'ulga o'tdi — mas'ulga tasdiq kartasi (L2-2).
+        Tasdiqlangan qayta ishlashda (approved doirasi) yangi so'rov ochilmaydi."""
+        from prbc import actions as prbc_actions
+        if prbc_actions._APPROVED.get():
+            return None
+        status = Message.objects.filter(pk=q.pk).values_list("status", flat=True).first()
+        if status not in (Message.ESCALATED, Message.DRAFTED):
+            return None
+        try:
+            from prbc import approvals
+            return approvals.propose(self, q, keys)
+        except Exception:  # noqa: BLE001 — tasdiq kartasi qo'shimcha: savol baribir mas'ulda
+            log.exception("approval propose failed q=%s", q.pk)
+            return None
+
+    def _approval_continue(self, req_id):
+        """Mas'ul ✅ bosdi: amallar bajariladi va agentga javob (prbc.approvals.execute)."""
+        from prbc import approvals
+        return approvals.execute(self, req_id)
+
     def _clarify_continue(self, qid):
         """Aniqlovchi savolga tugma bilan javob keldi yoki 15 daqiqa o'tdi: savol odatdagi yo'ldan qayta ishlanadi (bot
         javob topsa — javob, topmasa — xodimga). Qayta so'ralmaydi (skip_ask)."""
@@ -1507,6 +1531,10 @@ class Handler:
                 if q.resolution != Message.YES and not resolution.is_final(q):  # 👍 — hal bo'ldi, 👎 — hal bo'lmadi
                     resolution.mark(q, Message.YES if q.feedback > 0 else Message.NO, "savol egasi (👍/👎)")
             return self.tg.answer_callback(cb["id"], "Rahmat!")
+        if kind == "apr":  # «Tasdiq bilan» amal kartasi (L2-2): ✅ Bajarish / ✖ Rad — faqat xodim yoki admin chati
+            from prbc import approvals
+            rid, _, val = rest.partition(":")
+            return approvals.on_button(self, cb, int(rid or 0), val, user, chat_id)
         if kind == "clr":  # aniqlovchi savol tugmasi (L1-2): vizit / zakaz / aksiya / nuqta qo'shish / boshqa
             from . import clarify
             mid, _, key = rest.partition(":")
@@ -2303,6 +2331,13 @@ class BotWorker(threading.Thread):
                 clarify.timeouts(Handler(Bot.objects.get(pk=self.bot_id), client, executor=getattr(self, "pool", None)))
             except Exception:  # noqa: BLE001
                 log.exception("clarify timeouts failed")
+            try:  # «Tasdiq bilan» amal kartasi 24 soatda tasdiqlanmadi — bekor (L2-2); faqat bitta bot
+                first = Bot.objects.exclude(admin_chat_id=None).order_by("pk").values_list("pk", flat=True).first()
+                if first == self.bot_id:
+                    from prbc import approvals
+                    approvals.expire_due(Handler(Bot.objects.get(pk=self.bot_id), client))
+            except Exception:  # noqa: BLE001
+                log.exception("approval expiry failed")
             try:  # ma'lumot xabarlari (moderatsiyaga yuborildi) — vaqt o'tib avtomatik yopiladi
                 resolution.auto_close_due(client, bot_id=self.bot_id)
             except Exception:  # noqa: BLE001

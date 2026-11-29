@@ -7,6 +7,9 @@
 - **Avtomatik amallar — 3 rejim.** PRBC → Yangi tochka ruxsatlari: har amal endi «O'chiq / Tasdiq bilan / Avtomatik»;
   soatlik va kunlik limit, faqat ish vaqtida, faqat tanlangan guruhlarda; bajarilgan soni ko'rinadi; «Hammasini
   to'xtatish» tugmasi. Jurnalda kim so'ragani (savol egasi va guruh). Avval yoqilgan amallar «Avtomatik» bo'lib qoldi.
+- **«Tasdiq bilan» amallar.** Bu rejimda bot amalni tayyorlaydi va mas'ulga Telegram kartasini yuboradi (hozir → kerak,
+  ✅ Bajarish / ✖ Rad); ✅ bosilsa — bot bajaradi va agentga javob beradi, ✖ — savol xodimda qoladi, 24 soatda javob
+  bo'lmasa — bekor. PRBC vazifasiga ham izoh yoziladi.
 
 ## 2026-11-29
 

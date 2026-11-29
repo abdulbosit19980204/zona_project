@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 
-from .actions import allowed
+from .actions import allowed, off_note
 from .client import Client, PrbcError, items_of
 
 log = logging.getLogger("prbc")
@@ -572,7 +572,6 @@ TOO_MANY = ("❓ «{v}» ga juda ko'p pozivnoy mos keladi. Hudud va kodi bilan t
 NOT_FOUND = ("❓ «{v}» 1C ro'yxatida topilmadi. Pozivnoyni aynan 1C dagidek to'liq yozing (masalan: 2.3 Карши К-3).",
              "❓ «{v}» не найден в списке 1С. Напишите позывной полностью, точно как в 1С (например: 2.3 Карши К-3).")
 IT = ("IT mutaxassisi ko'rib chiqadi.", "Посмотрит IT-специалист.")
-OFF = ("avtomatik o'zgartirish o'chiq — mutaxassis bajaradi", "автоматическое изменение выключено — сделает специалист")
 TEST = ("🧪 Sinov: PRBC'da hech narsa o'zgarmadi.", "🧪 Тест: в PRBC ничего не изменено.")
 MAX_ASK = 3
 
@@ -662,7 +661,7 @@ class Run:
                 return False
         mark = "plan" if self.dry and allowed(self.conn, key) else ("bad" if blocking else "warn")
         self.planned.append((key, need_uz))
-        tail = "" if mark == "plan" else f" ({self.t(*OFF)})"
+        tail = "" if mark == "plan" else f" ({self.t(*off_note(self.conn, key))})"
         self.lines.append(_line(self.lang, key, mark, self.t(f"kerak: {need_uz}", f"нужно: {need_ru}") + tail))
         return False
 

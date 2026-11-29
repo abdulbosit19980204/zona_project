@@ -1541,7 +1541,15 @@
     "resumeAll": "Resume",
     "pauseConfirm": "Stop all automatic actions? The bot will only detect and hand over to the owner (modes are kept).",
     "pausedBanner": "All automatic actions are stopped — the bot only detects and hands over to the owner. Modes are kept: press \"Resume\" to continue as before.",
-    "asker": "Asked by"
+    "asker": "Asked by",
+    "reqTitle": "With approval — requests",
+    "reqHint": "Actions prepared by the bot: the owner taps ✅ Do it / ✖ Reject on the Telegram card; cancelled after 24 hours without an answer.",
+    "req_pending": "pending",
+    "req_running": "running",
+    "req_done": "done",
+    "req_failed": "failed",
+    "req_rejected": "rejected",
+    "req_expired": "expired"
   },
   "prbcBind": {
     "title": "Telegram binding — “number belongs to another account”",
