@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **KPI kartalar bir xil (U4).** Support sahifalaridagi (Tahlil, Rasm turlari, Xodimlar, Tezlik, Ish yuklamasi va h.k.)
+  ko'rsatkich kartalari endi PRBC, Mas'uliyat platformasi va bosh sahifadagi bilan bir xil: ikon va nom, katta raqam
+  (yashil / sariq / qizil — ma'nosi bo'yicha), ostida izoh; uzun nom ikki qatorga o'raladi (kesilmaydi).
 - **Telefon va qorong'i rejim tekshiruvi (U6).** 12 asosiy sahifa 375 px (yorug' va qorong'i) va 1440 px (qorong'i) da
   tekshirildi: gorizontal surilish va kesilgan matn yo'q. Tuzatildi: Rasm turlari sahifasida telefonda o'ng ustundagi
   kartalar kesilardi (umumiy tuzatish — ustunsiz grid endi ekran enidan chiqmaydi); Inventarizatsiya sarlavhasi telefonda

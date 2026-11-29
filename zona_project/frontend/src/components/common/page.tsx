@@ -39,19 +39,20 @@ export function SectionTitle({ children, actions }: { children: ReactNode; actio
   );
 }
 
+/** Yagona KPI karta (U4): ikon + nom, katta raqam (rang ma'nosi: yashil / sariq / qizil), izoh (ko'pi bilan 2 qator). */
 export function StatCard({ label, value, hint, icon: Icon, progress, tone = "default" }: {
   label: string;
   value: ReactNode;
-  hint?: string;
+  hint?: ReactNode;
   icon?: LucideIcon;
   progress?: number;
   tone?: "default" | "warning" | "danger" | "success";
 }) {
   return (
     <Card className="relative gap-0 overflow-hidden px-5 py-4">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        {Icon && <Icon className="size-3.5" />}
-        {label}
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+        {Icon && <Icon className="size-3.5 shrink-0" />}
+        <span className="line-clamp-2" title={label}>{label}</span>
       </div>
       <div
         className={cn(
@@ -63,7 +64,7 @@ export function StatCard({ label, value, hint, icon: Icon, progress, tone = "def
       >
         {value}
       </div>
-      {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+      {hint && <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={typeof hint === "string" ? hint : undefined}>{hint}</div>}
       {progress !== undefined && (
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-gradient-to-r from-primary to-violet" style={{ width: `${Math.round(progress * 100)}%` }} />

@@ -5,6 +5,7 @@ import { Check, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { StatCard } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -187,25 +188,11 @@ export function Panel({ title, hint, icon: Icon, actions, children, className, b
 }
 
 /** Kichik ko'rsatkich: yorliq, katta raqam, ixtiyoriy izoh. */
-export function Metric({ label, value, hint, icon: Icon, tone }: {
-  label: string; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; tone?: "success" | "warning" | "primary";
+/** KPI karta — yagona StatCard (U4): Support, PRBC, Zona va bosh sahifada bir xil o'lcham, ikon va izoh qatori. */
+export function Metric({ label, value, hint, icon, tone }: {
+  label: string; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; tone?: "success" | "warning" | "primary" | "danger";
 }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-card px-3.5 py-3 shadow-xs">
-      {Icon && (
-        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground",
-          tone === "success" && "bg-success/10 text-success", tone === "warning" && "bg-warning/10 text-warning",
-          tone === "primary" && "bg-primary/10 text-primary")}>
-          <Icon className="size-4" />
-        </span>
-      )}
-      <div className="min-w-0">
-        <div className="truncate text-xs text-muted-foreground">{label}</div>
-        <div className="text-lg font-semibold tabular-nums leading-tight">{value}</div>
-        {hint && <div className="truncate text-[11px] text-muted-foreground">{hint}</div>}
-      </div>
-    </div>
-  );
+  return <StatCard label={label} value={value} hint={hint} icon={icon} tone={tone === "primary" || !tone ? "default" : tone} />;
 }
 
 const AVATAR_TONES = ["bg-sky-500/15 text-sky-600", "bg-violet-500/15 text-violet-600", "bg-emerald-500/15 text-emerald-600",
