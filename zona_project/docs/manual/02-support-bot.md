@@ -260,6 +260,8 @@ nuqta). Qolgan noaniq holatda bot AI bilan qaror qiladi; AI ishlamasa — shu to
 o'xshash matn bo'lsa, yoki ochiq savol faqat rasm bo'lsa (izoh keyin yozilgan) — davom, aks holda yangi savol. Tarix
 importida AI chaqirilmaydi.
 
+**Bitta xabarda bir nechta mijoz.** Agent bitta xabarda bir nechta mijozni yozsa (masalan, «skidka yoqib bering: UZ-…, UZ-…, UZ-…»), har mijoz — alohida holat: bot javobida «📋 Xabarda 3 ta mijoz: … — har biri alohida tekshiriladi», PRBC vazifasi bitta (bir mas'ul, bir muammo), tavsifida har mijoz alohida band (☐) — ijrochi har birini bajarib belgilaydi; sarlavhada «3 ta mijoz». Keyin shu mijozlardan biri haqida yozilsa — o'sha vazifaga izoh; ko'p mijozli xabar bitta mijozli eski vazifaga qo'shilmaydi. Faqat savol **matnidagi** kodlar sanaladi (UZ-kod, STIR, JShShIR): skrinshotdagi ro'yxat («Заявки на точки») so'rov emas.
+
 **Sinov (0e):** `python manage.py support_case_eval` — PM belgilagan 58 suhbat / 278 xabar (`/var/lib/foydali/eval/
 suhbat_toplam.json`) bo'yicha botning hozirgi qoidalari (AI'siz) va prod bazadagi haqiqiy guruhlanish; natija
 `/var/lib/foydali/eval/case_eval_*.md`. Maqsad — to'g'ri guruhlangan xabarlar ≥90%. Bazaga hech narsa yozilmaydi.

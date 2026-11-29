@@ -1259,6 +1259,10 @@ class Handler:
                 ack += (" Ответит: " if q.lang == "ru" else " Javob beradi: ") + tags
             if d.live:  # PRBC'dagi tekshiruv natijasi (nima topildi, nima qilindi) — xodim ham ko'radi
                 ack = d.live + "\n\n" + ack
+            from . import tasks
+            many = tasks.clients_line(tasks.case_clients(q), q.lang)
+            if many:  # bitta xabarda bir nechta mijoz — har biri alohida holat (T4)
+                ack = many + "\n" + ack
             kb = review.ack_buttons(q, settings)  # noto'g'ri mas'ul / yo'naltirish ham "⚠️ Xato javob" bilan belgilanadi
             sent = (self._pg().finish(engine.html.escape(ack), kb)
                     or self._safe_send(q.chat_id, engine.html.escape(ack), reply_to=q.message_id, buttons=kb))

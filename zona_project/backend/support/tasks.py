@@ -187,6 +187,26 @@ def case_keys(text):
     return keys
 
 
+def case_clients(q):
+    """Savol MATNIDAGI alohida mijozlar (UZ-kod, STIR, JShShIR — prbc.outlets.find_ids), takrorsiz; ikkitadan kam bo'lsa —
+    []. Bitta xabarda bir nechta mijoz = bir nechta holat (egasi, KOORDINATSIYA T4). Vazifa bitta (bir mas'ul, bir muammo),
+    ichida har mijoz alohida band (☐) — ijrochi har birini alohida bajaradi va belgilaydi. Skrinshot matni hisobga
+    olinmaydi: ro'yxat ekranlarida (Заявки на точки) bir nechta kod bo'ladi, ular so'rov emas."""
+    from prbc.outlets import find_ids
+    ids = find_ids(CMD_RE.sub("", (q.text or "") if q is not None else ""))
+    return ids if len(ids) >= 2 else []
+
+
+def clients_line(ids, lang="uz"):
+    """Bot javobi uchun: «📋 Xabarda 3 ta mijoz: UZ-…, UZ-…, … — har biri alohida tekshiriladi.»"""
+    if not ids:
+        return ""
+    shown = ", ".join(ids[:10]) + (" …" if len(ids) > 10 else "")
+    if lang == "ru":
+        return f"📋 В сообщении {len(ids)} клиента(ов): {shown} — каждый проверяется отдельно."
+    return f"📋 Xabarda {len(ids)} ta mijoz: {shown} — har biri alohida tekshiriladi."
+
+
 def _keys_of(m):
     if m is None:
         return set()
@@ -207,11 +227,13 @@ def _same_topic(q, d):
     qs = SupportTask.objects.filter(created_at__gte=since, message__user=q.user, message__chat_id=q.chat_id) \
         .exclude(status=SupportTask.FAILED).select_related("message").order_by("-created_at")
     mine = _keys_of(q)
+    many = len(case_clients(q)) >= 2
     text = CMD_RE.sub("", q.text or "").strip()
     for t in qs[:20]:
         theirs = _keys_of(t.message)
         if mine and theirs:
-            if mine & theirs:
+            # bir nechta mijozli xabar bitta mijozli eski vazifaga «yutilmaydi»: faqat hammasi o'sha vazifada bo'lsa (T4)
+            if (mine <= theirs) if many else bool(mine & theirs):
                 return t
             continue  # boshqa klient / zakaz — alohida holat
         if not mine and not q.photo_file_id and not learnable_question(text):
@@ -234,6 +256,10 @@ def build_text(q, title, assignee):
     body = (q.text or "").strip() or (q.ocr_text or "").strip()[:300]
     if body:
         lines.append(f"Savol: {body[:1500]}")
+    ids = case_clients(q)
+    if ids:  # bitta xabarda bir nechta mijoz — har biri alohida holat: ijrochi har birini bajarib belgilaydi (T4)
+        lines += ["", f"Mijozlar ({len(ids)} ta — har biri alohida holat, bajarilganini belgilang):",
+                  *(f"☐ {x}" for x in ids[:30])]
     lines.append(f"Kimdan: {who}" + (f" · {q.group.title}" if q.group_id else ""))
     card = agent_lines(q.user)
     if card:  # agent kodi, loyiha, hudud, supervayzer, telefon — ijrochi qayta so'ramasin
@@ -341,8 +367,11 @@ def problem_text(q, title, entry=None):
         body = body[:160].rsplit(" ", 1)[0] + "…"
     extra = []
     src = f"{q.text or ''} {q.ocr_text or ''}"
+    many = case_clients(q)
     code = CODE_RE.search(src)
-    if code:
+    if many:
+        extra.append(f"{len(many)} ta mijoz")
+    elif code:
         extra.append(code.group(0))
     order = ORDER_RE.search(src)
     if order:

@@ -4,6 +4,7 @@
 
 ## 2026-11-29
 
+- **Bitta xabarda bir nechta mijoz.** «Skidka yoqib bering: UZ-…, UZ-…» kabi xabarda har mijoz alohida holat: bot javobida mijozlar ro'yxati, PRBC vazifasida har mijoz uchun alohida band (☐), sarlavhada «N ta mijoz».
 - **Test guruh.** Guruh sozlamasida yangi belgi «Test guruh» (VAZIFALAR). Bot unda odatdagidek javob beradi, lekin savollar statistika, tahlil, baholash va nazorat hisoblariga kirmaydi, bilim bazasiga o'rganilmaydi, «hal bo'ldimi?» so'ralmaydi; PRBC vazifa «[TEST]» sarlavhasi bilan, muddat va eslatmasiz ochiladi — Saidabror va Xusniddin'ga shovqin bo'lmaydi.
 - **Telefonda qulay.** 768 px dan tor ekranda chap menyu ☰ tugmasi bilan ochiladi (avval doim 72 px joy egallardi), yuqori panel ixchamlashdi. /support, /support/review, /support/knowledge 375 px enida gorizontal surilmaydi.
 - **Holat panelidagi savollar soni tuzatildi.** «372 → 181 (−51%)» noto'g'ri edi: o'tgan haftaga guruh tarixidan import qilingan 159 savol va test guruhi (VAZIFALAR) kirgan. Endi panel «Tahlil» bilan bir xil hisoblaydi (faqat jonli savollar, tahlilga qo'shilgan guruhlar); haqiqiy jonli savollar 213 → 221 (+4%).
