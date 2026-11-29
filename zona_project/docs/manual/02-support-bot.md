@@ -164,6 +164,17 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
   `manage.py support_eval --days 30 --limit 200` — **AI'siz** (bilim bazasi/shablon qamrovi va mas'ul to'g'riligi);
   `--with-ai` (bot AI javobi) va `--judge` (AI-hakam) — **jonli bot bilan umumiy AI limitidan sarflaydi**: faqat pullik
   provayder bilan va kichik `--limit 50` bilan. (27.11 da bepul Gemini kunlik limiti shu buyruq tufayli tugagan.)
+  **Ikki raqam (PM qoidasi, 29.11):** «**hammasi**» — har savol alohida; «**mustaqil savollar**» — suhbat qoidasi bo'yicha
+  ochiq savolning davomi bo'lgan xabar («hali ham shunday», izohli qayta rasm) o'z ildiz savoli bilan **bitta holat**
+  sifatida baholanadi (matnlari birlashtiriladi), son — holatlar soni; davom xabarlari jim chiqarilmaydi, hisobotda
+  alohida ro'yxat. **Bloklar** (jonli botdagi aksiya / 1C / PRBC tekshiruvlari: PRBC ariza holati, «1C'da allaqachon bor»,
+  agent arizalari, marshrut, takror ariza, tuman, zakaz holati, qoldiq, aksiya so'rovi) ham o'lchanadi: bot o'zi hal
+  qildi deb faqat **aniq karta** (1C/PRBC fakti) yoki **to'g'ri so'rash** (yetishmagan ma'lumot) hisoblanadi; «karta +
+  mas'ulga uzatish» (zakaz bekor, qoldiq 0, aksiya) va vazifa bilan uzatish — qamrovga emas, faqat «mas'ul to'g'ri» ga.
+  1C/PRBC'ga faqat o'qish, natija 1 soat keshda. `--judge` bo'lsa blok javobi ham baholanadi — xodim javobiga zid
+  («xato») bo'lsa qamrovdan chiqadi; hakamsiz — hisobotdagi «Bloklar» jadvalini PM ko'rib chiqadi.
+  **Panelda:** /support holat paneli, «Bot hal qildi» kartasi ostida — «Baholash: hammasi X% · mustaqil Y%» (oxirgi
+  baholash fayli bo'yicha).
 - **AI ishlamay qolsa:** oxirgi 15 daqiqada support AI so'rovlarining so'nggi 8 tasi xato bo'lsa, ikkinchi darajali AI
   (suhbat ajratish) chaqirilmaydi — xabar kutmaydi; bot bilim bazasi/shablon bilan javob beradi, qolganini uzatadi.
   Sabab ko'pincha — limit tugagan yoki balans yo'q: Sozlamalar → AI da provayderni tekshiring.

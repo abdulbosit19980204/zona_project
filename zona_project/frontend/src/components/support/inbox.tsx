@@ -79,6 +79,11 @@ function StatusPanel({ t, total, bot, panel, escalated, queue, onEscalated }: {
           <div className="absolute inset-y-0 w-0.5 bg-foreground/60" style={{ left: `${BOT_TARGET}%` }} title={t("kpiTarget", { n: BOT_TARGET })} />
         </div>
         <span className="text-[11px] text-muted-foreground">{t("kpiBotOf", { bot, total: total ?? 0, n: BOT_TARGET })}</span>
+        {panel?.eval && (
+          <span className="truncate text-[11px] text-muted-foreground" title={t("kpiEvalHint")}>
+            {t("kpiEval", { all: panel.eval.coverage_pct, ind: panel.eval.independent?.coverage_pct ?? "—" })}
+          </span>
+        )}
       </div>
       <button type="button" onClick={onEscalated} className={cn(card, "text-left hover:border-primary/40")}>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><UserRound className="size-3.5 text-warning" />{t("kpiHuman")}</span>

@@ -811,6 +811,8 @@ def stats(request):
              "prev_total": prev_qs.count(), "prev_bot": prev_qs.filter(stage__in=bot_stages).count(),
              "escalated_by_owner": [{"name": n, "count": c} for n, c in owners.most_common(4)],
              "wrong": qs.filter(review__in=["wrong", "check"]).count()}
+    from . import evaluate
+    panel["eval"] = evaluate.latest()  # oxirgi support_eval: «hammasi» va «mustaqil savollar» (T6)
     return Response({"total": qs.count(), "by_status": by_status, "by_stage": by_stage, "entries": entries,
                      "pending_edits": Entry.objects.filter(pending__isnull=False).count(),
                      "top": top, "bots": bots, "modes": dict(MODES), "panel": panel})

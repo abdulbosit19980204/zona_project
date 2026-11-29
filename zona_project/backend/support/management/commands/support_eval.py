@@ -27,7 +27,7 @@ class Command(BaseCommand):
                             help="AI-hakam (har yuborilgan javobga 1 AI so'rovi) — jonli bot bilan umumiy limitdan!")
         parser.add_argument("--with-ai", action="store_true",
                             help="Bot javobida AI ham (jonli botdagidek). Standart: faqat baza/shablon/qoida")
-        parser.add_argument("--out", default="/var/lib/foydali/eval")
+        parser.add_argument("--out", default=evaluate.EVAL_DIR)
 
     def handle(self, *args, **o):
         os.makedirs(o["out"], exist_ok=True)
@@ -42,4 +42,9 @@ class Command(BaseCommand):
                                   progress=progress, use_ai=o["with_ai"])
         with open(base + ".md", "w", encoding="utf-8") as f:
             f.write(evaluate.markdown(summ, rows))
-        self.stdout.write(self.style.SUCCESS(f"{summ}\nfayllar: {base}.json, {base}.md"))
+        ind = summ.get("independent") or {}
+        self.stdout.write(self.style.SUCCESS(
+            f"hammasi: {summ['covered']}/{summ['questions']} = {summ['coverage_all_pct']}% (bilim bazasi {summ['bot_answered']}, "
+            f"bloklar {summ['blocks']}) | mustaqil savollar: {ind.get('covered')}/{ind.get('cases')} = "
+            f"{ind.get('coverage_pct')}% (davom xabarlari {ind.get('merged')}) | uzatilganlarda mas'ul to'g'ri "
+            f"{summ['owner_ok_pct_on_handoff']}%\n{summ}\nfayllar: {base}.json, {base}.md"))

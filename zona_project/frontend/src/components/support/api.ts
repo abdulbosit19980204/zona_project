@@ -229,7 +229,12 @@ export interface SupportStats {
   top: { id: number; title: string; uses: number; likes: number; dislikes: number }[];
   bots: { id: number; name: string; username: string; enabled: boolean; mode: Mode; last_ok_at: string | null; last_error: string; admin_chat: boolean }[];
   /** Holat paneli: bot hal qilgan, o'tgan davr, kimga uzatilgan, xato javoblar. */
-  panel?: { bot: number; prev_total: number; prev_bot: number; escalated_by_owner: { name: string; count: number }[]; wrong: number };
+  panel?: {
+    bot: number; prev_total: number; prev_bot: number; escalated_by_owner: { name: string; count: number }[]; wrong: number;
+    /** oxirgi support_eval (AI'siz): «hammasi» va «mustaqil savollar» (davom xabarlari ildiz bilan bitta holat) */
+    eval?: { at: string; questions: number; covered: number; coverage_pct: number;
+             independent: { cases: number; covered: number; coverage_pct: number; merged: number } | null } | null;
+  };
 }
 export interface StaffRow {
   type: "member" | "contact"; id: number; name: string; role: string; level: string; telegram: string; phone: string;

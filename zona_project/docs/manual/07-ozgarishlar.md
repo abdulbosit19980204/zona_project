@@ -4,6 +4,7 @@
 
 ## 2026-11-29
 
+- **Baholash ikki raqam bilan.** `support_eval` endi «hammasi» (har savol) va «mustaqil savollar» (davom xabari ildiz savoli bilan bitta holat) qamrovini beradi; aksiya / 1C / PRBC tekshiruvlari faqat aniq karta yoki to'g'ri so'rash bo'lsa hisobga olinadi. /support holat panelida oxirgi baholash: «Baholash: hammasi X% · mustaqil Y%».
 - **Bilim bazasi: biriktirma darhol saqlanadi.** Mavjud yozuvga rasm/video yuklansa yoki o'chirilsa — «Saqlash»ni
   kutmasdan yoziladi (avval panel yopilsa fayl yo'qolardi). Video yuklanayotganda «Yuklanmoqda…» va hajmi ko'rinadi.
   Tasdiq kutayotgan tahrirdagi biriktirmalar ham tasdiqlanganda qo'llanadi.
