@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Pro-target paketi.** Geoteg savolida bot 4 bandni (skrinshot, TT kodi, lokatsiya, dumaloq video) yig'adi — faqat
+  yetishmaganini so'raydi, agentning 30 daqiqa ichidagi xabarlari shu savolga qo'shiladi — va to'liq bo'lsa guruhda Pro-target
+  @belgisi bilan paket yuboradi; 4 ish soatida hal bo'lmasa — eslatma. Moderatsiya «hali tasdiqlanmadi» bo'lsa — paket va
+  1 ish soatidan keyin eslatma. Standart o'chiq (PRBC → Avtomatik amallar → Pro-target).
 - **Eski guruhlar arxivi va botni webdan chiqarish.** Bot guruhdan chiqarilsa (Telegram'da yoki panelda) guruh avtomatik
   arxivga o'tadi: guruhlar ro'yxatida, tanlovlarda va «tahlilga qo'shilmagan guruhlar» matnida ko'rinmaydi; «Arxiv»
   bo'limida turadi (eski savollari statistikada qoladi). Admin uchun: Sozlamalar → Guruhlar → guruh tafsiloti →

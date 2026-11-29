@@ -87,6 +87,20 @@ CATALOG = [
      "title": "Bo'sh eski akkauntni bloklash (ixtiyoriy)",
      "does": "Bog'lashdan keyin bo'sh qolgan eski akkauntni bloklaydi (o'chirmaydi). Ortga qaytarishda qayta yoqiladi.",
      "api": "POST /auth/admin/users/{id}/active/ {is_active: false}"},
+    # --- Pro-target (tashqi jamoa, EXT): PRBC'da hech narsa o'zgarmaydi, vazifa ochilmaydi — paket shu guruhda (N8-1)
+    {"key": "pt_geotag", "group": "protarget", "reversible": False, "modes": ["off", "auto"],
+     "title": "Geoteg — Pro-target'ga to'liq paket",
+     "does": "«Geotegni o'zgartirish» savolida bot standart javob o'rniga 4 bandni yig'adi (xato skrinshoti, TT kodi, "
+             "lokatsiya, dumaloq video — faqat yetishmaganini so'raydi; savol egasining 30 daqiqa ichidagi rasm / video / "
+             "lokatsiyasi shu savolga qo'shiladi). To'liq bo'lsa — guruhda 📦 paket Pro-target @belgisi bilan; 4 ish "
+             "soatida hal bo'lmasa — bitta eslatma.",
+     "api": "Telegram: shu guruhda xabar (PRBC vazifa ochilmaydi — EXT)"},
+    {"key": "pt_moder", "group": "protarget", "reversible": False, "modes": ["off", "auto"],
+     "title": "Moderatsiya — Pro-target'ga eslatma",
+     "does": "«Nuqta moderatsiyaga yuborildi» savoliga bot odatdagidek javob beradi; agent «hali tasdiqlanmadi» desa — "
+             "guruhda 📦 paket (nuqta, kutish vaqti, skrinshot) Pro-target @belgisi bilan; 1 ish soatida hal bo'lmasa — "
+             "bitta eslatma.",
+     "api": "Telegram: shu guruhda xabar (PRBC vazifa ochilmaydi — EXT)"},
 ]
 
 # keyingi bosqich: API bor, lekin bot savoldan hali bajarmaydi. Hisobni tasdiqlash (pending -> approve) bu yerda YO'Q:
@@ -94,6 +108,7 @@ CATALOG = [
 PLANNED = []
 
 KEYS = {a["key"] for a in CATALOG}
+ACTION_MODES = {a["key"]: tuple(a.get("modes") or ("off", "approve", "auto")) for a in CATALOG}
 REVERSIBLE = {a["key"] for a in CATALOG if a["reversible"]}
 
 

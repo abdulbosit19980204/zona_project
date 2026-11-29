@@ -329,6 +329,25 @@ Har xabar holat o'zgarganda **bir marta** keladi (takrorlanmaydi). Vaqtinchalik 
 xabar bermaydi. Admin chati — bot sozlamalaridagi «Admin chat ID». Serverda qo'lda ko'rish: `manage.py support_ai_status`
 (`--send` — admin chatiga ham).
 
+## Pro-target paketi (geoteg va moderatsiya)
+
+Pro-target — tashqi jamoa: ular uchun PRBC vazifa **ochilmaydi**, bot hammasini **shu guruhda** Pro-target a'zolari @belgisi
+bilan yozadi. Yoqish: PRBC → Yangi tochka ruxsatlari → Avtomatik amallar → «Pro-target» guruhi (O'chiq / Avtomatik),
+standart — O'chiq; limit, ish vaqti va guruhlar — shu yerda.
+
+**Geoteg (nuqta joylashuvini o'zgartirish).** Bot standart javob o'rniga 4 bandni so'raydi: xato skrinshoti, savdo nuqtasi
+(TT) kodi, geolokatsiya (do'kon ichida turib), do'konning jonli dumaloq videosi. Har yangi xabardan keyin faqat
+yetishmaganini aytadi («✅ Qabul qilindi. Yana kerak: …»). Savol egasining **30 daqiqa ichidagi** rasm / video / lokatsiya /
+TT kodi shu savolga qo'shiladi (yangi savol ochilmaydi; boshqa agentning xabari — qo'shilmaydi). 4 band to'liq bo'lganda
+guruhda bitta **📦 paket** (TT kodi, lokatsiya havolasi, skrinshot, video) Pro-target @belgisi bilan. **4 ish soatida** hal
+bo'lmasa — guruhda bitta ⏰ eslatma.
+
+**Moderatsiya («nuqta moderatsiyaga yuborildi»).** Bot odatdagidek javob beradi (odatda 5–10 daqiqa). Agent «hali
+tasdiqlanmadi» / «hali ham yo'q» desa — guruhda 📦 paket (nuqta, qancha kutgani, skrinshot) Pro-target @belgisi bilan;
+**1 ish soatida** hal bo'lmasa — bitta ⏰ eslatma.
+
+Ertalabki nazorat hisobotida — kecha yuborilgan paketlar soni va muddatida hal bo'lmaganlari (havola bilan).
+
 ## Haftalik standart taklifi — admin chatiga
 
 Har **dushanba 08:00 dan keyin** bot o'tgan 7 kunda **odamga uzatilgan va xodim mazmunli javob bergan** savollarni

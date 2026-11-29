@@ -1549,7 +1549,8 @@
     "req_done": "done",
     "req_failed": "failed",
     "req_rejected": "rejected",
-    "req_expired": "expired"
+    "req_expired": "expired",
+    "grp_protarget": "Pro-target (external team) — package in the same group, no PRBC task"
   },
   "prbcBind": {
     "title": "Telegram binding — “number belongs to another account”",

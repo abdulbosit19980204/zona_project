@@ -363,6 +363,8 @@ so'rovlar holati — shu sahifada «Tasdiq bilan — so'rovlar» jadvalida (kuti
 | «Chat» moduli — A'zo | «PRBC chat ochilmayapti» — ruxsati yo'q xodimga A'zo | ha |
 | Arizani 1C ga qayta yuborish | «1C rad etdi» + sababi baza band / javob bermadi — arizani qayta yuboradi. Ma'lumot xatosida yubormaydi | yo'q |
 | Mavjud nuqtani marshrutga qayta qo'shish | «Marshrutimga qo'shish» 1C da xato bergan + sababi baza band / javob bermadi — so'rovni qayta navbatga qo'yadi | yo'q |
+| Geoteg — Pro-target'ga to'liq paket | «Pro-target» guruhi (faqat O'chiq / Avtomatik): geoteg savolida 4 bandni yig'adi va guruhda paket yuboradi — batafsil: [Support bot → Pro-target paketi](/docs/support-bot) | — (PRBC o'zgarmaydi) |
+| Moderatsiya — Pro-target'ga eslatma | «Pro-target» guruhi: agent «hali tasdiqlanmadi» desa — guruhda paket; 1 ish soatida hal bo'lmasa — eslatma | — (PRBC o'zgarmaydi) |
 
 **Modul savollari** («PRBC'da vazifalar ko'rinmayapti», «Задачи не открываются» + skrinshotda PRBC, «PRBC chat
 ochilmayapti») — bot faqat savolda yoki skrinshotda **PRBC** bo'lsa aralashadi (ProTarget ilovasida ham «Задачи»

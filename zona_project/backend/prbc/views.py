@@ -630,11 +630,12 @@ def _rule_payload(c):
     return out
 
 
-def _clean_rule(old, new):
-    """Paneldan kelgan qoida — tekshirilgan: rejim (off/approve/auto), limit 0..1000, ish vaqti, guruh id'lari."""
+def _clean_rule(old, new, modes=None):
+    """Paneldan kelgan qoida — tekshirilgan: rejim (amal ruxsat bergan: off/approve/auto), limit 0..1000, ish vaqti,
+    guruh id'lari."""
     from .actions import DEFAULT_RULE, MODES
     r = {**DEFAULT_RULE, **(old or {})}
-    if new.get("mode") in MODES:
+    if new.get("mode") in (modes or MODES):
         r["mode"] = new["mode"]
     for f in ("per_hour", "per_day"):
         if f in new:
@@ -680,7 +681,7 @@ def _requests_payload(limit=30):
 @zona_api(["GET", "PATCH"], ADMIN)
 def access_view(request):
     """«Yangi tochka» ruxsatlari: sozlamalar, avtomatik amallar ruxsati, oxirgi nazorat hisoboti va jurnal."""
-    from .actions import KEYS
+    from .actions import ACTION_MODES, KEYS
     c = Connection.get()
     if request.method == "PATCH":
         d = request.data
@@ -701,7 +702,7 @@ def access_view(request):
                 if k not in KEYS or not isinstance(v, dict):
                     continue
                 old = rule(c, k)
-                new = _clean_rule(old, v)
+                new = _clean_rule(old, v, ACTION_MODES.get(k))
                 if new != old:
                     rules[k] = new
                     acts[k] = new["mode"] == "auto"  # eski maydon ham mos (qaytarish oson)

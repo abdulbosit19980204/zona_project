@@ -150,6 +150,8 @@ def build(now=None, day=None):
     if len(opened) > OPEN_LIST:
         lines.append(f"• … yana {len(opened) - OPEN_LIST} ta (/support → Savollar → «Odamga uzatilgan»)")
 
+    lines += _protarget_lines(start, end)
+
     pr = _prbc_rows(now)
     if pr is not None:
         open_n, late_n = pr
@@ -157,6 +159,28 @@ def build(now=None, day=None):
         for name, n in open_n.most_common(8):
             lines.append(f"   – {esc(name)}: ochiq {n}, muddati o'tgan {late_n.get(name, 0)}")
     return "\n".join(lines)
+
+
+def _protarget_lines(start, end):
+    """Pro-target paketlari (N8-1): kecha yuborilgan paketlar va muddatida hal bo'lmagani (eslatma) — havola bilan."""
+    try:
+        from prbc.models import AccessLog
+    except Exception:  # noqa: BLE001
+        return []
+    rows = list(AccessLog.objects.filter(at__gte=start, at__lt=end, ok=True,
+                                         action__in=["pt_geotag", "pt_moder", "pt_geotag_remind", "pt_moder_remind"]))
+    if not rows:
+        return []
+    from collections import Counter
+    c = Counter(r.action for r in rows)
+    late = [r.question for r in rows if r.action.endswith("_remind") and r.question]
+    out = [f"\n<b>Pro-target</b>: paket {c['pt_geotag'] + c['pt_moder']} (geoteg {c['pt_geotag']}, moderatsiya "
+           f"{c['pt_moder']}) · muddatida hal bo'lmadi (eslatma) {len(late)}"]
+    for q in Message.objects.filter(pk__in=late[:LEVEL_LIST]).select_related("group"):
+        link = q.group.message_link(q.message_id) if q.group_id and q.group else ""
+        title = esc((q.group.title if q.group_id and q.group else "—")[:40])
+        out.append("   – " + (f'<a href="{esc(link)}">#{q.pk}</a>' if link else f"#{q.pk}") + f" · {title}")
+    return out
 
 
 def _levels_lines(qs):

@@ -44,7 +44,7 @@ interface ApprovalReq {
 interface Rule { mode: Mode; per_hour: number; per_day: number; work_hours: boolean; groups: number[] }
 interface Action {
   key: string; group: string; title: string; does: string; api: string; reversible: boolean; enabled: boolean;
-  mode: Mode; rule: Rule; used_hour: number; used_day: number; blocked: string;
+  mode: Mode; rule: Rule; used_hour: number; used_day: number; blocked: string; modes?: Mode[];
 }
 interface Planned { key: string; title: string; does: string; api: string }
 interface AccessData {
@@ -139,7 +139,7 @@ export function PrbcAccess() {
             <OctagonPause className="mt-0.5 size-4 shrink-0" />{t("pausedBanner")}
           </div>
         )}
-        {(["outlet", "module", "request", "binding"] as const).map((g) => (
+        {(["outlet", "module", "request", "binding", "protarget"] as const).map((g) => (
           <div key={g} className="space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`grp_${g}`)}</div>
             {d.actions.filter((a) => a.group === g).map((a) => (
@@ -320,7 +320,7 @@ function ActionRow({ a, groups, busy, onSave }: {
           <code className="mt-1 block break-all text-[11px] text-muted-foreground/80">{a.api}</code>
         </div>
         <div role="radiogroup" aria-label={a.title} className="inline-flex shrink-0 rounded-lg border bg-muted/40 p-0.5">
-          {MODES.map((m) => (
+          {(a.modes ?? MODES).map((m) => (
             <button key={m} type="button" role="radio" aria-checked={a.mode === m} disabled={busy}
               onClick={() => a.mode !== m && onSave({ mode: m })}
               className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors",

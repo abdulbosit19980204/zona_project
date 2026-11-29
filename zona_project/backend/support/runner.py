@@ -329,6 +329,12 @@ class Handler:
             info = Message.objects.filter(bot=self.bot, chat_id=chat["id"], media_group_id=mgid, kind=Message.INFO).first()
             if info and info.question_id:  # suhbat davomidagi albom — qolgan rasmlar ham o'sha savolga
                 return self._album_part(info.question, msg, text)
+        if not reply_other and not self.history and mode == MODE_LIVE:
+            from . import protarget
+            groot = protarget.open_geotag(self.bot, chat["id"], user)
+            if groot is not None and protarget.takes(text, photo, loc):
+                # geoteg paketi yig'ilmoqda (Pro-target, N8-1): rasm / video / lokatsiya / TT kodi — shu savolga, yangi savol emas
+                return self.on_followup(msg, group, user, text, photo, groot, conversation.ASK, mode)
         merged = self._merge_recent(chat, user, msg, text, photo)
         if merged is not None:  # skrinshot va alohida izoh (bir muallif, bir necha soniya) — bitta savol, bitta javob
             return merged
@@ -516,6 +522,12 @@ class Handler:
                                                  f"savol egasi: {text[:150]} (siz {'hal bo‘ldi' if q.resolution == Message.YES else 'hal bo‘lmadi'} deb yopgansiz)")
             return a
         resolution.mark(q, fb, "savol egasi")
+        if fb == Message.NO and mode == MODE_LIVE:
+            try:  # moderatsiya hali tasdiqlanmadi — Pro-target'ga paket (N8-1, D1)
+                from . import protarget
+                protarget.on_unresolved(self, q)
+            except Exception:  # noqa: BLE001
+                log.exception("protarget moder package failed")
         if fb == Message.YES and q.answered_by == "bot" and q.feedback == 0:
             Message.objects.filter(pk=q.pk).update(feedback=1)
             if q.entry_id:
@@ -561,6 +573,11 @@ class Handler:
                       "source": "history" if self.history else "live"})
         if not created:
             return info
+        kind = (getattr(self, "media_meta", None) or (None, None))[1]
+        if kind in ("video", "video_note"):
+            from .protarget import VIDEO_MARK
+            info.text = ((info.text or "") + "\n" + VIDEO_MARK).strip()[:4000]
+            Message.objects.filter(pk=info.pk).update(text=info.text)
         self._stamp(info, msg)
         if self.history:
             info.created_at = self.when(msg)
@@ -1241,6 +1258,11 @@ class Handler:
 
     def _respond(self, q, d, mode, skip_ask):
         settings = self.settings
+        if mode == MODE_LIVE and not self.history:
+            from . import protarget
+            got = protarget.on_decision(self, q, d, q.stage)  # Pro-target geoteg: bandlarni yig'ish / paket (N8-1)
+            if got is not None:
+                return got
         if mode == MODE_LIVE:
             prev = self._duplicate_of(q, d) or (None if d.parts else self._claim(q, d.entry))
             if prev:
@@ -2331,6 +2353,11 @@ class BotWorker(threading.Thread):
                 clarify.timeouts(Handler(Bot.objects.get(pk=self.bot_id), client, executor=getattr(self, "pool", None)))
             except Exception:  # noqa: BLE001
                 log.exception("clarify timeouts failed")
+            try:  # Pro-target paketi muddatida hal bo'lmadi — bitta eslatma guruhda (N8-1)
+                from . import protarget
+                protarget.reminders(Handler(Bot.objects.get(pk=self.bot_id), client))
+            except Exception:  # noqa: BLE001
+                log.exception("protarget reminders failed")
             try:  # «Tasdiq bilan» amal kartasi 24 soatda tasdiqlanmadi — bekor (L2-2); faqat bitta bot
                 first = Bot.objects.exclude(admin_chat_id=None).order_by("pk").values_list("pk", flat=True).first()
                 if first == self.bot_id:

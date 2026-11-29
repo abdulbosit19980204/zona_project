@@ -1549,7 +1549,8 @@
     "req_done": "bajarildi",
     "req_failed": "bajarilmadi",
     "req_rejected": "rad etildi",
-    "req_expired": "muddati o'tdi"
+    "req_expired": "muddati o'tdi",
+    "grp_protarget": "Pro-target (tashqi jamoa) — paket shu guruhda, PRBC vazifa ochilmaydi"
   },
   "prbcBind": {
     "title": "Telegram bog'lash — «raqam boshqa akkauntga bog'langan»",
