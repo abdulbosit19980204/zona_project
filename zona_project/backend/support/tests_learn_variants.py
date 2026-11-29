@@ -36,3 +36,8 @@ class VariantFilterTests(TestCase):
         engine._NAMES["at"] = 0.0
         self.assertFalse(selflearn.variant_ok("Ассаламу алейкум Eldar ko'rib bering"))
         self.assertTrue(selflearn.variant_ok("Eldar vizit yopilmayapti nima qilay"))
+
+    def test_short_generic_words_are_not_prefixes(self):
+        self.assertTrue(selflearn.variant_ok("buyurtma 1C da yo'q"))       # «bu» — «buyurtma» emas
+        self.assertTrue(selflearn.variant_ok("shunday xato chiqyapti zakazda"))
+        self.assertFalse(selflearn.variant_ok("bir ko'rib bering iltimos"))

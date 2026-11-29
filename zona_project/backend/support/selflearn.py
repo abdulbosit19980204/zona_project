@@ -35,8 +35,10 @@ CORE_VARIANTS = 20  # birinchi 20 ta ko'rinish o'rganish bilan o'chmaydi
 
 _MENTION = re.compile(r"@\w+")
 # umumiy iltimos so'zlari («bir ko'rib berasizmi», «можете проверить», «tezroq») — mazmun emas
-_GENERIC = ("bir", "beras", "berin", "berila", "korib", "kurib", "prover", "mojet", "mozh", "tekshir", "qara", "pomog",
-            "posmot", "iltimos", "tezro", "srochn", "nima", "nma", "bold", "shu", "bu")
+_GENERIC = ("beras", "berin", "berila", "korib", "kurib", "prover", "mojet", "mozh", "tekshir", "qarab", "qarang", "pomog",
+            "posmot", "iltimos", "tezro", "srochn")
+# qisqa umumiy so'zlar — faqat aniq mos kelsa (prefiks emas: «bu» ≠ «buyurtma», «shu» ≠ «shunday»)
+_GENERIC_WORDS = {"bir", "bu", "shu", "nima", "nma", "boldi", "bo'ldi", "qara"}
 
 
 def content_words(text):
@@ -52,7 +54,7 @@ def content_words(text):
         t = re.sub(pat, " ", t)
     polite = set(engine.toks(engine.POLITE_TEXT))
     names = engine._staff_first_names()  # «Eldar ko'rib bering», «Ассаламу алейкум Guzel» — murojaat, savol emas
-    return [w for w in engine.toks(t) if w not in polite and not w.startswith(_GENERIC)
+    return [w for w in engine.toks(t) if w not in polite and not w.startswith(_GENERIC) and w not in _GENERIC_WORDS
             and w not in engine.GREETING and not w.startswith(engine._LEAD_GREET)  # «Ассаламу алейкум» imlolari
             and not w.startswith(engine.REGION_STEMS) and w not in names
             and not any(len(n) >= 5 and w.startswith(n) for n in names)]
