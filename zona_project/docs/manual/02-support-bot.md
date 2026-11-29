@@ -170,7 +170,7 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
   `--with-ai` (bot AI javobi) va `--judge` (AI-hakam) — **jonli bot bilan umumiy AI limitidan sarflaydi**: faqat pullik
   provayder bilan va kichik `--limit 50` bilan. (27.11 da bepul Gemini kunlik limiti shu buyruq tufayli tugagan.)
   **Ikki raqam (PM qoidasi, 29.11):** «**hammasi**» — har savol alohida; «**mustaqil savollar**» — suhbat qoidasi bo'yicha
-  ochiq savolning davomi bo'lgan xabar («hali ham shunday», izohli qayta rasm) o'z ildiz savoli bilan **bitta holat**
+  ochiq savolning davomi bo'lgan xabar — jonli botdagidek: bot so'roviga yoki xodimning aniqlashtirishiga **reply**, o'z savoliga reply («hali ham shunday»), yoki suhbat oynasi ichidagi keyingi xabar; boshqa odamning savoliga reply — mustaqil — o'z ildiz savoli bilan **bitta holat**
   sifatida baholanadi (matnlari birlashtiriladi), son — holatlar soni; davom xabarlari jim chiqarilmaydi, hisobotda
   alohida ro'yxat. **Bloklar** (jonli botdagi aksiya / 1C / PRBC tekshiruvlari: PRBC ariza holati, «1C'da allaqachon bor»,
   agent arizalari, marshrut, takror ariza, tuman, zakaz holati, qoldiq, aksiya so'rovi) ham o'lchanadi: bot o'zi hal
