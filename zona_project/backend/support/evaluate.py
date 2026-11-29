@@ -179,24 +179,60 @@ def _blocks(q, text, ocr, lang, d):  # noqa: C901 — runner._process_question h
 
 
 # ------------------------------------------------------------------ mustaqil savollar (suhbat ildizi)
+def _ancestor(m, window, memo, depth):
+    """Savol (Message) suhbatining ildizi: o'zi davom bo'lsa — uning ildizi; takror (dup) — asl savol."""
+    from . import conversation
+    m = conversation._root(m) or m
+    return root_of(m, window, memo, depth + 1) or m
+
+
+def _continues(q, root):
+    from . import conversation
+    try:
+        return not conversation.new_topic(q.text or "", root, bool(q.photo_file_id), use_ai=False)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def root_of(q, window, memo, depth=0):
-    """Suhbat qoidasi (0e, AI'siz) bo'yicha q ochiq savolning davomi bo'lsa — ildiz savol (Message), aks holda None."""
+    """q jonli botda (runner.handle tartibi, AI'siz) ochiq savolning davomi bo'lardimi — ildiz savol (Message) yoki None:
+    1) bot so'roviga / xodimning aniqlashtiruvchi savoliga (yoki savol egasining qo'shimchasiga) reply — o'sha savol;
+    2) o'z savoliga reply — suhbat qoidasi (conversation.new_topic) qaror qiladi; boshqa odamning savoliga reply — mustaqil;
+    3) reply bo'lmasa — shu odamning oxirgi xabari (savol yoki davom) `thread_window` daqiqa ichida bo'lsa — qoida."""
     if q.pk in memo:
         return memo[q.pk]
+    memo[q.pk] = None  # tsikldan himoya
     from . import conversation
     root = None
-    if window and q.user_id and depth < 5:
-        prev = (Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, user_id=q.user_id, kind=Message.QUESTION,
-                                       created_at__lt=q.created_at,
-                                       created_at__gte=q.created_at - timedelta(minutes=window))
-                .exclude(stage="dup").exclude(status=Message.IGNORED).order_by("-created_at").first())
-        if prev is not None and prev.created_at >= q.created_at - timedelta(hours=conversation.MAX_AGE_HOURS):
-            try:
-                cont = not conversation.new_topic(q.text or "", prev, bool(q.photo_file_id), use_ai=False)
-            except Exception:  # noqa: BLE001
-                cont = False
-            if cont:
-                root = root_of(prev, window, memo, depth + 1) or prev
+    other = False
+    if depth < 5 and q.user_id:
+        if q.reply_to_id:
+            parent = Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, message_id=q.reply_to_id).first()
+            if parent is not None and parent.kind in (Message.CLARIFY, Message.INFO) and parent.question_id:
+                root = _ancestor(parent.question, window, memo, depth)
+            elif parent is None:
+                asked = Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, bot_reply_id=q.reply_to_id,
+                                               kind=Message.QUESTION).first()
+                if asked is not None and asked.pk != q.pk:
+                    root = _ancestor(asked, window, memo, depth)
+            elif parent.kind == Message.QUESTION and parent.user_id != q.user_id:
+                other = True  # boshqa odamning savoliga reply — bu odamning o'z suhbati emas
+            elif parent.kind == Message.QUESTION and parent.pk != q.pk:
+                cand = _ancestor(parent, window, memo, depth)
+                if _continues(q, cand):
+                    root = cand
+        if root is None and not other and window:
+            last = (Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, user_id=q.user_id,
+                                           kind__in=[Message.QUESTION, Message.INFO], created_at__lt=q.created_at,
+                                           created_at__gte=q.created_at - timedelta(minutes=window))
+                    .exclude(pk=q.pk).select_related("question").order_by("-created_at").first())
+            base = None if last is None else (last if last.kind == Message.QUESTION else last.question)
+            if base is not None and base.status != Message.IGNORED and base.user_id == q.user_id:
+                cand = _ancestor(base, window, memo, depth)
+                if cand.created_at >= q.created_at - timedelta(hours=conversation.MAX_AGE_HOURS) and _continues(q, cand):
+                    root = cand
+    if root is not None and root.pk == q.pk:
+        root = None
     memo[q.pk] = root
     return root
 

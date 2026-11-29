@@ -111,3 +111,23 @@ class EvalT6Tests(ControlsBase):
             self.assertFalse(inner.called)
         self.assertIsNone(evaluate.blocks(self.pair("Vizit vaqti noto'g'ri chiqyapti nima qilay", "Play Marketdan yangilang", 30),
                                           "Vizit vaqti noto'g'ri chiqyapti nima qilay", "", "uz", d))
+
+    def test_reply_rules_follow_live_bot(self):
+        Settings.objects.update(thread_window=2)  # prod: 2 daqiqa — davom asosan reply orqali
+        root = self.pair("aktiv vizit bor deyapti vizit ochilmayapti", "Eski vizitni «Магазин закрыт» qilib yoping", 0)
+        Message.objects.filter(pk=root.pk).update(bot_reply_id=777)
+        # 20 daqiqadan keyin botning javobiga reply — o'sha savolning davomi (oyna tashqarisida ham)
+        self.n += 1
+        cont = Message.objects.create(bot=self.bot, chat_id=-1, message_id=self.n, kind=Message.QUESTION, user=self.agent,
+                                      text="@Guzel_Taipova", reply_to_id=777, source="live")
+        Message.objects.filter(pk=cont.pk).update(created_at=self.t0 + timedelta(minutes=20))
+        # boshqa odamning savoliga reply — o'zining mustaqil savoli
+        other_user = TgUser.objects.create(tg_id=904, name="D")
+        self.n += 1
+        oth = Message.objects.create(bot=self.bot, chat_id=-1, message_id=self.n, kind=Message.QUESTION, user=other_user,
+                                     text="Вот такая же история у меня", reply_to_id=root.message_id, source="live")
+        memo = {}
+        cont.refresh_from_db()
+        oth.refresh_from_db()
+        self.assertEqual(evaluate.root_of(cont, 2, memo), root)
+        self.assertIsNone(evaluate.root_of(oth, 2, memo))

@@ -14,7 +14,10 @@ class VariantFilterTests(TestCase):
 
     def test_accepted(self):
         for t in ["@StargroupSaid klientga skidka chiqmayapti", "skidka chiqmayapti zakazda", "aktiv vizit bor deyapti",
-                  "Salom aleykum UZ-00011111 skidka chiqmayapti", "Vizit yopilmayapti nima qilish kerak"]:
+                  "Salom aleykum UZ-00011111 skidka chiqmayapti", "Vizit yopilmayapti nima qilish kerak",
+                  "1c da bor lekin protargetda yo'q",  # «bor», «yo'q» — mazmun (yadro qidiruvi ularni tashlaydi)
+                  "Ошибка «This number belongs to another PRBC account».",  # qo'shtirnoqdagi xato matni — savolning o'zi
+                  "У меня нет кнопки «Добавить клиента»."]:
             self.assertTrue(selflearn.variant_ok(t), t)
 
     def test_add_variant_uses_filter(self):

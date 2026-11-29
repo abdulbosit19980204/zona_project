@@ -39,23 +39,35 @@ _GENERIC = ("bir", "beras", "berin", "berila", "korib", "kurib", "prover", "moje
             "posmot", "iltimos", "tezro", "srochn", "nima", "nma", "bold", "shu", "bu")
 
 
+def content_words(text):
+    """Mazmunli so'zlar: salom, @murojaat, UZ-kod, pozivnoy («Sr 21», «K3»), raqam, hudud nomi va umumiy iltimos
+    («ko'rib bering», «можете проверить», «srochno») olib tashlangandan keyin. Qo'shtirnoq ichidagi matn
+    («Добавить клиента», xato matni) saqlanadi — u ko'pincha savolning o'zi."""
+    from .dedupe import _VARIABLE
+    from .tasks import strip_greeting
+    t = _MENTION.sub(" ", strip_greeting(" ".join((text or "").split())))
+    for pat in _VARIABLE:
+        if pat.startswith("[«"):
+            continue  # qo'shtirnoqdagi matn — mazmun
+        t = re.sub(pat, " ", t)
+    polite = set(engine.toks(engine.POLITE_TEXT))
+    return [w for w in engine.toks(t) if w not in polite and not w.startswith(_GENERIC)
+            and not w.startswith(engine.REGION_STEMS)]
+
+
 def variant_ok(text):
     """Savol ko'rinishi sifatida yaroqlimi (KOORDINATSIYA T7): faqat salomdan iborat («Ассалому алейкум»), 3 so'zdan kam
-    («Нукус к3», «Можете проверить») yoki @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid ko'rib
-    bering») xabar — yo'q: bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni beradi."""
+    («Нукус к3», «Можете проверить»), @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib
+    berasizmi») yoki faqat umumiy iltimos / hudud / pozivnoy («Можете проверить пожалуйста срочно») — yo'q: bunday ibora
+    yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni beradi."""
     from .tasks import strip_greeting
     t = " ".join((text or "").split())
-    if not t:
-        return False
     rest = " ".join(_MENTION.sub(" ", strip_greeting(t)).split())
     if not rest:
         return False  # faqat salom va/yoki @belgi
     if len(re.findall(r"\w+", rest)) < 3:
         return False
-    core = [w for w in engine.query_core(rest) if not w.startswith(_GENERIC)]
-    if len(core) < 2:
-        return False  # «@StargroupSaid bir ko'rib berasizmi», «Можете проверить пожалуйста срочно» — mazmun yo'q
-    return engine.substantive(rest)
+    return bool(content_words(t)) and engine.substantive(rest)
 
 
 def add_variant(entry, text):
