@@ -24,7 +24,16 @@ NOT_WORK_RX = re.compile(r"chiqma|chikma|ishlama|ishlamay|bermay|bermit|bermat|o
                          r"qushilma|tushma|ne vixod|ne rabota|ne otobraj|ne primen|ne poyav|ne vidn|\bnet\b|\bnetu\b|\byoq\b|"
                          r"otklyuch|propal|ne pokaz|ne prixod")
 PERCENT_RX = re.compile(r"\d{1,2}(?:[.,]\d)?\s?%")
-KIND_RX = re.compile(r"\b(strong|elit|elite|loyal\w*|vip|premium|yubiley\w*|max\s?fun|stronga|streng)\b")
+# aksiya turi — lotin va kirill (fold: «стронгу» -> «strongu», «элита» -> «elita», «строн» -> «stron») (T9, 28015)
+KIND_RX = re.compile(r"\b(strong\w*|stron\b|streng\w*|elit\w*|loyal\w*|vip\b|premium\w*|yubiley\w*|max\s?fun)")
+KIND_NAME = (("stron", "Strong"), ("streng", "Strong"), ("elit", "Elit"), ("loyal", "Loyal"), ("vip", "VIP"),
+             ("premium", "Premium"), ("yubiley", "Yubiley"), ("max", "Max Fun"))
+
+
+def kind_name(raw):
+    """«strongu», «elita», «loyalniy» -> «Strong», «Elit», «Loyal» (jonli javob va 1C tekshiruvi uchun bir xil nom)."""
+    r = (raw or "").lower()
+    return next((name for stem, name in KIND_NAME if r.startswith(stem)), raw)
 QUOTED_RX = re.compile(r"[«\"“]([^»\"”\n]{2,60})[»\"”]")
 TERRITORY_RX = re.compile(r"(?<![\w])(sr|ps|mr|tp|k|jn|nf|f)[\s.\-№]?\d{1,2}(?![\d])")
 PRODUCT_RX = re.compile(r"(?:\bna|\bdlya|\bpo)\s+(?!tochk|tt\b|magaz|klient|kilent|eto|etu|etoy|vse|nix|skid|akts|aktsi|promo)\w{3,}|"
@@ -64,9 +73,9 @@ def analyse(text, ocr="", has_photo=False, asker=None):
     ids = find_ids(f"{text or ''}\n{ocr or ''}")
     info.outlet = ", ".join(ids) or ("skrinshot" if has_photo else "")
     m = QUOTED_RX.search(text or "")
-    bits = [x.group(0) for x in PERCENT_RX.finditer(t)][:2] + [x.group(1) for x in KIND_RX.finditer(t)][:2]
+    bits = [x.group(0) for x in PERCENT_RX.finditer(t)][:2] + [kind_name(x.group(1)) for x in KIND_RX.finditer(t)][:2]
     if not bits:
-        bits = [x.group(0) for x in PERCENT_RX.finditer(o)][:1] + [x.group(1) for x in KIND_RX.finditer(o)][:1]
+        bits = [x.group(0) for x in PERCENT_RX.finditer(o)][:1] + [kind_name(x.group(1)) for x in KIND_RX.finditer(o)][:1]
     info.promo = (m.group(1) if m else " ".join(dict.fromkeys(bits))).strip()
     terr = TERRITORY_RX.search(t)
     region = _region(t)
@@ -133,7 +142,7 @@ def check(info, text="", ocr="", lang="uz", group=""):
     full = f"{text or ''}\n{ocr or ''}"
     lines = []
     want = (KIND_RX.search(fold(info.promo or "")) or KIND_RX.search(fold(text or "")))
-    want = want.group(1) if want else ""
+    want = kind_name(want.group(1)) if want else ""  # «strongu» -> «Strong»
     base = tt.base_hint(group)  # bir UZ raqami FOOD va NONFOOD'da turli TT — guruh brendidan baza
     for num in tt.nums(full)[:2]:
         found = tt.find(num, base)
@@ -147,9 +156,9 @@ def check(info, text="", ocr="", lang="uz", group=""):
             if kinds:
                 line = _t(lang, f"• TT «{name}»{where} turi 1C'da: {', '.join(kinds)}",
                           f"• Тип ТТ «{name}»{where} в 1С: {', '.join(kinds)}")
-                if want and not any(want[:4] in fold(k) for k in kinds):
-                    line += _t(lang, f" — «{want.capitalize()}» emas (aksiya turi bilan mos kelmasa, chegirma chiqmaydi)",
-                               f" — не «{want.capitalize()}» (если тип не подходит под акцию, скидка не выходит)")
+                if want and not any(want[:4].lower() in fold(k) for k in kinds):
+                    line += _t(lang, f" — «{want}» emas (aksiya turi bilan mos kelmasa, chegirma chiqmaydi)",
+                               f" — не «{want}» (если тип не подходит под акцию, скидка не выходит)")
                 lines.append(line)
     for conn in bases():
         data = stock._data(conn)

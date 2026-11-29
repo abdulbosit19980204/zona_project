@@ -2,6 +2,8 @@
 nima qabul qilinganini aytib, Saidabror'ga shu ma'lumot bilan vazifa. Iboralar — prod'dagi haqiqiy savollar (28.11)."""
 from types import SimpleNamespace
 
+from django.test import SimpleTestCase
+
 from zona.models import Department, Member
 
 from . import promo
@@ -35,7 +37,7 @@ class AnalyseTests(ControlsBase):
         self.assertEqual((i.intent, i.outlet, i.promo, i.territory, i.missing),
                          ("add", "UZ-00049130", "Max Fun 26+4", "Navoiy SR1", []))
         i = promo.analyse("Самарканд Sr 4 не выходит 13% скидка как стронг", "", True)
-        self.assertEqual((i.intent, i.promo, i.territory, i.product), ("broken", "13% strong", "Samarkand SR 4", "skrinshot"))
+        self.assertEqual((i.intent, i.promo, i.territory, i.product), ("broken", "13% Strong", "Samarkand SR 4", "skrinshot"))
 
     def test_territory_from_agent_card_but_not_supervisor(self):
         agent = SimpleNamespace(staff_person_id=1, staff_person=SimpleNamespace(territory="Samarqand SR4", role="TP"))
@@ -51,7 +53,7 @@ class AnalyseTests(ControlsBase):
         self.assertNotIn("tovar", ask.lower())  # «yoqib bering» — tovar so'ralmaydi
         self.assertIn("Код точки", promo.ask_text(i, "ru"))
         s = promo.summary_text(promo.analyse("Самарканд Sr 4 не выходит 13% скидка как стронг", "", True), "uz")
-        self.assertIn("Aksiya: 13% strong", s)
+        self.assertIn("Aksiya: 13% Strong", s)
         self.assertIn("Tovar: skrinshot", s)
 
 
@@ -116,3 +118,20 @@ class FlowTests(ControlsBase):
         h = self.handler()
         h.handle(group_msg(1, 10, "Skidka ochib bering"))
         self.assertNotEqual(Message.objects.get(message_id=1).stage, "ask")
+
+
+class CyrillicKindTests(SimpleTestCase):
+    """T9 (28015): kirillcha aksiya turi («соответствующую стронгу», «элит», «лояльный») taniladi — «qaysi aksiya» so'ralmaydi."""
+
+    def test_28015_strong_in_cyrillic(self):
+        from . import promo
+        info = promo.analyse("Здравствуйте! Самарканд Sr4 Поставьте пожалуйта скидку соответствующую стронгу @StargroupSaid")
+        self.assertEqual(info.promo, "Strong")
+        self.assertNotIn("promo", info.missing)
+
+    def test_other_kinds_and_false_vip(self):
+        from . import promo
+        self.assertEqual(promo.analyse("Бу точка элит эди 15% скидка чикмаяпти").promo, "15% Elit")
+        self.assertEqual(promo.analyse("лояльный клиент скидка йокиб беринг UZ-00011111").promo, "Loyal")
+        self.assertIn("promo", promo.analyse("выписка скидка не выходит").missing)  # «vipiska» — VIP emas
+        self.assertEqual(promo.kind_name("strongu"), "Strong")

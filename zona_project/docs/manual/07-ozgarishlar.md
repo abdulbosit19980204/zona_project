@@ -4,6 +4,7 @@
 
 ## 2026-11-29
 
+- **Aksiya turi kirillcha ham taniladi.** «Поставьте скидку соответствующую стронгу», «точка элит», «лояльный клиент» — bot aksiya turini (Strong, Elit, Loyal, VIP, Premium) taniydi va «qaysi aksiya?» deb qayta so'ramaydi.
 - **Reply — savolning davomi.** Agent bot saqlamagan xabarga (o'z rasmi, xodim yoki bot xabari) reply qilsa va yangi mijoz / zakaz kodi yozmasa — xabar uning ochiq savoliga qo'shiladi (avval yangi savol ochilardi: «@Guzel_Taipova», «Nma qlshm kere»). Boshqa agentning xabariga reply — alohida savol.
 - **O'rganish sifati.** Bot endi faqat salom, 3 so'zdan qisqa, «@kimdir ko'rib bering» kabi mazmunsiz xabarlarni bilim bazasiga savol ko'rinishi sifatida qo'shmaydi. Mavjud yozuvlardagi shunday iboralar ro'yxati PM'ga berildi.
 - **Baholash ikki raqam bilan.** `support_eval` endi «hammasi» (har savol) va «mustaqil savollar» (davom xabari ildiz savoli bilan bitta holat) qamrovini beradi; aksiya / 1C / PRBC tekshiruvlari faqat aniq karta yoki to'g'ri so'rash bo'lsa hisobga olinadi. /support holat panelida oxirgi baholash: «Baholash: hammasi X% · mustaqil Y%».
