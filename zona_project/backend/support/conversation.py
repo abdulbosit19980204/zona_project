@@ -22,6 +22,15 @@ GREET_START = re.compile(
     r"^\W*(assalomu?|asalomu?|assalom|salom|ассалому?|ассалом|салом|здравств\w*|добр\w+ (день|утро|вечер)|"
     r"привет|hello|hi)(?!\w)", re.IGNORECASE)
 
+# boshqa obyekt haqida (kalitsiz): «Этой т.т. тоже нужна скидка», «boshqa klientga ham», «ещё одна точка» — yangi holat
+OTHER_OBJECT = re.compile(
+    r"(эт(ой|а|у|от|ому) (т\.? ?т|тт|точк\w*|клиент\w*|магазин\w*)\W{0,3}.{0,20}тоже|"
+    r"ещ[её] (одн\w+ |1 )?(т\.? ?т|тт|точк|клиент|магазин)|друг(ой|ая|ому|ую) (т\.? ?т|тт|точк|клиент|магазин)|"
+    r"boshqa (klient|kilent|nuqta|tochka|magazin|do.?kon|dukon|tt)|ikkinchi (klient|nuqta|tochka|magazin|do.?kon)|"
+    r"bu (klient|kilent|nuqta|tochka|magazin|do.?kon|dukon|tt)\w* ham)", re.IGNORECASE)
+SAME_SIM = 60   # izohli rasm / salom bilan: ochiq savolga shunchalik o'xshash bo'lsa — davom (AI'siz, tez yo'l)
+NEAR_SIM = 35   # AI ishlamaganda: shu toifa yoki shunchalik o'xshash — davom
+
 ATTACH, APPEND, ASK, REOPEN, REANSWER = "attach", "append", "ask", "reopen", "reanswer"
 
 
@@ -125,12 +134,29 @@ def new_topic(text, root, photo=False, use_ai=True):
     if NOT_YET.search(rest) and not mine:
         return False  # «Assalomu alaykum, hali ham chiqmayapti» — shu holatning davomi
     if GREET_START.match(t) or photo:
+        if OTHER_OBJECT.search(rest):
+            return True  # «этой т.т. тоже» — boshqa nuqta, shu muammo: alohida holat
+        sim = engine.similarity(rest, root.text or "")
+        if sim >= SAME_SIM:
+            return False  # o'sha so'rov qayta yuborilgan (yana bir rasm bilan) — AI shart emas
         verdict = ai_case(root, t, photo) if use_ai else None
         if verdict is not None:
             return verdict
-        return True  # AI'siz — avvalgi qoida: salom bilan aniq savol / izohli yangi rasm — yangi savol
+        # AI'siz: ochiq savol faqat rasm bo'lsa (izohni keyin yozdi), shu toifa yoki o'xshash matn — davom; aks holda yangi
+        return not (not engine.substantive(root.text or "") or sim >= NEAR_SIM or _same_category(rest, root))
     e = topic_entry(t)
     return e is not None and e.pk != root.entry_id and bool(root.entry_id or engine.substantive(root.text))
+
+
+# keng toifalar («do'kon», «klient», «zakaz» deyarli har savolda) — bir xil toifa bitta muammo degani emas
+BROAD_CATEGORIES = ("client", "order", "other", "")
+
+
+def _same_category(text, root):
+    """Ikkala xabar ham bitta aniq muammo toifasida (aksiya, to'lov, lokatsiya/vizit, login, sinxron...)."""
+    from . import systems
+    mine = systems.detect(text)["category"]
+    return mine not in BROAD_CATEGORIES and mine == systems.detect(root.text or "", root.ocr_text or "")["category"]
 
 
 def action(root, text, photo, use_ai=True):

@@ -9,8 +9,8 @@ import re
 
 APPS = ("prbc", "protarget", "1c", "telegram", "other")
 ORIGINS = ("1c", "prbc", "protarget", "telegram", "network", "user", "other")
-CATEGORIES = ("client", "prbc_outlet", "delivery", "order", "promo", "payment", "product", "stock", "visit", "login", "route", "report",
-              "sync", "network", "other")
+CATEGORIES = ("client", "prbc_outlet", "delivery", "price", "order", "promo", "payment", "product", "stock", "visit", "login", "route",
+              "report", "sync", "network", "other")
 
 APP_RX = {
     "prbc": re.compile(r"(?<!\w)(prbc|прбц|рвс\b|мини-приложени|mini.?app|savdo nuqtasi so.ro|so.rovni ochish|"
@@ -37,6 +37,8 @@ CAT_RX = [
     ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),
     # yetkazib berish (dostavka marshruti, dostavshik) va akt sverka — Saidabror (KB #2371, #356; 28.11 vazifasiz qolgan)
     ("delivery", r"dostav|достав|yetkazib ber|етказиб бер"),
+    # narx o'zgardi / eski narx — 1C tomoni (Saidabror, KB #2436); «sinxron qiling» bo'lsa ham sync (Pro-target) emas (0m c)
+    ("price", r"(?<!\w)(narx\w*|нарх\w*|цен(а|ы|у|е|ой|ам|ах|ами)?|прайс\w*|prays\w*)(?!\w)"),
     ("order", r"zakaz|заказ|buyurtma|корзин|savat"),
     ("client", r"klient|клиент|контрагент|торгов\w* точк|savdo nuqta|nuqta|outlet|stir|инн\b|magazin|магазин|do.kon"
                r"|(?<!\w)(тт|tt|т\.т\.?)(?!\w)|точк|tochk"
@@ -49,8 +51,11 @@ CAT_RX = [
     ("route", r"marshrut|маршрут"),
     ("report", r"hisobot|отчет|отчёт|plan\b|план\b|bajarilish"),
     ("sync", r"sinxron|синхрон|almashinuv|обмен"
-             r"|(програм|program|прилож|ilova|protarget|про ?таргет)\w*\W{0,3}.{0,30}"
-             r"(секин|sekin|медлен|долго|груз|ishlamay|не работ|завис|qotib|вылет)"),  # ilova sekin/ishlamaydi — Pro-target
+             r"|(програм|program|prgram|прилож|ilova|protarget|про ?таргет)\w*\W{0,3}.{0,30}"
+             r"(секин|sekin|медлен|долго|груз|ishlamay|не работ|завис|qotib|вылет)"
+             # teskari tartib: «не работает приложение», «долго грузит программа» (0m b)
+             r"|(не работ|не открыва|завис|вылета|долго груз|ishlamay|sekin|секин|qotib)\w*\W{0,3}.{0,20}"
+             r"(програм|program|prgram|прилож|ilova|protarget|про ?таргет)"),  # ilova sekin/ishlamaydi — Pro-target
     ("network", r"vpn|internet|интернет|aloqa|связ"),
 ]
 CAT_RX = [(k, re.compile(v, re.I)) for k, v in CAT_RX]
@@ -116,9 +121,11 @@ def detect(text="", ocr="", entry_title=""):
         origin = app
     cat = "prbc_outlet" if prbc_outlet(" ".join(x for x in (entry_title, text, ocr) if x)) else ""
     if not cat:
-        cat = next((k for k, rx in CAT_RX if rx.search(" ".join(x for x in (entry_title, text) if x) or blob)), "")
+        src = " ".join(x for x in (entry_title, text) if x)
+        # skrinshotdagi «Цена» (savatcha, tovar kartasi) narx savoli emas — narx toifasi faqat savol matnidan
+        cat = next((k for k, rx in CAT_RX if (src or k != "price") and rx.search(src or blob)), "")
     if not cat:
-        cat = next((k for k, rx in CAT_RX if rx.search(blob)), "")
+        cat = next((k for k, rx in CAT_RX if k != "price" and rx.search(blob)), "")
     return {"app": app, "origin": origin, "category": cat, "conf": conf}
 
 

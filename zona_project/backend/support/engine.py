@@ -604,7 +604,7 @@ def _entry_tokens(entries):
 # Savol yadrosi (FAQ qidiruvi): muammo haqida hech narsa demaydigan, lekin har savolda boshqacha bo'lgan so'zlar —
 # shahar/viloyat/tuman nomi va iltimos so'zlari. «Ассаламу аликум Нукус Sr1 Подключения чикмаяпди» -> «подключения
 # чикмаяпди» (0j: shu shovqin tufayli to'g'ri yozuvga 50% o'xshash chiqardi, chegara 72%).
-REGION_STEMS = ("toshkent", "tashkent", "samarq", "samark", "buxor", "buxar", "bukhar", "navoi", "navoiy", "nukus",
+REGION_STEMS = ("toshkent", "tashkent", "samarq", "samark", "buxor", "buxar", "bukhar", "navo", "navoi", "navoiy", "nukus",
                 "xorazm", "xorezm", "khorezm", "urganch", "urgench", "fargon", "fergan", "andij", "namangan", "qarshi",
                 "karshi", "termiz", "termez", "jizza", "dzhizak", "gulist", "sirdar", "qashqa", "kashka", "surxon",
                 "surkhan", "qoraqalp", "karakalp", "chilanzar", "chilonzor", "yunusobod", "yunusabad", "sergeli",
@@ -682,12 +682,27 @@ def team_telegrams(m):
 
 
 def _person(m):
-    """Mas'ul: jamoa bo'lsa — jamoa nomi va a'zolarining Telegram'lari (ish bo'linmaydi, kim bo'sh bo'lsa oladi)."""
+    """Mas'ul: jamoa bo'lsa — jamoa nomi va a'zolarining Telegram'lari (ish bo'linmaydi, kim bo'sh bo'lsa oladi).
+    Tashqi jamoa a'zosi (Pro-target: Guzel, Eldar) — javobda shaxsiy ismi emas, jamoa nomi (0m c)."""
     tgs = team_telegrams(m) if m.is_team else []
     if m.telegram:
         tgs.insert(0, m.telegram.lstrip("@"))
-    return {"id": m.id, "name": m.name, "role": m.role, "level": m.level, "telegram": tgs[:6], "is_team": m.is_team,
+    name = m.team.name if isinstance(m, ContactOwner) and m.level == "EXT" and m.team is not None else m.name
+    return {"id": m.id, "name": name, "role": m.role, "level": m.level, "telegram": tgs[:6], "is_team": m.is_team,
             "contact": getattr(m, "contact_id", None)}
+
+
+def team_names(text):
+    """Bot javobida tashqi jamoa a'zosining shaxsiy ismi («решает **Guzel Taipova**») -> jamoa nomi («Pro-target»).
+    Agentga tashqi jamoaning kim ekanligi emas, qaysi jamoa hal qilishi kerak; @username o'zgarmaydi (0m c).
+    Faqat AI javobida chaqiriladi — kesh shart emas."""
+    if not text:
+        return text
+    for c in TeamContact.objects.select_related("member").filter(member__level="EXT").exclude(name=""):
+        words = c.name.split()
+        for n in [c.name.strip()] + ([words[0]] if len(words) > 1 and len(words[0]) >= 4 else []):
+            text = re.sub(r"(?<![\w@])" + re.escape(n) + r"(?!\w)", c.member.name, text, flags=re.I)
+    return text
 
 
 # ------------------------------------------------------------------ 4. AI
@@ -838,7 +853,7 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
     except AIError:
         return None
     conf_pct = round(100 * max(0.0, min(1.0, float(data.get("confidence") or 0))))
-    return {"text": str(data.get("answer") or "").strip(), "confidence": conf_pct,
+    return {"text": team_names(str(data.get("answer") or "").strip()), "confidence": conf_pct,
             "needs_human": bool(data.get("needs_human")), "reason": str(data.get("reason") or "")[:300], "meta": meta}
 
 

@@ -4,6 +4,8 @@
 
 ## 2026-11-29
 
+- **Bitta holat — bitta savol (rasm bilan qayta yuborilgan so'rov).** Agent bir xil skidka so'rovini yana rasm bilan yuborsa, AI ishlamayotgan paytda ham endi o'sha savolga qo'shiladi (avval har rasm yangi savol edi). «Этой т.т. тоже нужна скидка», «boshqa klientga ham» — alohida savol. Yangi sinov `support_case_eval`: PM belgilagan 58 suhbatda to'g'ri guruhlangan xabarlar ulushi.
+- **Botning xato javoblari tuzatildi (review → Bot javoblari).** «Не работает приложение» (so'zlar teskari tartibda ham) endi «ProTarget sekin / ilova ishlamayapti» standartiga tushadi; avval «решает Supervayzerlar» berilardi. «Navoi sr1», «Sr.1» kabi hudud/pozivnoy savol o'xshashligini buzmaydi. Yangi toifa **Narx**: «изменения в ценах, сделайте синхрон в 1С» — Saidabror'ga (avval Pro-target a'zosiga yuborilardi). Bot javobida tashqi jamoa a'zosining shaxsiy ismi o'rniga jamoa nomi («Pro-target») yoziladi.
 - **PRBC'da takror vazifa yaratilmaydi.** PRBC vazifani yaratib javobi yetmasa, bot qayta urinishdan oldin o'sha vazifani
   qidirib topadi (avval bitta savolga ikkita vazifa ochilgan edi — TASK-3281/3284). «Vazifasiz savollar» backfill'i
   takror savolni mavjud vazifaga bog'laydi.

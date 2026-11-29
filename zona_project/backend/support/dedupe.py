@@ -171,7 +171,8 @@ def merge_group(keep_id, merge_ids, by, answer=None, answer_ru=None, title=None,
 # mijozga xos qismlar: nom (qo'shtirnoqda / KATTA harflarda), nuqta kodi, hudud kodi (К-2, D17, Sr4), raqam, havola
 _VARIABLE = [r"📍[^\n]*", r"https?://\S+", r"[«\"“][^»\"”\n]{1,80}[»\"”]", r"(?i:\buz)[-\s]?\d+", r"@\w+",
              r"\b[A-ZА-ЯЁʻ'`]{3,}(?:\s+[A-ZА-ЯЁʻ'`]{2,})+\b",
-             r"(?<![\w-])[КKДDСSRРТT][А-Яа-яA-Za-z]?\s?[-№]?\s?\d{1,3}(?![\w])", r"\d[\d\s.,:]*"]
+             # hudud/pozivnoy: «Sr4», «K3», «SR 4», «sr1», «Sr.1», «svr2» (0m: kichik harf va nuqta bilan ham)
+             r"(?<![\w-])(?i:[кkдdсsrртt][а-яa-z]{0,2})\s?[-№.]?\s?\d{1,3}(?![\w])", r"\d[\d\s.,:]*"]
 
 
 def generic_phrase(text):

@@ -184,8 +184,8 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 | Javoblarni har safar biroz boshqacha yozish | — | Standart holatlarga ta'sir qilmaydi |
 | Sekin javobda oraliq xabar | — | "ko'ryapman…" |
 | Javobni yig'ish | 3 daqiqa | O'qilgach, javob bir qatorga yig'iladi |
-| Toifa bo'yicha mas'ul | aksiya, to'lov, qoldiq → Saidabror; login → Xusniddin | Butun tizimda ustun; vazifa ijrochisi ham shundan. Xodim, jamoa a'zosi yoki butun jamoa (masalan Pro-target — Guzel va Eldar) tanlanadi. Har toifaga **zaxira mas'ul** ham qo'yiladi (javobda birga belgilanadi, PRBC'da kuzatuvchi). **Istisno:** toifa mas'uli tashqi jamoa (Pro-target) bo'lsa-yu, savol tanilgan yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa (masalan, «client» → Pro-target, lekin PRBC «Данные контрагента не получены» — Xusniddin), mas'ul o'sha ichki xodim |
-| Toifa qanday aniqlanadi | — | Savol matnidagi so'zlar bo'yicha. Avval **PRBC: yangi nuqta** tekshiriladi: PRBC orqali yangi nuqta qo'shish («Заявки на точки», «ИНН уже есть в 1С», «magazin dabavit qilolmayapman», «новая точка не добавляется») — bu IT support (Xusniddin) ishi; matnda ProTarget podklyucheniyesi/moderatsiya/vizit bo'lsa — bu toifa emas. «✅ Торговая точка создана в 1С» (muvaffaqiyat ekrani) ham bu toifa emas — nuqta qo'shilgan, bot PRBC jonli holatini aytadi, keyingi qadam ProTarget. Keyin: «ТТ», «точка», «tochka», «klient», «подключение» → Klient; «доступ», «dostup», «ruxsat», «позывной», «pozivnoy», «parol», «login» → Kirish; «aksiya» → Aksiya. Birinchi mos kelgan toifa olinadi (Aksiya, To'lov, Zakaz, Klient… tartibida) |
+| Toifa bo'yicha mas'ul | aksiya, to'lov, qoldiq → Saidabror; login → Xusniddin | Butun tizimda ustun; vazifa ijrochisi ham shundan. Xodim, jamoa a'zosi yoki butun jamoa (masalan Pro-target — Guzel va Eldar) tanlanadi. Har toifaga **zaxira mas'ul** ham qo'yiladi (javobda birga belgilanadi, PRBC'da kuzatuvchi). **Istisno:** toifa mas'uli tashqi jamoa (Pro-target) bo'lsa-yu, savol tanilgan yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa (masalan, «client» → Pro-target, lekin PRBC «Данные контрагента не получены» — Xusniddin), mas'ul o'sha ichki xodim. Tashqi jamoa a'zosi mas'ul bo'lsa ham, bot javobida shaxsiy ismi emas, **jamoa nomi** («решает Pro-target»; Telegram belgilash o'sha odamga boradi) |
+| Toifa qanday aniqlanadi | — | Savol matnidagi so'zlar bo'yicha. Avval **PRBC: yangi nuqta** tekshiriladi: PRBC orqali yangi nuqta qo'shish («Заявки на точки», «ИНН уже есть в 1С», «magazin dabavit qilolmayapman», «новая точка не добавляется») — bu IT support (Xusniddin) ishi; matnda ProTarget podklyucheniyesi/moderatsiya/vizit bo'lsa — bu toifa emas. «✅ Торговая точка создана в 1С» (muvaffaqiyat ekrani) ham bu toifa emas — nuqta qo'shilgan, bot PRBC jonli holatini aytadi, keyingi qadam ProTarget. Keyin: «ТТ», «точка», «tochka», «klient», «подключение» → Klient; «доступ», «dostup», «ruxsat», «позывной», «pozivnoy», «parol», «login» → Kirish; «aksiya» → Aksiya; «narx», «цены», «прайс» → **Narx** (1C tomoni — Saidabror; «Сделайте синхрон» deyilgan bo'lsa ham Sinxronlash emas; skrinshotdagi «Цена» — savatcha, narx savoli hisoblanmaydi); «программа секин», «не работает приложение», «ilova ishlamayapti» (so'zlar qaysi tartibda bo'lsa ham) → Sinxronlash (Pro-target). Birinchi mos kelgan toifa olinadi (Aksiya, To'lov, Dostavka, Narx, Zakaz, Klient… tartibida) |
 
 ### Jonli rejim
 | Sozlama | Izoh |
@@ -245,8 +245,15 @@ ko'rsatiladi; asl nusxa faqat rasm bosilganda olinadi; ro'yxat yangilanganda ras
 **Bitta savol = bitta holat.** Holat — bitta agent + bitta obyekt (klient/nuqta kodi UZ-…, zakaz raqami, STIR) + bitta
 muammo. Ochiq suhbat davomida yangi xabar: mazmunsiz («rasm», lokatsiya, «нету его») yoki «hali ham / до сих пор» —
 davom (salom bilan boshlansa ham); shu obyekt kodi — davom, boshqa kod — yangi savol; «yana bir savol» — yangi savol.
-Salom bilan boshlangan yangi savol va izohli rasm noaniq holat — bot AI bilan qaror qiladi (shu holatmi yoki
-yangisimi); AI ishlamasa — avvalgidek yangi savol. Tarix importida AI chaqirilmaydi.
+Salom bilan boshlangan xabar va izohli rasm: ochiq savolga juda o'xshash bo'lsa (o'sha so'rov yana bir rasm bilan qayta
+yuborilgan) — AI'siz davom; «этой т.т. тоже», «boshqa klientga ham», «ещё одна точка» — AI'siz yangi savol (boshqa
+nuqta). Qolgan noaniq holatda bot AI bilan qaror qiladi; AI ishlamasa — shu toifa (masalan ikkalasi ham skidka) yoki
+o'xshash matn bo'lsa, yoki ochiq savol faqat rasm bo'lsa (izoh keyin yozilgan) — davom, aks holda yangi savol. Tarix
+importida AI chaqirilmaydi.
+
+**Sinov (0e):** `python manage.py support_case_eval` — PM belgilagan 58 suhbat / 278 xabar (`/var/lib/foydali/eval/
+suhbat_toplam.json`) bo'yicha botning hozirgi qoidalari (AI'siz) va prod bazadagi haqiqiy guruhlanish; natija
+`/var/lib/foydali/eval/case_eval_*.md`. Maqsad — to'g'ri guruhlangan xabarlar ≥90%. Bazaga hech narsa yozilmaydi.
 
 ### PRBC vazifalari (Support tomoni)
 | Sozlama | Izoh |
