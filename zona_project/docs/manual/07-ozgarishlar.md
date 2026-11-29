@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **Ma'lumot yozilgan bo'lsa — bot qayta so'ramaydi.** Standart javobda «avval so'raladigan ma'lumot» (ism, telefon, hudud,
+  STIR, TT kodi, zakaz raqami) bo'lsa va agent shulardan kamida ikkitasini (bittasi so'ralsa — o'shani) xabarda yozgan
+  bo'lsa, bot ro'yxatni qayta so'ramaydi: darhol javob beradi va mas'ulga vazifa ochadi.
+
 - **Baholash aniqroq.** PRBC / 1C kartasi faqat undagi mijoz yoki zakaz kodi savolda ham bo'lsa, xodim «не тот случай» kabi rad etmagan bo'lsa bot hal qilgan deb hisoblanadi.
 - **Aksiya turi kirillcha ham taniladi.** «Поставьте скидку соответствующую стронгу», «точка элит», «лояльный клиент» — bot aksiya turini (Strong, Elit, Loyal, VIP, Premium) taniydi va «qaysi aksiya?» deb qayta so'ramaydi.
 - **Reply — savolning davomi.** Agent bot saqlamagan xabarga (o'z rasmi, xodim yoki bot xabari) reply qilsa va yangi mijoz / zakaz kodi yozmasa — xabar uning ochiq savoliga qo'shiladi (avval yangi savol ochilardi: «@Guzel_Taipova», «Nma qlshm kere»). Boshqa agentning xabariga reply — alohida savol.

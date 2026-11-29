@@ -1234,6 +1234,8 @@ class Handler:
 
         # jonli rejim
         ask = engine.ask_first_text(d.entry, q.lang)
+        if ask and engine.info_given(d.entry.ask_first, q.text or ""):
+            ask = ""  # so'raladigan ma'lumot xabarda bor — qayta so'ramaymiz, javob va mas'ulga vazifa
         if ask and settings.ask_first_prompt and not skip_ask and not q.photo_file_id and not d.needs_human:
             # xodimlar odatda avval so'raydigan ma'lumotni bot o'zi so'raydi; javob kelgach qayta ishlanadi
             ask_html = engine.to_html(self._script(q, ask))

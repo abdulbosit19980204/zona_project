@@ -332,6 +332,31 @@ def tokens_text(text):
     return " ".join(sorted(set(tokens(text or ""))))[:200]
 
 
+# «Avval so'raladigan ma'lumot» so'raydigan narsalar va matnda ular borligini aniqlash (29.11: egasi ism, telefon, hududni
+# yozgan bo'lsa ham bot shu ro'yxatni qayta so'ragan — xabar 28616)
+_INFO = {
+    "phone": (re.compile(r"telefon|телефон", re.I),
+              re.compile(r"(?:\+?998[\s\-()]*)?\(?\d{2}\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}(?!\d)")),
+    "name": (re.compile(r"ism|familiya|f\.?\s?i\.?\s?sh|фио|имя|фамили", re.I),
+             re.compile(r"\b[A-ZА-ЯЁЎҚҒҲ][A-Za-zА-Яа-яЁёЎўҚқҒғҲҳʻ'’\-]{2,}\s+[A-ZА-ЯЁЎҚҒҲ][A-Za-zА-Яа-яЁёЎўҚқҒғҲҳʻ'’\-]{2,}")),
+    "territory": (re.compile(r"hudud|region|территор|регион|pozivnoy|позывн", re.I),
+                  re.compile(r"(?<![\w])(?:k|к|sr|ср|ps|tp|тп|mr|d|jn|nf)[\s.\-№]?\d{1,2}(?!\d)|\b\d\.\d{1,2}\.?\s+[A-Za-zА-Яа-я]{3,}", re.I)),
+    "stir": (re.compile(r"stir|инн|jshshir|пинфл|inn\b", re.I), re.compile(r"(?<!\d)(\d{9}|\d{14})(?!\d)")),
+    "outlet": (re.compile(r"tt kodi|код тт|uz-|nuqta kodi|код точки", re.I), re.compile(r"(?<![\w])(?:UZ|УЗ)[\s\-]?\d{4,9}", re.I)),
+    "order": (re.compile(r"zakaz raqam|номер заказа|zakaz №", re.I), re.compile(r"(?<!\d)\d{5,7}(?:/\d{1,2})?(?!\d)")),
+}
+
+
+def info_given(ask_first, text):
+    """So'raladigan ma'lumot matnda bormi: so'ralgan qattiq bandlardan (telefon, ism, hudud, STIR, TT kodi, zakaz raqami)
+    kamida 2 tasi (yoki faqat 1 tasi so'ralsa — o'sha) matnda bo'lsa — True: bot qayta so'ramaydi."""
+    want = [k for k, (ask_rx, _have) in _INFO.items() if ask_rx.search(ask_first or "")]
+    if not want or not (text or "").strip():
+        return False
+    have = [k for k in want if _INFO[k][1].search(text)]
+    return len(have) >= min(2, len(want))
+
+
 def ask_first_text(entry, lang):
     if not entry or not entry.ask_first.strip():
         return ""
