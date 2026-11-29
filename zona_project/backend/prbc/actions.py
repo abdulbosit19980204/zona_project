@@ -87,6 +87,14 @@ CATALOG = [
      "title": "Bo'sh eski akkauntni bloklash (ixtiyoriy)",
      "does": "Bog'lashdan keyin bo'sh qolgan eski akkauntni bloklaydi (o'chirmaydi). Ortga qaytarishda qayta yoqiladi.",
      "api": "POST /auth/admin/users/{id}/active/ {is_active: false}"},
+    # --- agent marshruti (N8-2): faqat «Tasdiq bilan (supervayzer)» — PRBC orqali 1C marshrut hujjati muddati
+    {"key": "route_extend", "group": "route", "reversible": False, "modes": ["off", "approve"],
+     "title": "Marshrut muddatini uzaytirish (supervayzer tasdig'i bilan)",
+     "does": "«Marshrut tugagan / nuqtalar chiqmayapti» savolida savol beruvchining muddati tugagan va uzaytiriladigan 1C "
+             "marshrut hujjati bo'lsa — yangi tugash sanasi = min(eski tugash + davr uzunligi, eng kech ruxsat etilgan "
+             "sana). Kartani agentning supervayzeri oladi (bo'lmasa — admin chati): oldin → keyin sana va hujjat; ✅ "
+             "bosilgach bot uzaytiradi. Avtomatik rejimi yo'q.",
+     "api": "POST /integrations/route-extensions/ {connection, end_date, documents}"},
     # --- Pro-target (tashqi jamoa, EXT): PRBC'da hech narsa o'zgarmaydi, vazifa ochilmaydi — paket shu guruhda (N8-1)
     {"key": "pt_geotag", "group": "protarget", "reversible": False, "modes": ["off", "auto"],
      "title": "Geoteg — Pro-target'ga to'liq paket",
@@ -158,12 +166,14 @@ def rule(conn, key):
     Qoidasi yozilmagan amal — eski «yoqilgan» belgisi (auto_actions: True -> avtomatik)."""
     if conn is None:
         return dict(DEFAULT_RULE)
-    raw = (getattr(conn, "action_rules", None) or {}).get(key)
+    rules = getattr(conn, "action_rules", None)
+    raw = rules.get(key) if isinstance(rules, dict) else None
     if isinstance(raw, dict):
         r = {**DEFAULT_RULE, **{k: v for k, v in raw.items() if k in DEFAULT_RULE}}
         r["mode"] = r["mode"] if r["mode"] in MODES else OFF
         return r
-    legacy = bool((getattr(conn, "auto_actions", None) or {}).get(key))
+    acts = getattr(conn, "auto_actions", None)
+    legacy = bool(acts.get(key)) if isinstance(acts, dict) else False
     return {**DEFAULT_RULE, "mode": AUTO if legacy else OFF}
 
 

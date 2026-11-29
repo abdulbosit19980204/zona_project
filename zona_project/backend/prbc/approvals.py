@@ -66,12 +66,7 @@ def propose(handler, q, keys):
     req = ActionRequest.objects.create(question=q.pk, keys=keys, text=(q.answer_text or "").strip()[:3000],
                                        expires_at=timezone.now() + timezone.timedelta(hours=TTL_HOURS))
     body, kb, cards = card_text(req, q), buttons(req), []
-    targets = [handler.bot.admin_chat_id] if handler.bot.admin_chat_id else []
-    try:
-        from support.resolution import staff_users
-        targets += [u.tg_id for u in staff_users(_owner(q))[:2] if u.tg_id and u.tg_id not in targets]
-    except Exception:  # noqa: BLE001 — mas'ul topilmasa ham admin chatiga boradi
-        log.exception("approval owner")
+    targets = _targets(handler, q, keys)
     for chat in targets:
         try:
             sent = handler.tg.send(chat, body, buttons=kb, timeout=8, retries=0)
@@ -79,6 +74,13 @@ def propose(handler, q, keys):
                 cards.append([chat, sent["message_id"]])
         except Exception as e:  # noqa: BLE001 — mas'ul botga /start yozmagan bo'lishi mumkin
             log.info("approval card to %s failed: %s", chat, e)
+    if not cards and "route_extend" in keys and handler.bot.admin_chat_id and handler.bot.admin_chat_id not in targets:
+        try:  # supervayzer botga /start yozmagan — admin chatiga
+            sent = handler.tg.send(handler.bot.admin_chat_id, body, buttons=kb, timeout=8, retries=0)
+            if sent and sent.get("message_id"):
+                cards.append([handler.bot.admin_chat_id, sent["message_id"]])
+        except Exception as e:  # noqa: BLE001
+            log.info("approval card to admin failed: %s", e)
     ActionRequest.objects.filter(pk=req.pk).update(cards=cards)
     req.cards = cards
     _task_note(q, f"🛠 Bot amalni tayyorladi (tasdiq bilan): {', '.join(_titles(keys))}. ✅ Bajarish — Telegram'dagi "
@@ -86,6 +88,32 @@ def propose(handler, q, keys):
     AccessLog.objects.create(source=AccessLog.BOT, action="approval", ok=True, question=q.pk,
                              text=f"tasdiq so'raldi: {', '.join(keys)}")
     return req
+
+
+def supervisor_chat(q):
+    """Savol beruvchining supervayzeri Telegram ID'si (kontaktlardagi rahbarlar zanjiri) yoki None."""
+    try:
+        from support import engine
+        sv = engine.supervisor_of(q.user) if q.user_id else None
+    except Exception:  # noqa: BLE001
+        sv = None
+    return sv.telegram_id if sv is not None and sv.telegram_id else None
+
+
+def _targets(handler, q, keys):
+    """Kartani kim oladi: marshrut muddati — agentning supervayzeri (bo'lmasa admin chati); qolganlari — admin chati va
+    mas'ul (toifa / yozuv mas'uli)."""
+    admin = handler.bot.admin_chat_id
+    if "route_extend" in keys:
+        sv = supervisor_chat(q)
+        return [sv] if sv else ([admin] if admin else [])
+    targets = [admin] if admin else []
+    try:
+        from support.resolution import staff_users
+        targets += [u.tg_id for u in staff_users(_owner(q))[:2] if u.tg_id and u.tg_id not in targets]
+    except Exception:  # noqa: BLE001 — mas'ul topilmasa ham admin chatiga boradi
+        log.exception("approval owner")
+    return targets
 
 
 def _task_note(q, text):
@@ -127,7 +155,9 @@ def on_button(handler, cb, req_id, val, user, chat_id):
     req = ActionRequest.objects.filter(pk=req_id).first()
     if req is None:
         return tg.answer_callback(cb["id"], "Topilmadi")
-    if not (user.is_staff or (chat_id and chat_id == handler.bot.admin_chat_id)):
+    card_chats = {c[0] for c in req.cards or []}
+    if not (user.is_staff or (chat_id and (chat_id == handler.bot.admin_chat_id or chat_id in card_chats))):
+        # karta kelgan chat (admin chati yoki supervayzerning shaxsiy chati) yoki xodim
         return tg.answer_callback(cb["id"], "Ruxsat yo'q — faqat mas'ul xodim", alert=True)
     q = _question(req)
     if req.status != ActionRequest.PENDING:

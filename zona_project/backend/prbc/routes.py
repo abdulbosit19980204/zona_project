@@ -4,12 +4,14 @@ sonini aytadi; muddati tugagan bo'lsa — supervayzer uzaytirishini.
 
 PRBC: ``GET /integrations/connections/{id}/employee-mappings/`` (PRBC foydalanuvchi -> 1C xodim GUID, 1 soat kesh) va
 ``GET /integrations/route-periods/?connection=&employee=&view=all`` (1C'dan jonli, ~1 s) — faqat o'qish; marshrutni
-uzaytirish (route-extensions, auto/run) bot HECH QACHON qilmaydi."""
+uzaytirish — faqat «route_extend» amali bilan (N8-2, egasi 29.11 «L2 sozlamalar orqali»): «Tasdiq bilan (supervayzer)»,
+standart O'chiq; muddati tugagan va ``extendable`` hujjat — yangi tugash = min(eski tugash + davr uzunligi, ``max_end_date``);
+supervayzer ✅ bosgach ``POST /integrations/route-extensions/ {connection, end_date, documents}``. auto/run — hech qachon."""
 import logging
 import re
 import threading
 import time
-from datetime import date
+from datetime import date, timedelta
 
 from .client import PrbcError, items_of
 from .outlets import TIMEOUT, connection
@@ -67,7 +69,8 @@ def periods(conn_id, guid, client):
         if hit and now - hit[0] < TTL:
             return hit[1]
     res = client.get("/integrations/route-periods/", {"connection": conn_id, "employee": guid, "view": "all"})
-    routes = [r for r in (res or {}).get("routes") or [] if isinstance(r, dict) and not r.get("period_closed")]
+    routes = [{**r, "_max_end": (res or {}).get("max_end_date")} for r in (res or {}).get("routes") or []
+              if isinstance(r, dict) and not r.get("period_closed")]
     routes.sort(key=lambda r: r.get("end_date") or "", reverse=True)
     with _lock:
         _cache[key] = (time.time(), routes)
@@ -81,10 +84,65 @@ def _d(s):
         return s or "?"
 
 
-def card(found, lang="uz"):
-    """[(baza kodi, [hujjatlar])] -> matn."""
+def new_end(r):
+    """Uzaytirilgan tugash sanasi: min(eski tugash + davr uzunligi, max_end_date) yoki None (uzaytirib bo'lmaydi)."""
+    try:
+        start, end = date.fromisoformat(r["start_date"][:10]), date.fromisoformat(r["end_date"][:10])
+    except (KeyError, TypeError, ValueError):
+        return None
+    target = end + timedelta(days=(end - start).days + 1)
+    cap = r.get("_max_end")
+    if cap:
+        try:
+            target = min(target, date.fromisoformat(str(cap)[:10]))
+        except ValueError:
+            pass
+    return target if target > end else None
+
+
+def extend(found, client, lang="uz"):
+    """Muddati tugagan, uzaytiriladigan hujjatlar: «route_extend» avtomatik / tasdiqlangan — uzaytiradi; «Tasdiq bilan»
+    (hali tasdiqlanmagan) — kerakligini yozadi. -> {document_guid: qator}."""
+    from .actions import _CTX, allowed, mode, APPROVE
+    from .models import AccessLog
+    conn = connection()
+    out = {}
+    for _code, cid, routes in found:
+        for r in routes[:2]:
+            if not (r.get("expired") and r.get("extendable") and r.get("document_guid")):
+                continue
+            end = new_end(r)
+            if end is None:
+                continue
+            span = f"{_d(r.get('end_date'))} → {end.strftime('%d.%m.%Y')} (№{r.get('document_number') or '—'})"
+            if allowed(conn, "route_extend"):
+                ctx = _CTX.get() or {}
+                try:
+                    client.post("/integrations/route-extensions/", {"connection": cid, "end_date": end.isoformat(),
+                                                                    "documents": [r["document_guid"]]})
+                    AccessLog.objects.create(source=AccessLog.BOT, action="route_extend", ok=True, question=ctx.get("question"),
+                                             text=f"marshrut muddati uzaytirildi: {span}",
+                                             before={"end_date": r.get("end_date"), "document": r.get("document_guid")},
+                                             after={"end_date": end.isoformat()})
+                    out[r["document_guid"]] = _t(lang, f"✅ Muddat uzaytirildi: {span} — 1C'da bir necha daqiqada yangilanadi, "
+                                                       "keyin ilovada sinxronizatsiya qiling.",
+                                                 f"✅ Срок продлён: {span} — в 1С обновится через несколько минут, затем "
+                                                 "сделайте синхронизацию в приложении.")
+                except Exception as e:  # noqa: BLE001 — PRBC rad etdi (moderator doirasi) — odatdagi yo'l
+                    log.info("route extend %s: %s", r.get("document_guid"), e)
+                    AccessLog.objects.create(source=AccessLog.BOT, action="route_extend", ok=False,
+                                             question=ctx.get("question"), text=f"uzaytirilmadi: {span}: {e}"[:500])
+            elif mode(conn, "route_extend") == APPROVE:
+                out[r["document_guid"]] = _t(lang, f"🕐 Supervayzer tasdiqlasa bot uzaytiradi: {span}",
+                                             f"🕐 Бот продлит после подтверждения супервайзера: {span}")
+    return out
+
+
+def card(found, lang="uz", ext=None):
+    """[(baza kodi, baza id, [hujjatlar])] -> matn. ext — {document_guid: uzaytirish qatori}."""
+    ext = ext or {}
     lines, todo = [_t(lang, "🗓 Marshrutingiz (1C, jonli tekshiruv):", "🗓 Ваш маршрут (1С, проверено сейчас):")], []
-    for code, routes in found:
+    for code, _cid, routes in found:
         if not routes:
             lines.append(_t(lang, f"• {code}: marshrut hujjati topilmadi", f"• {code}: документ маршрута не найден"))
             todo.append(_t(lang, "Marshrut hujjati yo'q — supervayzeringizga ayting, u 1C'da marshrut tuzadi.",
@@ -98,10 +156,13 @@ def card(found, lang="uz"):
                 ago = r.get("days_expired")
                 state = (_t(lang, f"❗ muddati {ago} kun oldin tugagan", f"❗ срок истёк {ago} дн. назад") if ago
                          else _t(lang, "❗ muddati tugagan", "❗ срок истёк"))
-                todo.append(_t(lang, "Marshrut muddati tugagan — supervayzer PRBC → «Marshrut muddatlari» da uzaytiradi; "
-                                     "keyin ilovada sinxronizatsiya qiling.",
-                               "Срок маршрута истёк — супервайзер продлит его в PRBC → «Сроки маршрутов»; затем "
-                               "сделайте синхронизацию в приложении."))
+                if r.get("document_guid") in ext:
+                    todo.append(ext[r["document_guid"]])
+                else:
+                    todo.append(_t(lang, "Marshrut muddati tugagan — supervayzer PRBC → «Marshrut muddatlari» da uzaytiradi; "
+                                         "keyin ilovada sinxronizatsiya qiling.",
+                                   "Срок маршрута истёк — супервайзер продлит его в PRBC → «Сроки маршрутов»; затем "
+                                   "сделайте синхронизацию в приложении."))
             elif (r.get("days_left") or 0) <= SOON:
                 state = _t(lang, f"⚠️ {r.get('days_left')} kunda tugaydi", f"⚠️ закончится через {r.get('days_left')} дн.")
                 todo.append(_t(lang, "Marshrut tez orada tugaydi — supervayzerga uzaytirishni ayting.",
@@ -136,8 +197,8 @@ def handle(text, user=None, lang="uz", client=None):
         mine = employee_of(pid, client)
         if not mine:
             return ""
-        found = [(code, periods(cid, guid, client)) for cid, code, guid in mine]
+        found = [(code, cid, periods(cid, guid, client)) for cid, code, guid in mine]
     except PrbcError as e:
         log.warning("PRBC marshrut (%s): %s", pid, e)
         return ""
-    return card(found, lang)
+    return card(found, lang, extend(found, client, lang))

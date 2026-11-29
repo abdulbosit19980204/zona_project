@@ -232,7 +232,16 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
   holati — 🟢 amalda (necha kun qoldi) / ⚠️ 3 kunda tugaydi / ❗ muddati tugagan.
 - Nima qilish kerak: tugagan bo'lsa — supervayzer PRBC → «Marshrut muddatlari» da uzaytiradi, keyin sinxronizatsiya;
   amalda bo'lsa — sinxronizatsiya va «Podklyucheniya» dagi nuqtalarni faollashtirish, tashrif kunini supervayzer
-  tekshiradi. Bot marshrutni o'zi **uzaytirmaydi**.
+  tekshiradi. Bot marshrutni o'zi **uzaytirmaydi** — faqat «Marshrut muddatini uzaytirish» amali yoqilgan bo'lsa va
+  supervayzer tasdiqlasa (pastda).
+- **Uzaytirish (supervayzer tasdig'i bilan).** PRBC → Yangi tochka ruxsatlari → Avtomatik amallar → «Agent marshruti» —
+  faqat **O'chiq / Tasdiq bilan**, standart O'chiq, yoqish — egasi. Yoqilgan bo'lsa va hujjat muddati tugagan hamda 1C
+  uzaytirishga ruxsat bersa (`extendable`): yangi tugash sanasi = **min(eski tugash + shu davr uzunligi, eng kech ruxsat
+  etilgan sana)** (masalan 01.11–15.11 davri → 30.11, eng kechi 25.11 bo'lsa → 25.11). Agentga: «🕐 Supervayzer tasdiqlasa
+  bot uzaytiradi: 15.11.2026 → 25.11.2026 (№…)». Tasdiq kartasini **agentning supervayzeri** oladi (kontaktlardagi rahbar,
+  botga /start yozgan bo'lsa; bo'lmasa — admin chati): oldin → keyin sana va hujjat, ✅ Bajarish / ✖ Rad. ✅ — bot PRBC'da
+  uzaytirishni boshlaydi (1C'da bir necha daqiqada yangilanadi), agentga «✅ Muddat uzaytirildi», jurnalga oldin → keyin.
+  Tugmani faqat karta kelgan chat (supervayzer yoki admin chati) yoki xodim bosa oladi. 24 soatda bosilmasa — bekor.
 - Shart: savol beruvchi PRBC'da 1C xodimiga bog'langan (PRBC → Integratsiyalar → xodimlar moslamasi). Bog'lanmagan yoki
   PRBC javob bermasa — oddiy javob. Faqat savol matni hisoblanadi (skrinshotda «Маршрут» so'zi doim bor).
 
@@ -363,6 +372,7 @@ so'rovlar holati — shu sahifada «Tasdiq bilan — so'rovlar» jadvalida (kuti
 | «Chat» moduli — A'zo | «PRBC chat ochilmayapti» — ruxsati yo'q xodimga A'zo | ha |
 | Arizani 1C ga qayta yuborish | «1C rad etdi» + sababi baza band / javob bermadi — arizani qayta yuboradi. Ma'lumot xatosida yubormaydi | yo'q |
 | Mavjud nuqtani marshrutga qayta qo'shish | «Marshrutimga qo'shish» 1C da xato bergan + sababi baza band / javob bermadi — so'rovni qayta navbatga qo'yadi | yo'q |
+| Marshrut muddatini uzaytirish | «Agent marshruti» guruhi (faqat O'chiq / Tasdiq bilan): muddati tugagan, uzaytiriladigan 1C marshrut hujjati — supervayzer ✅ bosgach uzaytiradi (yuqoridagi «1C marshrut muddati» bo'limi) | yo'q |
 | Geoteg — Pro-target'ga to'liq paket | «Pro-target» guruhi (faqat O'chiq / Avtomatik): geoteg savolida 4 bandni yig'adi va guruhda paket yuboradi — batafsil: [Support bot → Pro-target paketi](/docs/support-bot) | — (PRBC o'zgarmaydi) |
 | Moderatsiya — Pro-target'ga eslatma | «Pro-target» guruhi: agent «hali tasdiqlanmadi» desa — guruhda paket; 1 ish soatida hal bo'lmasa — eslatma | — (PRBC o'zgarmaydi) |
 

@@ -139,7 +139,7 @@ export function PrbcAccess() {
             <OctagonPause className="mt-0.5 size-4 shrink-0" />{t("pausedBanner")}
           </div>
         )}
-        {(["outlet", "module", "request", "binding", "protarget"] as const).map((g) => (
+        {(["outlet", "module", "request", "route", "binding", "protarget"] as const).map((g) => (
           <div key={g} className="space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`grp_${g}`)}</div>
             {d.actions.filter((a) => a.group === g).map((a) => (

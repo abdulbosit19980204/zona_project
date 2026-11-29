@@ -1171,8 +1171,8 @@ class Handler:
         if prbc_actions._APPROVED.get():
             return None
         status = Message.objects.filter(pk=q.pk).values_list("status", flat=True).first()
-        if status not in (Message.ESCALATED, Message.DRAFTED):
-            return None
+        if status not in (Message.ESCALATED, Message.DRAFTED, Message.ANSWERED):
+            return None  # javob berilgan savol ham: marshrut kartasi javob, uzaytirish — supervayzer tasdig'i bilan
         try:
             from prbc import approvals
             return approvals.propose(self, q, keys)

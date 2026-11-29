@@ -1550,7 +1550,8 @@
     "req_failed": "bajarilmadi",
     "req_rejected": "rad etildi",
     "req_expired": "muddati o'tdi",
-    "grp_protarget": "Pro-target (tashqi jamoa) — paket shu guruhda, PRBC vazifa ochilmaydi"
+    "grp_protarget": "Pro-target (tashqi jamoa) — paket shu guruhda, PRBC vazifa ochilmaydi",
+    "grp_route": "Agent marshruti — 1C marshrut hujjati (faqat supervayzer tasdig'i bilan)"
   },
   "prbcBind": {
     "title": "Telegram bog'lash — «raqam boshqa akkauntga bog'langan»",

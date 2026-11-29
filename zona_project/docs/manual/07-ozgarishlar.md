@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Marshrut muddatini uzaytirish — supervayzer tasdig'i bilan.** Muddati tugagan marshrut haqida so'ralsa va amal
+  yoqilgan bo'lsa, bot yangi sanani hisoblaydi (eski muddat + davr uzunligi, 1C ruxsat bergan eng kech sanadan oshmaydi) va
+  agentning supervayzeriga ✅ / ✖ kartasini yuboradi; ✅ — bot uzaytiradi. Standart o'chiq, avtomatik rejimi yo'q.
 - **Pro-target paketi.** Geoteg savolida bot 4 bandni (skrinshot, TT kodi, lokatsiya, dumaloq video) yig'adi — faqat
   yetishmaganini so'raydi, agentning 30 daqiqa ichidagi xabarlari shu savolga qo'shiladi — va to'liq bo'lsa guruhda Pro-target
   @belgisi bilan paket yuboradi; 4 ish soatida hal bo'lmasa — eslatma. Moderatsiya «hali tasdiqlanmadi» bo'lsa — paket va
