@@ -4,19 +4,28 @@ import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-/** Sahifa konteyneri: aylantiriladigan, bir xil chekinishlar. */
+/** Sahifa konteyneri: aylantiriladigan, bir xil chekinishlar (telefonda 16 px, kompyuterda 32 px). */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("h-full overflow-y-auto px-6 py-6 lg:px-8", className)}>{children}</div>;
+  return <div className={cn("h-full overflow-y-auto px-4 py-5 sm:px-6 lg:px-8", className)}>{children}</div>;
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+/** Yagona sahifa sarlavhasi (U3) — hamma modulda bir xil: sarlavha (20 px), bir qatorli tavsif (telefonda 2 qator,
+ *  to'liq matn — sichqoncha ustida), o'ngda amallar (joy yetmasa — keyingi qatorga), ixtiyoriy yorliqlar qatori. */
+export function PageHeader({ title, description, actions, tabs, className }: {
+  title: string; description?: string; actions?: ReactNode; tabs?: ReactNode; className?: string;
+}) {
   return (
-    <div className="mb-6 flex flex-wrap items-end gap-3">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>}
+    <div className={cn("mb-5", className)}>
+      <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <h1 className="truncate text-xl font-semibold leading-tight tracking-tight">{title}</h1>
+          {description && (
+            <p className="mt-0.5 line-clamp-2 max-w-4xl text-sm text-muted-foreground sm:line-clamp-1" title={description}>{description}</p>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {tabs && <div className="mt-3">{tabs}</div>}
     </div>
   );
 }

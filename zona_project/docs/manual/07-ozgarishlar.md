@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Yagona sahifa sarlavhasi (U3).** Hamma modulda sarlavha bir xil: nom, bir qatorli tavsif (telefonda 2 qator, to'liq
+  matn — sichqoncha ustida), o'ngda amallar. PRBC sahifalari tepasidagi yorliqlar qatori olib tashlandi — u chap menyuni
+  takrorlardi (PRBC bo'limlari chap menyuda: Support bot → PRBC vazifalar). Support sahifalari ham shu sarlavhada (bot holati —
+  o'ngda). Telefonda sahifa chetidan 16 px. Bosh sahifa javobi 60 soniya to'liq keshlanadi (birinchi ochilish tezroq).
 - **AI: bir nechta kalit va yangi Gemini modellari.** Bosh sahifa va AI hisobotida kaliti bor HAMMA provayder ko'rinadi
   (limit yozilmagan yangi kalit ham — bugungi va oylik sarfi bilan). Kalitning kunlik kvotasi tugaganda haqiqiy sig'imi
   o'zi o'rganiladi va saqlanadi (`rpd_seen`). Zaxira modellar yangilandi: gemini-3-flash-preview, 3.5-flash-lite,

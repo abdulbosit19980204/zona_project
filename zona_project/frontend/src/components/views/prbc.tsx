@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import {
   CheckCircle2, CircleAlert, ExternalLink, Link2, ListTodo, MessageSquareText, Plug, RefreshCcwDot, RotateCcw, Search, Timer, UserMinus, Users,
 } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -110,15 +109,6 @@ export function PrbcIntegration({ view = "control" }: { view?: PrbcView }) {
             <RefreshCcwDot className={cn("size-4", c?.sync_requested && "animate-spin")} />{t("syncNow")}
           </Button>
         </div>} />
-      <nav className="mb-5 flex flex-wrap gap-1.5 border-b pb-3">
-        {(["control", "tasks", "people", "access", "log"] as PrbcView[]).map((v) => (
-          <Link key={v} href={v === "control" ? "/prbc" : `/prbc/${v}`}
-            className={cn("rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-              view === v ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground")}>
-            {t(`v_${v}`)}
-          </Link>
-        ))}
-      </nav>
       {c && !c.ready && (
         <Card className="mb-4 flex-row items-center gap-2 border-warning/40 bg-warning/5 p-3 text-sm text-warning"><CircleAlert className="size-4" />{c.not_ready}</Card>
       )}

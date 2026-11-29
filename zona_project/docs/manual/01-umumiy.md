@@ -33,6 +33,9 @@ Har modul chap menyusi bir xil tartibda: **Asosiy → Boshqaruv / Savollar → T
 | Mas'uliyat platformasi | **Asosiy** · **Boshqaruv** · **Tahlil** (shu jumladan AI tarixi va Audit) · **Sozlamalar** |
 | IT inventarizatsiya | **Asosiy** (Umumiy ko'rinish, Telefon rejimi) · **Boshqaruv** (Qurilmalar, Xodimlar, Filiallar, Import/eksport) · **Tahlil** (Tarix) · **Sozlamalar** (Loginlar, Katalog) |
 
+Har sahifa tepasida bir xil sarlavha: nom, bir qatorli tavsif va o'ngda amallar (filtr, davr, yangilash). Bo'limlar
+orasida — faqat chap menyu orqali (sahifa ichida takroriy yorliqlar qatori yo'q).
+
 **Sozlamalar** — bitta joy: menyudagi «Sozlamalar» hamma sozlamalarni (bot, AI, PRBC, 1C, avtomatik amallar,
 mas'ullar, ish vaqti, foydalanuvchilar) bitta sahifada ochadi — [Sozlamalar qo'llanmasi](/docs/sozlamalar).
 
