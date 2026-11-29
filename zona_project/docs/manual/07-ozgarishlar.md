@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **O'rganish asosiy savol ko'rinishlarini o'chirmaydi.** Yozuvda 60 tadan ko'p ko'rinish bo'lsa, avval eng eskisi
+  o'chardi — #2372 (aksiya) «skidka chiqmayapti», «скидка не выходит» kabi asosiy iboralarini yo'qotgan edi. Endi birinchi
+  20 tasi saqlanadi, eng eski o'rganilgani chiqadi. Yo'qolgan iboralar 4 yozuvga qaytarildi.
+
 - **PRBC: takror ariza va tuman.** «Dublikat ariza» savoliga bot STIR bo'yicha PRBC'dagi mavjud arizalarni (№, holat, sana) ko'rsatadi (nega takror: STIR bir xil, joylashuvi yaqin…); «tumanni tanlab bo'lmayapti» savoliga — yuborilgan lokatsiya bo'yicha viloyat va tumanni aytadi (lokatsiya bo'lmasa so'raydi). Ikkalasi ham faqat o'qiydi.
 - **Bitta xabarda bir nechta mijoz.** «Skidka yoqib bering: UZ-…, UZ-…» kabi xabarda har mijoz alohida holat: bot javobida mijozlar ro'yxati, PRBC vazifasida har mijoz uchun alohida band (☐), sarlavhada «N ta mijoz».
 - **Test guruh.** Guruh sozlamasida yangi belgi «Test guruh» (VAZIFALAR). Bot unda odatdagidek javob beradi, lekin savollar statistika, tahlil, baholash va nazorat hisoblariga kirmaydi, bilim bazasiga o'rganilmaydi, «hal bo'ldimi?» so'ralmaydi; PRBC vazifa «[TEST]» sarlavhasi bilan, muddat va eslatmasiz ochiladi — Saidabror va Xusniddin'ga shovqin bo'lmaydi.

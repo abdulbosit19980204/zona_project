@@ -28,6 +28,10 @@ def trusted(user, s=None):
     return (user.staff_level() or "") in LEVELS.get(s.auto_approve_level, set())
 
 
+MAX_VARIANTS = 60
+CORE_VARIANTS = 20  # birinchi 20 ta ko'rinish o'rganish bilan o'chmaydi
+
+
 def add_variant(entry, text):
     """Savolning yangi yozilishini yozuvga qo'shish (juda o'xshashi bo'lsa — qo'shilmaydi)."""
     t = " ".join((text or "").split())
@@ -36,7 +40,12 @@ def add_variant(entry, text):
     variants = [entry.title, *(entry.questions or [])]
     if any(engine.similarity(t, v) >= 90 for v in variants):
         return False
-    entry.questions = [*(entry.questions or []), t][-60:]
+    qs = [*(entry.questions or []), t]
+    if len(qs) > MAX_VARIANTS:
+        # boshidagi asosiy (qo'lda yozilgan / eng eski qisqa) ko'rinishlar saqlanadi — eng eski O'RGANILGANI chiqadi.
+        # Avval [-60:] edi: «skidka chiqmayapti», «скидка не выходит» kabi asosiy iboralar o'chib ketgan (29.11, #2372)
+        qs = qs[:CORE_VARIANTS] + qs[-(MAX_VARIANTS - CORE_VARIANTS):]
+    entry.questions = qs
     Entry.objects.filter(pk=entry.pk).update(questions=entry.questions, updated_at=timezone.now())
     return True
 
