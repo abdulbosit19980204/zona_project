@@ -326,6 +326,8 @@ export const supportApi = {
   checkBot: (id: number) => post<{ ok: boolean; username?: string; error?: string; can_read_all_group_messages?: boolean }>(`bots/${id}/check/`),
   groups: () => get<SupportGroup[]>("groups/"),
   updateGroup: (id: number, body: Partial<SupportGroup>) => patch<SupportGroup>(`groups/${id}/`, body),
+  /** Botni guruhdan chiqarish (faqat admin): Telegram leaveChat, guruh arxivga */
+  leaveGroup: (id: number) => post<SupportGroup & { note: string }>(`groups/${id}/leave/`, {}),
   groupsRedirect: (body: { target: number | null; ids?: number[]; not_admin?: boolean }) => post<{ done: number }>("groups-redirect/", body),
   entries: (params: Record<string, string | number> = {}) => get<Entry[]>("entries/", params),
   /** sahifa (backend'da filtr va tartib): {count, results}; sources=1 — manba savollar faqat shu sahifa uchun */

@@ -130,6 +130,10 @@ Botlar va sozlamalar → **Guruhlar**. Har guruh uchun:
 
 Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks holda barcha xabarlarni ko'rmaydi.
 
+**Eski guruhlar.** Bot guruhdan chiqarilsa (Telegram'da yoki shu yerda «Botni guruhdan chiqarish» — faqat admin) guruh
+«Arxiv» bo'limiga o'tadi va ro'yxatda ko'rinmaydi. Savollar tarixi saqlanadi. Botni guruhga qayta qo'shsangiz — guruh o'zi
+faollashadi.
+
 ## "Hal bo'ldimi?" oqimi (savol yopilishi)
 
 - Savol egasi "rahmat", "готово", "ishladi" yozsa — bot 👍 qo'yadi va savol **hal bo'ldi**.

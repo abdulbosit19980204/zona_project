@@ -3,6 +3,8 @@
 Rollar (zona Profile): viewer — ko'rish, savolga javob yozish, yangi javob taklif qilish;
 editor — javoblarni tasdiqlash/tahrirlash, shablonlar; admin — botlar va sozlamalar.
 """
+import logging
+
 from django.db.models import Case, Count, Prefetch, Q, When
 from django.utils import timezone
 from rest_framework import serializers, status
@@ -19,6 +21,8 @@ from .engine import ai_quota_left, decide, detect_lang, to_html
 from .models import (MODES, AIJob, Bot, Entry, EntryVersion, Group, HistoryJob, Media, Message, Settings,
                      Suggestion, TgUser)
 from .telegram import Client, TelegramError
+
+log = logging.getLogger("support")
 
 
 def _actor(request):
@@ -200,15 +204,39 @@ class GroupSerializer(serializers.ModelSerializer):
 
 class GroupViewSet(ZonaViewSet):
     serializer_class = GroupSerializer
-    http_method_names = ["get", "patch", "head", "options"]
+
+    http_method_names = ["get", "patch", "post", "head", "options"]
 
     def get_permissions(self):
-        return [AdminOnly()] if self.request.method == "PATCH" else [CanView()]
+        return [AdminOnly()] if self.request.method in ("PATCH", "POST") else [CanView()]
 
     def get_queryset(self):
         since = timezone.now() - timezone.timedelta(days=7)
         return Group.objects.select_related("bot").annotate(
             questions_7d=Count("messages", filter=Q(messages__kind=Message.QUESTION, messages__created_at__gte=since)))
+
+    @action(detail=True, methods=["post"])
+    def leave(self, request, pk=None):
+        """Botni eski / keraksiz guruhdan chiqarish (faqat admin): Telegram leaveChat, guruh arxivga (faol emas).
+        Bot allaqachon chiqarilgan bo'lsa (chat topilmadi / a'zo emas) — faqat arxivlanadi. Bot qayta qo'shilsa —
+        guruh avtomatik faol bo'ladi (on_membership)."""
+        from zona.crypto import decrypt
+
+        from .telegram import Client, TelegramError
+        g = self.get_object()
+        note = ""
+        try:
+            Client(decrypt(g.bot.token_enc)).call("leaveChat", {"chat_id": g.chat_id}, retries=1)
+        except TelegramError as e:
+            text = str(e).lower()
+            if not any(w in text for w in ("not found", "not a member", "kicked", "forbidden", "left")):
+                return Response({"detail": f"Telegram: {e}"}, status=status.HTTP_502_BAD_GATEWAY)
+            note = "bot allaqachon guruhda emas"
+        g.is_active, g.is_admin = False, False
+        g.save(update_fields=["is_active", "is_admin"])
+        log.info("group %s (%s) left by %s %s", g.pk, g.title, _actor(request), note)
+        data = GroupSerializer(self.get_queryset().get(pk=g.pk), context={"request": request}).data
+        return Response({**data, "note": note})
 
 
 # ====================================================================== bilim bazasi
@@ -1086,7 +1114,8 @@ def analytics(request):
     excluded = {"history": raw_q.filter(source="history").count(),
                 "groups_off": raw_q.filter(source="live").filter(Q(group__in_analytics=False) | Q(group__is_test=True)).count(),
                 "duplicates": all_q.filter(stage="dup").count(), "ignored": all_q.filter(status=Message.IGNORED).count(),
-                "groups": list(Group.objects.filter(Q(in_analytics=False) | Q(is_test=True)).values_list("title", flat=True))}
+                "groups": list(Group.objects.filter(is_active=True).filter(Q(in_analytics=False) | Q(is_test=True))
+                              .values_list("title", flat=True))}  # arxivlangan (bot chiqarilgan) guruhlar ro'yxatda emas
 
     # xodimlar: kim nechta savolga javob berdi, qanchalik tez, qancha ishladi
     per = defaultdict(lambda: {"answers": 0, "clarifications": 0, "times": [], "groups": set(), "questions": set(),

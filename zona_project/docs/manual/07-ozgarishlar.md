@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Eski guruhlar arxivi va botni webdan chiqarish.** Bot guruhdan chiqarilsa (Telegram'da yoki panelda) guruh avtomatik
+  arxivga o'tadi: guruhlar ro'yxatida, tanlovlarda va «tahlilga qo'shilmagan guruhlar» matnida ko'rinmaydi; «Arxiv»
+  bo'limida turadi (eski savollari statistikada qoladi). Admin uchun: Sozlamalar → Guruhlar → guruh tafsiloti →
+  «Botni guruhdan chiqarish» (tasdiq bilan). Bot qayta qo'shilsa — guruh o'zi faollashadi.
 - **Avtomatik amallar — 3 rejim.** PRBC → Yangi tochka ruxsatlari: har amal endi «O'chiq / Tasdiq bilan / Avtomatik»;
   soatlik va kunlik limit, faqat ish vaqtida, faqat tanlangan guruhlarda; bajarilgan soni ko'rinadi; «Hammasini
   to'xtatish» tugmasi. Jurnalda kim so'ragani (savol egasi va guruh). Avval yoqilgan amallar «Avtomatik» bo'lib qoldi.

@@ -175,8 +175,12 @@ function GroupsSection({ t }: { t: ST }) {
   const upd = useSupportMutation(({ id, ...body }: { id: number } & Partial<SupportGroup>) => supportApi.updateGroup(id, body), t("saved"));
   const [target, setTarget] = useState("");
   const bulk = useSupportMutation(() => supportApi.groupsRedirect({ target: Number(target), not_admin: true }), (r) => t("rdBulkDone", { n: r.done }));
-  const list = groups.data ?? [];
-  const nameOf = (id: number | null) => list.find((x) => x.id === id)?.title ?? "";
+  const all = groups.data ?? [];
+  const list = all.filter((g) => g.is_active);  // bot chiqarilgan guruhlar — arxivda (pastda), ro'yxatda emas
+  const archived = all.filter((g) => !g.is_active);
+  const [showArchive, setShowArchive] = useState(false);
+  const leave = useSupportMutation((id: number) => supportApi.leaveGroup(id), t("grpLeft"));
+  const nameOf = (id: number | null) => all.find((x) => x.id === id)?.title ?? "";
   return (
     <section className="grid gap-3">
       <p className="text-xs text-muted-foreground">{t("groupsHint")}</p>
@@ -198,8 +202,8 @@ function GroupsSection({ t }: { t: ST }) {
         </Card>
       )}
       {groups.isLoading && <Skeleton className="h-32" />}
-      {groups.data && groups.data.length === 0 && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
-      {groups.data && groups.data.length > 0 && (
+      {groups.data && list.length === 0 && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
+      {groups.data && list.length > 0 && (
         <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
@@ -214,10 +218,31 @@ function GroupsSection({ t }: { t: ST }) {
               </tr>
             </thead>
             <tbody>
-              {groups.data.map((g) => <GroupRow key={g.id} g={g} list={list} t={t}
-                onSave={(body) => upd.mutate({ id: g.id, ...body })} pending={upd.isPending} />)}
+              {list.map((g) => <GroupRow key={g.id} g={g} list={list} t={t}
+                onSave={(body) => upd.mutate({ id: g.id, ...body })} pending={upd.isPending || leave.isPending}
+                onLeave={() => window.confirm(t("grpLeaveConfirm", { name: g.title || String(g.chat_id) })) && leave.mutate(g.id)} />)}
             </tbody>
           </table>
+        </div>
+      )}
+      {archived.length > 0 && (
+        <div className="rounded-xl border bg-card p-3 text-sm shadow-xs">
+          <button type="button" className="flex w-full items-center justify-between gap-2 text-left" aria-expanded={showArchive}
+            onClick={() => setShowArchive(!showArchive)}>
+            <span className="font-medium">{t("grpArchive", { n: archived.length })}</span>
+            <ChevronDown className={cn("size-4 transition-transform", showArchive && "rotate-180")} />
+          </button>
+          <p className="mt-1 text-xs text-muted-foreground">{t("grpArchiveHint")}</p>
+          {showArchive && (
+            <ul className="mt-2 grid gap-1">
+              {archived.map((g) => (
+                <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs">
+                  <span className="truncate font-medium" title={g.title}>{g.title || g.chat_id}</span>
+                  <span className="text-muted-foreground">{g.last_message_at ? fmtDate(g.last_message_at) : "—"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>
@@ -225,8 +250,8 @@ function GroupsSection({ t }: { t: ST }) {
 }
 
 /** Guruhlar jadvalining bitta qatori; havola va yo'naltirish tafsiloti — ochiladigan qatorda. */
-function GroupRow({ g, list, t, onSave, pending }: {
-  g: SupportGroup; list: SupportGroup[]; t: ST; onSave: (b: Partial<SupportGroup>) => void; pending: boolean;
+function GroupRow({ g, list, t, onSave, pending, onLeave }: {
+  g: SupportGroup; list: SupportGroup[]; t: ST; onSave: (b: Partial<SupportGroup>) => void; pending: boolean; onLeave: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [rdOpen, setRdOpen] = useState(false);
@@ -275,7 +300,13 @@ function GroupRow({ g, list, t, onSave, pending }: {
       </tr>
       {open && (
         <tr className="border-b bg-muted/20">
-          <td colSpan={7} className="px-3 py-2"><RedirectRow g={g} list={list} t={t} onSave={onSave} pending={pending} /></td>
+          <td colSpan={7} className="px-3 py-2">
+            <RedirectRow g={g} list={list} t={t} onSave={onSave} pending={pending} />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 p-2.5 text-xs">
+              <span className="leading-snug text-muted-foreground">{t("grpLeaveHint")}</span>
+              <Button size="sm" variant="destructive" disabled={pending} onClick={onLeave}>{t("grpLeave")}</Button>
+            </div>
+          </td>
         </tr>
       )}
     </>
@@ -825,7 +856,7 @@ function HistorySection({ t }: { t: ST }) {
               <FormRow label={t("histGroup")}>
                 {all ? <Input disabled value={t("histAll")} /> : (
                   <SearchPicker value={group} onChange={setGroup} className="w-full"
-                    options={(groups.data ?? []).map((g) => ({ id: g.id, title: g.title || String(g.chat_id), sub: t("q7") + ": " + g.questions_7d }))}
+                    options={(groups.data ?? []).filter((g) => g.is_active).map((g) => ({ id: g.id, title: g.title || String(g.chat_id), sub: t("q7") + ": " + g.questions_7d }))}
                     placeholder={t("histGroup")} searchPlaceholder={t("search")} emptyText={t("pickNone")} />
                 )}
               </FormRow>
