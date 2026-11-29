@@ -32,6 +32,7 @@ SAME_SIM = 60   # izohli rasm / salom bilan: ochiq savolga shunchalik o'xshash b
 NEAR_SIM = 35   # AI ishlamaganda: shu toifa yoki shunchalik o'xshash — davom
 
 ATTACH, APPEND, ASK, REOPEN, REANSWER = "attach", "append", "ask", "reopen", "reanswer"
+REPLY_OPEN_MIN = 30  # bot saqlamagan xabarga reply: muallif noma'lum bo'lsa — shu odamning ochiq savoli shuncha daqiqa ichida (T8)
 
 
 def _root(m):
@@ -159,11 +160,54 @@ def _same_category(text, root):
     return mine not in BROAD_CATEGORIES and mine == systems.detect(root.text or "", root.ocr_text or "")["category"]
 
 
-def action(root, text, photo, use_ai=True):
-    """Davom xabari bilan nima qilinadi: "" — davom emas (oddiy savol sifatida), yoki ATTACH/APPEND/ASK/REOPEN/REANSWER."""
+def message_keys(text):
+    """Xabardagi holat identifikatorlari: UZ-kod, STIR, JShShIR, zakaz raqami (tasks.case_keys) va tovar kodi / artikul."""
+    from onec.stock import ART_RX, CODE_RX
+
+    from .tasks import case_keys
+    t = text or ""
+    keys = case_keys(t)
+    keys |= {"tovar:" + m.group(1).upper() for m in CODE_RX.finditer(t.upper())}
+    keys |= {"tovar:" + m.group(1).upper() for m in ART_RX.finditer(t)}
+    return keys
+
+
+def reply_root(bot, chat_id, user, author, text, now=None):
+    """Bot saqlamagan xabarga reply (KOORDINATSIYA T8, PM qoidasi): qaysi ochiq savolning davomi — yoki None (alohida savol).
+
+    author: "self" — reply qilingan xabar shu odamniki; "other" — boshqa agentniki (alohida savol); "" — noma'lum, bot yoki
+    xodim. Ochiq savol: shu odamning shu guruhdagi oxirgi savoli (takror / «savol emas» / yopilgan / «hal bo'ldi» emas) —
+    o'z xabariga reply bo'lsa MAX_AGE_HOURS ichida, aks holda REPLY_OPEN_MIN daqiqa ichida. Yangi xabarda ochiq savolda
+    yo'q identifikator (boshqa UZ-kod, STIR, zakaz, tovar kodi) bo'lsa — yangi holat."""
+    if author == "other" or user is None:
+        return None
+    now = now or timezone.now()
+    span = timezone.timedelta(hours=MAX_AGE_HOURS) if author == "self" else timezone.timedelta(minutes=REPLY_OPEN_MIN)
+    roots = []
+    for q in (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind=Message.QUESTION,
+                                     created_at__gte=now - span, created_at__lte=now)
+              .exclude(stage="dup").exclude(status=Message.IGNORED).order_by("-created_at")[:5]):
+        r = _root(q)
+        if r is not None and r.status not in (Message.IGNORED, Message.CLOSED) and r.resolution != Message.YES \
+                and all(r.pk != x.pk for x in roots):
+            roots.append(r)
+    if not roots:
+        return None
+    mine = message_keys(text)
+    if not mine:
+        return roots[0]  # identifikatorsiz — oxirgi ochiq savol
+    for r in roots:  # identifikator bor — aynan o'sha obyektli ochiq savol (agentda bir nechta ochiq savol bo'lishi mumkin)
+        if mine <= (message_keys(f"{r.text or ''} {r.ocr_text or ''}") | root_keys(r)):
+            return r
+    return None  # yangi identifikator — yangi holat
+
+
+def action(root, text, photo, use_ai=True, force=False):
+    """Davom xabari bilan nima qilinadi: "" — davom emas (oddiy savol sifatida), yoki ATTACH/APPEND/ASK/REOPEN/REANSWER.
+    force — davomligi allaqachon aniqlangan (reply_root): yangi mavzu tekshiruvi o'tkazilmaydi."""
     if not (text or "").strip() and not photo:
         return ""
-    if new_topic(text, root, bool(photo), use_ai=use_ai):
+    if not force and new_topic(text, root, bool(photo), use_ai=use_ai):
         return ""
     if root.status == Message.NEW:
         return ASK if root.stage == "ask" else APPEND

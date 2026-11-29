@@ -186,6 +186,18 @@ def _ancestor(m, window, memo, depth):
     return root_of(m, window, memo, depth + 1) or m
 
 
+def _reply_author(q):
+    """Saqlangan reply muallifi (Message.reply_to_from): "self" / "other" (boshqa agent) / "" (noma'lum, bot, xodim)."""
+    from .models import TgUser
+    fr = getattr(q, "reply_to_from", None)
+    if not fr:
+        return ""
+    if q.user_id and q.user.tg_id == fr:
+        return "self"
+    tu = TgUser.objects.filter(tg_id=fr).first()
+    return "" if tu is None or tu.is_staff else "other"
+
+
 def _continues(q, root):
     from . import conversation
     try:
@@ -215,6 +227,14 @@ def root_of(q, window, memo, depth=0):
                                                kind=Message.QUESTION).first()
                 if asked is not None and asked.pk != q.pk:
                     root = _ancestor(asked, window, memo, depth)
+                else:  # bot saqlamagan xabarga reply — T8 qoidasi (muallif noma'lum bo'lsa — ochiq savol ≤30 daqiqa)
+                    author = _reply_author(q)
+                    if author == "other":
+                        other = True
+                    else:
+                        cand = conversation.reply_root(q.bot, q.chat_id, q.user, author, q.text or "", now=q.created_at)
+                        if cand is not None and cand.pk != q.pk and cand.created_at < q.created_at:
+                            root = _ancestor(cand, window, memo, depth)
             elif parent.kind == Message.QUESTION and parent.user_id != q.user_id:
                 other = True  # boshqa odamning savoliga reply — bu odamning o'z suhbati emas
             elif parent.kind == Message.QUESTION and parent.pk != q.pk:

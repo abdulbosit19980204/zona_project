@@ -300,6 +300,18 @@ class Handler:
                                            kind=Message.QUESTION).first()
             if q:
                 return self.on_info(msg, group, user, text, photo, q, mode)
+            if not parent and q is None:
+                # bot saqlamagan xabarga reply (T8): muallifi o'zi / noma'lum bo'lsa va yangi identifikator yo'q — ochiq
+                # savolining davomi; boshqa agentning xabariga reply — alohida savol
+                author = self._reply_author(msg, sender)
+                if author == "other":
+                    reply_other = True
+                else:
+                    root = conversation.reply_root(self.bot, chat["id"], user, author, text,
+                                                   now=self.when(msg) if self.history else None)
+                    act = conversation.action(root, text, photo, use_ai=False, force=True) if root is not None else ""
+                    if act:
+                        return self.on_followup(msg, group, user, text, photo, root, act, mode)
             if parent and parent.kind == Message.QUESTION and parent.user_id != user.pk:
                 reply_other = True  # boshqa odamning savoliga reply — bu odamning o'z suhbati emas
             elif parent and parent.kind == Message.QUESTION and parent.user_id == user.pk:
@@ -341,7 +353,8 @@ class Handler:
         q, created = Message.objects.get_or_create(
             bot=self.bot, chat_id=chat["id"], message_id=msg["message_id"],
             defaults={"group": group, "user": user, "text": text[:4000], "photo_file_id": photo or "",
-                      "reply_to_id": reply_to, "kind": Message.QUESTION, "media_group_id": mgid,
+                      "reply_to_id": reply_to, "reply_to_from": self._reply_from(msg), "kind": Message.QUESTION,
+                      "media_group_id": mgid,
                       "source": "history" if self.history else "live"})
         if not created:
             return q  # takroriy yangilanish
@@ -872,6 +885,23 @@ class Handler:
         if r.kind == "escalate":
             return engine.Decision("prbc", None, 100, r.text, True, list(d.responsible), note=r.note, live=r.text)
         return engine.Decision("prbc", None, 100, r.text, False, [], note=r.note)
+
+    @staticmethod
+    def _reply_from(msg):
+        """Reply qilingan xabar muallifining Telegram ID'si (yoki None)."""
+        return ((msg.get("reply_to_message") or {}).get("from") or {}).get("id")
+
+    def _reply_author(self, msg, sender):
+        """Bot saqlamagan xabarga reply — muallif: "self" (o'zi), "other" (boshqa agent), "" (noma'lum, bot yoki xodim)."""
+        fr = (msg.get("reply_to_message") or {}).get("from") or {}
+        if not fr.get("id"):
+            return ""
+        if fr["id"] == sender.get("id"):
+            return "self"
+        if fr.get("is_bot"):
+            return ""
+        tu = TgUser.objects.filter(tg_id=fr["id"]).first()
+        return "" if tu is not None and tu.is_staff else "other"
 
     def _ask_once(self, q, d, text):
         """Bot ma'lumot so'raydi (bir marta): guruhga yozadi, savol «ask» bosqichida — javob kelgach qayta ishlanadi."""

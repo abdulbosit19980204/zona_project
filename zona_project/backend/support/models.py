@@ -359,6 +359,8 @@ class Message(models.Model):
     chat_id = models.BigIntegerField()
     message_id = models.BigIntegerField()
     reply_to_id = models.BigIntegerField(null=True, blank=True)
+    # reply qilingan xabar muallifining Telegram ID'si (bot saqlamagan xabar bo'lsa ham) — davom qoidasi va baholash (T8)
+    reply_to_from = models.BigIntegerField(null=True, blank=True)
     user = models.ForeignKey(TgUser, null=True, blank=True, on_delete=models.SET_NULL, related_name="messages")
     kind = models.CharField(max_length=10, default=QUESTION)
     text = models.TextField(blank=True)
