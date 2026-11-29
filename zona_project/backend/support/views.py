@@ -1690,6 +1690,15 @@ def media_lite(m):
             "slim": m.slim, "link": slim.link(m) if lean and m.message_id else ""}
 
 
+def media_thumb(m):
+    """Turlar kartasidagi eskiz (A2): faqat rasm ko'rsatish uchun — OCR, nom va yorliqsiz (154 tur × 4 namuna)."""
+    from . import slim
+    lean = m.slim or not m.path
+    return {"id": m.id, "kind": m.kind, "width": m.width, "height": m.height,
+            "available": bool(m.path) or (m.slim and slim.fetchable(m)), "slim": m.slim,
+            "link": slim.link(m) if lean and m.message_id else ""}
+
+
 def upload_api(fn):
     from rest_framework.decorators import (api_view, authentication_classes, parser_classes, permission_classes,
                                            renderer_classes)
@@ -1840,7 +1849,7 @@ def _image_part(s, part):
         disk = Media.objects.exclude(path="").aggregate(n=Sum("size"))["n"] or 0
         saved = {"full": Media.objects.filter(slim=True).aggregate(n=Sum("full_size"))["n"],
                  "now": Media.objects.filter(slim=True).exclude(path="").aggregate(n=Sum("size"))["n"]}
-        return {"screens": screens.listing(media_lite, limit_questions=4), "threshold": s.image_threshold,
+        return {"screens": screens.listing(media_thumb, limit_questions=4), "threshold": s.image_threshold,
                 "total": photos.count(),
                 "counts": {"new_photos": photos.filter(screen__isnull=True, label__isnull=True, ignored=False)
                            .exclude(dhash="").exclude(path="").count(),

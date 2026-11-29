@@ -27,6 +27,11 @@ class ImagePartsTests(ControlsBase):
         self.assertNotIn("labeled", d)
         self.assertEqual((d["total"], d["counts"]["new_photos"], d["counts"]["labeled"]), (4, 1, 1))
 
+    def test_types_samples_are_thumbs_only(self):
+        from .views import media_thumb
+        m = Media.objects.filter(ocr_text__gt="").first()
+        self.assertEqual(set(media_thumb(m)), {"id", "kind", "width", "height", "available", "slim", "link"})
+
     def test_new_part_lite_samples(self):
         d = self.get("support/images/?part=new")
         g = d["unlabeled"][0]
