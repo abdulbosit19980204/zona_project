@@ -345,7 +345,8 @@ Savol ko'rinishi — agent xabarining o'zi emas, **umumlashtirilgan ibora** (kam
 «sizib» ketmasin). Claude ulangan bo'lsa — AI ko'rinishlarni umumlashtiradi va javobni o'zbekcha + ruscha yozadi; AI'siz —
 xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohida «ikkinchi til tarjimasini to'ldiring»).
 
-Xabarning oxirida — **xodimga ketgan L1** haftasi: soni va o'tgan hafta bilan farqi (▲ / ▼), sabablar va takliflar
+Xabarning oxirida — **xodimga ketgan L1** haftasi: soni va L1 ichidagi ulushi («77 / 129 (60%)»), o'tgan hafta bilan
+ulush bo'yicha farqi (▲ / ▼ p.p. — savollar soni haftadan haftaga o'zgaradi), sabablar va takliflar
 («yangi standart kerak», «tekshiruv kerak (PRBC / 1C)», «aniqlovchi savol / ma'lumot so'rash», shu hafta ochilgan qoralama
 yoki ibora). Har savol bo'yicha to'liq ro'yxat (havola, sabab, taklif) — serverda `eval/l1_hafta_YYYYMMDD.md` (PM tasdiqlaydi).
 Haftalik maqsad — xodimga ketgan L1 kamaysin.

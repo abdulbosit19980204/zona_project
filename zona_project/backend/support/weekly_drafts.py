@@ -298,6 +298,25 @@ def l1_review(now=None, days=DAYS, by_q=None):
     return {"cur": cur, "prev": prev, "rows": rows}
 
 
+def _staff_pct(s):
+    return round(100 * s["l1_staff"] / s["l1"]) if s["l1"] else None
+
+
+def l1_share(s):
+    """«77 / 129 (60%)» — xodimga ketgan L1 soni va L1 ichidagi ulushi (savollar soni haftadan haftaga o'zgaradi:
+    solishtirish ulush bo'yicha)."""
+    pct = _staff_pct(s)
+    return f"{s['l1_staff']} / {s['l1']} ({pct}%)" if pct is not None else "—"
+
+
+def l1_trend(cur, prev):
+    a, b = _staff_pct(cur), _staff_pct(prev)
+    if a is None or b is None:
+        return ""
+    d = a - b
+    return ", o'zgarmadi" if d == 0 else f", {'▼' if d < 0 else '▲'} {abs(d)} p.p."
+
+
 def write_l1_report(l1, now=None):
     """PM uchun fayl: EVAL_DIR/l1_hafta_YYYYMMDD.md (har xodimga ketgan L1 — sabab, taklif, havola). -> yo'l yoki «»."""
     import os
@@ -307,7 +326,7 @@ def write_l1_report(l1, now=None):
     cur, prev = l1["cur"], l1["prev"]
     lines = [f"# L1 — xodimga ketganlar, hafta ({timezone.localtime(now):%d.%m.%Y})", "",
              f"L1: {cur['l1']}, bot o'zi {cur['l1_bot']} ({cur['l1_bot_pct']}%), maqsad {cur['target']}% · "
-             f"xodimga ketgan L1: **{cur['l1_staff']}** (o'tgan hafta {prev['l1_staff']}) · L2: {cur['l2']}", "",
+             f"xodimga ketgan L1: **{l1_share(cur)}** (o'tgan hafta {l1_share(prev)}{l1_trend(cur, prev)}) · L2: {cur['l2']}", "",
              "Sabablar: " + ", ".join(f"{r} {n}" for r, n in cur["reasons"].items()), "",
              "| # | Guruh | Savol | Sabab | Taklif |", "|---|---|---|---|---|"]
     for r in l1["rows"]:
@@ -342,11 +361,9 @@ def message(res):
     l1 = res.get("l1")
     if l1 and l1["cur"]["l1"]:
         cur, prev = l1["cur"], l1["prev"]
-        diff = cur["l1_staff"] - prev["l1_staff"]
-        trend = f"{'▼' if diff < 0 else '▲'} {abs(diff)}" if diff else "o'zgarmadi"
         why = ", ".join(f"{r} {n}" for r, n in cur["reasons"].items() if n)
-        lines.append(f"\n<b>L1 xodimga ketgan:</b> {cur['l1_staff']} (o'tgan hafta {prev['l1_staff']}, {trend}) · bot o'zi "
-                     f"{cur['l1_bot_pct']}%, maqsad {cur['target']}%" + (f"\n• sabab: {html.escape(why)}" if why else ""))
+        lines.append(f"\n<b>L1 xodimga ketgan:</b> {l1_share(cur)} — o'tgan hafta {l1_share(prev)}{l1_trend(cur, prev)} · "
+                     f"maqsad: xodimga ≤{100 - cur['target']}%" + (f"\n• sabab: {html.escape(why)}" if why else ""))
         todo = Counter(r["proposal"] for r in l1["rows"] if r["proposal"])
         if todo:
             lines.append("• taklif: " + html.escape(", ".join(f"{p} — {n}" for p, n in todo.most_common(5)))

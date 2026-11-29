@@ -127,7 +127,8 @@ class WeeklyDraftsTests(TestCase):
             self.assertIn("yangi standart kerak", props.values())
             with open(res["l1_file"], encoding="utf-8") as f:
                 body = f.read()
-            self.assertIn("xodimga ketgan L1: **4** (o'tgan hafta 1)", body)
+            self.assertIn("xodimga ketgan L1: **4 / 4 (100%)** (o'tgan hafta 1 / 1 (100%), o'zgarmadi)", body)
         text = W.message(res)
-        self.assertIn("L1 xodimga ketgan:</b> 4 (o'tgan hafta 1, ▲ 3)", text)
+        self.assertIn("L1 xodimga ketgan:</b> 4 / 4 (100%) — o'tgan hafta 1 / 1 (100%), o'zgarmadi", text)
+        self.assertEqual(W.l1_trend({"l1": 10, "l1_staff": 3}, {"l1": 4, "l1_staff": 2}), ", ▼ 20 p.p.")  # ulush bo'yicha
         self.assertIn("taklif:", text)
