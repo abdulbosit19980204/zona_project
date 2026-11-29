@@ -83,13 +83,13 @@ class OwnerPromptTests(OwnerTests):
         with mock.patch("zona.ai.service.run", return_value=({"answer": "x", "confidence": 0.9, "needs_human": False,
                                                               "reason": ""}, {})) as run:
             engine.ai_answer("Klientda aksiya ishlamayapti", "uz", [], None, Settings.load())
-        system = run.call_args[0][3]
-        self.assertIn("FAQAT TEST_OPERATOR (@test_op)", system)
-        self.assertIn("YO'NALTIRMA", system)
+        prompt = run.call_args[0][4]  # toifa mas'uli savolga xos — user xabarida (0k: system o'zgarmas, keshlanadi)
+        self.assertIn("FAQAT TEST_OPERATOR (@test_op)", prompt)
+        self.assertIn("YO'NALTIRMA", prompt)
         with mock.patch("zona.ai.service.run", return_value=({"answer": "x", "confidence": 0.9, "needs_human": False,
                                                               "reason": ""}, {})) as run:
             engine.ai_answer("Marshrut ochilmayapti", "uz", [], None, Settings.load())
-        self.assertNotIn("FAQAT TEST_OPERATOR", run.call_args[0][3])  # boshqa toifa — cheklov yo'q
+        self.assertNotIn("FAQAT TEST_OPERATOR", run.call_args[0][4])  # boshqa toifa — cheklov yo'q
 
 
 class MentionIsNotContentTests(ControlsBase):

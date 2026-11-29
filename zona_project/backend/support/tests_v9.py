@@ -78,7 +78,7 @@ class StaffExamplesTests(TestCase):
             return {"answer": "ok", "confidence": 0.9, "needs_human": False, "reason": ""}, {}
         with mock.patch.object(ai_service, "run", side_effect=fake_run):
             engine.ai_answer("klient bor ammo agentda chiqmayapti", "uz", [], None, s, ocr="Outlet already exists")
-        self.assertIn("XODIM JAVOBI: Supervayzeringiz", captured["system"])
+        self.assertIn("XODIM JAVOBI: Supervayzeringiz", captured["message"])  # savolga xos — user xabarida (0k)
         self.assertIn("RASMDAGI MATN", captured["message"])
 
 
