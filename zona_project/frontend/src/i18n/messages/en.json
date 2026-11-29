@@ -719,6 +719,7 @@
     "u_today": "Requests today",
     "u_total": "Requests in {n} days",
     "u_tokens": "tokens",
+    "u_cached": "From cache: {n} tokens",
     "u_errors": "Error rate",
     "u_err_limit": "limit",
     "u_err_busy": "busy",
@@ -994,6 +995,12 @@
     },
     "frequent": "Frequent question",
     "frequentHint": "Prioritised for the bot and AI",
+    "audience": "Audience",
+    "audienceHint": "Agents (ROP groups) — the support bot routes only by these responsibilities",
+    "audiences": {
+      "agent": "Agents (ROP groups)",
+      "ofis": "Office (internal IT)"
+    },
     "zone": "Zone"
   },
   "people": {

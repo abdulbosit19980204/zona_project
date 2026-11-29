@@ -385,6 +385,9 @@ function UsageSection() {
             <div className="text-xs text-muted-foreground">{t("ai.u_total", { n: days })}</div>
             <div className="font-mono text-2xl font-semibold">{n(d.totals?.calls)}</div>
             <div className="text-xs text-muted-foreground">{t("ai.u_tokens")}: {n((d.totals?.input_tokens ?? 0) + (d.totals?.output_tokens ?? 0))} · ⌀ {n(Math.round(d.totals?.latency ?? 0))} ms</div>
+            {d.totals?.cached_tokens ? (
+              <div className="text-xs text-muted-foreground">{t("ai.u_cached", { n: n(d.totals.cached_tokens) })}</div>
+            ) : null}
           </Card>
           <Card className="gap-1 p-4">
             <div className="text-xs text-muted-foreground">{t("ai.u_errors")}</div>

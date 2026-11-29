@@ -28,6 +28,7 @@ const schema = z.object({
   examples: z.string().max(6000),
   asker: z.string(),
   frequent: z.boolean(),
+  audience: z.enum(["agent", "ofis"]),
   minutes: z.number().int().min(0).max(7200),
   per_week: z.number().min(0).max(2000),
   fallbacks: z.array(z.object({ member: z.string(), condition: z.string().max(200) })),
@@ -56,6 +57,7 @@ export function TaskDialog({ open, onOpenChange, task, preset }: {
         examples: (task?.examples ?? []).join("\n"),
         asker: task?.asker || NONE,
         frequent: task?.frequent ?? false,
+        audience: task?.audience ?? "agent",
         minutes: task?.minutes ?? 10,
         per_week: task?.per_week ?? 1,
         fallbacks: (task?.fallbacks ?? []).map((f) => ({ member: String(f.member), condition: f.condition })),
@@ -78,7 +80,7 @@ export function TaskDialog({ open, onOpenChange, task, preset }: {
       const body = {
         title: v.title, owner, process: toId(v.process), note: v.note, fallbacks,
         rule: v.rule.trim(), examples, asker: v.asker === NONE ? "" : v.asker, frequent: v.frequent,
-        minutes: Number(v.minutes), per_week: Number(v.per_week),
+        audience: v.audience, minutes: Number(v.minutes), per_week: Number(v.per_week),
       };
       return task ? orgApi.tasks.update(task.id, body) : orgApi.tasks.create(body);
     },
@@ -113,6 +115,10 @@ export function TaskDialog({ open, onOpenChange, task, preset }: {
         />
         <CheckboxField control={form.control} name="frequent" label={t("knowledge.frequent")} description={t("knowledge.frequentHint")} />
       </Row>
+      <SelectField
+        control={form.control} name="audience" label={t("knowledge.audience")} description={t("knowledge.audienceHint")}
+        options={(["agent", "ofis"] as const).map((a) => ({ value: a, label: t(`knowledge.audiences.${a}`) }))}
+      />
       <Row>
         <NumberField control={form.control} name="minutes" label={t("time.minutes")} description={t("time.minutesHint")} step="1" />
         <NumberField control={form.control} name="per_week" label={t("time.perWeek")} description={t("time.perWeekHint")} step="0.25" />

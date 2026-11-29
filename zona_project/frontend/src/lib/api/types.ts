@@ -141,6 +141,8 @@ export interface Task {
   asker: string;
   /** Doimiy tushadigan savol. */
   frequent: boolean;
+  /** Kim uchun: agent — ROP guruhlari (support bot shu bo'yicha yo'naltiradi), ofis — ichki IT jarayoni. */
+  audience?: "agent" | "ofis";
   /** Bir marta bajarish vaqti, daqiqa. */
   minutes: number;
   /** Haftasiga necha marta tushadi. */
@@ -404,7 +406,7 @@ export interface AIUsageSummary {
   error_kinds?: Partial<Record<"limit" | "busy" | "key" | "other", number>>;
   busy_now?: { provider: string; model: string; n: number }[];
   today?: { calls: number; errors: number; tokens: number | null };
-  totals?: { calls: number; errors: number; input_tokens: number | null; output_tokens: number | null; latency: number | null };
+  totals?: { calls: number; errors: number; input_tokens: number | null; output_tokens: number | null; cached_tokens?: number | null; latency: number | null };
   support_limit?: { limit: number; left: number; enabled: boolean } | null;
 }
 

@@ -176,7 +176,8 @@ class AIUsageViewSet(AdminMixin, mixins.ListModelMixin, viewsets.GenericViewSet)
             "today": qs.filter(at__gte=today).aggregate(calls=Count("id"), errors=Count("id", filter=Q(ok=False)),
                                                         tokens=Sum("input_tokens") + Sum("output_tokens")),
             "totals": qs.aggregate(calls=Count("id"), errors=Count("id", filter=Q(ok=False)), input_tokens=Sum("input_tokens"),
-                                   output_tokens=Sum("output_tokens"), latency=Avg("latency_ms")),
+                                   output_tokens=Sum("output_tokens"), cached_tokens=Sum("cached_tokens"),
+                                   latency=Avg("latency_ms")),
             "support_limit": support_limit,
         })
 

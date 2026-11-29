@@ -719,6 +719,7 @@
     "u_today": "Bugun soʻrovlar",
     "u_total": "{n} kunda soʻrovlar",
     "u_tokens": "token",
+    "u_cached": "Keshdan o'qilgan: {n} token",
     "u_errors": "Xatolar ulushi",
     "u_err_limit": "limit",
     "u_err_busy": "band",
@@ -994,6 +995,12 @@
     },
     "frequent": "Doimiy tushadigan savol",
     "frequentHint": "Bot va AI uchun birinchi navbatda",
+    "audience": "Kim uchun",
+    "audienceHint": "Agentlar (ROP guruhlari) — support bot shu mas'uliyatlar bo'yicha yo'naltiradi",
+    "audiences": {
+      "agent": "Agentlar (ROP guruhlari)",
+      "ofis": "Ofis (ichki IT)"
+    },
     "zone": "Zona"
   },
   "people": {

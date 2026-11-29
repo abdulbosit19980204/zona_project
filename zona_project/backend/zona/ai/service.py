@@ -177,7 +177,8 @@ def run(task, user, label, system, message, schema):
         ms = _log(task, provider, model, user, label, t0, res=res)
         _save(task, provider, model, user, label, message, data, res)
         return data, {"provider": provider.name, "kind": provider.kind, "model": model,
-                      "input_tokens": res.input_tokens, "output_tokens": res.output_tokens, "latency_ms": ms,
+                      "input_tokens": res.input_tokens, "output_tokens": res.output_tokens,
+                      "cached_tokens": res.cached_tokens, "latency_ms": ms,
                       "fallback": provider != chain[0][0] or model != chain[0][1]}
     if last is not None and getattr(last, "status", None) in providers.RETRY_STATUS:
         raise AIUnavailable(f"Barcha AI modellar hozir band ({len(tried)} ta sinab ko'rildi). Bir ozdan keyin qayta urining "
@@ -201,7 +202,7 @@ def _log(task, provider, model, user, label, t0, res=None, error=""):
     ms = int((time.monotonic() - t0) * 1000)
     AIUsage.objects.create(task=task, provider=provider.name, model=model, ok=not error, error=error[:500],
                            input_tokens=res.input_tokens if res else 0, output_tokens=res.output_tokens if res else 0,
-                           latency_ms=ms, user=getattr(user, "username", "") or "", prompt=(label or "")[:300])
+                           cached_tokens=(res.cached_tokens or 0) if res else 0, latency_ms=ms, user=getattr(user, "username", "") or "", prompt=(label or "")[:300])
     return ms
 
 

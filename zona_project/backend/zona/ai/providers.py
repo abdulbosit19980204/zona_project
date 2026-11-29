@@ -55,6 +55,7 @@ class Result:
     text: str
     input_tokens: int = 0
     output_tokens: int = 0
+    cached_tokens: int = 0  # input_tokens ichidan provayder keshidan o'qilgani (prompt caching)
 
 
 def base_url(provider):
@@ -173,8 +174,9 @@ def _call_anthropic(provider, model, system, user, schema, max_tokens, effort, t
         raise AIError("Javob max_tokens chegarasida uzilib qoldi: limitni oshiring")
     text = "".join(b.text for b in resp.content if b.type == "text")
     u = resp.usage
-    inp = (u.input_tokens or 0) + (getattr(u, "cache_read_input_tokens", 0) or 0) + (getattr(u, "cache_creation_input_tokens", 0) or 0)
-    return Result(text, inp, u.output_tokens or 0)
+    cached = getattr(u, "cache_read_input_tokens", 0) or 0
+    inp = (u.input_tokens or 0) + cached + (getattr(u, "cache_creation_input_tokens", 0) or 0)
+    return Result(text, inp, u.output_tokens or 0, cached)
 
 
 def _models_anthropic(provider):
@@ -225,7 +227,7 @@ def _call_gemini(provider, model, system, user, schema, max_tokens, effort, temp
     if cands[0].get("finishReason") == "MAX_TOKENS" and not (schema and _complete_json(text)):
         raise AIError("Javob max_tokens chegarasida uzilib qoldi: AI sozlamalarida limitni oshiring")
     u = data.get("usageMetadata", {})
-    return Result(text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0))
+    return Result(text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0), u.get("cachedContentTokenCount", 0) or 0)
 
 
 def _models_gemini(provider):

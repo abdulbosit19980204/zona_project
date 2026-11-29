@@ -658,7 +658,8 @@ def match_faq(raw, entries):
 
 # ------------------------------------------------------------------ 3. mavjud qoidalar
 def rule_answer(raw, lang):
-    res = run_search(raw[:500], 3, lang)
+    # faqat agentlarga oid mas'uliyatlar: ofis ichki IT jarayonlari (printer, server) agent savoliga mas'ul bo'lmaydi (0i C)
+    res = run_search(raw[:500], 3, lang, audience="agent")
     people = res.get("people") or []
     conf = people[0]["confidence"] if people else 0
     task = None
@@ -783,6 +784,30 @@ def people_text():
 
 
 AI_LIVE_SECONDS = 25
+_SKILL = {"text": None}
+
+
+def bot_skill():
+    """Botning o'zgarmas bilim paketi (support/data/bot_skill.md): kim nima qiladi, tez javoblar, uslub."""
+    if _SKILL["text"] is None:
+        from pathlib import Path
+        try:
+            _SKILL["text"] = (Path(__file__).resolve().parent / "data" / "bot_skill.md").read_text(encoding="utf-8").strip()
+        except OSError:
+            _SKILL["text"] = ""
+    return _SKILL["text"]
+
+
+def ai_system(company):
+    """AI system prompt — faqat o'zgarmas qism (har savolda bir xil — provayder keshi ishlaydi)."""
+    out = AI_SYSTEM.format(company=company)
+    skill = bot_skill()
+    if skill:
+        out += "\n\n" + skill
+    people = people_text()
+    if people:
+        out += "\n\nMAS'ULLAR (faqat shulardan ayt):\n" + people
+    return out
 
 
 _NO_AI = __import__("threading").local()
@@ -821,21 +846,20 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
     if rule_task is not None and rule_task.rule:
         ctx.append(f"- QOIDA ({rule_task.title}): {rule_task.rule[:600]}")
     examples = staff_examples(raw)
-    people = people_text()
-    system = AI_SYSTEM.format(company=conf.get("COMPANY_NAME")) + "\n\nTASDIQLANGAN JAVOBLAR VA QOIDALAR:\n" + (
-        "\n".join(ctx) or "(hozircha yo'q)")
-    if people:
-        system += "\n\nMAS'ULLAR (faqat shulardan ayt):\n" + people
+    # O'ZGARMAS qism — system (AI_SYSTEM + bot_skill + MAS'ULLAR, sana/vaqtsiz, barqaror tartib): provayder keshlaydi
+    # (Anthropic cache_control, Gemini implicit). O'ZGARUVCHAN qism — user xabarida (0k, 2026-11-29)
+    system = ai_system(conf.get("COMPANY_NAME"))
+    tongue = "faqat RUS tilida" if lang == "ru" else "faqat O'ZBEK (lotin) tilida"
+    message = "TASDIQLANGAN JAVOBLAR VA QOIDALAR (shu savolga eng yaqinlari):\n" + ("\n".join(ctx) or "(hozircha yo'q)")
     owner = owner_line(raw, ocr)
     if owner:
-        system += "\n\n" + owner
+        message += "\n\n" + owner
     if asker:
-        system += f"\n\nSAVOL BERUVCHI: {asker}"
+        message += f"\n\nSAVOL BERUVCHI: {asker}"
     if examples:
-        system += ("\n\nXODIMLARIMIZNING O'XSHASH SAVOLLARGA BERGAN HAQIQIY JAVOBLARI (uslub va mazmun uchun namuna; "
-                   "kompaniya amaliyotini shulardan o'rgan):\n" + "\n".join(f"- SAVOL: {q}\n  XODIM JAVOBI: {a}" for q, a in examples))
-    tongue = "faqat RUS tilida" if lang == "ru" else "faqat O'ZBEK (lotin) tilida"
-    message = f"JAVOB TILI: {tongue} (savol shu tilda)."
+        message += ("\n\nXODIMLARIMIZNING O'XSHASH SAVOLLARGA BERGAN HAQIQIY JAVOBLARI (uslub va mazmun uchun namuna; "
+                    "kompaniya amaliyotini shulardan o'rgan):\n" + "\n".join(f"- SAVOL: {q}\n  XODIM JAVOBI: {a}" for q, a in examples))
+    message += f"\n\nJAVOB TILI: {tongue} (savol shu tilda)."
     if history:
         # bitta mavzu bo'yicha butun suhbat: odam bir nechta xabarda yozgan (matn, rasm, lokatsiya, aniqlashtirish)
         message += ("\n\nSUHBAT (shu odam bilan shu mavzu bo'yicha, eskidan yangiga). Butun suhbatni tushunib, "

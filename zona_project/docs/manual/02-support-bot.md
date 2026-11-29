@@ -7,7 +7,7 @@
 
 | Bo'lim | Nima uchun |
 |---|---|
-| **Guruh savollari** | Barcha savollar: bot javobi, kim javob berdi, holati (javob berildi / odamga uzatildi / hal bo'ldi). Raqam — javob kutayotgan savollar. Tepada **holat paneli** (7 kun): bot hal qilgan ulush — maqsad 80% chizig'i va o'tgan haftaga nisbatan o'zgarish; odamga uzatilganlar va kimga (toifa egasi bo'yicha; bosilsa ro'yxat shu filtrga o'tadi); xato / 👎 javoblar (→ Bot javoblari); tasdiq kutayotgan nomzodlar (→ Tasdiqlash navbati). Ro'yxat **100 tadan** yuklanadi (har 15 s yangilanadi); pastdagi **«Yana yuklash (+100)»** — keyingi 100 ta. Qidiruv qatori yuklangan savollar ichidan qidiradi; eskiroq savol uchun — kengaytirilgan filtr (server bo'yicha qidiradi). Havola bilan ochilgan savol (`/support?q=…`) ro'yxatda bo'lmasa ham ochiladi |
+| **Guruh savollari** | Barcha savollar: bot javobi, kim javob berdi, holati (javob berildi / odamga uzatildi / hal bo'ldi). Raqam — javob kutayotgan savollar. Tepada **holat paneli** (7 kun; «Tahlil» bilan bir xil doira — faqat jonli savollar, tahlilga qo'shilgan guruhlar, takror va «savol emas» siz): bot hal qilgan ulush — maqsad 80% chizig'i va o'tgan haftaga nisbatan o'zgarish; odamga uzatilganlar va kimga (toifa egasi bo'yicha; bosilsa ro'yxat shu filtrga o'tadi); xato / 👎 javoblar (→ Bot javoblari); tasdiq kutayotgan nomzodlar (→ Tasdiqlash navbati). Ro'yxat **100 tadan** yuklanadi (har 15 s yangilanadi); pastdagi **«Yana yuklash (+100)»** — keyingi 100 ta. Qidiruv qatori yuklangan savollar ichidan qidiradi; eskiroq savol uchun — kengaytirilgan filtr (server bo'yicha qidiradi). Havola bilan ochilgan savol (`/support?q=…`) ro'yxatda bo'lmasa ham ochiladi |
 | **Tasdiqlash navbati** | Bilim bazasiga yangi javob nomzodlari va tahrirlar — tasdiqlanmaguncha bot ularni ishlatmaydi. Filtrlar bitta qatorda (qidiruv, Claude belgisi, sahifalar). Mas'ul — matn, «o'zgartirish» bosilsa ro'yxat. **Klaviatura:** ↓/↑ (J/K) — keyingi/oldingi karta, A — tasdiqlash, R — rad etish, S — standartga qo'shish, E — tahrirlash |
 | **Bilim bazasi** | Barcha javoblar (oddiy savol-javob va standart holatlar/shablonlar) |
 | **Rasm turlari** | Skrinshot turlarini o'rgatish (masalan, ProTarget xato oynalari) |
@@ -206,6 +206,14 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 | Bot javoblari skrinshotlari | 90 kun |
 | O'rgatilmagan savol rasmlari fayli (iz va OCR qoladi) | 30 kun (0 — doim) |
 
+**Ekran turiga standart javob.** Support → Rasm turlari'da ekran turiga (masalan «Вы не в активной зоне», «Новая
+торговая точка») standart javob biriktirilsa, bu turdagi har rasm — o'rgatilgan namunaga aynan mos kelmasa ham — shu
+javobni oladi. Bunday moslik «aniq» hisoblanmaydi: bot avval ekrandagi matnni o'qiydi va matn boshqa holatni aytsa,
+matn bo'yicha javob beradi. Faqat ekranning o'zi muammoni aniq aytadigan turlarga biriktiring (umumiy fon ekranlar —
+«Визиты» kalendari, «Оформление заказа» — biriktirilmaydi, ularda savollar turlicha). 29.11 dan: «Новая торговая
+точка» → moderatsiya, «Вы не в активной зоне» → nuqtadan uzoqda, «Попробовать снова» → serverga ulanib bo'lmadi,
+«пересекающиеся акции» → ikki aksiya birga ishlamaydi.
+
 **Rasm o'xshashligidan ekrandagi matn ustun.** Rasm tanish ekran turiga o'xshasa ham, ekrandagi matn boshqa holatni aytsa —
 javob matn bo'yicha. Xususan, ekranda «отклонен(а)» / «rad etildi» yozilgan bo'lsa va tanilgan javob rad etish haqida
 bo'lmasa (masalan «moderatsiyada, kuting»), rasm javobi berilmaydi.
@@ -287,6 +295,20 @@ aniqlanadi.
 Har xabar holat o'zgarganda **bir marta** keladi (takrorlanmaydi). Vaqtinchalik xatolar (503 «high demand», vaqt tugadi)
 xabar bermaydi. Admin chati — bot sozlamalaridagi «Admin chat ID». Serverda qo'lda ko'rish: `manage.py support_ai_status`
 (`--send` — admin chatiga ham).
+
+## AI so'rovi qanday tuziladi (tokenlarni tejash)
+
+Bot AI'ga faqat bilim bazasi, shablon va o'xshash savol qidiruvi javob topa olmaganda murojaat qiladi. So'rov ikki
+qismdan iborat:
+
+| Qism | Ichida | Keshlanadimi |
+|---|---|---|
+| **O'zgarmas** (tizim ko'rsatmasi) | bot qoidalari, **bot bilim paketi** (`backend/support/data/bot_skill.md`: kim nima qiladi, tez javoblar, javob uslubi), mas'ullar ro'yxati | Ha — har savolda bir xil, Claude (prompt caching) va Gemini uni qayta o'qimaydi, arzonroq |
+| **O'zgaruvchan** (savol) | shu savolga eng yaqin yozuvlar, toifa mas'uli, savol beruvchi, xodimlarning o'xshash javoblari, suhbat, savol, ekran matni | Yo'q |
+
+Bilim paketini o'zgartirish — `bot_skill.md` faylini tahrirlab deploy qilish (tashqi jamoa a'zolarining shaxsiy ismi
+yozilmaydi). Panel → AI so'rovlar jurnalida har so'rovning kirish tokenlari ichidan **keshdan o'qilgani** ham yoziladi —
+tejash shundan ko'rinadi.
 
 ## Dam olish kunlari
 

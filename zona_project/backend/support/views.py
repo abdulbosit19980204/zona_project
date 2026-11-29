@@ -778,9 +778,15 @@ class MessageViewSet(ZonaViewSet):
 # ====================================================================== statistika va xodimlar
 @zona_api(["GET"], [CanView])
 def stats(request):
-    from .workload import period
+    from .workload import period, scoped
     since, end, _info = period(request.query_params, default_days=7)
-    qs = Message.objects.filter(kind=Message.QUESTION, created_at__gte=since, created_at__lt=end)
+
+    def questions(start, stop):
+        # tahlil bilan bir xil doira (0o, 29.11): faqat jonli savollar, tahlilga qo'shilgan guruhlar, takror / «savol emas»
+        # siz — aks holda o'tgan haftaga tarix importi (159) va test guruhi (VAZIFALAR) kirib, «−51%» ko'rinardi
+        return (scoped(Message.objects.filter(kind=Message.QUESTION, created_at__gte=start, created_at__lt=stop))
+                .exclude(stage="dup").exclude(status=Message.IGNORED))
+    qs = questions(since, end)
     by_status = dict(qs.values_list("status").annotate(c=Count("id")))
     by_stage = dict(qs.exclude(stage="").values_list("stage").annotate(c=Count("id")))
     entries = dict(Entry.objects.values_list("status").annotate(c=Count("id")))
@@ -791,7 +797,7 @@ def stats(request):
             for b in Bot.objects.all()]
     # holat paneli (bosh sahifa): bot hal qilgan ulush va o'tgan davr bilan solishtirish, kimga uzatilgan, xato javoblar
     bot_stages = ("template", "faq", "rule", "ai", "image", "prbc")
-    prev_qs = Message.objects.filter(kind=Message.QUESTION, created_at__gte=since - (end - since), created_at__lt=since)
+    prev_qs = questions(since - (end - since), since)
     from collections import Counter
 
     from .engine import category_owner

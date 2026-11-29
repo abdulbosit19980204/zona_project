@@ -115,7 +115,8 @@ class Index:
         return extra
 
     # ---------------------------------------------------------- qidiruv
-    def search(self, query, limit=12, lang=None):
+    def search(self, query, limit=12, lang=None, audience=None):
+        """audience — faqat shu auditoriyadagi vazifalar (support bot: "agent" — ofis ichki IT jarayonlari chiqmaydi)."""
         base = list(dict.fromkeys(tokens(query)))
         if not base:
             return None
@@ -139,8 +140,11 @@ class Index:
         # so'rovga mos keladigan barcha o'zaklar: sarlavhaning qancha qismi so'rovda borligini baholash uchun
         query_stems = set().union(*[set(m) for _, _, _, m in prepared]) if prepared else set()
 
+        skip = {t.id for t in self.tasks if t.audience != audience} if audience else set()
         results = []
         for doc in self.docs:
+            if skip and doc["kind"] == "task" and doc["id"] in skip:
+                continue
             score, matched = 0.0, set()
             for t, w, idf, m in prepared:
                 best = 0.0
@@ -255,8 +259,8 @@ def get_index():
         return _cache["index"]
 
 
-def search(query, limit=12, lang=None):
-    return get_index().search(query, limit, lang) or {
+def search(query, limit=12, lang=None, audience=None):
+    return get_index().search(query, limit, lang, audience) or {
         "query": query, "terms": [], "expanded": [], "people": [], "tasks": [], "processes": [],
         "members": [], "edge_cases": [], "departments": []}
 

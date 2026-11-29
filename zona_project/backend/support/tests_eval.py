@@ -113,3 +113,29 @@ class StatusPanelTests(ControlsBase):
         self.assertEqual(r["visit"]["questions"], 1)
         self.assertEqual(r["visit"]["answered_by"], [{"name": "Guzel Taipova", "count": 1}])
         self.assertEqual(r["visit"]["teams"], ["Pro-target"])
+
+
+class StatsScopeTests(ControlsBase):
+    """0o (29.11): «Savollar 372 → 181 (−51%)» — o'tgan haftaga guruh tarixi importi va test guruhi (VAZIFALAR) kirgan edi.
+    Panel endi tahlil bilan bir xil doirada: jonli savollar, tahlilga qo'shilgan guruhlar, takror / «savol emas» siz."""
+
+    def test_history_test_group_dup_and_ignored_not_counted(self):
+        from django.utils import timezone
+
+        from .models import Group
+        Settings.load()
+        test = Group.objects.create(bot=self.bot, chat_id=-9, title="VAZIFALAR", in_analytics=False)
+        mk = lambda i, **kw: Message.objects.create(bot=self.bot, chat_id=-1, message_id=i, kind=Message.QUESTION,  # noqa: E731
+                                                     text="savol", **kw)
+        mk(1, stage="faq", status=Message.ANSWERED)
+        mk(2, status=Message.ESCALATED)
+        mk(3, source="history")
+        mk(4, stage="dup")
+        mk(5, status=Message.IGNORED)
+        Message.objects.create(bot=self.bot, chat_id=-9, message_id=6, kind=Message.QUESTION, text="test", group=test)
+        old = [mk(10 + i, source="history") for i in range(3)] + [mk(20, stage="faq", status=Message.ANSWERED)]
+        Message.objects.filter(pk__in=[m.pk for m in old]).update(created_at=timezone.now() - timezone.timedelta(days=10))
+        self.login("viewer")
+        r = self.call("get", "support/stats/?days=7").json()
+        self.assertEqual(r["total"], 2)
+        self.assertEqual((r["panel"]["prev_total"], r["panel"]["prev_bot"]), (1, 1))

@@ -39,3 +39,17 @@ hammasi shu yerdagi xodim va jamoalardan olinadi.
   («@IT_StarGroup orqali» belgisi bilan), PRBC vazifasi ijrochisi ham operator bo'ladi. Operator tanlanmasa —
   umumiy akkaunt avvalgidek ijrochi hisoblanmaydi.
 - Bo'limlar: IT xizmati, Dasturlash, Savdo, Savdo operatsiyalari.
+
+## Mas'uliyat: kim uchun (agent yoki ofis)
+
+Har mas'uliyat (savol turi) oynasida **«Kim uchun»** maydoni bor:
+
+| Qiymat | Nima degani | Support bot |
+|---|---|---|
+| **Agentlar (ROP guruhlari)** — standart | Agent / supervayzer guruhlarda so'raydigan savol | Bot savolni shu mas'uliyatlar bo'yicha mas'ulga yo'naltiradi |
+| **Ofis (ichki IT)** | Ofis xodimlarining ichki jarayoni (printer, tarmoq, server, dasturchilar) | Agent savoliga mas'ul bo'lib chiqmaydi |
+
+«Kim javob beradi» qidiruvi va boshqa sahifalar ikkala turni ham ko'rsatadi. Dastlabki belgi (29.11): mas'uli Jahongir,
+Abdulbosit yoki Dasturchilar jamoasi bo'lgan vazifalar — ofis, qolgani — agent. Noto'g'ri bo'lsa — vazifa oynasida
+o'zgartiring. Agent guruhlarida uchramagan ofis vazifalari arxivlanmaydi — ular ichki IT ishi.
+

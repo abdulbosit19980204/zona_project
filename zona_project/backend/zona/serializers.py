@@ -212,7 +212,7 @@ class TaskSerializer(I18nMixin, serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = ["id", "title", "process", "owner", "fallbacks", "note", "rule", "examples", "asker", "frequent",
-                  "minutes", "per_week", "time_source", "is_custom", "order"]
+                  "audience", "minutes", "per_week", "time_source", "is_custom", "order"]
         read_only_fields = ["is_custom", "order"]
 
     def validate_title(self, value):
@@ -558,5 +558,5 @@ class AITaskConfigSerializer(serializers.ModelSerializer):
 class AIUsageSerializer(serializers.ModelSerializer):
     class Meta:
         model = AIUsage
-        fields = ["id", "task", "provider", "model", "ok", "error", "input_tokens", "output_tokens", "latency_ms",
-                  "user", "prompt", "at"]
+        fields = ["id", "task", "provider", "model", "ok", "error", "input_tokens", "output_tokens", "cached_tokens",
+                  "latency_ms", "user", "prompt", "at"]

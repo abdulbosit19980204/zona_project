@@ -223,6 +223,10 @@ class Task(models.Model):
     examples = models.JSONField("Savol qanday beriladi (misollar)", default=list, blank=True)
     asker = models.CharField("Kim so'raydi", max_length=60, blank=True)
     frequent = models.BooleanField("Doimiy tushadigan savol", default=False)
+    # kim uchun: agent — ROP guruhlaridagi agent savollari (support bot faqat shular bo'yicha yo'naltiradi);
+    # ofis — ofis xodimlarining ichki IT jarayoni (printer, server, dasturchilar) — agent guruhlarida uchramaydi (PM 0i C)
+    AUDIENCES = [("agent", "Agentlar (ROP guruhlari)"), ("ofis", "Ofis (ichki IT)")]
+    audience = models.CharField("Kim uchun", max_length=5, choices=AUDIENCES, default="agent", db_default="agent")
     # --- vaqt: yuklama, tahlil va tavsiyalar shundan hisoblanadi ---
     TIME_SOURCES = [("auto", "Avtomatik taxmin"), ("manual", "Qo'lda kiritilgan"), ("ai", "AI taxmini")]
     minutes = models.PositiveIntegerField("Bir marta bajarish vaqti (daqiqa)", default=0)
@@ -492,6 +496,8 @@ class AIUsage(models.Model):
     error = models.CharField(max_length=500, blank=True)
     input_tokens = models.PositiveIntegerField(default=0)
     output_tokens = models.PositiveIntegerField(default=0)
+    # input_tokens ichidan provayder keshidan o'qilgani (Anthropic cache_read, Gemini cachedContent) — tejash o'lchovi
+    cached_tokens = models.PositiveIntegerField(default=0, db_default=0)
     latency_ms = models.PositiveIntegerField(default=0)
     user = models.CharField(max_length=150, blank=True)
     prompt = models.CharField(max_length=300, blank=True)

@@ -125,7 +125,27 @@ def match(media_or_feats, threshold, include_unapproved=False):
             best_d, best = d, (mid, eid)
     if best and best_d <= threshold:
         return Entry.objects.filter(pk=best[1]).first(), best_d, Media.objects.filter(pk=best[0]).first()
+    e = screen_entry(media_or_feats, statuses)
+    if e is not None:
+        # ekran turiga biriktirilgan standart (0i): namunaga aynan mos emas — chegara masofasi, ya'ni «aniq» emas:
+        # tez yo'l ishlamaydi, ekran matni (OCR) o'qiladi va matn boshqa holatni aytsa — matn ustun (engine)
+        return e, threshold, None
     return None, best_d, None
+
+
+def screen_entry(media_or_feats, statuses=(Entry.APPROVED,)):
+    """Rasm tanilgan ekran turi (ScreenType) va unga admin biriktirgan standart javob (yoki None). Ekran turi — umumiy
+    ko'rinish («Вы не в активной зоне», «Новая торговая точка»); faqat ekranning o'zi muammoni aniq aytadigan turlarga
+    yozuv biriktiriladi (PM 0i)."""
+    from . import screens
+    from .models import ScreenType
+    tid = getattr(media_or_feats, "screen_id", None)
+    if not tid:
+        tid, _d = screens.nearest(media_or_feats)
+    if not tid:
+        return None
+    t = ScreenType.objects.filter(pk=tid, hidden=False, entry__isnull=False).select_related("entry").first()
+    return t.entry if t is not None and t.entry.status in statuses else None
 
 
 _CACHE = {"key": None, "rows": []}
