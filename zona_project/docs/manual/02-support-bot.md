@@ -396,12 +396,12 @@ Bot javob topmagan va xabarda muammo mazmuni yo'q bo'lsa — izohsiz yoki «ko'r
 ## Bosh sahifa — bot tahlili
 
 Panelning bosh sahifasi (`/`) — botning ishi bir joyda; har bo'lim o'z sahifasiga «Batafsil» havolasi bilan. Davr: 1 / 7 /
-30 kun (o'tgan davr bilan solishtiriladi). Raqamlar mavjud hisoblardan (holat paneli, L1/L2, Tahlil → Xodimlar, PRBC
+30 kun — Toshkent kunlari, bugun ham to'liq (o'tgan davr bilan solishtiriladi). Raqamlar mavjud hisoblardan (holat paneli, L1/L2, Tahlil → Xodimlar, PRBC
 nazorati) — boshqa sahifalardagi bilan bir xil. Har daqiqada yangilanadi; telefonda (375 px) bitta ustun.
 
 | Bo'lim | Nima ko'rsatadi | Batafsil |
 |---|---|---|
-| **Savollar / Bot hal qildi** | savollar soni (o'tgan davr), bot javob bergan va uzatilmagan ulush (maqsad 80%), oxirgi baholash (hammasi / mustaqil) | /support |
+| **Savollar / Bot hal qildi** | savollar soni (o'tgan davr), bot javob bergan ulush — /support holat paneli bilan bir xil (maqsad 80%), oxirgi baholash (hammasi / mustaqil) | /support |
 | **L1 — bot o'zi** | L1 savollarning bot yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni, L2 soni | /support |
 | **Ochiq (odamda)** | odamga uzatilgan va hali hal bo'lmagan savollar | /support → «Odamga uzatilgan» |
 | **PRBC vazifalari** | ochiq, muddati o'tgan, bugun bajarilgan, me'yorda %, vazifasiz; ijrochi bo'yicha jadval | /prbc |

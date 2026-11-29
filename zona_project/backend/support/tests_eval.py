@@ -1,6 +1,8 @@
 """Bot aniqligini baholash (support_eval): to'plam, javob yuborilmaydi, holdout, hukm, mas'ul va xulosa."""
 from unittest import mock
 
+from django.test import SimpleTestCase
+
 from zona.models import Department, Member, TeamContact
 
 from . import engine, evaluate
@@ -139,3 +141,27 @@ class StatsScopeTests(ControlsBase):
         r = self.call("get", "support/stats/?days=7").json()
         self.assertEqual(r["total"], 2)
         self.assertEqual((r["panel"]["prev_total"], r["panel"]["prev_bot"]), (1, 1))
+
+
+class LatestEvalFileTests(SimpleTestCase):
+    """30.11: panelda «Baholash: 22%» — nom bo'yicha eski eval_fast_* fayl olinardi."""
+
+    def test_newest_by_mtime_and_fast_files_ignored(self):
+        import json
+        import os
+        import tempfile
+        import time
+
+        from . import evaluate
+        with tempfile.TemporaryDirectory() as d:
+            def put(name, pct, t):
+                p = os.path.join(d, name)
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"at": name, "summary": {"coverage_pct": pct, "questions": 1}}, f)
+                os.utime(p, (t, t))
+            now = time.time()
+            put("eval_20261129_1623.json", 51, now - 100)
+            put("eval_fast_20261128_1155.json", 22, now)  # nom bo'yicha oxirgi, lekin boshqa usul
+            put("eval_20261129_1523.json", 40, now - 200)
+            evaluate._LATEST["key"] = None
+            self.assertEqual(evaluate.latest(d)["coverage_pct"], 51)

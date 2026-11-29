@@ -10,6 +10,7 @@ import { useCan } from "@/hooks/use-org";
 import { cn } from "@/lib/utils";
 
 import { supportApi, type Mode } from "./api";
+import { useSupportGroups, useSupportStats } from "./common";
 import { useSt, type SKey } from "./i18n";
 
 const TABS: { href: string; key: SKey; icon: typeof Inbox; admin?: boolean }[] = [
@@ -36,7 +37,7 @@ export function SupportShell({ title, description, actions, children, fill }: {
   const t = useSt();
   const pathname = usePathname();
   const can = useCan();
-  const stats = useQuery({ queryKey: ["support", "stats"], queryFn: () => supportApi.stats(7), refetchInterval: 30_000 });
+  const stats = useSupportStats({ poll: true });  // yagona davriy yangilovchi (menyu va bosh panel shu keshni o'qiydi)
   const s = stats.data;
   const bot = s?.bots[0];
   const Icon = TABS.find((x) => isActive(x.href, pathname))?.icon ?? BotMessageSquare;
@@ -89,7 +90,7 @@ function SetupGuide() {
     try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch { return false; }
   });
   const bots = useQuery({ queryKey: ["support", "bots"], queryFn: supportApi.bots });
-  const groups = useQuery({ queryKey: ["support", "groups"], queryFn: supportApi.groups });
+  const groups = useSupportGroups();
   if (!bots.data || !groups.data) return null;
   const bot = bots.data[0];
   const active = groups.data.filter((g) => g.is_active);

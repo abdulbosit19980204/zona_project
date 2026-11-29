@@ -19,6 +19,8 @@ from .tests import OCR_PT, FakeClient, group_msg, visible
 
 class ControlsBase(Base):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # stats kesh (L1, 60 s) testlar orasida oqib o'tmasin — id'lar qayta ishlatiladi
         media = tempfile.TemporaryDirectory()
         self.addCleanup(media.cleanup)
         patcher = mock.patch.dict(os.environ, {"ZONA_SUPPORT_MEDIA": media.name})

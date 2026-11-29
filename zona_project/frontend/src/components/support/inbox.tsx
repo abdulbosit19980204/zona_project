@@ -17,7 +17,7 @@ import { useCan } from "@/hooks/use-org";
 import { cn } from "@/lib/utils";
 
 import { supportApi, SYS_APPS, SYS_CATEGORIES, SYS_ORIGINS, type MsgStatus, type Resolution, type SupportMessage, type SupportStats } from "./api";
-import { fmtDate, Initials, MsgBadge, stageLabel, useSupportMutation } from "./common";
+import { fmtDate, Initials, MsgBadge, stageLabel, useSupportMutation, useSupportStats } from "./common";
 import { dimLabel } from "./explore";
 import { useSt, type SKey, type ST } from "./i18n";
 import { MediaRow } from "./media";
@@ -180,7 +180,7 @@ function InboxInner() {
   }, [adv, advCount, filter, res, status]);
   const tagsQ = useQuery({ queryKey: ["support", "tags"], queryFn: supportApi.tags, staleTime: 5 * 60_000 });
   const tagTitle = useMemo(() => Object.fromEntries((tagsQ.data ?? []).map((x) => [x.key, x.title])), [tagsQ.data]);
-  const stats = useQuery({ queryKey: ["support", "stats"], queryFn: () => supportApi.stats(7), refetchInterval: 30_000 });
+  const stats = useSupportStats();  // SupportShell yangilaydi
   // Ro'yxat 100 tadan yuklanadi (har 15 s yangilanadi — 300 ta ~0,9 s va ~650 KB edi); «Yana yuklash» +100.
   // Filtr o'zgarsa yana 100 dan boshlanadi.
   const pageKey = `${status}|${res}`;

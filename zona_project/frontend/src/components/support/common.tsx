@@ -91,12 +91,31 @@ export function stageLabel(stage: string, t: ST) {
 }
 
 /** Mutatsiya: muvaffaqiyatda support so'rovlarini yangilaydi va xabar ko'rsatadi. */
+/** Holat paneli (stats) — barcha support sahifalari, menyu sanoqlari va bosh panel bitta kesh: 60 s yangi hisoblanadi;
+ *  davriy yangilashni faqat `poll` bergan bitta komponent (SupportShell) qiladi — bir nechta taymer so'rovni ko'paytirmaydi
+ *  (A1, 30.11: bilim bazasida stats/ o'nlab marta). Yashirin tabda yangilanmaydi. */
+export const STATS_KEY = ["support", "stats"] as const;
+export function useSupportStats(opts?: { poll?: boolean; enabled?: boolean }) {
+  return useQuery({ queryKey: STATS_KEY, queryFn: () => supportApi.stats(7), staleTime: 60_000,
+    refetchInterval: opts?.poll ? 60_000 : false, enabled: opts?.enabled ?? true });
+}
+
+/** Guruhlar ro'yxati — kam o'zgaradi: 5 daqiqa yangi; davriy yangilash faqat Guruhlar sozlamasida (`poll`). */
+export function useSupportGroups(opts?: { poll?: boolean }) {
+  return useQuery({ queryKey: ["support", "groups"], queryFn: supportApi.groups, staleTime: 5 * 60_000,
+    refetchInterval: opts?.poll ? 60_000 : false });
+}
+
+/** Mutatsiyadan keyin qayta so'ralmaydigan support kalitlari: fayllar (rasm / video eskizlari — o'zgarmaydi) va
+ *  kam o'zgaradigan lug'atlar. Aks holda bilim bazasida bitta saqlash o'nlab media so'rovini qaytarardi. */
+const KEEP_ON_MUTATE = new Set(["media", "media-full", "owners"]);
+
 export function useSupportMutation<V, R>(fn: (v: V) => Promise<R>, success?: string | ((r: R) => string)) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: async (r) => {
-      await qc.invalidateQueries({ queryKey: ["support"] });
+      await qc.invalidateQueries({ queryKey: ["support"], predicate: (q) => !KEEP_ON_MUTATE.has(String(q.queryKey[1])) });
       if (success) toast.success(typeof success === "function" ? success(r) : success);
     },
     onError: (e) => toast.error(errorMessage(e)),

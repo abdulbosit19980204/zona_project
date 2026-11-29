@@ -3,7 +3,6 @@ xodimlar yuklamasi va javob vaqti, PRBC vazifalari (ochiq / muddati o'tgan — x
 AI holati, PRBC / 1C / bot ulanish holati. Yangi hisob yo'q — mavjud funksiyalardan yig'iladi (stats paneli, levels,
 evaluate, activity.board, prbc.control, ai_watch). Har bo'lim alohida: biri yiqilsa, qolgani ko'rinadi."""
 import logging
-from datetime import timedelta
 
 from django.utils import timezone
 
@@ -32,8 +31,8 @@ def questions_block(start, end):
     from . import evaluate
     qs, prev = _questions(start, end), _questions(start - (end - start), start)
     total, ptotal = qs.count(), prev.count()
-    bot = qs.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
-    pbot = prev.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
+    bot = qs.filter(stage__in=BOT_STAGES).count()  # holat paneli bilan bir xil ta'rif (bot javob bergan bosqich)
+    pbot = prev.filter(stage__in=BOT_STAGES).count()
     ev = evaluate.latest() or {}
     return {"total": total, "bot": bot, "bot_pct": round(100 * bot / total) if total else None,
             "prev_total": ptotal, "prev_bot_pct": round(100 * pbot / ptotal) if ptotal else None,
@@ -120,9 +119,11 @@ def connections_block():
 
 
 def home(days=7, now=None):
+    """days — Toshkent kunlari (bugun ham to'liq), holat paneli va tahlil bilan bir xil davr (workload.period)."""
+    from .workload import period
     now = now or timezone.now()
     days = max(1, min(int(days or 7), 90))
-    start, end = now - timedelta(days=days), now
+    start, end, _info = period({"days": days})
     return {"days": days, "generated_at": now,
             "questions": _safe(lambda: questions_block(start, end)),
             "levels": _safe(lambda: levels_block(start, end)),

@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Panel tezroq.** Support sahifalari holat panelini (savollar soni, menyu sanoqlari) endi bitta joydan, daqiqada bir yangilaydi
+  (avval har komponent alohida, 30 soniyada); guruhlar ro'yxati 5 daqiqa saqlanadi; saqlashdan keyin rasm / video eskizlari
+  qayta yuklanmaydi. Holat panelidagi «Baholash» endi eng so'nggi baholashni ko'rsatadi (avval eski tezkor o'lchov — 22%).
 - **Bilim bazasi tez ochiladi.** Ro'yxat 30 tadan yuklanadi va pastga aylantirganda keyingilari o'zi keladi (avval
   hammasi — 347 yozuv, 637 KB — birdaniga, 6–40 soniya). Holat, tur, mas'ul, zona, tezkor belgilar, tartib va qidiruv
   serverda ishlaydi; qidiruv avvalgidek kirill/lotin va bitta harf xatosiga chidamli. Yozuv ochilganda to'liq ma'lumoti

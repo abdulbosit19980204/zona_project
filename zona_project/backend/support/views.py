@@ -925,8 +925,19 @@ def stats(request):
              "wrong": qs.filter(review__in=["wrong", "check"]).count()}
     from . import evaluate
     panel["eval"] = evaluate.latest()  # oxirgi support_eval: «hammasi» va «mustaqil savollar» (T6)
+    from django.core.cache import cache
+
     from . import levels
-    panel["levels"] = levels.summary(qs, limit=10)  # L1/L2: L1 ning bot o'zi yopgan ulushi, xodimga ketgan L1 — sababi bilan
+    # L1/L2: L1 ning bot o'zi yopgan ulushi, xodimga ketgan L1 — sababi bilan. 60 s kesh: stats har support sahifasida
+    # so'raladi (A1), hisob esa davr savollarini xodim javoblari bilan o'qiydi
+    from django.db.models import Max as _Max
+    fp = qs.aggregate(n=Count("id"), m=_Max("id"))  # yangi savol kelsa — kalit o'zgaradi
+    ck = f"support:stats:levels:{since.isoformat()}:{end.isoformat()}:{fp['n']}:{fp['m']}"
+    lv = cache.get(ck)
+    if lv is None:
+        lv = levels.summary(qs, limit=10)
+        cache.set(ck, lv, 60)
+    panel["levels"] = lv
     return Response({"total": qs.count(), "by_status": by_status, "by_stage": by_stage, "entries": entries,
                      "pending_edits": Entry.objects.filter(pending__isnull=False).count(),
                      "top": top, "bots": bots, "modes": dict(MODES), "panel": panel})

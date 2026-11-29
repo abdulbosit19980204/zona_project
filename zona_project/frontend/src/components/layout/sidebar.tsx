@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl";
 
 import { useQuery } from "@tanstack/react-query";
 
-import { supportApi } from "@/components/support/api";
+import { useSupportStats } from "@/components/support/common";
 import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -192,8 +192,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const qr = useQrNotifications();
   const pathname = usePathname();
   // support bo'limida: javob kutayotgan savollar va tasdiqlash navbati (support sahifalari bilan bitta kesh)
-  const sup = useQuery({ queryKey: ["support", "stats"], queryFn: () => supportApi.stats(7), refetchInterval: 30_000,
-    enabled: pathname === "/support" || pathname.startsWith("/support/") });
+  const sup = useSupportStats({ enabled: pathname === "/support" || pathname.startsWith("/support/") });  // SupportShell yangilaydi
   const ss = sup.data;
   // PRBC bo'limida: ochiq vazifalar soni (nazorat sahifasi bilan bitta kesh)
   const prbc = useQuery({ queryKey: ["prbc", "control"], refetchInterval: 15_000,

@@ -417,9 +417,12 @@ def summary_cases(cases):
 
 
 def latest(path=None):
-    """Panel uchun: eng so'nggi baholash xulosasi (EVAL_DIR/eval_*.json) yoki None."""
+    """Panel uchun: eng so'nggi baholash xulosasi (EVAL_DIR/eval_*.json) yoki None. Eng yangisi — o'zgarish vaqti bo'yicha
+    (nom bo'yicha «eval_fast_…» «eval_2026…» dan keyin turardi — panelda eski tezkor o'lchov ko'rinardi, 30.11);
+    tezkor o'lchov fayllari (eval_fast_*) — boshqa usul, panelga olinmaydi."""
     import glob
-    files = sorted(glob.glob(os.path.join(path or EVAL_DIR, "eval_*.json")))
+    files = sorted((f for f in glob.glob(os.path.join(path or EVAL_DIR, "eval_*.json"))
+                    if not os.path.basename(f).startswith("eval_fast_")), key=os.path.getmtime)
     if not files:
         return None
     try:

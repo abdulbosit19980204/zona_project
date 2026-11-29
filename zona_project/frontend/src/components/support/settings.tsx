@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 import { supportApi, SYS_CATEGORIES, type HistoryJob, type Mode, type SupportBot, type SupportGroup, type StaffRow, type SupportSettings, type TgUserInfo } from "./api";
 import { DataTable, type Column } from "./data-table";
-import { fmtDate, ModeBadge, SearchPicker, Segmented, useSupportMutation } from "./common";
+import { fmtDate, ModeBadge, SearchPicker, Segmented, useSupportGroups, useSupportMutation } from "./common";
 import { useSt, type SKey, type ST } from "./i18n";
 import { SettingRow, SupportShell } from "./shell";
 import { TasksPanel } from "./tasks-panel";
@@ -171,7 +171,7 @@ function BotCard({ b, t }: { b: SupportBot; t: ST }) {
 
 /* ---------------------------------------------------------------- guruhlar */
 function GroupsSection({ t }: { t: ST }) {
-  const groups = useQuery({ queryKey: ["support", "groups"], queryFn: supportApi.groups, refetchInterval: 30_000 });
+  const groups = useSupportGroups({ poll: true });
   const upd = useSupportMutation(({ id, ...body }: { id: number } & Partial<SupportGroup>) => supportApi.updateGroup(id, body), t("saved"));
   const [target, setTarget] = useState("");
   const bulk = useSupportMutation(() => supportApi.groupsRedirect({ target: Number(target), not_admin: true }), (r) => t("rdBulkDone", { n: r.done }));
@@ -776,7 +776,7 @@ function CatLabel({ t, label, set, owner, stat }: {
 
 function HistorySection({ t }: { t: ST }) {
   const st = useQuery({ queryKey: ["support", "settings"], queryFn: supportApi.settings });
-  const groups = useQuery({ queryKey: ["support", "groups"], queryFn: supportApi.groups });
+  const groups = useSupportGroups();
   const jobs = useQuery({
     queryKey: ["support", "history"], queryFn: supportApi.historyJobs,
     refetchInterval: (q) => ((q.state.data ?? []).some((j: HistoryJob) => j.status === "queued" || j.status === "running") ? 4000 : 30_000),
