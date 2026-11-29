@@ -22,6 +22,20 @@ javob vaqti, xodimga ketgan L1 sabablari, «Tasdiq bilan» so'rovlari, AI holati
 | **QR Drive** | Fayllarni QR orqali almashish xizmati (alohida servis) | IT | — |
 | **Qo'llanma** | Shu hujjat — butun tizimning yo'riqnomasi | Hamma | — |
 
+## Menyu tuzilmasi
+
+Har modul chap menyusi bir xil tartibda: **Asosiy → Boshqaruv / Savollar → Tahlil → Sozlamalar**; har sahifa ko'pi bilan
+2 bosishda ochiladi, bir sahifa menyuda ikki marta uchramaydi.
+
+| Modul | Guruhlar |
+|---|---|
+| Support bot | **Asosiy** (Bosh sahifa) · **Savollar** (Guruh savollari, Tasdiqlash navbati, Bilim bazasi, Rasm turlari) · **Tahlil** (Tahlil, Konstruktor) · **PRBC vazifalar** (Nazorat, Vazifalar, 1C xodimlari, Yangi tochka ruxsatlari, Jurnal) · **Sozlamalar** |
+| Mas'uliyat platformasi | **Asosiy** · **Boshqaruv** · **Tahlil** (shu jumladan AI tarixi va Audit) · **Sozlamalar** |
+| IT inventarizatsiya | **Asosiy** (Umumiy ko'rinish, Telefon rejimi) · **Boshqaruv** (Qurilmalar, Xodimlar, Filiallar, Import/eksport) · **Tahlil** (Tarix) · **Sozlamalar** (Loginlar, Katalog) |
+
+**Sozlamalar** — bitta joy: menyudagi «Sozlamalar» hamma sozlamalarni (bot, AI, PRBC, 1C, avtomatik amallar,
+mas'ullar, ish vaqti, foydalanuvchilar) bitta sahifada ochadi — [Sozlamalar qo'llanmasi](/docs/sozlamalar).
+
 ## Asosiy oqim: savoldan yechimgacha
 
 1. Agent Telegram guruhida savol yozadi (matn, skrinshot yoki ikkalasi).

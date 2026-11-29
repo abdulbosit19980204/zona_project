@@ -45,15 +45,13 @@ export const NAV: NavGroup[] = [
       { href: "/workload", key: "workload", icon: Gauge },
       { href: "/gaps", key: "gaps", icon: ShieldAlert },
       { href: "/reports", key: "reports", icon: FileChartColumn },
+      { href: "/ai-history", key: "aiHistory", icon: Sparkles },
+      { href: "/audit", key: "audit", icon: History },
     ],
   },
   {
-    key: "system",
-    items: [
-      { href: "/ai-history", key: "aiHistory", icon: Sparkles },
-      { href: "/audit", key: "audit", icon: History },
-      { href: "/settings", key: "settings", icon: Settings },
-    ],
+    key: "system",  // Sozlamalar — bitta markaz (U2)
+    items: [{ href: "/settings", key: "settings", icon: Settings }],
   },
 ];
 
@@ -90,14 +88,19 @@ export const QR_NAV: NavGroup[] = [
 
 /** Support bot: Telegram guruhlaridagi savollarga avto-javob, bilim bazasi va tasdiqlash. */
 export const SUPPORT_NAV: NavGroup[] = [
+  { key: "supHome", items: [{ href: "/", key: "home", icon: ChartPie }] },
   {
     key: "supMain",
     items: [
-      { href: "/", key: "home", icon: ChartPie },
       { href: "/support", key: "supInbox", icon: Inbox },
       { href: "/support/review", key: "supReview", icon: BookOpenCheck },
       { href: "/support/knowledge", key: "supKnowledge", icon: BotMessageSquare },
       { href: "/support/images", key: "supImages", icon: QrCode },
+    ],
+  },
+  {
+    key: "supAnalytics",
+    items: [
       { href: "/support/analytics", key: "supAnalytics", icon: ChartColumn },
       { href: "/support/explore", key: "supExplore", icon: Grid3x3 },
     ],
@@ -113,12 +116,8 @@ export const SUPPORT_NAV: NavGroup[] = [
     ],
   },
   {
-    key: "supConfig",
-    items: [
-      { href: "/support/settings", key: "supSettings", icon: SlidersHorizontal, perm: "admin" },
-      { href: "/prbc/settings", key: "prbcSettings", icon: RefreshCcwDot, perm: "admin" },
-      { href: "/onec", key: "onecSettings", icon: Database, perm: "admin" },
-    ],
+    key: "supConfig",  // bitta Sozlamalar markazi (U2): bot, AI, PRBC, 1C, avtomatik amallar, mas'ullar, foydalanuvchilar
+    items: [{ href: "/settings", key: "settings", icon: SlidersHorizontal }],
   },
 ];
 
@@ -128,19 +127,24 @@ export const INVENTORY_NAV: NavGroup[] = [
     key: "invMain",
     items: [
       { href: "/inv", key: "invOverview", icon: ChartColumn },
-      { href: "/inv/items", key: "invItems", icon: Laptop },
-      { href: "/inv/employees", key: "invEmployees", icon: Users },
-      { href: "/inv/branches", key: "invBranches", icon: Building2 },
-      { href: "/inv/history", key: "invHistory", icon: History },
+      { href: "/inventory?mobile=1", key: "invMobile", icon: Smartphone },
     ],
   },
   {
+    key: "invManage",
+    items: [
+      { href: "/inv/items", key: "invItems", icon: Laptop },
+      { href: "/inv/employees", key: "invEmployees", icon: Users },
+      { href: "/inv/branches", key: "invBranches", icon: Building2 },
+      { href: "/inv/exchange", key: "invExchange", icon: FileSpreadsheet },
+    ],
+  },
+  { key: "invAnalytics", items: [{ href: "/inv/history", key: "invHistory", icon: History }] },
+  {
     key: "invConfig",
     items: [
-      { href: "/inv/exchange", key: "invExchange", icon: FileSpreadsheet },
       { href: "/inv/users", key: "invUsers", icon: KeyRound, perm: "admin" },
       { href: "/inv/catalog", key: "invCatalog", icon: SlidersHorizontal, perm: "admin" },
-      { href: "/inventory?mobile=1", key: "invMobile", icon: Smartphone },
     ],
   },
 ];
@@ -191,7 +195,7 @@ const mod = (key: NavModule["key"]) => MODULES.find((m) => m.key === key)!;
 export function moduleOf(pathname: string): NavModule {
   if (pathname === "/qr" || pathname.startsWith("/qr/")) return mod("qrdrive");
   if (pathname === "/" || pathname === "/support" || pathname.startsWith("/support/") || pathname === "/prbc"
-    || pathname.startsWith("/prbc/") || pathname === "/onec") return mod("support");
+    || pathname.startsWith("/prbc/") || pathname === "/onec" || pathname === "/settings") return mod("support");
   if (pathname === "/inv" || pathname.startsWith("/inv/")) return mod("inventory");
   if (pathname === "/docs" || pathname.startsWith("/docs/")) return mod("docs");
   return mod("zona");

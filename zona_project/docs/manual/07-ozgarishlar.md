@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Menyu tartibga keltirildi (U1).** Har modul menyusi bir xil guruhlarda: Asosiy → Savollar / Boshqaruv → Tahlil →
+  Sozlamalar. Support: «Bosh sahifa» alohida, savollar sahifalari «Savollar», tahlil va konstruktor «Tahlil», PRBC
+  sahifalari «PRBC vazifalar», sozlamalar — bitta «Sozlamalar» bandi. Inventarizatsiyada telefon rejimi «Asosiy»ga,
+  import/eksport «Boshqaruv»ga ko'chdi. Sahifalar va manzillar o'zgarmadi.
 - **AI xatolari kamaydi.** Google o'chirgan `gemini-2.5-flash-lite` modeli zaxiradan olib tashlandi (29.11 AI hisobotida
   xatolarning katta qismi shu edi); ishlamaydigan model (provayderda yo'q — 24 soat, balans tugagan — 30 daqiqa) har
   savolda qayta sinalmaydi — javob tezroq.
