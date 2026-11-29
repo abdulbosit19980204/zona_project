@@ -85,3 +85,7 @@ class ClarifyTests(ThreadBase):
         Settings.objects.update(ask_first_prompt=False)
         q = self.ask()
         self.assertNotEqual(q.stage, "ask")
+
+    def test_action_request_with_screenshot_not_clarified(self):
+        q = self.ask("Кушиб беринг Навоий СР3", photo=True)
+        self.assertNotEqual(q.stage, "ask")

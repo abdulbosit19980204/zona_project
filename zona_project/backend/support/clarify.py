@@ -48,6 +48,9 @@ def needed(q, d):
         return False
     if q.stage == "ask" or q.next_ask_at is not None:
         return False  # bir marta: allaqachon so'ralgan
+    from .levels import ASK_ACTION_RX
+    if ASK_ACTION_RX.search(q.text or ""):
+        return False  # «Кушиб беринг» + skrinshot — amal so'rovi (L2): obyekt rasmda, «nima ishlamayapti?» o'rinsiz
     return contentless(q.text, bool(q.photo_file_id))
 
 
