@@ -404,6 +404,7 @@ def followups(tg, s=None, now=None, limit=5, bot_id=None):
     qs = (Message.objects.filter(kind=Message.QUESTION, source="live", resolution__in=[ASKED, NO, WORK],
                                  next_ask_at__isnull=False, next_ask_at__lte=now,
                                  created_at__gte=now - timezone.timedelta(days=PERSIST_DAYS))
+          .exclude(group__is_test=True)  # test guruh — xodimlarga eslatma yo'q (T1)
           .select_related("user", "group", "handler__member", "handler__contact", "entry", "bot").order_by("next_ask_at"))
     if bot_id:
         qs = qs.filter(bot_id=bot_id)
@@ -605,6 +606,7 @@ def due(now=None, s=None):
     base = (Message.objects.filter(kind=Message.QUESTION, source="live", resolution="", user__isnull=False,
                                    user__member__isnull=True, user__contact__isnull=True,
                                    created_at__gte=now - timezone.timedelta(days=2))
+            .exclude(group__is_test=True)  # test guruh — «hal bo'ldimi?» so'ralmaydi (T1)
             .exclude(stage="dup").exclude(status__in=[Message.IGNORED, Message.NEW])
             .exclude(entry__auto_close__gt=0))  # ma'lumot xabari — so'ralmaydi, avtomatik yopiladi
     # eski savollar haqida so'ralmaydi (kecha javob berilgan savolga bugun "hal bo'ldimi?" — g'alati)

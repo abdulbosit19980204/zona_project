@@ -1813,6 +1813,8 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
     Qaytaradi: (yozuv, yangimi). Juda o'xshash nomzod bor bo'lsa — yangisi ochilmaydi, savol ko'rinishi unga qo'shiladi;
     tasdiqlangan javob allaqachon bor bo'lsa (va bot javobi tuzatilmagan bo'lsa) — nomzod kerak emas.
     """
+    if source != "panel" and q.group_id and q.group.is_test:
+        return None, False  # test guruh (egasining sinovi) — bilim bazasiga o'rganilmaydi (T1); paneldan — admin qarori
     text = q.text.strip()
     if engine.substantive(text) or not q.ocr_text:
         question = text or q.ocr_text.strip()[:300]

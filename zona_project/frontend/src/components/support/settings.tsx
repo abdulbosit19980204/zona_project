@@ -240,6 +240,7 @@ function GroupRow({ g, list, t, onSave, pending }: {
             {g.is_admin ? <span className="inline-flex items-center gap-0.5 text-success"><ShieldCheck className="size-3" />{t("botAdmin")}</span>
               : <span className="text-warning">{t("notAdmin")}</span>}
             {g.last_message_at && <span>· {fmtDate(g.last_message_at)}</span>}
+            {g.is_test && <span className="rounded bg-warning/15 px-1 font-medium text-warning">{t("grpTestBadge")}</span>}
           </div>
         </td>
         <td className="px-2 py-2 text-right tabular-nums">{g.questions_7d}</td>
@@ -289,6 +290,13 @@ function RedirectRow({ g, list, t, onSave, pending }: {
   const incoming = list.filter((x) => x.redirect_to === g.id).length;
   return (
     <div className="grid gap-2 rounded-lg bg-muted/40 p-2.5 text-xs sm:grid-cols-2">
+      <label className="flex items-start gap-2 sm:col-span-2">
+        <Switch checked={g.is_test} disabled={pending} aria-label={t("grpTest")} onCheckedChange={(v) => onSave({ is_test: v })} />
+        <span className="grid gap-0.5">
+          <span className="font-medium">{t("grpTest")}</span>
+          <span className="leading-snug text-muted-foreground">{t("grpTestHint")}</span>
+        </span>
+      </label>
       <label className="grid gap-1">
         <span className="text-muted-foreground">{t("rdOld")}</span>
         <select className="h-8 rounded-md border bg-background px-2 text-xs" value={g.redirect_to ?? ""} disabled={pending}

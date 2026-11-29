@@ -172,7 +172,7 @@ class GroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = Group
         fields = ["id", "bot", "bot_name", "chat_id", "title", "mode", "effective_mode", "is_active", "is_admin",
-                  "in_analytics", "creates_tasks", "joined_at", "last_message_at", "questions_7d", "redirect_to", "invite_link", "link",
+                  "in_analytics", "is_test", "creates_tasks", "joined_at", "last_message_at", "questions_7d", "redirect_to", "invite_link", "link",
                   "redirect_count", "sees_all"]
         read_only_fields = ["bot", "chat_id", "title", "is_admin", "joined_at", "last_message_at", "redirect_count"]
 
@@ -1080,9 +1080,9 @@ def analytics(request):
     questions = all_q.exclude(stage="dup").exclude(status=Message.IGNORED)  # haqiqiy savollar (takror / savol emas — yo'q)
     raw_q = raw.filter(kind=Message.QUESTION)
     excluded = {"history": raw_q.filter(source="history").count(),
-                "groups_off": raw_q.filter(source="live", group__in_analytics=False).count(),
+                "groups_off": raw_q.filter(source="live").filter(Q(group__in_analytics=False) | Q(group__is_test=True)).count(),
                 "duplicates": all_q.filter(stage="dup").count(), "ignored": all_q.filter(status=Message.IGNORED).count(),
-                "groups": list(Group.objects.filter(in_analytics=False).values_list("title", flat=True))}
+                "groups": list(Group.objects.filter(Q(in_analytics=False) | Q(is_test=True)).values_list("title", flat=True))}
 
     # xodimlar: kim nechta savolga javob berdi, qanchalik tez, qancha ishladi
     per = defaultdict(lambda: {"answers": 0, "clarifications": 0, "times": [], "groups": set(), "questions": set(),

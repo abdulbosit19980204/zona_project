@@ -61,6 +61,7 @@ def sample(days=30, limit=200):
     since = timezone.now() - timezone.timedelta(days=days)
     out = []
     qs = (Message.objects.filter(kind=Message.QUESTION, source="live", created_at__gte=since)
+          .exclude(group__is_test=True)  # test guruh (VAZIFALAR) — egasining sinovi, baholash to'plamiga kirmaydi
           .select_related("user").order_by("-created_at"))
     for q in qs.iterator():
         text = (q.text or "").strip()

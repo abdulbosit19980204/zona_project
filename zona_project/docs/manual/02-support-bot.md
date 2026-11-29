@@ -120,7 +120,8 @@ Botlar va sozlamalar → **Guruhlar**. Har guruh uchun:
 |---|---|
 | **Rejim** | *Bot rejimi* (botnikini oladi), *O'chiq*, *Faqat yig'ish* (hech kimga yozmaydi), *Soya* (javob taklifi faqat admin chatiga), *Jonli* (guruhga javob) |
 | **Tahlilga qo'shish** | O'chiq bo'lsa — guruh savollari statistikaga kirmaydi (masalan, VAZIFALAR — test guruhi) |
-| **PRBC vazifa** | O'chiq bo'lsa — bu guruh savollaridan vazifa ochilmaydi (VAZIFALAR — o'chiq; ROP guruhlari — yoqiq) |
+| **PRBC vazifa** | O'chiq bo'lsa — bu guruh savollaridan vazifa ochilmaydi (ROP guruhlari — yoqiq) |
+| **Test guruh** (qatordagi ⌄ → «Test guruh») | Egasi botni real sinaydigan guruh (VAZIFALAR). Bot jonli rejimdagidek javob beradi va PRBC vazifa ochadi, lekin: savollar holat paneli, «Tahlil», xodim yuklamasi, baholash (`support_eval`), smoke va nazorat hisoblariga kirmaydi; xodim javoblari bilim bazasiga o'rganilmaydi; «hal bo'ldimi?» so'rovlari va eslatmalar yuborilmaydi. PRBC vazifa sarlavhasi **«[TEST] …»**, muddat (SLA), «muddat o'tdi» eslatmasi va eskalatsiyasiz. Ro'yxatda guruh nomi yonida **TEST** belgisi |
 | **Eski guruhni yo'naltirish** | Eski guruhda bot savolga javob bermaydi, yozgan odamni yangi guruh havolasiga yo'naltiradi. Eski guruhdan **vazifa ochilmaydi** |
 
 Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks holda barcha xabarlarni ko'rmaydi.

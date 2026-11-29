@@ -127,6 +127,7 @@ PRBC guruh loyihasiga ruxsat bermasa — vazifa standart loyihada ochiladi.
 - Me'yor — **10 daqiqa**, faqat ish vaqtida (**Du–Sha 09:00–18:00**, Toshkent). Ish vaqtidan keyin kelgan savolning
   muddati — keyingi ish kuni 09:10. Kun oxirida boshlangani ertasiga davom etadi.
 - Muddat o'tsa — PRBC'da bitta izoh ("⏰ Muddat o'tdi…") va ustuvorlik **shoshilinch** bo'ladi.
+- **Test guruh** (Support → Guruhlar, «Test guruh»; masalan VAZIFALAR) savollaridan vazifa **«[TEST] …»** sarlavhasi bilan, muddatsiz ochiladi: «muddat o'tdi» eslatmasi va eskalatsiya yo'q, nazorat paneli raqamlariga va «vazifasiz savollar» ga kirmaydi.
 
 ## Holat sinxroni
 

@@ -44,7 +44,7 @@ def add_variant(entry, text):
 def on_feedback(q):
     """👍 — savol shu javobga mos: yozilishini darhol o'rganamiz."""
     s = Settings.load()
-    if s.self_learning and q.feedback > 0 and q.entry_id and not q.learned:
+    if s.self_learning and q.feedback > 0 and q.entry_id and not q.learned and not (q.group_id and q.group.is_test):
         add_variant(q.entry, q.text)
         Message.objects.filter(pk=q.pk).update(learned=True)
 
@@ -58,7 +58,7 @@ def tick(limit=300):
     qs = (Message.objects.filter(kind=Message.QUESTION, answered_by="bot", status=Message.ANSWERED, entry__isnull=False,
                                  learned=False, feedback__gte=0, created_at__lte=now - timezone.timedelta(hours=1),
                                  created_at__gte=now - timezone.timedelta(days=14), entry__status=Entry.APPROVED)
-          .select_related("entry").order_by("id")[:limit])
+          .exclude(group__is_test=True).select_related("entry").order_by("id")[:limit])
     added, seen = 0, []
     for q in qs:
         seen.append(q.pk)

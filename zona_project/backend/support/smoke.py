@@ -48,7 +48,7 @@ def _phrases(e, k):
     seen, out = set(), []
     by_id = dict(Message.objects.filter(pk__in=ids, kind=Message.QUESTION).values_list("pk", "text"))
     texts = [by_id[i] for i in dict.fromkeys(ids) if i in by_id]  # manba tartibida
-    texts += list(Message.objects.filter(entry=e, kind=Message.QUESTION, source="live").order_by("-id")
+    texts += list(Message.objects.filter(entry=e, kind=Message.QUESTION, source="live").exclude(group__is_test=True).order_by("-id")
                   .values_list("text", flat=True)[:30])
     for t in texts:
         t = " ".join((t or "").split())

@@ -162,7 +162,7 @@ def _s_rows(start, end, scope):
                                  user__isnull=False)
           .filter(Q(user__member__isnull=False) | Q(user__contact__isnull=False)))
     if scope == "analytics":
-        qs = qs.filter(source="live").exclude(group__in_analytics=False)
+        qs = qs.filter(source="live").exclude(group__in_analytics=False).exclude(group__is_test=True)
     elif scope == "live":
         qs = qs.filter(source="live")
     names = {}

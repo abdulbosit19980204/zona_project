@@ -105,7 +105,7 @@ def work_secs(a, b, hours=None):
 def scoped(qs):
     """Tahlil doirasi: faqat jonli xabarlar (guruh tarixidan o'rganilganlar — faqat bilim uchun, statistikaga kirmaydi)
     va tahlilga qo'shilgan guruhlar (test guruhlari — Sozlamalar → Guruhlar)."""
-    return qs.filter(source="live").exclude(group__in_analytics=False)
+    return qs.filter(source="live").exclude(group__in_analytics=False).exclude(group__is_test=True)
 
 
 def period(params, default_days=30, max_days=366):

@@ -153,7 +153,7 @@ def review_unanswered(job):
     """Odamga ketgan / javobsiz savollar (va xodimlar javoblari) -> yangi yozuv yoki mavjudiga savol ko'rinishi."""
     days = int((job.params or {}).get("days") or 30)
     since = timezone.now() - timezone.timedelta(days=days)
-    qs = (Message.objects.filter(kind=Message.QUESTION, created_at__gte=since)
+    qs = (Message.objects.filter(kind=Message.QUESTION, created_at__gte=since).exclude(group__is_test=True)
           .filter(Q(status__in=[Message.ESCALATED, Message.NEW, Message.DRAFTED]) | Q(stage__in=["staff", "panel"]))
           .prefetch_related("staff_replies").order_by("-created_at")[:120])
     items = []

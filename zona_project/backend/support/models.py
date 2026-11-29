@@ -177,6 +177,9 @@ class Group(models.Model):
     is_admin = models.BooleanField("Bot guruhda admin", default=False)
     # tahlilga kiradimi: test guruhlari (masalan, botni sinash vazifalari) statistikani buzmasin
     in_analytics = models.BooleanField("Tahlilga qo'shiladi", default=True, db_default=True)
+    # test guruh (VAZIFALAR — egasi botni sinaydi): bot jonli javob beradi, lekin statistika, eval, nazorat hisoblari,
+    # o'rganish va «hal bo'ldimi» eslatmalaridan chiqariladi; PRBC vazifasi «[TEST]», muddat/eskalatsiyasiz (T1)
+    is_test = models.BooleanField("Test guruh", default=False, db_default=False)
     creates_tasks = models.BooleanField("Savollardan PRBC vazifa ochiladi", default=True, db_default=True)
     # eski guruh: savollarga javob berilmaydi — yozgan odamga "savolingizni yangi guruhga yozing" (havola bilan)
     redirect_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="redirected_from")

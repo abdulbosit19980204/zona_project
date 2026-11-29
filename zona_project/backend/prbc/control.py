@@ -239,6 +239,7 @@ def untasked(days=BACKFILL_DAYS):
     since = timezone.now() - timedelta(days=days)
     return (Message.objects.filter(kind=Message.QUESTION, source="live", created_at__gte=since, task__isnull=True)
             .exclude(group__creates_tasks=False).exclude(group__redirect_to__isnull=False).exclude(group__is_active=False)
+            .exclude(group__is_test=True)  # test guruh — nazorat hisobiga va backfill'ga kirmaydi (T1)
             .filter(Q(status=Message.ESCALATED) | Q(resolution__in=[Message.NO, Message.WORK]))
             .exclude(resolution=Message.YES).exclude(status__in=[Message.IGNORED, Message.CLOSED])
             .select_related("user", "group", "entry", "entry__responsible").order_by("created_at"))
@@ -275,7 +276,7 @@ def control_summary(conn=None):
     """Nazorat paneli: ochiq, muddati o'tgan, 5 daqiqa ichida tugaydigan, bugun bajarilgan, me'yorda %, o'rtacha vaqt."""
     conn = conn or Connection.get()
     now = timezone.now()
-    ours = Task.objects.filter(kind=Task.OURS)
+    ours = Task.objects.filter(kind=Task.OURS).exclude(support_task__message__group__is_test=True)  # test guruh — hisobsiz
     open_ = ours.filter(status_category__in=OPEN)
     today = timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
     week = ours.filter(status_category="done", completed_at__gte=now - timedelta(days=7))

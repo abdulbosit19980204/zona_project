@@ -440,18 +440,25 @@ def process_support_queue(conn=None, client=None, limit=10):
             if extra:
                 body += "\n\nQo'shimcha (savol egasidan):\n" + "\n".join(f"• {x[:500]}" for x in extra[:10])
         from .control import sla_window
+        test = bool(q is not None and q.group_id and q.group.is_test)
         start, due = sla_window(conn, at=st.created_at)  # me'yor: ish vaqtida sla_minutes daqiqa (standart 10)
         body += f"\n\n👤 Ijrochi tanlandi: {why}."
-        body += (f"\n\n⏱ Muddat: {timezone.localtime(due):%d.%m %H:%M} gacha (me'yor — {conn.sla_minutes} daqiqa). "
-                 "Savol guruhda hal bo'lsa, vazifa avtomatik yopiladi.")
+        if test:
+            # test guruh (egasining sinovi): vazifa ochiladi, lekin muddat, eslatma va eskalatsiyasiz — shovqin bo'lmasin (T1)
+            title = ("[TEST] " + title)[:300]
+            start = due = None
+            body += "\n\n🧪 TEST guruh — bot sinovi: muddat, eslatma va eskalatsiya yo'q. Javob berish shart emas."
+        else:
+            body += (f"\n\n⏱ Muddat: {timezone.localtime(due):%d.%m %H:%M} gacha (me'yor — {conn.sla_minutes} daqiqa). "
+                     "Savol guruhda hal bo'lsa, vazifa avtomatik yopiladi.")
         from .control import backup_ids
         extra = [x for x in backup_ids(conn, q) if x not in ids]  # toifa zaxira mas'uli — kuzatuvchi
         if extra:
             body += "\n👥 Zaxira mas'ul kuzatuvchi sifatida qo'shildi."
         kw = dict(title=title, description=body, assignee_ids=ids, actor="support-bot", support_task=st, conn=conn,
                   watcher_ids=[*(conn.task_watchers or []), *extra] if extra else None,
-                  client=client, priority=conn.task_priority, start_at=start.isoformat(), due_at=due.isoformat(),
-                  estimated_minutes=conn.sla_minutes)
+                  client=client, priority=conn.task_priority, start_at=start.isoformat() if start else None,
+                  due_at=due.isoformat() if due else None, estimated_minutes=None if test else conn.sla_minutes)
         project = project_for(conn, q)
         try:
             t = find_created(client, st, title) if st.attempts > 1 else None
