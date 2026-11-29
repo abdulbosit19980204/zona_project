@@ -531,7 +531,7 @@ class AIProviderSerializer(serializers.ModelSerializer):
             if not isinstance(spec, dict) or not str(name).strip():
                 raise serializers.ValidationError("models: {model: {rpd, rpm}}.")
             row = {}
-            for kk in ("rpd", "rpm"):
+            for kk in ("rpd", "rpm", "rpd_seen"):
                 if spec.get(kk) not in (None, ""):
                     try:
                         row[kk] = max(0, int(spec[kk]))
@@ -554,8 +554,27 @@ class AIProviderSerializer(serializers.ModelSerializer):
     def create(self, validated):
         return super().create(self._apply_key(validated))
 
+    LIMIT_EDITABLE = {"daily_requests", "daily_tokens", "monthly_usd", "cycle_day", "price_in", "price_out", "price_cache",
+                      "reset_tz", "blocked", "models"}
+
+    def _merge_limits(self, old, new):
+        """Paneldan saqlanganda server o'zi o'rgangan qiymatlar yo'qolmasin: models[m].rpd_seen (budget.learn) va
+        tahrirlanmaydigan boshqa kalitlar eskisidan olinadi; panel ko'rsatgan kalitlar — yangisidan."""
+        old = old or {}
+        out = {k: v for k, v in old.items() if k not in self.LIMIT_EDITABLE}
+        out.update(new)
+        old_models = old.get("models") or {}
+        if "models" in out:
+            for m, row in out["models"].items():
+                seen = (old_models.get(m) or {}).get("rpd_seen")
+                if seen is not None and "rpd_seen" not in row:
+                    row["rpd_seen"] = seen
+        return out
+
     def update(self, instance, validated):
         validated = self._apply_key(validated)
+        if "limits" in validated:
+            validated["limits"] = self._merge_limits(instance.limits, validated["limits"])
         if "kind" in validated and validated["kind"] != instance.kind:
             validated["models_cache"] = []
         return super().update(instance, validated)

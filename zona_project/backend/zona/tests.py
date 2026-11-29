@@ -156,9 +156,17 @@ class AdminTests(Base):
         for bad in ({"daily_requests": -1}, {"reset_tz": "Mars/Base"}, {"cycle_day": 31}, {"models": {"x": 5}}):
             r = self.call("patch", f"admin/ai/providers/{p.id}/", {"limits": bad})
             self.assertEqual(r.status_code, 400, bad)
+        # server o'rgangan rpd_seen va boshqa ichki kalitlar paneldan saqlanganda yo'qolmaydi
+        p.limits = {"models": {"gemini-3-flash-preview": {"rpd_seen": 37}}, "learned_at": "x"}
+        p.save(update_fields=["limits"])
+        r = self.call("patch", f"admin/ai/providers/{p.id}/", {"limits": {"daily_requests": 10, "models": {"gemini-3-flash-preview": {"rpd": 20}}}})
+        self.assertEqual(r.status_code, 200, r.content)
+        p.refresh_from_db()
+        self.assertEqual(p.limits, {"learned_at": "x", "daily_requests": 10,
+                                    "models": {"gemini-3-flash-preview": {"rpd": 20, "rpd_seen": 37}}})
         self.call("patch", f"admin/ai/providers/{p.id}/", {"limits": {}})
         p.refresh_from_db()
-        self.assertEqual(p.limits, {})
+        self.assertEqual(p.limits, {"learned_at": "x"})
 
     def test_task_config_requires_model(self):
         self.login("admin")

@@ -33,6 +33,8 @@
   `/prbc/access` dagi avtomatik amallar, `/onec`) endi bitta sahifada — chap menyu → **Sozlamalar**: Bot va guruhlar ·
   Ulanishlar (AI va limitlar, PRBC, 1C) · Qoidalar (Avtomatik amallar, Mas'ullar, Ish vaqti) · Kirish va profil
   (Foydalanuvchilar, Profil, Lug'at). Eski manzillar mos bo'limga o'tkaziladi. Funksiya o'zgarmadi — faqat joylashuv.
+  AI va limitlar → har kalit kartasida **Limitlar** oynasi (kunlik so'rov / token, oylik $, narx, model kvotalari, bloklash);
+  saqlanganda tizim o'zi o'rgangan kunlik sig'im (`rpd_seen`) o'chmaydi.
 - **Bosh sahifa — butun tizim tahlili (H).** Davr tanlash (Bugun standart, Kecha, 7 / 30 kun, bu / o'tgan oy, ixtiyoriy
   oraliq) — manzilda va brauzerda saqlanadi. Har raqam oldingi teng davr bilan solishtiriladi (▲/▼, yashil — yaxshi, qizil —
   yomon). Yangi bo'limlar: biznesga foyda (bot hal qilgan, tejalgan xodim vaqti — soat va so'm, «N marta tezroq», ochiq
