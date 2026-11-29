@@ -833,7 +833,9 @@ def ai_down():
 
 def ai_quota_left(settings):
     since = timezone.now() - timezone.timedelta(days=1)
-    used = AIUsage.objects.filter(task=AITaskConfig.SUPPORT, at__gte=since).count()
+    # faqat MUVAFFAQIYATLI so'rovlar: muvaffaqiyatsiz urinishlar (429, balans) limitni yemasin — 30.11: 24 soatda 539 urinish,
+    # shundan ~110 muvaffaqiyatli edi; limit 250 qo'yilganda AI butunlay to'xtab qolgan (PM darhol qaytardi)
+    used = AIUsage.objects.filter(task=AITaskConfig.SUPPORT, at__gte=since, ok=True).count()
     return max(0, settings.ai_daily_limit - used)
 
 

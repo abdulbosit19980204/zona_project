@@ -110,7 +110,7 @@ def daily_use(now=None):
 
     from .models import Settings
     now = now or timezone.now()
-    used = AIUsage.objects.filter(task="support", at__gte=now - timedelta(days=1)).count()
+    used = AIUsage.objects.filter(task="support", at__gte=now - timedelta(days=1), ok=True).count()  # faqat muvaffaqiyatli
     limit = Settings.load().ai_daily_limit or 0
     return used, limit, (round(100 * used / limit) if limit else 0)
 

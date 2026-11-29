@@ -79,3 +79,17 @@ class AIBudgetTests(TestCase):
         sent = []
         ai_watch.check(sent.append)
         self.assertTrue(any("kunlik token limiti" in s and "80%" in s for s in sent), sent)
+
+
+class QuotaCountsSuccessTests(TestCase):
+    def test_failed_attempts_do_not_use_internal_limit(self):
+        from support import engine
+        from support.models import Settings
+        s = Settings.load()
+        s.ai_daily_limit = 3
+        s.save()
+        for _ in range(10):
+            AIUsage.objects.create(task="support", provider="G", model="m", ok=False, error="429")
+        AIUsage.objects.create(task="support", provider="G", model="m", ok=True)
+        self.assertEqual(engine.ai_quota_left(Settings.load()), 2)
+        self.assertEqual(ai_watch.daily_use()[0], 1)
