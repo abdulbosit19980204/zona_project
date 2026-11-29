@@ -49,8 +49,8 @@ export function SupportImages() {
     }
     return list;
   }, [entries.data, unlabeled, t]);
-  const newCount = unlabeled ? unlabeled.length : q.data?.counts.new_photos ?? 0;
-  const ignoredCount = ignored ? ignored.reduce((n, g) => n + g.count, 0) : q.data?.counts.ignored ?? 0;
+  const newCount = unlabeled ? unlabeled.length : q.data?.counts?.new_photos ?? 0;
+  const ignoredCount = ignored ? ignored.reduce((n, g) => n + g.count, 0) : q.data?.counts?.ignored ?? 0;
   const screenOpts = useMemo<Opt[]>(() => (d?.screens ?? []).map((s) => ({ id: s.id, title: s.title, sub: s.tag_title || undefined })), [d]);
 
   return (
@@ -70,7 +70,7 @@ export function SupportImages() {
             <Segmented value={view} onChange={setView} options={[
               { value: "types", label: t("imgTabTypes"), count: d.screens.length, icon: Layers },
               { value: "new", label: t("imgTabNew2"), count: newCount, icon: Sparkles },
-              { value: "answers", label: t("imgTabAnswers"), count: d.counts.labeled, icon: ListTree },
+              { value: "answers", label: t("imgTabAnswers"), count: d.counts?.labeled ?? 0, icon: ListTree },
               { value: "ignored", label: t("imgTabIgnored"), count: ignoredCount, icon: Ban },
             ]} />
             <p className="min-w-0 flex-1 text-xs text-muted-foreground">
