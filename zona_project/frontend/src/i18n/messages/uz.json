@@ -1779,7 +1779,9 @@
     "tInvSub": "o'zgarishlar (jurnal)",
     "tQrSub": "alohida servis — QR Drive sahifasida",
     "tAi": "AI sarfi",
-    "tAiSub": "{req} so'rov · xato {fail}% · 1 savol {per}"
+    "tAiSub": "{req} so'rov · xato {fail}% · 1 savol {per}",
+    "aiUsage": "Bugun: {req} so'rov · {tok} token · oy: {mtok} token",
+    "aiModels": "Modellar (bugun / kunlik sig'im; * — o'lchangan): {list}"
   },
   "hub": {
     "title": "Sozlamalar",

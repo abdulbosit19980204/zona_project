@@ -44,7 +44,7 @@ class FailoverTests(Base):
                 service.run("support", None, "t", "sys", "m", None)
         cfg = AITaskConfig.objects.get(task="support")
         tried = [m for _p, m in service._chain(cfg)]
-        self.assertIn("gemini-flash-latest", tried)  # avtomatik zaxira modellar ham sinab ko'rildi
+        self.assertIn("gemini-3-flash-preview", tried)  # avtomatik zaxira modellar ham sinab ko'rildi (30.11: tez modellar)
 
     def test_extra_fallbacks_api(self):
         c = AIProvider.objects.create(name="Claude", kind="anthropic", is_active=True, api_key_enc=encrypt("sk"))

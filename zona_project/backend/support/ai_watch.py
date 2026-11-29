@@ -261,7 +261,8 @@ def summary(now=None, days=1):
 def _budgets(now=None):
     from zona.ai import budget
     from zona.models import AIProvider
-    return [budget.report(p, now) for p in AIProvider.objects.filter(is_active=True).order_by("name") if p.limits]
+    # hamma faol provayder (kalit bor) — limit yozilmagan yangi kalit ham ko'rinadi (30.11: yangi «PRO» kalit panelda yo'q edi)
+    return [budget.report(p, now) for p in AIProvider.objects.filter(is_active=True).exclude(api_key_enc="").order_by("id")]
 
 
 def budget_lines(now=None):
@@ -281,9 +282,13 @@ def budget_lines(now=None):
             bits.append(f"oy ${m['usd']:.2f} / ${L['monthly_usd']} ({r['pct']['monthly_usd']}%), "
                         f"~{_n(r.get('monthly_token_budget'))} token ≈ {_n(r.get('monthly_request_budget'))} so'rov/oy")
         models = L.get("models") or {}
-        per = [f"{esc(k)} {r['per_model'].get(k, 0)}/{v['rpd']}" for k, v in models.items() if v.get("rpd")]
+        per = [f"{esc(k)} {r['per_model'].get(k, 0)}/{v.get('rpd', v.get('rpd_seen'))}"
+               + (" (o'lchangan)" if v.get("rpd") is None else "")
+               for k, v in models.items() if v.get("rpd") or v.get("rpd_seen")]
         if per:
             bits.append("modellar: " + ", ".join(per))
+        if not bits:  # limit yozilmagan (yangi kalit): faqat haqiqiy sarf — limit 429 bo'yicha o'zi o'rganiladi
+            bits.append(f"bugun {t['requests']} so'rov, {_n(t['tokens'])} token; oy {_n(m['tokens'])} token — limit hali o'lchanmagan")
         out.append(f"• {esc(r['name'])}: " + "; ".join(bits))
     return out
 

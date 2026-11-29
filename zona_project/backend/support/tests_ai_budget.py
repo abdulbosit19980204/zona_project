@@ -93,3 +93,21 @@ class QuotaCountsSuccessTests(TestCase):
         AIUsage.objects.create(task="support", provider="G", model="m", ok=True)
         self.assertEqual(engine.ai_quota_left(Settings.load()), 2)
         self.assertEqual(ai_watch.daily_use()[0], 1)
+
+
+class LearnAndListTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_new_key_listed_and_capacity_learned(self):
+        p = AIProvider.objects.create(name="Gemini-PRO", kind="gemini", api_key_enc="x")  # limitsiz yangi kalit
+        names = [r["name"] for r in ai_watch._budgets()]
+        self.assertIn("Gemini-PRO", names)
+        self.assertTrue(any("hali o'lchanmagan" in x for x in ai_watch.budget_lines()))
+        for _ in range(5):
+            AIUsage.objects.create(task="support", provider=p.name, model="gemini-3-flash-preview", ok=True)
+        budget.learn(p, "gemini-3-flash-preview")
+        p.refresh_from_db()
+        self.assertEqual(p.limits["models"]["gemini-3-flash-preview"]["rpd_seen"], 5)
+        self.assertEqual(p.limits["reset_tz"], "America/Los_Angeles")
+        self.assertTrue(any("(o'lchangan)" in x for x in ai_watch.budget_lines()))

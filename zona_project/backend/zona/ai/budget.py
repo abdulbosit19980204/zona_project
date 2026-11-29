@@ -89,6 +89,28 @@ def mark_exhausted(p, model, now=None, seconds=None):
         pass
 
 
+def learn(p, model, now=None):
+    """Kunlik kvota tugaganda: shu kalit+model bugun nechta muvaffaqiyatli so'rov bergani — haqiqiy sig'im (o'zi o'rganiladi).
+    limits.models[model].rpd_seen = eng kattasi; reset_tz bo'lmasa Gemini uchun Tinch okeani vaqti qo'yiladi."""
+    from ..models import AIProvider
+    now = now or timezone.now()
+    L = dict(p.limits or {})
+    if p.kind == "gemini" and not L.get("reset_tz"):
+        L["reset_tz"] = "America/Los_Angeles"
+    n = _model_count_today(p, model, now)
+    models = dict(L.get("models") or {})
+    m = dict(models.get(model) or {})
+    if n and n > int(m.get("rpd_seen") or 0):
+        m["rpd_seen"] = n
+        m["seen_at"] = timezone.localtime(now).strftime("%Y-%m-%d")
+        models[model] = m
+        L["models"] = models
+    if L != (p.limits or {}):
+        p.limits = L
+        AIProvider.objects.filter(pk=p.pk).update(limits=L)
+    return n
+
+
 def _model_count_today(p, model, now):
     k = f"aibudget:n:{p.id}:{model}:{day_start(p, now):%Y%m%d}"
     try:

@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 /** Haqiqiy AI limitlari (zona.ai.budget.report): bugun / oy sarfi, limitlar, foizlar */
 type AiBudget = {
   name: string; blocked: string; reset_at: string; pct: Partial<Record<"daily_requests" | "daily_tokens" | "monthly_usd", number>>;
-  limits: { daily_requests?: number; daily_tokens?: number; monthly_usd?: number; models?: Record<string, { rpd?: number }> };
+  limits: { daily_requests?: number; daily_tokens?: number; monthly_usd?: number; models?: Record<string, { rpd?: number; rpd_seen?: number }> };
   today: { requests: number; tokens: number; usd: number }; month: { requests: number; tokens: number; usd: number };
   per_model: Record<string, number>; monthly_token_budget?: number; monthly_request_budget?: number;
 };
@@ -263,9 +263,14 @@ function BudgetRow({ b }: { b: AiBudget }) {
   );
   if (b.blocked) return <p className="text-xs text-muted-foreground">⛔ {b.name}: {b.blocked}</p>;
   const L = b.limits;
+  // o'lchangan (429 dan o'rganilgan) model sig'imlari — limit yozilmagan yangi kalitda ham
+  const seen = Object.entries(L.models ?? {}).filter(([, v]) => v.rpd != null || v.rpd_seen != null)
+    .map(([m, v]) => `${m} ${b.per_model[m] ?? 0}/${v.rpd ?? v.rpd_seen}${v.rpd == null ? "*" : ""}`);
   return (
     <div className="grid gap-1 rounded-lg border p-2 text-xs">
       <span className="font-medium">{b.name}</span>
+      <span className="text-muted-foreground">{t("aiUsage", { req: b.today.requests, tok: fmtN(b.today.tokens), mtok: fmtN(b.month.tokens) })}</span>
+      {seen.length > 0 && <span className="text-muted-foreground">{t("aiModels", { list: seen.join(", ") })}</span>}
       {L.daily_requests != null && (
         <span className="grid gap-0.5">
           <span className="text-muted-foreground">{t("aiDayReq", { used: b.today.requests, limit: L.daily_requests, pct: b.pct.daily_requests ?? 0 })}</span>

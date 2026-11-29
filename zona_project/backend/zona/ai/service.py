@@ -87,7 +87,10 @@ def status():
 # Asosiy/zaxira band bo'lsa avtomatik sinab ko'riladigan modellar (provayder turi bo'yicha, tejamkoridan)
 AUTO_BACKUP = {
     # gemini-2.5-flash-lite — Google o'chirgan («no longer available», 30.11: 2 kunda 268 xato) — ro'yxatda yo'q
-    "gemini": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"],
+    # 30.11 prod sinovi (ikkala kalit): 3-flash-preview / 3.5-flash-lite / 3.1-flash-lite — 0,7–1 s; flash-latest 54 s,
+    # 3.5-flash 37 s, 3.7/3.8-flash — vaqt tugaydi; 2.5 modellari yangi akkauntlarga berilmaydi («no longer available»)
+    "gemini": ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest",
+               "gemini-2.5-flash"],
     "anthropic": ["claude-haiku-5-5", "claude-sonnet-5-5"],
     "openai": ["gpt-5-mini"], "groq": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], "deepseek": ["deepseek-chat"],
     "mistral": ["mistral-small-latest"], "openrouter": ["openrouter/auto"],
@@ -189,6 +192,7 @@ def run(task, user, label, system, message, schema):
                 _cool[(provider.id, model)] = time.monotonic() + (QUOTA_COOLDOWN if quota else COOLDOWN)  # oxirga suriladi
                 if quota and DAILY_RX.search(str(e)):  # kunlik kvota — tiklanishgacha (hamma jarayonlar uchun)
                     budget.mark_exhausted(provider, model)
+                    budget.learn(provider, model)  # shu kalitning haqiqiy kunlik sig'imi — limits.models[model].rpd_seen
             _log(task, provider, model, user, label, t0, error=str(e))
             continue
         ms = _log(task, provider, model, user, label, t0, res=res)
