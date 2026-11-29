@@ -599,23 +599,69 @@ def backfill(request):
 ACCESS_FIELDS = ("access_bot", "access_scan_minutes", "bind_bot", "bind_strict_name")
 
 
-def _log_row(x):
+def _log_row(x, askers=None):
     return {"id": x.id, "at": x.at, "source": x.source, "prbc_user": x.prbc_user, "name": x.name, "action": x.action,
             "ok": x.ok, "text": x.text, "before": x.before, "after": x.after, "question": x.question,
+            "asker": (askers or {}).get(x.question, ""),
             "reversible": x.reversible and x.ok and not x.reverted_at, "reverted_at": x.reverted_at,
             "reverted_by": x.reverted_by}
 
 
+def _askers(rows):
+    """Jurnal: kim so'radi — savol egasi va guruhi (support savoli id bo'yicha)."""
+    from support.models import Message
+    ids = {x.question for x in rows if x.question}
+    out = {}
+    for m in Message.objects.filter(pk__in=ids).select_related("user", "group").only("id", "user__name", "group__title"):
+        who = m.user.name if m.user_id and m.user else ""
+        out[m.pk] = " · ".join(x for x in (who, m.group.title if m.group_id and m.group else "") if x)
+    return out
+
+
+def _rule_payload(c):
+    """Har amal: rejim, limitlar, ish vaqti, guruhlar, oxirgi soat / kun bajarilgani, hozirgi cheklov (L2-1)."""
+    from .actions import CATALOG, blocked, rule, used
+    out = []
+    for a in CATALOG:
+        r = rule(c, a["key"])
+        out.append({**a, "mode": r["mode"], "rule": r, "enabled": r["mode"] == "auto",
+                    "used_hour": used(a["key"], 1), "used_day": used(a["key"], 24),
+                    "blocked": blocked(c, a["key"]) if r["mode"] != "off" else ""})
+    return out
+
+
+def _clean_rule(old, new):
+    """Paneldan kelgan qoida — tekshirilgan: rejim (off/approve/auto), limit 0..1000, ish vaqti, guruh id'lari."""
+    from .actions import DEFAULT_RULE, MODES
+    r = {**DEFAULT_RULE, **(old or {})}
+    if new.get("mode") in MODES:
+        r["mode"] = new["mode"]
+    for f in ("per_hour", "per_day"):
+        if f in new:
+            try:
+                r[f] = max(0, min(int(new[f] or 0), 1000))
+            except (TypeError, ValueError):
+                pass
+    if "work_hours" in new:
+        r["work_hours"] = bool(new["work_hours"])
+    if isinstance(new.get("groups"), list):
+        r["groups"] = sorted({int(g) for g in new["groups"] if str(g).lstrip("-").isdigit()})[:100]
+    return r
+
+
 def _access_payload(c):
-    from .actions import CATALOG, PLANNED
+    from .actions import PLANNED
     from .models import AccessLog
-    acts = c.auto_actions or {}
+    from support.models import Group
+    rows = list(AccessLog.objects.all()[:200])
+    askers = _askers(rows)
     return {**{f: getattr(c, f) for f in ACCESS_FIELDS}, "scan_at": c.access_scan_at,
             "scan_requested": c.access_scan_requested, "report": c.access_report or {},
             "bind_report": c.bind_report or {},
-            "ready": not not_ready(c),
-            "actions": [{**a, "enabled": bool(acts.get(a["key"]))} for a in CATALOG], "planned": PLANNED,
-            "log": [_log_row(x) for x in AccessLog.objects.all()[:200]]}
+            "ready": not not_ready(c), "paused": c.actions_paused,
+            "actions": _rule_payload(c), "planned": PLANNED,
+            "groups": [{"id": g.id, "title": g.title} for g in Group.objects.filter(is_active=True).only("id", "title")],
+            "log": [_log_row(x, askers) for x in rows]}
 
 
 @zona_api(["GET", "PATCH"], ADMIN)
@@ -632,14 +678,28 @@ def access_view(request):
                 setattr(c, f, v)
                 changed.append(f"{f}={v}")
                 fields.append(f)
-        if isinstance(d.get("auto_actions"), dict):
-            acts = dict(c.auto_actions or {})
-            for k, v in d["auto_actions"].items():
-                if k in KEYS and bool(acts.get(k)) != bool(v):
-                    acts[k] = bool(v)
-                    changed.append(f"{k}={'yoqildi' if v else 'o‘chirildi'}")
-            c.auto_actions = acts
-            fields.append("auto_actions")
+        if isinstance(d.get("auto_actions"), dict):  # eski panel: yoqish / o'chirish -> avtomatik / o'chiq
+            d = {**d, "action_rules": {**{k: {"mode": "auto" if v else "off"} for k, v in d["auto_actions"].items()},
+                                       **(d.get("action_rules") or {})}}
+        if isinstance(d.get("action_rules"), dict):
+            from .actions import rule
+            rules, acts = dict(c.action_rules or {}), dict(c.auto_actions or {})
+            for k, v in d["action_rules"].items():
+                if k not in KEYS or not isinstance(v, dict):
+                    continue
+                old = rule(c, k)
+                new = _clean_rule(old, v)
+                if new != old:
+                    rules[k] = new
+                    acts[k] = new["mode"] == "auto"  # eski maydon ham mos (qaytarish oson)
+                    diff = [f"{f}: {old[f]} → {new[f]}" for f in new if new[f] != old[f]]
+                    changed.append(f"{k} ({'; '.join(diff)})")
+            c.action_rules, c.auto_actions = rules, acts
+            fields += ["action_rules", "auto_actions"]
+        if "actions_paused" in d and bool(d["actions_paused"]) != c.actions_paused:
+            c.actions_paused = bool(d["actions_paused"])
+            changed.append("hammasi to'xtatildi" if c.actions_paused else "amallar qayta yoqildi")
+            fields.append("actions_paused")
         if changed:
             c.save(update_fields=[*fields, "updated_at"])
             Change.objects.create(kind=Change.UPDATED, actor=_actor(request),

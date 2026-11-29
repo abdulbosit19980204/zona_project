@@ -701,8 +701,11 @@ class Handler:
     def process_question(self, q, mode, skip_ask=False):
         t0 = time.monotonic()
         marks = {}
+        from prbc import actions as prbc_actions
         try:
-            return self._process_question(q, mode, skip_ask, marks)
+            # PRBC amallari: guruh cheklovi va jurnal shu savol bo'yicha (prbc.actions.context, L2-1)
+            with prbc_actions.context(question=q.pk, group=q.group_id):
+                return self._process_question(q, mode, skip_ask, marks)
         finally:
             pg = getattr(self, "progress", None)
             if pg is not None and not marks.get("deferred"):

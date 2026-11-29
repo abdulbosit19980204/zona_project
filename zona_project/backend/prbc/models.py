@@ -60,6 +60,10 @@ class Connection(models.Model):
     access_scan_requested = models.BooleanField(default=False)
     access_report = models.JSONField(default=dict, blank=True)  # oxirgi tekshiruv: {at, counts, rows}
     auto_actions = models.JSONField(default=dict, blank=True)  # prbc.actions: {amal: True} — yoqilmagani faqat aniqlanadi
+    # avtomatik amallar boshqaruvi (L2-1): {amal: {mode: off|approve|auto, per_hour, per_day, work_hours, groups: [id]}};
+    # qoidasi yo'q amal — eski auto_actions (True -> auto). actions_paused — «Hammasini to'xtatish» (hammasi o'chiq kabi)
+    action_rules = models.JSONField(default=dict, blank=True, db_default={})
+    actions_paused = models.BooleanField(default=False, db_default=False)
     # «raqam boshqa PRBC akkauntiga bog'langan» (prbc.binding): bot savolni aniqlaydi; ism tekshiruvi qat'iy (G7)
     bind_bot = models.BooleanField(default=True)
     bind_strict_name = models.BooleanField(default=True)

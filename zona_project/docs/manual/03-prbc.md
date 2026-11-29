@@ -317,7 +317,23 @@ holati javob beradi.
 
 ### Avtomatik amallar (panel → Yangi tochka ruxsatlari)
 
-Har amal alohida yoqiladi, standart — **o'chiq**. Avval «Sinab ko'rish» bilan tekshiring, keyin yoqing.
+Har amalning **3 rejimi** bor, standart — **o'chiq**. Yoqish va o'chirishni faqat egasi qiladi. Avval «Sinab ko'rish»
+bilan tekshiring; birinchi yoqish har doim **«Tasdiq bilan»**.
+
+| Rejim | Bot nima qiladi |
+|---|---|
+| **O'chiq** | Muammoni aniqlaydi, javobda nima kerakligini yozadi va savolni mas'ulga o'tkazadi (vazifa) — PRBC o'zgarmaydi |
+| **Tasdiq bilan** | Amalni tayyorlaydi (oldin → keyin), mas'ul ✅ **Bajarish** ni bosgach bajaradi va agentga javob beradi |
+| **Avtomatik** | Cheklovlar ruxsat bersa — o'zi bajaradi va javobda nima qilinganini yozadi |
+
+**Cheklovlar** (har amal ostidagi «Cheklovlar»): soatiga va kuniga ko'pi bilan nechta (0 — cheksiz; bot jurnalidagi
+muvaffaqiyatli amallar sanaladi), **faqat ish vaqtida** (PRBC → Nazorat sozlamasidagi ish kunlari va soatlari),
+**guruhlar** (tanlanmasa — hamma guruhda). Cheklov ishlasa (limit tugadi, ish vaqtidan tashqari, boshqa guruh) — amal
+shu safar o'chiq kabi: mas'ulga o'tadi; panelda amal ostida «hozir ishlamaydi: …» ko'rinadi. Har amal ostida — oxirgi
+soat va kunda nechta bajarilgani.
+
+**«Hammasini to'xtatish»** (bo'lim tepasida) — barcha amallar darhol o'chiq kabi ishlaydi, rejimlar saqlanadi;
+«Qayta yoqish» — avvalgidek. Har rejim / cheklov o'zgarishi PRBC o'zgarishlar tarixiga yoziladi (kim, nima → nima).
 
 | Amal | Nima qiladi | Ortga qaytariladimi |
 |---|---|---|
@@ -341,7 +357,8 @@ tasdiqlaydi.
 
 ### Tarix va ortga qaytarish
 
-Har tekshiruv va o'zgarish **jurnal**ga yoziladi: vaqt, manba (bot / nazorat / panel), xodim, oldingi va keyingi holat
+Har tekshiruv va o'zgarish **jurnal**ga yoziladi: vaqt, manba (bot / nazorat / panel), xodim, kim so'radi (savol egasi va
+guruhi), oldingi va keyingi holat
 (masalan «Integratsiyalar: yo'q → employee», pozivnoyning bazasi va 1C id'si, bo'lim yozuvi id'si). Ertaga ma'lumot
 o'zgarsa yoki xato bo'lsa — jurnaldagi **«Ortga qaytarish»** shu o'zgarishni PRBC'da bekor qiladi (ruxsat avvalgi
 darajaga, rol va bo'lim olib tashlanadi, pozivnoy ro'yxatdan chiqariladi — boshqa qatorlar tekshirilib saqlanadi).
@@ -356,7 +373,7 @@ qaytariladi. `food_copy` (test baza) ishlatilmaydi.
 | Qism | Nima |
 |---|---|
 | Bot savolda tekshiradi | yoqiq — o'chirilsa bot bu savollarga odatdagidek javob beradi |
-| Avtomatik amallar | har amal uchun kalit (standart o'chiq), nima qilishi va qaysi API |
+| Avtomatik amallar | har amal uchun rejim (O'chiq / Tasdiq bilan / Avtomatik), cheklovlar, bajarilgan soni, nima qilishi va qaysi API; «Hammasini to'xtatish» |
 | Sinab ko'rish | xodimni tanlang, savol turi (yangi tochka / PRBC vazifalar / PRBC chat), savol va guruhni yozing — bot javobi aynan qanday bo'lardi va qaysi amallarni bajarardi; PRBC o'zgarmaydi |
 | Nazorat | har 60 daqiqada barcha faol savdo vakillari — **faqat hisobot** (o'zgarish faqat xodim savol berganda) |
 | Kamchiligi bor xodimlar | nima yetishmaydi, shart bo'yicha filtr |

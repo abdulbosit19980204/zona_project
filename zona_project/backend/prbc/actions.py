@@ -5,6 +5,9 @@ o'tadi — PRBC'da hech narsa o'zgarmaydi. Yoqilgan amal: bot o'zi bajaradi va j
 batafsil yozadi. Har amal AccessLog'ga oldingi va keyingi holati bilan yoziladi; ``reversible`` bo'lsa panelda
 «Ortga qaytarish» bor."""
 
+import contextvars
+from contextlib import contextmanager
+
 CATALOG = [
     # --- «Yangi tochka qo'sha olmayapman» (Заявки на точки: «ни одно подключение к 1С», «+» yo'q)
     {"key": "seat", "group": "outlet", "reversible": True,
@@ -94,6 +97,79 @@ KEYS = {a["key"] for a in CATALOG}
 REVERSIBLE = {a["key"] for a in CATALOG if a["reversible"]}
 
 
+# Har amal uchun 3 rejim (KOORDINATSIYA L2-1, egasi 29.11: «imkoni boricha, sozlamalar orqali boshqarilsin»):
+OFF, APPROVE, AUTO = "off", "approve", "auto"
+MODES = (OFF, APPROVE, AUTO)  # o'chiq — faqat aniqlaydi va mas'ulga; tasdiq bilan — mas'ul ✅ bosadi; avtomatik — o'zi
+DEFAULT_RULE = {"mode": OFF, "per_hour": 0, "per_day": 0, "work_hours": False, "groups": []}
+# bot savolni qayta ishlayotganda: qaysi savol / guruh (guruh cheklovi va jurnal uchun) — runner o'rnatadi
+_CTX = contextvars.ContextVar("prbc_action_ctx", default=None)
+
+
+@contextmanager
+def context(question=None, group=None):
+    """Bot savoli doirasi: allowed() guruh cheklovini shu bo'yicha tekshiradi."""
+    token = _CTX.set({"question": question, "group": group})
+    try:
+        yield
+    finally:
+        _CTX.reset(token)
+
+
+def rule(conn, key):
+    """Amal qoidasi: rejim, soatlik / kunlik limit (0 — cheksiz), faqat ish vaqtida, guruhlar (bo'sh — hammasi).
+    Qoidasi yozilmagan amal — eski «yoqilgan» belgisi (auto_actions: True -> avtomatik)."""
+    if conn is None:
+        return dict(DEFAULT_RULE)
+    raw = (getattr(conn, "action_rules", None) or {}).get(key)
+    if isinstance(raw, dict):
+        r = {**DEFAULT_RULE, **{k: v for k, v in raw.items() if k in DEFAULT_RULE}}
+        r["mode"] = r["mode"] if r["mode"] in MODES else OFF
+        return r
+    legacy = bool((getattr(conn, "auto_actions", None) or {}).get(key))
+    return {**DEFAULT_RULE, "mode": AUTO if legacy else OFF}
+
+
+def used(key, hours):
+    """Bot shu amalni oxirgi `hours` soatda necha marta muvaffaqiyatli bajargani (jurnal bo'yicha)."""
+    from django.utils import timezone
+
+    from .models import AccessLog
+    since = timezone.now() - timezone.timedelta(hours=hours)
+    return AccessLog.objects.filter(action=key, ok=True, source=AccessLog.BOT, at__gte=since).count()
+
+
+def blocked(conn, key, now=None):
+    """Rejim yoqilgan bo'lsa ham hozir bajarib bo'lmaydi — sababi (yoki «»): to'xtatilgan, guruh, ish vaqti, limit."""
+    from django.utils import timezone
+    if conn is None:
+        return "ulanish yo'q"
+    if getattr(conn, "actions_paused", False):
+        return "hammasi to'xtatilgan"
+    r = rule(conn, key)
+    ctx = _CTX.get() or {}
+    if r["groups"] and ctx.get("group") not in {int(g) for g in r["groups"] if str(g).lstrip("-").isdigit()}:
+        return "bu guruhda o'chiq"
+    if r["work_hours"]:
+        from .control import next_work_moment
+        now = now or timezone.now()
+        if next_work_moment(conn, now) > now:
+            return "ish vaqtidan tashqari"
+    if r["per_hour"] and used(key, 1) >= int(r["per_hour"]):
+        return f"soatlik limit ({r['per_hour']}) tugadi"
+    if r["per_day"] and used(key, 24) >= int(r["per_day"]):
+        return f"kunlik limit ({r['per_day']}) tugadi"
+    return ""
+
+
+def mode(conn, key, now=None):
+    """Hozirgi amaldagi rejim: qoida rejimi, cheklov (to'xtatilgan / guruh / ish vaqti / limit) bo'lsa — o'chiq."""
+    m = rule(conn, key)["mode"]
+    if m == OFF or blocked(conn, key, now):
+        return OFF
+    return m
+
+
 def allowed(conn, key):
-    """Amal yoqilganmi (panel → Yangi tochka ruxsatlari → Avtomatik amallar). Standart — o'chiq."""
-    return bool(((getattr(conn, "auto_actions", None) or {}).get(key)) if conn is not None else False)
+    """Bot amalni hozir o'zi bajarsinmi (rejim «Avtomatik» va cheklov yo'q). «Tasdiq bilan» — bu yerda yo'q:
+    amal tayyorlanadi va mas'ul tasdiqlaydi (approval). Standart — o'chiq."""
+    return mode(conn, key) == AUTO

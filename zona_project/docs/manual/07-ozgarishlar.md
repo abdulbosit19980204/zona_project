@@ -2,6 +2,12 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-11-30
+
+- **Avtomatik amallar — 3 rejim.** PRBC → Yangi tochka ruxsatlari: har amal endi «O'chiq / Tasdiq bilan / Avtomatik»;
+  soatlik va kunlik limit, faqat ish vaqtida, faqat tanlangan guruhlarda; bajarilgan soni ko'rinadi; «Hammasini
+  to'xtatish» tugmasi. Jurnalda kim so'ragani (savol egasi va guruh). Avval yoqilgan amallar «Avtomatik» bo'lib qoldi.
+
 ## 2026-11-29
 
 - **Haftalik L1 tahlili.** Dushanbadagi haftalik taklif xabarida endi xodimga ketgan L1 soni o'tgan hafta bilan

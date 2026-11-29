@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import {
-  CheckCircle2, CircleAlert, FlaskConical, KeyRound, MapPinOff, RefreshCcwDot, RotateCcw, Search, ShieldCheck, Undo2, Users, Wrench,
+  CheckCircle2, CircleAlert, FlaskConical, KeyRound, MapPinOff, OctagonPause, Play, RefreshCcwDot, RotateCcw, Search, ShieldCheck,
+  Undo2, Users, Wrench,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -33,13 +34,19 @@ interface Report {
 }
 interface LogRow {
   id: number; at: string; source: string; prbc_user: number | null; name: string; action: string; ok: boolean; text: string;
-  reversible: boolean; reverted_at: string | null; reverted_by: string;
+  reversible: boolean; reverted_at: string | null; reverted_by: string; asker?: string;
 }
-interface Action { key: string; group: string; title: string; does: string; api: string; reversible: boolean; enabled: boolean }
+type Mode = "off" | "approve" | "auto";
+interface Rule { mode: Mode; per_hour: number; per_day: number; work_hours: boolean; groups: number[] }
+interface Action {
+  key: string; group: string; title: string; does: string; api: string; reversible: boolean; enabled: boolean;
+  mode: Mode; rule: Rule; used_hour: number; used_day: number; blocked: string;
+}
 interface Planned { key: string; title: string; does: string; api: string }
 interface AccessData {
   access_bot: boolean; access_scan_minutes: number; scan_at: string | null; scan_requested: boolean;
   report: Report; ready: boolean; log: LogRow[]; actions: Action[]; planned: Planned[];
+  paused: boolean; groups: { id: number; title: string }[];
   bind_bot: boolean; bind_strict_name: boolean; bind_report: BindReport;
 }
 interface CheckItem { id: number; name: string; position: string; telegram: string; checks: { key: Key; ok: boolean; value: string }[] }
@@ -113,28 +120,27 @@ export function PrbcAccess() {
       </Card>
 
       <Card className="gap-3 p-5">
-        <div>
-          <div className="flex items-center gap-2 font-semibold"><Wrench className="size-4" />{t("actionsTitle")}</div>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("actionsHint")}</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 font-semibold"><Wrench className="size-4" />{t("actionsTitle")}</div>
+            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("actionsHint")}</p>
+          </div>
+          <Button variant={d.paused ? "default" : "destructive"} disabled={save.isPending}
+            onClick={() => { if (d.paused || window.confirm(t("pauseConfirm"))) save.mutate({ actions_paused: !d.paused }); }}>
+            {d.paused ? <Play className="size-4" /> : <OctagonPause className="size-4" />}{d.paused ? t("resumeAll") : t("pauseAll")}
+          </Button>
         </div>
+        {d.paused && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            <OctagonPause className="mt-0.5 size-4 shrink-0" />{t("pausedBanner")}
+          </div>
+        )}
         {(["outlet", "module", "request", "binding"] as const).map((g) => (
           <div key={g} className="space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`grp_${g}`)}</div>
             {d.actions.filter((a) => a.group === g).map((a) => (
-              <label key={a.key} className={cn("flex items-start gap-3 rounded-lg border p-3", a.enabled && "border-success/40 bg-success/5")}>
-                <Switch checked={a.enabled} onCheckedChange={(v) => save.mutate({ auto_actions: { [a.key]: v } })} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                    {a.title}
-                    <Badge variant="outline" className={a.enabled ? "border-success/40 text-success" : "text-muted-foreground"}>
-                      {a.enabled ? t("on") : t("off")}
-                    </Badge>
-                    {a.reversible && <Badge variant="secondary"><Undo2 className="size-3" />{t("reversible")}</Badge>}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{a.does}</span>
-                  <code className="mt-1 block break-all text-[11px] text-muted-foreground/80">{a.api}</code>
-                </span>
-              </label>
+              <ActionRow key={a.key} a={a} groups={d.groups ?? []} busy={save.isPending}
+                onSave={(rule) => save.mutate({ action_rules: { [a.key]: rule } })} />
             ))}
           </div>
         ))}
@@ -227,7 +233,10 @@ export function PrbcAccess() {
                   <TableRow key={x.id} className={cn(x.reverted_at && "opacity-60")}>
                     <TableCell className="whitespace-nowrap text-xs">{dt(x.at)}</TableCell>
                     <TableCell><Badge variant="secondary">{t.has(`src_${x.source}`) ? t(`src_${x.source}`) : x.source}</Badge></TableCell>
-                    <TableCell className="text-sm">{x.name || "—"}</TableCell>
+                    <TableCell className="text-sm">
+                      {x.name || "—"}
+                      {x.asker && <div className="text-xs text-muted-foreground">{t("asker")}: {x.asker}</div>}
+                    </TableCell>
                     <TableCell className="text-sm">{t.has(`a_${x.action}`) ? t(`a_${x.action}`) : x.action}</TableCell>
                     <TableCell className={cn("text-sm", x.ok ? "text-foreground" : "text-destructive")}>
                       {x.ok ? "✅" : "⚠️"} {x.text}
@@ -248,6 +257,94 @@ export function PrbcAccess() {
           </div>
         )}
       </Card>
+    </div>
+  );
+}
+
+const MODES: Mode[] = ["off", "approve", "auto"];
+
+/** Bitta amal: 3 rejim (o'chiq / tasdiq bilan / avtomatik), bajarilgan soni, hozirgi cheklov va cheklovlar formasi. */
+function ActionRow({ a, groups, busy, onSave }: {
+  a: Action; groups: { id: number; title: string }[]; busy: boolean; onSave: (rule: Partial<Rule>) => void;
+}) {
+  const t = useTranslations("prbcAccess");
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<Rule>(a.rule);
+  const r = a.rule;
+  const lim = (n: number) => (n ? String(n) : t("unlimited"));
+  return (
+    <div className={cn("rounded-lg border p-3", a.mode === "auto" && "border-success/40 bg-success/5",
+      a.mode === "approve" && "border-warning/40 bg-warning/5")}>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            {a.title}
+            {a.reversible && <Badge variant="secondary"><Undo2 className="size-3" />{t("reversible")}</Badge>}
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{a.does}</div>
+          <code className="mt-1 block break-all text-[11px] text-muted-foreground/80">{a.api}</code>
+        </div>
+        <div role="radiogroup" aria-label={a.title} className="inline-flex shrink-0 rounded-lg border bg-muted/40 p-0.5">
+          {MODES.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={a.mode === m} disabled={busy}
+              onClick={() => a.mode !== m && onSave({ mode: m })}
+              className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                a.mode === m ? (m === "auto" ? "bg-success text-white" : m === "approve"
+                  ? "bg-warning text-white" : "bg-background text-foreground shadow-xs")
+                  : "text-muted-foreground hover:text-foreground")}>
+              {t(`mode_${m}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span>{t("usedHD", { h: a.used_hour, d: a.used_day })}</span>
+        <span>{t("ruleSummary", { h: lim(r.per_hour), d: lim(r.per_day) })}</span>
+        {r.work_hours && <span>{t("workHoursOnly")}</span>}
+        {r.groups.length > 0 && <span>{t("groupsOnly", { n: r.groups.length })}</span>}
+        {a.blocked && <Badge variant="outline" className="border-warning/50 text-warning">{t("blockedNow", { why: a.blocked })}</Badge>}
+        <button type="button" className="font-medium text-primary hover:underline"
+          onClick={() => { setForm(a.rule); setOpen(!open); }}>{open ? t("limitsHide") : t("limits")}</button>
+      </div>
+      {open && (
+        <div className="mt-3 grid gap-3 rounded-md border bg-background p-3 sm:grid-cols-2">
+          <div>
+            <Label className="text-xs">{t("perHour")}</Label>
+            <Input type="number" min={0} max={1000} className="mt-1 h-8 w-28" value={form.per_hour}
+              onChange={(e) => setForm({ ...form, per_hour: Number(e.target.value || 0) })} />
+          </div>
+          <div>
+            <Label className="text-xs">{t("perDay")}</Label>
+            <Input type="number" min={0} max={1000} className="mt-1 h-8 w-28" value={form.per_day}
+              onChange={(e) => setForm({ ...form, per_day: Number(e.target.value || 0) })} />
+          </div>
+          <label className="flex items-center gap-2 text-xs sm:col-span-2">
+            <Switch checked={form.work_hours} onCheckedChange={(v) => setForm({ ...form, work_hours: v })} />{t("workHours")}
+          </label>
+          {groups.length > 0 && (
+            <div className="sm:col-span-2">
+              <div className="text-xs">{t("groupsLabel")}</div>
+              <div className="mt-1 flex max-h-40 flex-wrap gap-1.5 overflow-auto">
+                {groups.map((g) => {
+                  const on = form.groups.includes(g.id);
+                  return (
+                    <button key={g.id} type="button" aria-pressed={on}
+                      onClick={() => setForm({ ...form, groups: on ? form.groups.filter((x) => x !== g.id) : [...form.groups, g.id] })}
+                      className={cn("rounded-full border px-2.5 py-0.5 text-[11px]",
+                        on ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+                      {g.title}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="sm:col-span-2">
+            <Button size="sm" disabled={busy} onClick={() => { onSave({ per_hour: form.per_hour, per_day: form.per_day,
+              work_hours: form.work_hours, groups: form.groups }); setOpen(false); }}>{t("saveRule")}</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
