@@ -257,6 +257,11 @@ def backfill(days=BACKFILL_DAYS, dry=False, actor=""):
         e = q.entry
         d = Decision("", e, 0, "", True, [_person(e.responsible)] if e is not None and e.responsible_id else [])
         _need, assignee, reason = st_tasks.decide_task(q, d)
+        prev = st_tasks._same_topic(q, d)  # shu odamning shu holati bo'yicha vazifasi bor — takror (0r: 28534/28543)
+        if prev is not None:
+            if q.pk not in (prev.duplicates or []):  # keyingi backfill'da qayta qo'shilmasin
+                SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*(prev.duplicates or []), q.pk][-50:])
+            continue
         title = (e.title if e is not None else (q.problem or q.text or q.ocr_text or "Savol").strip().splitlines()[0])[:120]
         text, link = st_tasks.build_text(q, title, assignee)
         media = list(Media.objects.filter(message=q).exclude(path="").values_list("id", flat=True)[:10])

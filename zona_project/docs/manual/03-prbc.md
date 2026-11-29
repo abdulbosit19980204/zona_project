@@ -43,6 +43,11 @@ Menyu: **Support bot → PRBC vazifalar** (Vazifalar nazorati, Vazifalar, 1C xod
   xabar havolasi, bot javobi, savol egasining qo'shimchalari, **qaysi sababga ko'ra shu ijrochi tanlangani** va muddat.
 - **Fayllar:** savoldagi rasm va fayllar vazifaga biriktiriladi; keyin yuborilganlari ham qo'shib boriladi.
 - **Odamlar:** ijrochi + kuzatuvchilar (Kamoliddin aka va ulangan akkaunt egasi).
+- **Takror vazifa bo'lmaydi.** PRBC vazifani yaratib, javobi bizga yetmasa (tarmoq uzildi, kutish vaqti tugadi) — bot
+  keyingi urinishdan oldin PRBC'da shu sarlavhali, so'nggi 3 soatda yaratilgan va tavsifida shu savol havolasi bor
+  vazifani qidiradi; topilsa — o'sha vazifa olinadi, yangisi ochilmaydi (avval 28.11 da TASK-3281 va TASK-3284 — bitta
+  savolga ikkita). «Vazifasiz savollar»ni vazifaga qo'shishda (backfill) ham shu odamning shu holati bo'yicha vazifa
+  bo'lsa — savol takror sifatida unga bog'lanadi.
 
 ## Ijrochi: vazifa kimga tegishli
 

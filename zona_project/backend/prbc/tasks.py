@@ -15,7 +15,7 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from .client import Client, PrbcError
+from .client import Client, PrbcError, items_of
 from .models import Change, Connection, Person, Task
 
 log = logging.getLogger("prbc")
@@ -380,6 +380,31 @@ def done_text(t, lang):
     return "\n".join(lines)[:4000]
 
 
+FIND_HOURS = 3
+
+
+def find_created(client, st, title):
+    """Qayta urinishdan oldin: oldingi urinish PRBC'da vazifani yaratgan-u, javob bizga yetmagan bo'lsa (timeout, jarayon
+    yiqildi) — o'sha vazifa (sarlavha bir xil, so'nggi FIND_HOURS soatda, tavsifida shu savol havolasi) yoki None."""
+    try:
+        rows = items_of(client.get("/tasks/", {"search": title[:120], "ordering": "-id", "page_size": 10}))
+    except PrbcError as e:
+        log.info("find_created %s: %s", st.pk, e)
+        return None
+    since = timezone.now() - timedelta(hours=FIND_HOURS)
+    for r in rows:
+        if " ".join((r.get("title") or "").split()) != " ".join(title.split()):
+            continue
+        created = _dt(r.get("created_at"))
+        if created is not None and created < since:
+            continue
+        full = _full(client, r)
+        if st.link and st.link not in (full.get("description") or ""):
+            continue
+        return _mirror(full, created_by="support-bot", support_task=st)
+    return None
+
+
 def process_support_queue(conn=None, client=None, limit=10):
     """Support boti «api» rejimida yozgan vazifalar (status=queued) -> PRBC vazifasi: tavsif (savol, agent ma'lumoti,
     havola, qo'shimchalar), mas'ul, kuzatuvchi, savoldagi rasm/fayllar biriktiriladi."""
@@ -394,6 +419,9 @@ def process_support_queue(conn=None, client=None, limit=10):
     for st in SupportTask.objects.filter(status=SupportTask.QUEUED, attempts__lt=3).select_related(
             "message", "message__user", "message__group", "message__bot", "entry").order_by("created_at")[:limit]:
         st.attempts += 1
+        # urinish PRBC'ga yuborishdan OLDIN yoziladi: javob kelmay qolsa (timeout) yoki jarayon yiqilsa ham keyingi urinish
+        # «qayta» ekanini biladi va avval PRBC'da shu vazifa yaratilganmi tekshiradi (0r: TASK-3281 = TASK-3284)
+        SupportTask.objects.filter(pk=st.pk).update(attempts=st.attempts)
         from .control import pick_assignees, staff_route
         q = st.message if st.message_id else None
         route = staff_route(conn, q)
@@ -426,8 +454,11 @@ def process_support_queue(conn=None, client=None, limit=10):
                   estimated_minutes=conn.sla_minutes)
         project = project_for(conn, q)
         try:
+            t = find_created(client, st, title) if st.attempts > 1 else None
+            if t is not None:
+                log.info("support task %s: oldingi urinishda yaratilgan %s olindi", st.pk, t.code)
             try:
-                t = create(project=project, **kw)
+                t = t or create(project=project, **kw)
             except PrbcError as e:
                 if not project or project == conn.task_project or e.status not in (400, 403):
                     raise

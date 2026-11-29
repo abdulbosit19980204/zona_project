@@ -4,6 +4,9 @@
 
 ## 2026-11-29
 
+- **PRBC'da takror vazifa yaratilmaydi.** PRBC vazifani yaratib javobi yetmasa, bot qayta urinishdan oldin o'sha vazifani
+  qidirib topadi (avval bitta savolga ikkita vazifa ochilgan edi — TASK-3281/3284). «Vazifasiz savollar» backfill'i
+  takror savolni mavjud vazifaga bog'laydi.
 - **Aksiya so'rovida 1C faktlari.** Bot aksiya so'rovi javobiga 1C'dan qo'shadi: TT yopilgan («Закрыто»), TT turi (FOOD;
   «Strong» emas va h.k.), aksiya tovari qoldig'i 0. 30 kundagi 39 aksiya so'rovidan 13 tasida shunday fakt topildi
   (masalan, «скидку можно sr2 Urgench» — TT 1C'da yopilgan). NONFOOD'ning 9 raqamli UZ-kodlari (UZ-000010703) endi
