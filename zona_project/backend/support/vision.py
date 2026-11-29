@@ -169,12 +169,47 @@ def confidence(dist):
     return max(0, min(100, round(100 - dist * 3)))
 
 
+AUTO_FAR = 14  # avtomatik namuna yozuvning qo'lda qo'yilgan namunalaridan shundan uzoq bo'lsa — shubhali (ekran turi chegarasi)
+
+
+def text_fits(entry, ocr):
+    """Ekran matni yozuvga mos: shablon shartlari bajariladi yoki matn sarlavha / savol ko'rinishlariga yaqin (≥35)."""
+    from . import engine
+    if not (ocr or "").strip():
+        return False
+    if entry.kind == Entry.TEMPLATE and entry.triggers and engine.match_template(ocr, [entry])[0] is not None:
+        return True
+    return engine.similarity(ocr[:400], " ".join([entry.title or "", *(entry.questions or [])[:10]])) >= 35
+
+
+def auto_ok(m, entry):
+    """Rasmni yozuvga avtomatik yorliqlash mumkinmi (T12, T11 tahlili: 2658 avto namunadan 55 tasi aloqasiz edi —
+    asosan «vizitni boshlab bo'lmayapti» yozuvida vizitlar kalendari, do'kon kartasi, bo'sh ekranlar). Yo'q, agar:
+    ekrandagi matn yozuvga zid (`engine.ocr_contradicts`) yoki rasm shu yozuvning QO'LDA qo'yilgan namunalaridan uzoq
+    (> AUTO_FAR) va ekran matni yozuvga mos emas. -> (ok, sabab)."""
+    from . import engine
+    ocr = (getattr(m, "ocr_text", "") or "").strip()
+    if ocr and engine.ocr_contradicts(entry, ocr):
+        return False, "ekran matni zid"
+    if not _h(m, "dhash"):
+        return True, ""
+    manual = (Media.objects.filter(label=entry, label_auto=False, kind=Media.PHOTO).exclude(dhash="")
+              .exclude(pk=getattr(m, "pk", None)).only("dhash", "dhash_mid")[:500])
+    near = min((distance(m, x) for x in manual), default=None)
+    if near is not None and near > AUTO_FAR and not text_fits(entry, ocr):
+        return False, "qo'lda namunalardan uzoq"
+    return True, ""
+
+
 def label(media_qs, entry, by="", auto=False):
-    """Rasmlarni yozuvga o'rgatish. Avtomatik o'rgatish qo'lda qo'yilgan yorliqni almashtirmaydi."""
+    """Rasmlarni yozuvga o'rgatish. Avtomatik o'rgatish qo'lda qo'yilgan yorliqni almashtirmaydi va aloqasiz rasmni
+    (ekran matni zid / qo'lda namunalardan uzoq) yorliqlamaydi."""
     n = 0
     for m in media_qs:
         if auto and ((m.label_id and not m.label_auto) or m.ignored):
             continue  # qo'lda qo'yilgan yorliq va rad etilgan rasm avtomatik o'zgarmaydi
+        if auto and not auto_ok(m, entry)[0]:
+            continue
         m.label, m.label_auto, m.label_by, m.ignored = entry, auto, by[:150], False
         m.save(update_fields=["label", "label_auto", "label_by", "ignored"])
         n += 1

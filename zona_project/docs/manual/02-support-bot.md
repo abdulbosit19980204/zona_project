@@ -151,7 +151,11 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
   (asosiy iboralar) o'rganish bilan o'chmaydi, 60 tadan oshsa eng eski o'rganilgani chiqadi.
 - Javob ostidagi **"⚠️ Xato javob"** tugmasi (xodimlar uchun) — noto'g'ri javob guruhda yashiriladi va tasdiqlash
   navbatiga tushadi.
-- Rasm turlari xodim javobi va ishonchli moslikdan avtomatik o'rgatiladi.
+- Rasm turlari xodim javobi va ishonchli moslikdan avtomatik o'rgatiladi. **Avtomatik o'rgatilmaydi**, agar ekrandagi
+  matn yozuvga zid bo'lsa (masalan, ekranda «отклонена», yozuv esa rad etish haqida emas) yoki rasm shu yozuvga qo'lda
+  qo'yilgan namunalardan juda uzoq (masofa 14 dan katta) va ekran matni yozuvga mos kelmasa (vizitlar kalendari,
+  do'kon kartasi, bo'sh ekran «vizitni boshlab bo'lmayapti»ga yozilmaydi). Admin panelda qo'lda o'rgatish («O'rgatish»)
+  — har doim qo'llanadi.
 - **Faqat salom — savol emas.** «Assalam aleykum», «Ассаламу алейкум», «Всем доброе утро», «Добрый день, коллеги»
   (imlo xatolari bilan ham) bot uchun savol emas: javob berilmaydi, mutaxassisga uzatilmaydi, bilim bazasidan javob
   tanlanmaydi. Salomdan keyin savol yozilsa («Assalom aleykum, aksiya chiqmayapti») — odatdagidek javob beriladi.

@@ -4,6 +4,11 @@
 
 ## 2026-11-29
 
+- **Rasm namunalari tozalandi.** Avtomatik o'rgatilgan 55 ta aloqasiz rasm namunasi olib tashlandi (asosan «vizitni boshlab
+  bo'lmayapti»ga yozilib qolgan vizitlar kalendari, do'kon kartasi, bo'sh ekranlar; rasmlar o'chirilmadi). Endi bot rasmni
+  avtomatik o'rgatmaydi, agar ekran matni yozuvga zid bo'lsa yoki rasm qo'lda qo'yilgan namunalardan juda uzoq va matni
+  yozuvga mos kelmasa.
+
 - **Ma'lumot yozilgan bo'lsa — bot qayta so'ramaydi.** Standart javobda «avval so'raladigan ma'lumot» (ism, telefon, hudud,
   STIR, TT kodi, zakaz raqami) bo'lsa va agent shulardan kamida ikkitasini (bittasi so'ralsa — o'shani) xabarda yozgan
   bo'lsa, bot ro'yxatni qayta so'ramaydi: darhol javob beradi va mas'ulga vazifa ochadi.
