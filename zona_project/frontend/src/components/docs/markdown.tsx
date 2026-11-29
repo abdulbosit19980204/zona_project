@@ -90,7 +90,7 @@ export function Markdown({ text, className }: { text: string; className?: string
     if (h) {
       const level = h[1].length;
       const id = slugify(h[2]);
-      const cls = ["", "text-2xl font-bold tracking-tight", "mt-8 border-b pb-2 text-xl font-semibold", "mt-6 text-base font-semibold", "mt-4 text-sm font-semibold"][level];
+      const cls = ["", "text-xl font-semibold tracking-tight", "mt-8 border-b pb-2 text-xl font-semibold", "mt-6 text-base font-semibold", "mt-4 text-sm font-semibold"][level];
       const Tag = (["h1", "h1", "h2", "h3", "h4"] as const)[level];
       blocks.push(<Tag key={k} id={id} className={cn("scroll-mt-20", cls)}>{inline(h[2], k)}</Tag>);
       i++;

@@ -59,8 +59,11 @@ export const NAV: NavGroup[] = [
 export const QR_NAV: NavGroup[] = [
   {
     key: "qrMain",
+    items: [{ href: "/qr", key: "qrOverview", icon: QrCode }],
+  },
+  {
+    key: "qrManage",  // Asosiy / Boshqaruv / Tahlil / Sozlamalar — boshqa modullar bilan bir xil (U1)
     items: [
-      { href: "/qr", key: "qrOverview", icon: QrCode },
       { href: "/qr/files", key: "qrFiles", icon: FolderOpen },
       { href: "/qr/employees", key: "qrEmployees", icon: Users },
       { href: "/qr/requests", key: "qrRequests", icon: UserPlus },

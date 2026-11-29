@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { supportApi, type Analytics, type Range } from "./api";
 import { Input } from "@/components/ui/input";
+import { fmtDay } from "@/lib/format";
 
 import { fmtDur, Metric, Panel, Segmented, stageLabel } from "./common";
 import { useSt, type SKey, type ST } from "./i18n";
@@ -66,7 +67,7 @@ export function SupportAnalytics() {
               <Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="h-8 w-36 text-xs" aria-label={t("dateTo")} />
             </div>
           )}
-          {a && <span className="text-[11px] tabular-nums text-muted-foreground">{a.from === a.to ? a.from : `${a.from} — ${a.to}`} · GMT+5</span>}
+          {a && <span className="text-[11px] tabular-nums text-muted-foreground">{a.from === a.to ? fmtDay(a.from) : `${fmtDay(a.from)} — ${fmtDay(a.to)}`} · GMT+5</span>}
         </div>
       }>
       {!a && <div className="grid gap-4"><Skeleton className="h-20" /><Skeleton className="h-96" /></div>}

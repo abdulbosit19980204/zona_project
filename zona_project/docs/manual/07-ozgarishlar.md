@@ -4,6 +4,13 @@
 
 ## 2026-11-30
 
+- **PM tekshiruvidan keyingi tuzatishlar (U3, U4, U5, U1).** Yuqoridagi yo'l (breadcrumb) endi qidiruv maydoni ostiga
+  kirmaydi — joy yetmasa qidiruv torayadi. Qo'llanma sahifasi ham yagona sarlavhada. Sanalar hamma joyda «dd.mm.yyyy»
+  (bosh sahifadagi davr, Tahlil sanasi), sonlar «8 686», «55,2 MB». Birliklar o'zbekcha: «8 daq», «+0,7 soat» (avval
+  «min», «h»). QR Drive menyusida «Boshqaruv» guruhi (Fayllar, Xodimlar, So'rovlar).
+- **«Bot hal qildi» hamma joyda bir xil.** Support holat paneli (Guruh savollari tepasida) endi bosh sahifa va Tahlil kabi
+  sanaydi: bot javob bergan, lekin keyin xodimga uzatilgan savol «bot hal qildi»ga kirmaydi. PRBC nazoratida test guruhi
+  ([TEST]) vazifalari ro'yxatga ham kirmaydi — «Ochiq» soni ro'yxat bilan teng.
 - **KPI kartalar bir xil (U4).** Support sahifalaridagi (Tahlil, Rasm turlari, Xodimlar, Tezlik, Ish yuklamasi va h.k.)
   ko'rsatkich kartalari endi PRBC, Mas'uliyat platformasi va bosh sahifadagi bilan bir xil: ikon va nom, katta raqam
   (yashil / sariq / qizil — ma'nosi bo'yicha), ostida izoh; uzun nom ikki qatorga o'raladi (kesilmaydi).

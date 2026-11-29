@@ -36,7 +36,8 @@
       "supHome": "Main",
       "supAnalytics": "Analytics",
       "invManage": "Management",
-      "invAnalytics": "Analytics"
+      "invAnalytics": "Analytics",
+      "qrManage": "Management"
     },
     "staff": "Contacts",
     "qrOverview": "Overview",
@@ -1784,7 +1785,10 @@
     "tAiSub": "{req} requests · {fail}% errors · per question {per}",
     "aiUsage": "Today: {req} requests · {tok} tokens · month: {mtok} tokens",
     "aiModels": "Models (today / daily capacity; * — measured): {list}",
-    "retry": "Retry"
+    "retry": "Retry",
+    "secN": "{n} s",
+    "hUnit": "h",
+    "sUnit": "s"
   },
   "hub": {
     "title": "Settings",

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCan } from "@/hooks/use-org";
+import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { supportApi, type ImageTypes, type ImagesAnswersPage, type ImagesTypesPart, type MediaInfo, type ScreenTypeInfo, type SupportTag } from "./api";
@@ -62,8 +63,8 @@ export function SupportImages() {
             <Metric label={t("imgStatTotal")} value={d.total} icon={Images} />
             <Metric label={t("imgStatScreens")} value={d.screens.length} icon={Layers} tone="success" hint={t("imgStatScreensHint")} />
             <Metric label={t("imgStatClusters")} value={newCount} icon={ScanSearch} tone={newCount ? "warning" : undefined} />
-            <Metric label={t("imgStatDisk")} value={`${d.storage.disk_mb} MB`} icon={HardDrive}
-              hint={t("imgStatDiskHint", { mb: d.storage.saved_mb, n: d.storage.slim })} />
+            <Metric label={t("imgStatDisk")} value={`${fmtNum(d.storage.disk_mb, 1)} MB`} icon={HardDrive}
+              hint={t("imgStatDiskHint", { mb: fmtNum(d.storage.saved_mb, 1), n: fmtNum(d.storage.slim) })} />
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -187,7 +188,7 @@ function ScreenCard({ s, t, tags, options }: { s: ScreenTypeInfo; t: ST; tags: S
             className="h-8 border-transparent px-1 text-sm font-medium shadow-none hover:border-input focus-visible:border-input" />
         ) : <div className="line-clamp-2 text-sm font-medium">{s.title}</div>}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <Badge variant="outline" className="font-normal tabular-nums">{t("imgCount", { n: s.count })}</Badge>
+          <Badge variant="outline" className="font-normal tabular-nums">{t("imgCount", { n: fmtNum(s.count) })}</Badge>
           <Link href={inbox} className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-primary hover:bg-primary/5">
             <MessageSquareText className="size-3" />{t("imgQuestionsN", { n: s.questions })}
           </Link>
@@ -310,7 +311,7 @@ function IgnoredCard({ g, t }: { g: ImageTypes["ignored"][number]; t: ST }) {
     <div className="flex flex-col overflow-hidden rounded-xl border bg-card opacity-90 shadow-xs">
       <Shots items={g.samples} total={g.count} max={3} />
       <div className="flex items-center gap-2 p-3">
-        <span className="text-xs text-muted-foreground">{t("imgPhotos", { n: g.count })}</span>
+        <span className="text-xs text-muted-foreground">{t("imgPhotos", { n: fmtNum(g.count) })}</span>
         {can.edit && (
           <Button size="sm" variant="outline" className="ml-auto" disabled={restore.isPending} onClick={() => restore.mutate(undefined)}>
             <RotateCcw className="size-4" />{t("imgRestore")}
@@ -360,7 +361,7 @@ function Cluster({ g, t, options, screens }: { g: ImageTypes["unlabeled"][number
       <Shots items={g.samples} total={g.count} />
       <div className="flex flex-1 flex-col gap-3 p-3">
         <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-medium tabular-nums">{t("imgPhotos", { n: g.count })}</Badge>
+          <Badge variant="secondary" className="font-medium tabular-nums">{t("imgPhotos", { n: fmtNum(g.count) })}</Badge>
           {g.ocr && (
             <button type="button" onClick={() => setOcr(!ocr)} className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
               {t("imgOcr")}<ChevronDown className={cn("size-3.5 transition-transform", ocr && "rotate-180")} />

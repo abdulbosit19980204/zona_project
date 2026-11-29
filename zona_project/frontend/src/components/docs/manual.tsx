@@ -1,16 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { BookOpen, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { EmptyState, Page } from "@/components/common/page";
+import { EmptyState, Page, PageHeader } from "@/components/common/page";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
+import { fmtDT } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { headings, Markdown } from "./markdown";
@@ -25,6 +25,7 @@ export function Manual({ slug = "umumiy" }: { slug?: string }) {
   const toc = doc.data?.text ? headings(doc.data.text) : [];
   return (
     <Page>
+      <PageHeader title="Qo'llanma" description="Tizimning to'liq yo'riqnomasi: har modul nima qiladi, qayerda sozlanadi, muammo bo'lsa nima qilish kerak" />
       <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_220px]">
         <aside className="lg:sticky lg:top-4 lg:h-fit">
           <div className="relative mb-3">
@@ -49,7 +50,7 @@ export function Manual({ slug = "umumiy" }: { slug?: string }) {
             <>
               <Markdown text={doc.data.text ?? ""} />
               <div className="mt-10 border-t pt-3 text-xs text-muted-foreground">
-                Oxirgi yangilanish: {format(new Date(doc.data.updated * 1000), "dd.MM.yyyy HH:mm")} · manba: <code>docs/manual</code>
+                Oxirgi yangilanish: {fmtDT(doc.data.updated * 1000)} · manba: <code>docs/manual</code>
               </div>
             </>
           )}

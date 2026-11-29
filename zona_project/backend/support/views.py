@@ -919,8 +919,10 @@ def stats(request):
             o = category_owner(cat) if cat else None
             cat_owner[cat] = getattr(o, "name", "") if o is not None else ""
         owners[cat_owner[cat] or resp_name or "—"] += 1
-    panel = {"bot": qs.filter(stage__in=bot_stages).count(),
-             "prev_total": prev_qs.count(), "prev_bot": prev_qs.filter(stage__in=bot_stages).count(),
+    # «bot hal qildi» = levels.bot_solved: bot javob bergan bosqich VA xodimga uzatilmagan (bosh sahifa, Tahlil bilan bir xil — H-q)
+    panel = {"bot": qs.filter(stage__in=bot_stages).exclude(status=Message.ESCALATED).count(),
+             "prev_total": prev_qs.count(),
+             "prev_bot": prev_qs.filter(stage__in=bot_stages).exclude(status=Message.ESCALATED).count(),
              "escalated_by_owner": [{"name": n, "count": c} for n, c in owners.most_common(4)],
              "wrong": qs.filter(review__in=["wrong", "check"]).count()}
     from . import evaluate

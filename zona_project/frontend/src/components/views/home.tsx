@@ -46,7 +46,8 @@ export function rel(t: HT, v?: string | null) {
   const [n, unit] = m < 60 ? [Math.max(1, Math.round(m)), "m"] : m < 48 * 60 ? [Math.round(m / 60), "h"] : [Math.round(m / 1440), "d"];
   return t(diff < 0 ? `ago_${unit}` : `in_${unit}`, { n });
 }
-export const mins = (s?: number | null) => (s == null ? "—" : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+/** Javob vaqti: < 90 s — soniya, aks holda daqiqa (birliklar interfeys tilida — U5). */
+export const mins = (t: HT, s?: number | null) => (s == null ? "—" : s < 90 ? t("secN", { n: Math.round(s) }) : t("minN", { n: Math.round(s / 60) }));
 
 export function Section({ icon: Icon, title, href, linkLabel, children }: {
   icon: typeof Bot; title: string; href?: string; linkLabel?: string; children: ReactNode;
@@ -123,7 +124,7 @@ export function StaffCard({ d }: { d: HomeData }) {
                   <td className="max-w-0 truncate py-1.5 pr-2">{r.name}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.answers}</td>
                   <td className="py-1.5 text-right tabular-nums">{r.handoffs}</td>
-                  <td className="py-1.5 text-right tabular-nums">{mins(r.median_s)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{mins(t, r.median_s)}</td>
                 </tr>
               ))}
             </tbody>

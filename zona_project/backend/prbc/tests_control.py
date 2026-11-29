@@ -243,6 +243,18 @@ class ApiTests(Base):
         self.assertEqual((r["sla_minutes"], r["work_days"], r["task_all_escalated"]), (15, [0, 1, 2, 3, 4], False))
         self.assertEqual(self.api.post("/api/prbc/tasks/backfill/", {"dry": True}, format="json").json()["count"], 1)
 
+    def test_control_list_matches_summary_without_test_group(self):
+        """H-q: test guruh ([TEST]) vazifasi xulosada ham, ochiq ro'yxatda ham yo'q — KPI «Ochiq» = ro'yxat."""
+        self.open_task(self.question())
+        test_group = Group.objects.create(bot=self.bot, chat_id=-301, title="VAZIFALAR", is_test=True)
+        q2 = self.question("Test savoli: vizit ochilmayapti")
+        Message.objects.filter(pk=q2.pk).update(group=test_group)
+        q2.refresh_from_db()
+        self.open_task(q2)
+        r = self.api.get("/api/prbc/control/").json()
+        self.assertEqual(r["summary"]["open"], 1)
+        self.assertEqual(len(r["open"]), 1)
+
 
 class OwnerPrbc(ControlPrbc):
     """Ijrochi qo'shish / olib tashlash va loyiha ruxsati (soxta)."""

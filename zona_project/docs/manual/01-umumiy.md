@@ -31,6 +31,7 @@ Har modul chap menyusi bir xil tartibda: **Asosiy → Boshqaruv / Savollar → T
 |---|---|
 | Support bot | **Asosiy** (Bosh sahifa) · **Savollar** (Guruh savollari, Tasdiqlash navbati, Bilim bazasi, Rasm turlari) · **Tahlil** (Tahlil, Konstruktor) · **PRBC vazifalar** (Nazorat, Vazifalar, 1C xodimlari, Yangi tochka ruxsatlari, Jurnal) · **Sozlamalar** |
 | Mas'uliyat platformasi | **Asosiy** · **Boshqaruv** · **Tahlil** (shu jumladan AI tarixi va Audit) · **Sozlamalar** |
+| QR Drive | **Asosiy** (Umumiy ko'rinish) · **Boshqaruv** (Fayllar, Xodimlar, So'rovlar) · **Tahlil** (Tahlil, Xatolar, Audit, Tizim) · **Sozlamalar** |
 | IT inventarizatsiya | **Asosiy** (Umumiy ko'rinish, Telefon rejimi) · **Boshqaruv** (Qurilmalar, Xodimlar, Filiallar, Import/eksport) · **Tahlil** (Tarix) · **Sozlamalar** (Loginlar, Katalog) |
 
 Har sahifa tepasida bir xil sarlavha: nom, bir qatorli tavsif va o'ngda amallar (filtr, davr, yangilash). Bo'limlar

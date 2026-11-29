@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
-import { fmtDT } from "@/lib/format";
+import { fmtDay, fmtDT } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { AiCard, ApprovalsCard, ConnCard, LevelsCard, PrbcCard, StaffCard, type HomeData } from "./home";
@@ -168,7 +168,7 @@ function HomeInner() {
       {q.isPending ? <Skeleton className="h-96 rounded-xl" /> : !d || !d.business ? <ErrorState title={t("loadError")} onRetry={() => q.refetch()} retryLabel={t("retry")} /> : (
         <div className="space-y-4">
           <p className="text-xs text-muted-foreground">
-            {t("periodLine", { from: d.period.from, to: d.period.to, pf: d.period.prev_from, pt: d.period.prev_to })}
+            {t("periodLine", { from: fmtDay(d.period.from), to: fmtDay(d.period.to), pf: fmtDay(d.period.prev_from), pt: fmtDay(d.period.prev_to) })}
           </p>
           <Business d={d} />
           <Charts d={d} />
@@ -262,12 +262,12 @@ function Business({ d }: { d: HomeH }) {
           {d.questions?.eval_ind != null && <> · {t("bInd", { all: d.questions.eval_all ?? "—", ind: d.questions.eval_ind })}</>}</>} />
       <BigCard icon={Clock3} label={t("bSaved")} why={f.saved} href="/support/analytics"
         value={b.saved.hours != null ? t("hours", { n: nf(b.saved.hours, 1) }) : "—"}
-        delta={<Delta cur={b.saved.hours} prev={b.saved.prev_hours} good="up" unit=" h" />}
+        delta={<Delta cur={b.saved.hours} prev={b.saved.prev_hours} good="up" unit={` ${t("hUnit")}`} />}
         sub={<>{b.saved.sum != null ? t("bSavedSum", { sum: nf(b.saved.sum) }) : t("bSavedNoCost")}
           {" · "}{t(b.saved.median_src === "30d" ? "bMedian30" : "bMedian", { m: nf(b.saved.median_s != null ? b.saved.median_s / 60 : null, 1) })}</>} />
       <BigCard icon={Zap} label={t("bSpeed")} why={f.speed} href="/support/analytics"
         value={b.speed.ratio != null ? t("times", { n: nf(b.speed.ratio, 1) }) : "—"}
-        delta={<Delta cur={b.speed.bot_s} prev={b.speed.prev_bot_s} good="down" unit=" s" />}
+        delta={<Delta cur={b.speed.bot_s} prev={b.speed.prev_bot_s} good="down" unit={` ${t("sUnit")}`} />}
         sub={t("bSpeedSub", { bot: nf(b.speed.bot_s, 1), staff: nf(staffMin) })} />
       <BigCard icon={Timer} label={t("bOpen")} why={f.open} href="/support?status=escalated"
         value={nf(b.open.open_now)} tone={b.open.open_now > 0 || b.open.prbc_overdue > 0 ? "warning" : "success"}

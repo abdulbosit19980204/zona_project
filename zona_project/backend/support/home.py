@@ -31,8 +31,9 @@ def questions_block(start, end):
     from . import evaluate
     qs, prev = _questions(start, end), _questions(start - (end - start), start)
     total, ptotal = qs.count(), prev.count()
-    bot = qs.filter(stage__in=BOT_STAGES).count()  # holat paneli bilan bir xil ta'rif (bot javob bergan bosqich)
-    pbot = prev.filter(stage__in=BOT_STAGES).count()
+    # levels.bot_solved bilan bir xil: bot javob bergan bosqich va xodimga uzatilmagan (holat paneli, Tahlil, home_stats — H-q)
+    bot = qs.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
+    pbot = prev.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
     ev = evaluate.latest() or {}
     return {"total": total, "bot": bot, "bot_pct": round(100 * bot / total) if total else None,
             "prev_total": ptotal, "prev_bot_pct": round(100 * pbot / ptotal) if ptotal else None,

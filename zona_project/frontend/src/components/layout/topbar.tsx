@@ -84,10 +84,12 @@ function Crumbs({ withModel = true }: { withModel?: boolean }) {
   const found = groupOf(item);
   const mod = found?.module ?? moduleOf(pathname);
   return (
-    <Breadcrumb className="hidden min-w-0 xl:block">
-      <BreadcrumbList className="flex-nowrap whitespace-nowrap">
-        <BreadcrumbItem className="font-medium text-foreground/80">{t(`modules.${mod.key}`)}</BreadcrumbItem>
-        {found && <><BreadcrumbSeparator /><BreadcrumbItem className="text-muted-foreground">{t(`groups.${found.group.key}`)}</BreadcrumbItem></>}
+    // U3: yo'l qidiruv maydoni ostiga kirmasin — yo'l qisqarmaydi (eng ko'pi 22rem, sahifa nomi «…» bilan), qidiruv torayadi;
+    // guruh nomi faqat juda keng ekranda
+    <Breadcrumb className="hidden max-w-[22rem] flex-none overflow-hidden xl:block 2xl:max-w-[30rem]">
+      <BreadcrumbList className="flex-nowrap overflow-hidden whitespace-nowrap">
+        <BreadcrumbItem className="shrink-0 font-medium text-foreground/80">{t(`modules.${mod.key}`)}</BreadcrumbItem>
+        {found && <><BreadcrumbSeparator className="hidden 2xl:inline-flex" /><BreadcrumbItem className="hidden text-muted-foreground 2xl:inline-flex">{t(`groups.${found.group.key}`)}</BreadcrumbItem></>}
         {item && (
           <>
             <BreadcrumbSeparator />
@@ -106,7 +108,7 @@ function EmployeeCrumb({ href, label }: { href: string; label: string }) {
   const employee = employeeId ? model.member.get(Number(employeeId)) : undefined;
   return (
     <>
-      <BreadcrumbItem>{employee ? <Link href={href}>{label}</Link> : <BreadcrumbPage>{label}</BreadcrumbPage>}</BreadcrumbItem>
+      <BreadcrumbItem className="min-w-0">{employee ? <Link href={href} className="truncate">{label}</Link> : <BreadcrumbPage className="block truncate">{label}</BreadcrumbPage>}</BreadcrumbItem>
       {employee && (
         <>
           <BreadcrumbSeparator />
@@ -275,11 +277,12 @@ export function Topbar({ live }: { live: "live" | "connecting" | "offline" }) {
       <button
         onClick={() => setPaletteOpen(true)}
         aria-label={t("searchPlaceholder")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-lg border bg-card text-sm text-muted-foreground hover:border-primary/40 sm:w-full sm:max-w-sm sm:shrink sm:justify-start sm:px-3"
+        className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-lg border bg-card text-sm text-muted-foreground hover:border-primary/40 sm:w-full sm:min-w-0 sm:max-w-sm sm:shrink sm:justify-start sm:px-3"
       >
+        {/* U3: joy yetmasa qidiruv torayadi (yo'l / breadcrumb qisqarmaydi); matn «…», tor bo'lsa Ctrl K yashirinadi */}
         <Search className="size-4 shrink-0" />
-        <span className="hidden truncate sm:inline">{t("searchPlaceholder")}</span>
-        <kbd className="ml-auto hidden rounded border px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
+        <span className="hidden min-w-0 flex-1 truncate text-left sm:block">{t("searchPlaceholder")}</span>
+        <kbd className="ml-auto hidden shrink-0 rounded border px-1.5 font-mono text-[10px] 2xl:inline">Ctrl K</kbd>
       </button>
       <span
         title={t(`status.${live}`)}

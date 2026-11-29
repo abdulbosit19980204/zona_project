@@ -405,9 +405,9 @@ function SlowTopicsChart({ rows, t }: { rows: TypeRow[]; t: ST }) {
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12, top: 4, bottom: 4 }}>
             <CartesianGrid horizontal={false} stroke={CHART.grid} strokeDasharray="3 3" />
-            <XAxis type="number" {...axisProps} allowDecimals={false} unit=" m" />
+            <XAxis type="number" {...axisProps} allowDecimals={false} unit={` ${t("anMin", { n: "" }).trim()}`} />
             <YAxis type="category" dataKey="name" {...axisProps} width={150} tickFormatter={(v: string) => (v.length > 22 ? v.slice(0, 21) + "…" : v)} />
-            <Tooltip {...tooltipStyle} formatter={(v) => [`${v} min`, t("anSpeed")]} />
+            <Tooltip {...tooltipStyle} formatter={(v) => [t("anMin", { n: String(v) }), t("anSpeed")]} />
             <Bar dataKey="min" name={t("anSpeed")} fill={CHART.warning} maxBarSize={18} radius={[0, 4, 4, 0]} />
           </BarChart>
         </ResponsiveContainer>

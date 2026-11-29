@@ -2,6 +2,7 @@ import { CircleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
+import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Sahifa konteyneri: aylantiriladigan, bir xil chekinishlar (telefonda 16 px, kompyuterda 32 px). */
@@ -62,7 +63,7 @@ export function StatCard({ label, value, hint, icon: Icon, progress, tone = "def
           tone === "success" && "text-success",
         )}
       >
-        {value}
+        {typeof value === "number" ? fmtNum(value) : value}
       </div>
       {hint && <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={typeof hint === "string" ? hint : undefined}>{hint}</div>}
       {progress !== undefined && (

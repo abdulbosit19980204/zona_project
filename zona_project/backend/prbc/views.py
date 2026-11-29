@@ -538,10 +538,12 @@ def control(request):
     from . import control as ctl
     conn = Connection.get()
     rel = ("person", "support_task__message__user", "support_task__message__group")
-    open_ = (Task.objects.filter(kind=Task.OURS, status_category__in=ctl.OPEN).select_related(*rel)
+    # test guruh vazifalari ([TEST]) — xulosadagi kabi ro'yxatga ham kirmaydi: KPI «Ochiq» = ro'yxat «Hammasi» (H-q)
+    ours = Task.objects.filter(kind=Task.OURS).exclude(support_task__message__group__is_test=True)
+    open_ = (ours.filter(status_category__in=ctl.OPEN).select_related(*rel)
              .order_by(F("due_at").asc(nulls_last=True), "id")[:200])
     today = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    done = (Task.objects.filter(kind=Task.OURS, status_category="done", completed_at__gte=today - timedelta(days=1))
+    done = (ours.filter(status_category="done", completed_at__gte=today - timedelta(days=1))
             .select_related(*rel).order_by("-completed_at")[:50])
     pending = [{"id": q.id, "text": (q.problem or q.text or q.ocr_text or "")[:200], "asker": q.user.name if q.user_id else "",
                 "group": q.group.title if q.group_id else "", "created_at": q.created_at, "status": q.status,

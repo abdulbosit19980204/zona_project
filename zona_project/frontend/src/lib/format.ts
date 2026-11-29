@@ -19,3 +19,8 @@ export function fmtNum(n: number | null | undefined, digits = 0): string {
   if (n == null || Number.isNaN(n)) return "—";
   return n.toLocaleString("ru-RU", { maximumFractionDigits: digits });
 }
+
+/** Kun (API'dan «YYYY-MM-DD») -> «dd.mm.yyyy», vaqt zonasiga bog'liq emas. */
+export function fmtDay(iso: string | null | undefined): string {
+  return iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "—";
+}
