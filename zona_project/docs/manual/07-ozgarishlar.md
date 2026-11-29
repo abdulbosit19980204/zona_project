@@ -4,6 +4,7 @@
 
 ## 2026-11-29
 
+- **Telefonda qulay.** 768 px dan tor ekranda chap menyu ☰ tugmasi bilan ochiladi (avval doim 72 px joy egallardi), yuqori panel ixchamlashdi. /support, /support/review, /support/knowledge 375 px enida gorizontal surilmaydi.
 - **Holat panelidagi savollar soni tuzatildi.** «372 → 181 (−51%)» noto'g'ri edi: o'tgan haftaga guruh tarixidan import qilingan 159 savol va test guruhi (VAZIFALAR) kirgan. Endi panel «Tahlil» bilan bir xil hisoblaydi (faqat jonli savollar, tahlilga qo'shilgan guruhlar); haqiqiy jonli savollar 213 → 221 (+4%).
 - **AI tokenlari tejaladi.** AI so'rovining o'zgarmas qismi (bot qoidalari, yangi **bot bilim paketi** — kim nima qiladi, tez javoblar — va mas'ullar ro'yxati) endi har savolda bir xil, provayder uni keshlaydi; savolga xos qism alohida yuboriladi. AI so'rovlar jurnaliga keshdan o'qilgan tokenlar soni yoziladi.
 - **Ekran turlariga standart javob.** To'rtta aniq ekran («Новая торговая точка», «Вы не в активной зоне», «Попробовать снова», «пересекающиеся акции») standart javobga biriktirildi: bunday skrinshotga bot o'rgatilgan namuna bo'lmasa ham javob beradi (ekrandagi matn boshqa narsa desa — matn ustun). Mas'uliyatlarda yangi maydon **«Kim uchun»**: agent yoki ofis (ichki IT); support bot agent savollarini faqat agent mas'uliyatlari bo'yicha yo'naltiradi. Real agent iboralari 8 ta mas'uliyatga qo'shildi.

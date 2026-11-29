@@ -89,14 +89,14 @@ function KnowledgeInner() {
           <Button size="sm" onClick={() => edit(null)}><Plus className="size-4" />{t("newEntry")}</Button>
         </>
       )}>
-      <div className="sticky top-0 z-10 -mx-1 mb-4 grid gap-2.5 rounded-xl border bg-card/95 p-3 shadow-xs backdrop-blur">
+      <div className="sticky top-0 z-10 -mx-1 mb-4 grid grid-cols-[minmax(0,1fr)] gap-2.5 rounded-xl border bg-card/95 p-3 shadow-xs backdrop-blur">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("kbSearch")} className="h-9 bg-muted/40 pl-8" />
           </div>
           <Segmented size="sm" value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: k === "any" ? t("allKinds") : t(`k_${k}` as SKey) }))} />
-          <Button size="sm" variant={selecting ? "default" : "outline"} className="h-8"
+          <Button size="sm" variant={selecting ? "default" : "outline"} className="h-8 self-start lg:self-auto"
             onClick={() => { setSelecting(!selecting); setSel(new Set()); }}><CheckSquare className="size-4" />{t("kbSelect")}</Button>
         </div>
         {selecting && (

@@ -19,6 +19,7 @@ import { CommandPalette } from "@/components/layout/command-palette";
 import {
   Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { MobileSidebar } from "@/components/layout/sidebar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
@@ -45,7 +46,7 @@ function CompanySelector() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border bg-card px-2 pr-3 text-left hover:border-primary/40">
+        <button className="hidden h-10 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl border bg-card px-2 pr-3 text-left hover:border-primary/40 sm:flex">
           <span className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-primary to-violet text-[11px] font-bold text-white">
             {model.state.meta.company.slice(0, 2).toUpperCase()}
           </span>
@@ -204,7 +205,7 @@ export function LanguageSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1.5 uppercase" aria-label={t("language")}>
-          <Languages className="size-4" />{locale}
+          <Languages className="size-4" /><span className="hidden sm:inline">{locale}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -239,7 +240,7 @@ function UserMenu() {
             <span className="block max-w-36 truncate text-[13px] font-medium">{me.full_name}</span>
             <span className="block text-[11px] text-muted-foreground">{t(`appRoles.${me.role}`)}</span>
           </span>
-          <ChevronDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
@@ -266,17 +267,19 @@ export function Topbar({ live }: { live: "live" | "connecting" | "offline" }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
   return (
-    <header className="glass relative z-30 flex h-16 shrink-0 items-center gap-2.5 border-b px-4 lg:px-5">
+    <header className="glass relative z-30 flex h-16 shrink-0 items-center gap-1.5 border-b px-2 sm:gap-2.5 sm:px-4 lg:px-5">
+      <MobileSidebar />
       <CompanySelector />
       <Crumbs />
       <div className="flex-1" />
       <button
         onClick={() => setPaletteOpen(true)}
-        className="flex h-9 w-full max-w-sm items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground hover:border-primary/40"
+        aria-label={t("searchPlaceholder")}
+        className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-lg border bg-card text-sm text-muted-foreground hover:border-primary/40 sm:w-full sm:max-w-sm sm:shrink sm:justify-start sm:px-3"
       >
-        <Search className="size-4" />
-        <span className="truncate">{t("searchPlaceholder")}</span>
-        <kbd className="ml-auto rounded border px-1.5 font-mono text-[10px]">Ctrl K</kbd>
+        <Search className="size-4 shrink-0" />
+        <span className="hidden truncate sm:inline">{t("searchPlaceholder")}</span>
+        <kbd className="ml-auto hidden rounded border px-1.5 font-mono text-[10px] sm:inline">Ctrl K</kbd>
       </button>
       <span
         title={t(`status.${live}`)}
@@ -313,7 +316,8 @@ export function MiniTopbar() {
     router.replace("/login");
   };
   return (
-    <header className="glass relative z-30 flex h-16 shrink-0 items-center gap-2.5 border-b px-4 lg:px-5">
+    <header className="glass relative z-30 flex h-16 shrink-0 items-center gap-1.5 border-b px-2 sm:gap-2.5 sm:px-4 lg:px-5">
+      <MobileSidebar />
       <Crumbs withModel={false} />
       <div className="flex-1" />
       <QrBell />

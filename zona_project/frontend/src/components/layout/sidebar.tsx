@@ -1,9 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, ChevronsLeft, ChevronsRight, MonitorCog } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, Menu, MonitorCog } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
@@ -11,6 +11,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { supportApi } from "@/components/support/api";
 import { api } from "@/lib/api/client";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOrg } from "@/hooks/use-org";
 import { useQrNotifications } from "@/hooks/use-qrdrive";
@@ -87,10 +89,11 @@ function NavLink({ item, active, count, collapsed }: { item: NavItem; active: bo
   ) : link;
 }
 
-function ModuleSection({ module, counts, down }: { module: NavModule; counts: Record<string, number | undefined>; down: boolean }) {
+function ModuleSection({ module, counts, down, collapsed }: {
+  module: NavModule; counts: Record<string, number | undefined>; down: boolean; collapsed: boolean;
+}) {
   const t = useTranslations("nav");
   const pathname = usePathname();
-  const collapsed = useUI((s) => s.sidebarCollapsed);
   const closed = useUI((s) => s.closedModules.includes(module.key));
   const toggle = useUI((s) => s.toggleModule);
   const { model } = useOrg();
@@ -182,11 +185,8 @@ function ControlCenterLink({ collapsed }: { collapsed: boolean }) {
   ) : link;
 }
 
-/** Chap menyu: har bir loyiha alohida ochiladigan menyu (ichida bo'limlari). Yig'iladi (tooltip bilan). */
-export function Sidebar() {
-  const t = useTranslations("nav");
-  const collapsed = useUI((s) => s.sidebarCollapsed);
-  const toggle = useUI((s) => s.toggleSidebar);
+/** Menyu ichi (modullar va servislar markazi) — kompyuterda chap panelda, telefonda ochiladigan panelda (MobileSidebar). */
+function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const org = useOrg();
   const model = org.model;
   const qr = useQrNotifications();
@@ -213,19 +213,33 @@ export function Sidebar() {
   const down: Record<string, boolean> = { zona: org.isError, qrdrive: qr.isError };
 
   return (
+    <>
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
+        {MODULES.filter((m) => m.key !== "inventory" || (model?.state.me && !model.state.me.anonymous && model.state.me.inventory))
+          .map((m) => <ModuleSection key={m.key} module={m} counts={counts} down={down[m.key]} collapsed={collapsed} />)}
+      </nav>
+      <ControlCenterLink collapsed={collapsed} />
+    </>
+  );
+}
+
+/** Chap menyu: har bir loyiha alohida ochiladigan menyu (ichida bo'limlari). Yig'iladi (tooltip bilan).
+ * Telefonda (<768 px) ko'rinmaydi — yuqori paneldagi ☰ tugmasi MobileSidebar'ni ochadi (sahifa eniga sig'adi). */
+export function Sidebar() {
+  const t = useTranslations("nav");
+  const collapsed = useUI((s) => s.sidebarCollapsed);
+  const toggle = useUI((s) => s.toggleSidebar);
+
+  return (
     <motion.aside
       animate={{ width: collapsed ? 72 : 264 }}
       transition={{ type: "spring", stiffness: 380, damping: 36 }}
-      className="flex h-full shrink-0 flex-col border-r bg-sidebar"
+      className="hidden h-full shrink-0 flex-col border-r bg-sidebar md:flex"
     >
       <div className={cn("flex h-16 items-center border-b px-4", collapsed && "justify-center px-0")}>
         <Brand collapsed={collapsed} />
       </div>
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
-        {MODULES.filter((m) => m.key !== "inventory" || (model?.state.me && !model.state.me.anonymous && model.state.me.inventory))
-          .map((m) => <ModuleSection key={m.key} module={m} counts={counts} down={down[m.key]} />)}
-      </nav>
-      <ControlCenterLink collapsed={collapsed} />
+      <SidebarNav collapsed={collapsed} />
       <button
         onClick={toggle}
         className={cn("flex h-11 items-center gap-2 border-t px-5 text-xs text-muted-foreground hover:text-foreground", collapsed && "justify-center px-0")}
@@ -234,5 +248,30 @@ export function Sidebar() {
         {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" />{t("collapse")}</>}
       </button>
     </motion.aside>
+  );
+}
+
+/** Telefon menyusi: ☰ tugmasi (faqat <768 px) chapdan ochiladigan panelni ochadi; bo'limga o'tilganda yopiladi. */
+export function MobileSidebar() {
+  const t = useTranslations("nav");
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="-ml-1 shrink-0 md:hidden" aria-label={t("toggle")}>
+          <Menu className="size-5" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0">
+        <SheetTitle className="sr-only">{t("toggle")}</SheetTitle>
+        <div className="flex h-16 items-center border-b px-4"><Brand /></div>
+        {/* bo'limga o'tilganda panel yopiladi */}
+        <div className="flex min-h-0 flex-1 flex-col" onClickCapture={(e) => {
+          if ((e.target as HTMLElement).closest("a[href]")) setOpen(false);
+        }}>
+          <SidebarNav collapsed={false} />
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

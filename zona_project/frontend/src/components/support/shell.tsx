@@ -48,8 +48,9 @@ export function SupportShell({ title, description, actions, children, fill }: {
           <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <Icon className="size-4" />
           </span>
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <h1 className="shrink-0 text-[15px] font-semibold leading-tight tracking-tight">{title}</h1>
+          {/* telefonda sarlavha va tugmalar ustma-ust tushmasin: joy yetmasa tugmalar keyingi qatorga o'tadi */}
+          <div className="flex min-w-0 flex-1 basis-40 items-baseline gap-2">
+            <h1 className="truncate text-[15px] font-semibold leading-tight tracking-tight sm:shrink-0">{title}</h1>
             {description && <p className="hidden truncate text-xs text-muted-foreground lg:block" title={description}>{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

@@ -27,6 +27,13 @@ chap menyuda har biri alohida bo'lim bo'lib ko'rinadi.
 6. Xodim javob yozsa — vazifa «In Progress», savol hal bo'lsa — «Done». Hammasi avtomatik.
 7. **Vazifalar nazorati** sahifasida rahbar ochiq vazifalarni, muddati o'tganlarni va xodimlar statistikasini ko'radi.
 
+## Telefonda ishlash
+
+Ekran eni 768 px dan kichik bo'lsa (telefon), chap menyu yashiriladi: yuqori chap burchakdagi **☰** tugmasi menyuni
+chapdan ochadi, bo'lim tanlanganda menyu o'zi yopiladi. Yuqori panel ixchamlashadi (qidiruv va til — faqat belgi,
+kompaniya tanlovi yashirin). Support sahifalari 375 px enida gorizontal surilmaydi: sarlavha tugmalari va filtrlar
+keyingi qatorga o'raladi; uzun holat qatori (Tasdiqlangan / Ko'rib chiqilmoqda / …) o'z qatorida suriladi.
+
 ## Kirish va huquqlar
 
 - Panelga login va parol bilan kiriladi. Rollar: **ko'ruvchi**, **muharrir**, **administrator**.
