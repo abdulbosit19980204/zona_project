@@ -9,6 +9,8 @@
   (yashil / sariq / qizil — ma'nosi bo'yicha), ostida izoh; uzun nom ikki qatorga o'raladi (kesilmaydi).
   PRBC → Vazifalar va 1C xodimlari sahifalaridagi filtrlar bilim bazasi naqshida: avval qidiruv, keyin segmentlar (tur, davr,
   holat).
+  Jadvallar hamma joyda bir xil: kulrang sarlavha qatori, kichik kulrang ustun nomlari, bir xil qator balandligi va chekkalar
+  (Support jadvallari bilan teng).
 - **Telefon va qorong'i rejim tekshiruvi (U6).** 12 asosiy sahifa 375 px (yorug' va qorong'i) va 1440 px (qorong'i) da
   tekshirildi: gorizontal surilish va kesilgan matn yo'q. Tuzatildi: Rasm turlari sahifasida telefonda o'ng ustundagi
   kartalar kesilardi (umumiy tuzatish — ustunsiz grid endi ekran enidan chiqmaydi); Inventarizatsiya sarlavhasi telefonda
