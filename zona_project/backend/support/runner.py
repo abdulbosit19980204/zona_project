@@ -1233,7 +1233,7 @@ class Handler:
             return q
 
         # jonli rejim
-        ask = engine.ask_first_text(d.entry, q.lang)
+        ask = engine.ask_first_text(d.entry, q.lang, q.text or "")  # faqat yetishmagan bandlar (T15)
         if ask and engine.info_given(d.entry.ask_first, q.text or ""):
             ask = ""  # so'raladigan ma'lumot xabarda bor — qayta so'ramaymiz, javob va mas'ulga vazifa
         if ask and settings.ask_first_prompt and not skip_ask and not q.photo_file_id and not d.needs_human:
@@ -1270,7 +1270,7 @@ class Handler:
         if not d.needs_human and d.text and member is not None and (self._addressed(q, member) or self._handoff_answer(d)):
             # agent so'rovni mas'ulning o'ziga yo'llagan (yoki javob — "X bajaradi"): takrorlamasdan — yetkazildi,
             # yuklamasi va taxminiy vaqt; savol nazoratga olinadi (xodimdan "bajarildimi?", agentdan "hal bo'ldimi?")
-            body = resolution.handoff_text(q, member, ask_first=engine.ask_first_text(d.entry, q.lang) if d.entry else "")
+            body = resolution.handoff_text(q, member, ask_first=engine.ask_first_text(d.entry, q.lang, q.text or "", thanks=False) if d.entry else "")
             head = engine.mention_html(q.user) + ", " if settings.mention_asker and q.user else ""
             html_text = head + body
             sent = self._pg().finish(html_text) or self._safe_send(q.chat_id, html_text, reply_to=q.message_id)

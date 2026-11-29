@@ -4,6 +4,9 @@
 
 ## 2026-11-29
 
+- **Bot faqat yetishmagan ma'lumotni so'raydi.** Agent ma'lumotning bir qismini yozgan bo'lsa (masalan, faqat telefon),
+  bot «avval so'raladigan ma'lumot» ro'yxatining hammasini emas, faqat yo'q bandlarini so'raydi: «Rahmat! Yana
+  quyidagilarni yuboring: ism-familiya, hudud…».
 - **Haftalik standart taklifi.** Har dushanba 08:00 dan keyin bot o'tgan hafta odamga uzatilgan va xodim javob bergan
   savollardan mavzu bo'yicha qoralama standartlar (uz + ru) yoki mavjud standartga yangi iboralar taklif qiladi va admin
   chatiga «N ta qoralama — tasdiqlang» deb yozadi. Iboralar umumlashtiriladi (mijoz kodi, ism, hudud olib tashlanadi).

@@ -357,11 +357,53 @@ def info_given(ask_first, text):
     return len(have) >= min(2, len(want))
 
 
-def ask_first_text(entry, lang):
+_ASK_HEADING = re.compile(r"^\s*(#{1,6}\s|\*\*[^*]+\*\*:?\s*$|[\U0001F1E6-\U0001F1FF]{2})")
+
+
+def _ask_heading(line):
+    return bool(_ASK_HEADING.match(line or ""))
+
+
+def ask_missing(ask_first, text):
+    """«Avval so'raladigan ma'lumot»dan matnda allaqachon yozilgan bandlarni so'raydigan qatorlar olib tashlanadi (T15):
+    agent faqat telefonni yozgan bo'lsa — ism, hudud, lavozim… so'raladi, telefon qayta so'ralmaydi. Bandlar va ularni
+    matnda tanish — `_INFO` (telefon, ism, hudud, STIR, TT kodi, zakaz raqami); boshqa qatorlar (lavozim, skrinshot)
+    qoladi; bo'sh qolgan til bo'limi sarlavhasi («### 🇺🇿 O'zbekcha») ham chiqadi. -> (qolgan matn, olib tashlangan soni)."""
+    from .tasks import strip_greeting
+    ask_first = (ask_first or "").strip()
+    t = strip_greeting(" ".join((text or "").split()))  # «Assalomu Alaykum» — ism emas
+    if not ask_first or not t:
+        return ask_first, 0
+    out, dropped = [], 0
+    for line in ask_first.splitlines():
+        kinds = [k for k, (ask_rx, _have) in _INFO.items() if ask_rx.search(line)]
+        if kinds and not _ask_heading(line) and all(_INFO[k][1].search(t) for k in kinds):
+            dropped += 1
+            continue
+        out.append(line)
+    if not dropped:
+        return ask_first, 0
+    keep = [line for i, line in enumerate(out)
+            if not _ask_heading(line) or not (next((x for x in out[i + 1:] if x.strip()), None) is None
+                                              or _ask_heading(next(x for x in out[i + 1:] if x.strip())))]
+    if not any(line.strip() and not _ask_heading(line) for line in keep):
+        return "", dropped
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(keep)).strip(), dropped
+
+
+def ask_first_text(entry, lang, text="", thanks=True):
+    """Bot so'raydigan ma'lumot matni. text berilsa — xabarda allaqachon yozilgan bandlar so'ralmaydi (T15); hammasi
+    yozilgan bo'lsa — «». thanks — bir qismi yozilgan bo'lsa «Rahmat! Yana…» sarlavhasi (uzatish xabarida — yo'q)."""
     if not entry or not entry.ask_first.strip():
         return ""
-    head = "Чтобы помочь быстрее, пришлите, пожалуйста:" if lang == "ru" else "Tezroq yordam berishimiz uchun, iltimos, yuboring:"
-    return f"{head}\n{entry.ask_first.strip()}"
+    body, dropped = ask_missing(entry.ask_first, text) if text else (entry.ask_first.strip(), 0)
+    if not body:
+        return ""
+    if dropped and thanks:
+        head = "Спасибо! Пришлите, пожалуйста, ещё:" if lang == "ru" else "Rahmat! Yana quyidagilarni yuboring:"
+    else:
+        head = "Чтобы помочь быстрее, пришлите, пожалуйста:" if lang == "ru" else "Tezroq yordam berishimiz uchun, iltimos, yuboring:"
+    return f"{head}\n{body}"
 
 
 def _norm_username(u):

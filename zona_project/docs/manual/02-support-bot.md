@@ -107,7 +107,7 @@ Har yozuv — bitta mavzu.
 | **Chatda javob** | Umumiy sozlama / har doim / faqat o'rganish |
 | **Vazifa yaratiladi** | Bu turdagi savolga javob berilsa ham PRBC vazifasi ochiladi (odam harakati kerak bo'lgan holatlar) |
 | **Vazifa ijrochisi** | Bo'sh bo'lsa — mas'ul |
-| **Avval so'raladigan ma'lumot** | Javobdan oldin agentdan so'raladigan narsa (masalan, nuqta kodi) |
+| **Avval so'raladigan ma'lumot** | Javobdan oldin agentdan so'raladigan narsa (masalan, nuqta kodi). Har bandni alohida qatorga yozing: agent xabarida bir qismi bo'lsa (masalan, faqat telefon), bot faqat yetishmagan qatorlarni so'raydi («Rahmat! Yana quyidagilarni yuboring: …»); ikkitasi va undan ko'pi (yoki yagona band) yozilgan bo'lsa — umuman so'ramaydi. Taniladigan bandlar: telefon, ism-familiya, hudud / pozivnoy, STIR, TT kodi (UZ-…), zakaz raqami; lavozim, skrinshot kabi qatorlar doim qoladi |
 | **Fayllar** | Javob bilan birga yuboriladigan rasm/video |
 
 Holatlar: **yangi → ko'rib chiqilmoqda → tasdiqlangan**. Bot faqat tasdiqlangan yozuvlarni ishlatadi (soya rejimida
