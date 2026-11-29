@@ -534,6 +534,7 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
         {sw("ai_enabled", t("ai"), !s.ai_ready ? <span className="text-warning">{t("aiNotReady")}</span> : undefined)}
         {field(t("aiLimit"), t("aiLeft", { n: s.ai_quota_left }), <Input type="number" value={f.ai_daily_limit} onChange={num("ai_daily_limit")} />)}
         {field(t("aiMin"), undefined, <Input type="number" value={f.ai_min_confidence} onChange={num("ai_min_confidence")} />)}
+        {field(t("hourCost"), t("hourCostHint"), <Input type="number" min={0} step={1000} value={f.hour_cost ?? 0} onChange={num("hour_cost")} />)}
       </Card>
       <Card className="gap-0 p-4">
         <div className="mb-1 text-sm font-semibold">Telegram API</div>

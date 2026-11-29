@@ -393,25 +393,46 @@ Bot javob topmagan va xabarda muammo mazmuni yo'q bo'lsa — izohsiz yoki «ko'r
 - Matnli, mazmunli savolga (masalan, «Klient qo'shishda STIR xato chiqyapti») aniqlovchi savol berilmaydi.
 - O'chirish: Sozlamalar → «Kerakli ma'lumot yo'q bo'lsa avval so'rash».
 
-## Bosh sahifa — bot tahlili
+## Bosh sahifa — butun tizim tahlili
 
-Panelning bosh sahifasi (`/`) — botning ishi bir joyda; har bo'lim o'z sahifasiga «Batafsil» havolasi bilan. Davr: 1 / 7 /
-30 kun — Toshkent kunlari, bugun ham to'liq (o'tgan davr bilan solishtiriladi). Raqamlar mavjud hisoblardan (holat paneli, L1/L2, Tahlil → Xodimlar, PRBC
-nazorati) — boshqa sahifalardagi bilan bir xil. Har daqiqada yangilanadi; telefonda (375 px) bitta ustun.
+Panelning bosh sahifasi (`/`) — butun tizim bir joyda: bot qancha savolni o'zi hal qildi, xodim vaqtini qancha tejadi,
+qayerda kamchilik bor va qaysi tomonga ketyapti. Raqamlar holat paneli, Tahlil va PRBC nazorati bilan bir xil ta'rifda
+(test guruh va tarix importi chiqarilgan). Har daqiqada yangilanadi; telefonda (375 px) bitta ustun, grafiklar to'liq kenglikda.
 
-| Bo'lim | Nima ko'rsatadi | Batafsil |
-|---|---|---|
-| **Savollar / Bot hal qildi** | savollar soni (o'tgan davr), bot javob bergan ulush — /support holat paneli bilan bir xil (maqsad 80%), oxirgi baholash (hammasi / mustaqil) | /support |
-| **L1 — bot o'zi** | L1 savollarning bot yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni, L2 soni | /support |
-| **Ochiq (odamda)** | odamga uzatilgan va hali hal bo'lmagan savollar | /support → «Odamga uzatilgan» |
-| **PRBC vazifalari** | ochiq, muddati o'tgan, bugun bajarilgan, me'yorda %, vazifasiz; ijrochi bo'yicha jadval | /prbc |
-| **Xodimlar yuklamasi** | javoblar, uzatgani, median javob vaqti (eng faollar) | Tahlil |
-| **Xodimga ketgan L1 — sababi** | sabablar (standart yo'q / tekshiruv yo'q / kontekst / AI yo'q) va 5 ta savol | /support |
-| **«Tasdiq bilan» so'rovlari** | holatlar soni va kutayotganlari (qachon bekor bo'ladi) | PRBC → Yangi tochka ruxsatlari |
-| **AI holati** | har provayder: ishlayapti / so'rov yo'q / balans yoki limit tugagan; kunlik limit | Sozlamalar → AI |
-| **Ulanishlar** | bot (oxirgi aloqa, xato), PRBC (oxirgi sinxron), 1C bazalari (oxirgi tekshiruv) | PRBC sozlamalari / 1C ulanishi |
+**Davr.** Yuqori o'ngda: Bugun (standart) · Kecha · 7 kun · 30 kun · Bu oy · O'tgan oy · Ixtiyoriy (dan — gacha). Tanlov
+manzilda saqlanadi (`/?from=YYYY-MM-DD&to=YYYY-MM-DD`) — sahifa yangilanganda ham, havolani yuborsangiz ham o'sha davr
+ochiladi; oxirgi tanlov brauzerda eslab qolinadi. Har raqam yonida **oldingi teng davr** bilan farq: ▲/▼, son va %.
+Yashil — yaxshi tomonga, qizil — yomon tomonga, kulrang — betaraf (masalan, savollar soni). 1 kun tanlansa — grafiklar
+soatlik, aks holda kunlik.
 
-Bir bo'lim ma'lumoti olinmasa — o'rnida «Ma'lumot yo'q», qolganlari ko'rinadi.
+| Bo'lim | Nima ko'rsatadi |
+|---|---|
+| **Biznesga foyda** (4 katta karta) | Bot o'zi hal qildi (soni, ulushi, baholash: hammasi / mustaqil) · Tejalgan xodim vaqti (soat; sozlamada «1 soat ish narxi» bo'lsa — so'mda ham) · Tezlik (bot va xodim mediani, «N marta tezroq») · Ochiq savollar va muddati o'tgan PRBC vazifalari (eng eskisi) |
+| **Grafiklar** | Savollar (bot hal qildi / xodim / ochiq) · Bot ulushi va L1 avtomatik % (punktir — maqsad 80%) · AI so'rovlari (muvaffaqiyatli / xato; jami token va $) · PRBC vazifalari (ochildi / bajarildi / muddati o'tdi) va xato javoblar. Nuqta ustiga borsangiz — aniq son |
+| **«+» va «−»** | oldingi davrga nisbatan eng katta o'zgarishlar (masalan «Bot ulushi 44% → 41% (−3 p.p.)», «AI so'rovlari xatosi 79% → 94%»); qator bosilsa — tegishli ro'yxat |
+| **Kamchiliklar va rivojlantirish** | xodimga ketgan L1 sabablari (soni va ulushi); bot javob bera olmagan eng ko'p 5 mavzu («standart qo'shish» — bilim bazasida qidiruv); oxirgi 4 hafta bot ulushi va maqsadgacha qolgani; haftalik takliflar havolasi |
+| **Butun tizim** | Support savollari · PRBC (bajarildi, ochildi, kech) · Jonli tekshiruvlar (PRBC / 1C) · Inventarizatsiya o'zgarishlari · QR Drive (alohida servis — o'z sahifasida) · AI sarfi ($, xato %, 1 hal qilingan savol narxi) |
+| Pastda | Xodimlar yuklamasi, PRBC ijrochilari, xodimga ketgan L1 savollar, «Tasdiq bilan» so'rovlari, AI holati, ulanishlar |
+
+### Ko'rsatkichlar ma'nosi (formulalar)
+
+Har kartadagi **«?»** belgisi shu formulani ko'rsatadi.
+
+| Ko'rsatkich | Formula |
+|---|---|
+| Bot o'zi hal qildi | bot javob bergan (andoza / bilim bazasi / qoida / AI / rasm / PRBC tekshiruvi) va xodimga uzatilmagan savollar ÷ jami jonli savollar (takror va «savol emas» chiqarilgan) |
+| Mustaqil | oxirgi `support_eval`: bot javobi standart bilan mos kelgan savollar ulushi (xodim javobidan o'rganilmagan) |
+| Tejalgan xodim vaqti | bot hal qilgan savollar × xodimning median javob vaqti (savol → birinchi xodim javobi, ish vaqti bo'yicha); davrda xodim javoblari 5 tadan kam bo'lsa — oxirgi 30 kun mediani. So'm = soat × «1 soat ish narxi» |
+| Tezlik | bot mediani — Telegram'da yuborilgandan javob ketguncha (soniya); xodim mediani — daqiqa; «N marta tezroq» = xodim ÷ bot |
+| Ochiq savollar | xodimga uzatilgan va «hal bo'ldi» deb belgilanmagan (oxirgi 30 kun); PRBC — muddati o'tgan ochiq vazifalar |
+| L1 avtomatik | L1 savollardan bot o'zi hal qilganlari ulushi (L1 / L2 — pastdagi bo'lim) |
+| Xato javoblar | bot javobiga 👎 bosilgan yoki «hal bo'lmadi» deb javob berilgan savollar |
+| AI sarfi | provayder narxi (Sozlamalar → AI → limitlar: $ / 1M token) × davrdagi muvaffaqiyatli so'rovlar tokeni; 1 savol narxi = sarf ÷ bot hal qilgan savollar. Narx kiritilmagan provayder (bepul Gemini) — $0 |
+| Jonli tekshiruvlar | PRBC (mijoz holati) va 1C (zakaz holati, qoldiq) tekshiruvi bilan yopilgan savollar |
+| Inventarizatsiya | inventar jurnalidagi o'zgarishlar (qo'shish, tahrir, o'chirish, import, holat; kirishlarsiz) |
+
+API: `GET /api/home/?from=YYYY-MM-DD&to=YYYY-MM-DD` (standart — bugun), natija 60 soniya keshlanadi; 30 kunlik davr
+prod'da ~1 soniyada hisoblanadi. Bir bo'lim ma'lumoti olinmasa — o'rnida «Ma'lumot yo'q», qolganlari ko'rinadi.
 
 ## L1 va L2 — savol darajasi
 

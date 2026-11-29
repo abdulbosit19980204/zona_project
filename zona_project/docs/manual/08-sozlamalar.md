@@ -143,6 +143,9 @@ Pastda — **yaratilgan vazifalar** ro'yxati (navbatda / yaratildi / bajarildi /
 (API ID va hash — guruh tarixini o'qish uchun; shifrlangan saqlanadi). AI provayder va kalitlari — Mas'uliyat
 platformasi → Sozlamalar → AI (6-bo'lim).
 
+**1 soat xodim ishi narxi (so'm)** — standart 0. Kiritilsa, bosh sahifadagi «Tejalgan xodim vaqti» so'mda ham
+ko'rsatiladi (tejalgan soat × narx). 0 bo'lsa — faqat soat.
+
 ---
 
 ## 2. PRBC sozlamalari

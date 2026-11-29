@@ -119,13 +119,22 @@ def connections_block():
     return out
 
 
-def home(days=7, now=None):
-    """days — Toshkent kunlari (bugun ham to'liq), holat paneli va tahlil bilan bir xil davr (workload.period)."""
+def home(days=7, now=None, params=None):
+    """Davr: params (from/to — YYYY-MM-DD, yoki days) yoki days — Toshkent kunlari (bugun ham to'liq), holat paneli va tahlil
+    bilan bir xil (workload.period). params berilsa — butun tizim tahlili ham (home_stats, «H»: biznes foydasi, grafiklar, +/−)."""
     from .workload import period
     now = now or timezone.now()
-    days = max(1, min(int(days or 7), 90))
-    start, end, _info = period({"days": days})
-    return {"days": days, "generated_at": now,
+    if params is not None:
+        start, end, info = period(params, default_days=1, max_days=366)
+        days = info["days"]
+    else:
+        days = max(1, min(int(days or 7), 90))
+        start, end, _info = period({"days": days})
+    extra = {}
+    if params is not None:
+        from . import home_stats
+        extra = _safe(lambda: home_stats.cached(params, now)) or {"error": "tahlil hisoblanmadi"}
+    return {"days": days, "generated_at": now, **extra,
             "questions": _safe(lambda: questions_block(start, end)),
             "levels": _safe(lambda: levels_block(start, end)),
             "staff": _safe(lambda: staff_block(start, end)),

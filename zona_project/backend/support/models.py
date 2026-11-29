@@ -118,6 +118,8 @@ class Settings(models.Model):
     work_to = models.PositiveSmallIntegerField("Ish tugashi (soat)", default=19, db_default=19)
     work_days = models.CharField("Ish kunlari (0 — dushanba … 6 — yakshanba)", max_length=20, default="0,1,2,3,4",
                                  db_default="0,1,2,3,4")
+    # bosh sahifa «tejalgan xodim vaqti» so'mda (0 — faqat soat ko'rsatiladi)
+    hour_cost = models.PositiveIntegerField("1 soat xodim ishi narxi (so'm)", default=0, db_default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

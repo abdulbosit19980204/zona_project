@@ -32,3 +32,68 @@ class HomeTests(ControlsBase):
 
     def test_anonymous_rejected(self):
         self.assertEqual(self.client.get("/api/support/home/").status_code, 401)
+
+
+class HomeAnalyticsTests(ControlsBase):
+    """H: GET /api/home/?from=&to= — davr, oldingi teng davr bilan farq, biznes foydasi, qatorlar, «+» / «−»."""
+
+    def _q(self, n, days_ago=0, **kw):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        m = Message.objects.create(bot=self.bot, chat_id=-1, message_id=n, kind=Message.QUESTION, text=f"Savol {n} vizit ochilmayapti", **kw)
+        if days_ago:
+            Message.objects.filter(pk=m.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+        return m
+
+    def test_period_prev_and_business(self):
+        from django.core.cache import cache
+        cache.clear()
+        Settings.load()
+        self._q(1, stage="faq", status=Message.ANSWERED)
+        self._q(2, stage="faq", status=Message.ANSWERED)
+        self._q(3, status=Message.ESCALATED)
+        self._q(4, days_ago=1, stage="faq", status=Message.ANSWERED)
+        self._q(5, days_ago=1, status=Message.ESCALATED, resolution=Message.YES)
+        self.login("viewer")
+        r = self.call("get", "home/")  # standart — bugun; oldingi teng davr — kecha
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertTrue(d["period"]["hourly"])
+        self.assertEqual(d["period"]["from"], d["period"]["to"])
+        self.assertEqual((d["summary"]["total"], d["summary"]["bot"], d["summary"]["open"]), (3, 2, 1))
+        self.assertEqual((d["prev_summary"]["total"], d["prev_summary"]["bot"], d["prev_summary"]["open"]), (2, 1, 0))
+        self.assertEqual(d["business"]["bot_solved"]["value"], 2)
+        self.assertEqual(d["business"]["bot_solved"]["prev"], 1)
+        self.assertEqual(len(d["series"]), 24)
+        self.assertEqual(sum(p["bot"] for p in d["series"]), 2)
+        ch = {c["key"]: c for c in d["changes"]}
+        self.assertEqual(ch["open"]["sign"], "-")  # ochiq 0 → 1 — yomon
+        self.assertEqual(ch["questions"]["sign"], "~")  # savollar soni — betaraf
+        for k in ("support", "prbc", "checks", "inventory", "ai"):
+            self.assertIn(k, d["system"])
+        self.assertIn("saved", d["formulas"])
+        # eski bloklar ham shu davr uchun
+        self.assertEqual(d["questions"]["total"], 3)
+
+    def test_custom_range_daily_series(self):
+        from django.utils import timezone
+        self.login("viewer")
+        today = timezone.localtime().date()
+        frm = (today - __import__("datetime").timedelta(days=6)).isoformat()
+        d = self.call("get", f"home/?from={frm}&to={today.isoformat()}").json()
+        self.assertFalse(d["period"]["hourly"])
+        self.assertEqual(d["period"]["days"], 7)
+        self.assertEqual(len(d["series"]), 7)
+        self.assertEqual(len(d["gaps"]["trend"]), 4)
+
+    def test_hour_cost_gives_sum(self):
+        from django.core.cache import cache
+        cache.clear()
+        s = Settings.load()
+        s.hour_cost = 50000
+        s.save()
+        self._q(1, stage="faq", status=Message.ANSWERED)
+        self.login("viewer")
+        d = self.call("get", "home/").json()
+        self.assertEqual(d["business"]["saved"]["hour_cost"], 50000)

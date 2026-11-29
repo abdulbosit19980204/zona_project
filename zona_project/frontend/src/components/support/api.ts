@@ -128,7 +128,7 @@ export interface SupportSettings {
   answer_policy: "standard" | "kb" | "all";
   confirm_resolution: boolean; confirm_after: number; thanks_reaction: boolean; thread_window: number; category_owners: Record<string, number | string> | null; category_backups: Record<string, number | string> | null; semantic_enabled: boolean; semantic_threshold: number; answer_keep_days: number; answer_test_note: boolean; review_button: boolean;
   react_accept: boolean; ask_staff_after: number; reask_after: number; remind_max: number;
-  collapse_after: number; media_full_days: number; work_from: number; work_to: number; work_days: string;
+  collapse_after: number; media_full_days: number; work_from: number; work_to: number; work_days: string; hour_cost: number;
 }
 export interface SupportTaskInfo {
   id: number; status: "queued" | "sent" | "failed" | "skipped" | "reminded" | "done"; assignee: string; title: string; text: string; link: string;

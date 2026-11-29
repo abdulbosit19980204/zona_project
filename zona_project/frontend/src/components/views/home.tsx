@@ -1,18 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import {
-  Bot, BrainCircuit, CheckCheck, CircleAlert, Gauge, ListChecks, PlugZap, ShieldCheck, Signal, UserRound, Users,
-} from "lucide-react";
+import { Bot, BrainCircuit, CheckCheck, Gauge, ListChecks, PlugZap, Signal, Users } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
-import { EmptyState, Page, PageHeader, StatCard } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 /** Haqiqiy AI limitlari (zona.ai.budget.report): bugun / oy sarfi, limitlar, foizlar */
@@ -23,7 +17,7 @@ type AiBudget = {
   per_model: Record<string, number>; monthly_token_budget?: number; monthly_request_budget?: number;
 };
 
-interface HomeData {
+export interface HomeData {
   days: number;
   questions: { total: number; bot: number; bot_pct: number | null; prev_total: number; prev_bot_pct: number | null;
     escalated: number; open: number; eval_all: number | null; eval_ind: number | null } | null;
@@ -43,83 +37,18 @@ interface HomeData {
   } | null;
 }
 
-const BOT_TARGET = 80;
-type HT = ReturnType<typeof useTranslations<"home">>;
+export type HT = ReturnType<typeof useTranslations<"home">>;
 /** «5 daq oldin» / «3 soatdan keyin» — interfeys tilida. */
-function rel(t: HT, v?: string | null) {
+export function rel(t: HT, v?: string | null) {
   if (!v) return "—";
   const diff = (new Date(v).getTime() - Date.now()) / 60_000;
   const m = Math.abs(diff);
   const [n, unit] = m < 60 ? [Math.max(1, Math.round(m)), "m"] : m < 48 * 60 ? [Math.round(m / 60), "h"] : [Math.round(m / 1440), "d"];
   return t(diff < 0 ? `ago_${unit}` : `in_${unit}`, { n });
 }
-const mins = (s?: number | null) => (s == null ? "—" : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+export const mins = (s?: number | null) => (s == null ? "—" : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
 
-/** Bosh sahifa — bot tahlili bir joyda (K-1): savollar va bot ulushi, L1/L2, xodimlar, PRBC vazifalari, tasdiq
- *  so'rovlari, AI holati va ulanishlar. Har bo'lim o'z sahifasiga havola; ma'lumot — mavjud hisoblardan (/support/home/). */
-export function Home() {
-  const t = useTranslations("home");
-  const [days, setDays] = useState(7);
-  const q = useQuery({
-    queryKey: ["support", "home", days],
-    queryFn: async () => (await api.get<HomeData>(`support/home/?days=${days}`)).data,
-    refetchInterval: 60_000,
-  });
-  const d = q.data;
-
-  return (
-    <Page>
-      <PageHeader title={t("title")} description={t("description")}
-        actions={
-          <div role="radiogroup" aria-label={t("period")} className="inline-flex rounded-lg border bg-muted/40 p-0.5">
-            {[1, 7, 30].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={days === n} onClick={() => setDays(n)}
-                className={cn("rounded-md px-3 py-1 text-xs font-medium", days === n ? "bg-background shadow-xs" : "text-muted-foreground hover:text-foreground")}>
-                {t("days", { n })}
-              </button>
-            ))}
-          </div>
-        } />
-      {q.isPending ? <Skeleton className="h-96 rounded-xl" /> : !d ? <EmptyState icon={CircleAlert} title={t("loadError")} /> : (
-        <div className="space-y-4">
-          <Kpis d={d} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <PrbcCard d={d} />
-            <StaffCard d={d} />
-            <LevelsCard d={d} />
-            <ApprovalsCard d={d} />
-            <AiCard d={d} />
-            <ConnCard d={d} />
-          </div>
-        </div>
-      )}
-    </Page>
-  );
-}
-
-function Kpis({ d }: { d: HomeData }) {
-  const t = useTranslations("home");
-  const qq = d.questions;
-  const lv = d.levels;
-  const delta = qq?.bot_pct != null && qq.prev_bot_pct != null ? qq.bot_pct - qq.prev_bot_pct : null;
-  return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard icon={Bot} label={t("kQuestions")} value={qq?.total ?? "—"} hint={qq ? t("kPrev", { n: qq.prev_total }) : undefined} />
-      <StatCard icon={CheckCheck} label={t("kBot")} value={qq?.bot_pct != null ? `${qq.bot_pct}%` : "—"}
-        tone={(qq?.bot_pct ?? 0) >= BOT_TARGET ? "success" : "default"} progress={qq?.bot_pct != null ? qq.bot_pct / 100 : undefined}
-        hint={qq ? [t("kBotOf", { bot: qq.bot, total: qq.total }), delta ? `${delta > 0 ? "▲" : "▼"} ${Math.abs(delta)} p.p.` : "",
-          qq.eval_all != null ? t("kEval", { all: qq.eval_all, ind: qq.eval_ind ?? "—" }) : ""].filter(Boolean).join(" · ") : undefined} />
-      <StatCard icon={ShieldCheck} label={t("kL1")} value={lv?.l1_bot_pct != null ? `${lv.l1_bot_pct}%` : "—"}
-        tone={(lv?.l1_bot_pct ?? 0) >= (lv?.target ?? 90) ? "success" : "warning"}
-        progress={lv?.l1_bot_pct != null ? lv.l1_bot_pct / 100 : undefined}
-        hint={lv ? t("kL1Hint", { staff: lv.l1_staff, target: lv.target, l2: lv.l2 }) : undefined} />
-      <StatCard icon={UserRound} label={t("kOpen")} value={qq?.open ?? "—"} tone={(qq?.open ?? 0) > 0 ? "warning" : "default"}
-        hint={qq ? t("kOpenHint", { n: qq.escalated }) : undefined} />
-    </div>
-  );
-}
-
-function Section({ icon: Icon, title, href, linkLabel, children }: {
+export function Section({ icon: Icon, title, href, linkLabel, children }: {
   icon: typeof Bot; title: string; href?: string; linkLabel?: string; children: ReactNode;
 }) {
   return (
@@ -133,11 +62,11 @@ function Section({ icon: Icon, title, href, linkLabel, children }: {
   );
 }
 
-function Empty({ text }: { text: string }) {
+export function Empty({ text }: { text: string }) {
   return <p className="text-sm text-muted-foreground">{text}</p>;
 }
 
-function PrbcCard({ d }: { d: HomeData }) {
+export function PrbcCard({ d }: { d: HomeData }) {
   const t = useTranslations("home");
   const p = d.prbc;
   return (
@@ -176,7 +105,7 @@ function PrbcCard({ d }: { d: HomeData }) {
   );
 }
 
-function StaffCard({ d }: { d: HomeData }) {
+export function StaffCard({ d }: { d: HomeData }) {
   const t = useTranslations("home");
   const rows = d.staff?.rows ?? [];
   return (
@@ -205,7 +134,7 @@ function StaffCard({ d }: { d: HomeData }) {
   );
 }
 
-function LevelsCard({ d }: { d: HomeData }) {
+export function LevelsCard({ d }: { d: HomeData }) {
   const t = useTranslations("home");
   const lv = d.levels;
   return (
@@ -231,7 +160,7 @@ function LevelsCard({ d }: { d: HomeData }) {
   );
 }
 
-function ApprovalsCard({ d }: { d: HomeData }) {
+export function ApprovalsCard({ d }: { d: HomeData }) {
   const t = useTranslations("home");
   const a = d.approvals;
   const keys = ["pending", "done", "rejected", "expired", "failed"];
@@ -262,7 +191,7 @@ function ApprovalsCard({ d }: { d: HomeData }) {
   );
 }
 
-function AiCard({ d }: { d: HomeData }) {
+export function AiCard({ d }: { d: HomeData }) {
   const t = useTranslations("home");
   const a = d.ai;
   const tone = (s: string) => (s === "ok" ? "border-success/40 text-success" : s === "idle" ? "text-muted-foreground" : "border-destructive/40 text-destructive");
@@ -289,12 +218,12 @@ function AiCard({ d }: { d: HomeData }) {
   );
 }
 
-function ConnCard({ d }: { d: HomeData }) {
+export function ConnCard({ d }: { d: HomeData }) {
   const t = useTranslations("home");
   const c = d.connections;
   const dot = (ok: boolean | null) => <Signal className={cn("size-3.5 shrink-0", ok ? "text-success" : ok === false ? "text-destructive" : "text-muted-foreground")} />;
   return (
-    <Section icon={PlugZap} title={t("connTitle")} href="/prbc/settings" linkLabel={t("open")}>
+    <Section icon={PlugZap} title={t("connTitle")} href="/settings?s=prbc" linkLabel={t("open")}>
       {!c ? <Empty text={t("na")} /> : (
         <ul className="grid gap-1.5 text-sm">
           {c.bots.map((b) => (
@@ -321,7 +250,7 @@ function ConnCard({ d }: { d: HomeData }) {
   );
 }
 
-const fmtN = (n?: number) => (n ?? 0).toLocaleString("ru-RU");
+export const fmtN = (n?: number) => (n ?? 0).toLocaleString("ru-RU");
 
 /** Bitta provayderning haqiqiy limitlari: bugun (so'rov / token) va oy ($ byudjet) — progress chiziqlari bilan. */
 function BudgetRow({ b }: { b: AiBudget }) {

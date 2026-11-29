@@ -53,7 +53,7 @@ SETTINGS_FIELDS = ["api_id", "ai_enabled", "ai_daily_limit", "ai_min_confidence"
                    "progress_messages", "answer_policy", "confirm_resolution", "confirm_after", "thanks_reaction",
                    "thread_window", "category_owners", "category_backups", "semantic_enabled", "semantic_threshold", "answer_keep_days", "answer_test_note", "review_button",
                    "react_accept", "ask_staff_after", "reask_after", "remind_max", "collapse_after",
-                   "media_full_days", "work_from", "work_to", "work_days"]
+                   "media_full_days", "work_from", "work_to", "work_days", "hour_cost"]
 
 
 def _settings_payload(s):
@@ -1390,8 +1390,12 @@ def analytics_asker_one(request, pk):
 def home_view(request):
     """Bosh sahifa — bot tahlili bir joyda (K-1): savollar, L1/L2, xodimlar, PRBC vazifalari, tasdiq so'rovlari, AI, ulanishlar."""
     from .home import home
+    qp = request.query_params
+    if qp.get("from") or qp.get("to") or qp.get("v") == "2" or request.path.startswith("/api/home"):
+        # H: GET /api/home/?from=YYYY-MM-DD&to=YYYY-MM-DD (standart — bugun); oldingi teng davr bilan farq
+        return Response(home(params={k: qp.get(k) for k in ("from", "to", "days") if qp.get(k)}))
     try:
-        days = int(request.query_params.get("days") or 7)
+        days = int(qp.get("days") or 7)
     except ValueError:
         days = 7
     return Response(home(days))

@@ -4,6 +4,12 @@
 
 ## 2026-11-30
 
+- **Bosh sahifa — butun tizim tahlili (H).** Davr tanlash (Bugun standart, Kecha, 7 / 30 kun, bu / o'tgan oy, ixtiyoriy
+  oraliq) — manzilda va brauzerda saqlanadi. Har raqam oldingi teng davr bilan solishtiriladi (▲/▼, yashil — yaxshi, qizil —
+  yomon). Yangi bo'limlar: biznesga foyda (bot hal qilgan, tejalgan xodim vaqti — soat va so'm, «N marta tezroq», ochiq
+  qolganlar), grafiklar, «+» va «−» ro'yxati, kamchiliklar (L1 sabablari, bot javob bera olmagan mavzular, 4 haftalik trend),
+  butun tizim bloklari (Support, PRBC, jonli tekshiruvlar, inventarizatsiya, AI sarfi). Har raqamda «?» — formula.
+  Yangi sozlama: Support → Umumiy → «1 soat xodim ishi narxi (so'm)» (standart 0 — faqat soat).
 - **Menyu tartibga keltirildi (U1).** Har modul menyusi bir xil guruhlarda: Asosiy → Savollar / Boshqaruv → Tahlil →
   Sozlamalar. Support: «Bosh sahifa» alohida, savollar sahifalari «Savollar», tahlil va konstruktor «Tahlil», PRBC
   sahifalari «PRBC vazifalar», sozlamalar — bitta «Sozlamalar» bandi. Inventarizatsiyada telefon rejimi «Asosiy»ga,

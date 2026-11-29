@@ -5,11 +5,11 @@
 **Foydali** (foydali.xisobchim.uz) — StarGroup IT bo'limining yagona paneli. U bir nechta mustaqil moduldan iborat va
 chap menyuda har biri alohida bo'lim bo'lib ko'rinadi.
 
-**Bosh sahifa — bot tahlili** (`/`, menyuda Support bot → «Bosh sahifa»): kirgandan keyin birinchi ochiladigan sahifa.
-Bir joyda: savollar va bot ulushi, L1 (bot o'zi), ochiq savollar, PRBC vazifalari (xodim bo'yicha), xodimlar yuklamasi va
-javob vaqti, xodimga ketgan L1 sabablari, «Tasdiq bilan» so'rovlari, AI holati va ulanishlar (bot, PRBC, 1C). Batafsil —
-[Support bot → Bosh sahifa](/docs/support-bot). Mas'uliyat platformasining umumiy ko'rinishi endi `/zona` da (menyuda
-«Mas'uliyat platformasi → Umumiy ko'rinish»).
+**Bosh sahifa — butun tizim tahlili** (`/`, menyuda Support bot → «Bosh sahifa»): kirgandan keyin birinchi ochiladigan
+sahifa. Davr tanlanadi (standart — bugun), har raqam oldingi teng davr bilan solishtiriladi: bot o'zi hal qilgan savollar,
+tejalgan xodim vaqti, tezlik, ochiq savollar, grafiklar, «+» va «−», kamchiliklar va butun tizim (PRBC, 1C tekshiruvlari,
+inventarizatsiya, AI sarfi). Batafsil — [Support bot → Bosh sahifa](/docs/support-bot). Mas'uliyat platformasining umumiy
+ko'rinishi `/zona` da.
 
 ## Modullar
 
