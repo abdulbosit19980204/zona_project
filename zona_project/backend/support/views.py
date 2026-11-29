@@ -1680,6 +1680,16 @@ def media_dict(m):
             "slim": m.slim, "link": slim.link(m) if lean and m.message_id else ""}
 
 
+def media_lite(m):
+    """Ro'yxatdagi eskiz uchun yengil ko'rinish (A2): faqat eskiz va oynada kerakli maydonlar."""
+    from . import slim
+    lean = m.slim or not m.path
+    return {"id": m.id, "kind": m.kind, "name": m.name, "size": m.size, "width": m.width, "height": m.height,
+            "label": m.label_id, "label_title": m.label.title if m.label_id else "", "label_auto": m.label_auto,
+            "ocr": (m.ocr_text or "")[:160], "available": bool(m.path) or (m.slim and slim.fetchable(m)),
+            "slim": m.slim, "link": slim.link(m) if lean and m.message_id else ""}
+
+
 def upload_api(fn):
     from rest_framework.decorators import (api_view, authentication_classes, parser_classes, permission_classes,
                                            renderer_classes)
@@ -1779,22 +1789,34 @@ def image_types(request):
     from .models import ScreenType
     st = ScreenType.objects.aggregate(u=Max("updated_at"), n=Count("id"))
     scr = photos.filter(screen__isnull=False).count()
-    key = (f"support:images2:{agg['n'] // 25}:{agg['lab']}:{agg['labsum']}:{agg['ign']}:{s.image_threshold}:{st['n']}:{st['u'].timestamp() if st['u'] else 0:.0f}:"
+    # part (A2, 30.11: bitta javob 650 KB / 4 s edi): types — sonlar + turlar (birinchi ochilish), new — turga kirmagan
+    # guruhlar (og'ir klasterlash — faqat shu tab ochilganda), answers — yozuvlar bo'yicha (sahifalab), ignored; yo'q — hammasi
+    part = request.query_params.get("part") or "all"
+    if part not in ("all", "types", "new", "answers", "ignored"):
+        part = "all"
+    key = (f"support:images2:{part}:{agg['n'] // 25}:{agg['lab']}:{agg['labsum']}:{agg['ign']}:{s.image_threshold}:{st['n']}:{st['u'].timestamp() if st['u'] else 0:.0f}:"
            f"{scr // 25}")
-    hit = cache.get(key)
-    if hit is not None:
-        return Response(hit)
-    data = _image_types(s)
-    cache.set(key, data, 300)
+    data = cache.get(key)
+    if data is None:
+        data = _image_types(s) if part == "all" else _image_part(s, part)
+        cache.set(key, data, 300)
+    if part == "answers":  # sahifa: ?limit=&offset= (kesh — butun ro'yxat, kesish — har so'rovda)
+        try:
+            limit = max(1, min(int(request.query_params.get("limit") or 100), 500))
+            offset = max(0, int(request.query_params.get("offset") or 0))
+        except ValueError:
+            limit, offset = 100, 0
+        rows = data["labeled"]
+        q = (request.query_params.get("q") or "").strip().lower()
+        if q:
+            rows = [r for r in rows if q in (r["title"] or "").lower()]
+        return Response({"count": len(rows), "results": rows[offset:offset + limit],
+                         "next": offset + limit if offset + limit < len(rows) else None})
     return Response(data)
 
 
-def _image_types(s):
+def _labeled_rows():
     from collections import Counter
-
-    from django.db.models import Sum
-
-    from . import screens, vision
     labeled = {}
     for lid, title, status, auto, sid in (Media.objects.filter(kind=Media.PHOTO, label__isnull=False)
                                           .values_list("label_id", "label__title", "label__status", "label_auto", "screen__title")):
@@ -1805,6 +1827,50 @@ def _image_types(s):
             row["screens"][sid] += 1
     for row in labeled.values():
         row["screens"] = [t for t, _n in row["screens"].most_common(2)]
+    return sorted(labeled.values(), key=lambda r: -r["count"])
+
+
+def _image_part(s, part):
+    """Rasm turlari sahifasining bitta qismi (A2) — yengil namunalar (media_lite)."""
+    from django.db.models import Sum
+
+    from . import screens, vision
+    if part == "types":
+        photos = Media.objects.filter(kind=Media.PHOTO)
+        disk = Media.objects.exclude(path="").aggregate(n=Sum("size"))["n"] or 0
+        saved = {"full": Media.objects.filter(slim=True).aggregate(n=Sum("full_size"))["n"],
+                 "now": Media.objects.filter(slim=True).exclude(path="").aggregate(n=Sum("size"))["n"]}
+        return {"screens": screens.listing(media_lite, limit_questions=4), "threshold": s.image_threshold,
+                "total": photos.count(),
+                "counts": {"new_photos": photos.filter(screen__isnull=True, label__isnull=True, ignored=False)
+                           .exclude(dhash="").exclude(path="").count(),
+                           "labeled": photos.filter(label__isnull=False).values("label_id").distinct().count(),
+                           "ignored": photos.filter(ignored=True).exclude(path="").count()},
+                "storage": {"disk_mb": round(disk / 1e6, 1),
+                            "saved_mb": round(max(0, (saved["full"] or 0) - (saved["now"] or 0)) / 1e6, 1),
+                            "slim": Media.objects.filter(slim=True).count()}}
+    if part == "new":
+        unl = (Media.objects.filter(kind=Media.PHOTO, screen__isnull=True, label__isnull=True, ignored=False).exclude(dhash="")
+               .exclude(path="").select_related("message__group", "label").order_by("-created_at")[:600])
+        groups = []
+        for g in vision.clusters(list(unl), s.image_threshold)[:60]:
+            guess, _dist, _ = vision.match(g[0], s.image_threshold * 2, include_unapproved=True)
+            groups.append({"count": len(g), "ids": [m.id for m in g], "samples": [media_lite(m) for m in g[:4]],
+                           "ocr": next((m.ocr_text[:300] for m in g if m.ocr_text), ""),
+                           "guess": guess.id if guess else None, "guess_title": guess.title if guess else ""})
+        return {"unlabeled": groups}
+    if part == "ignored":
+        ign = Media.objects.filter(kind=Media.PHOTO, ignored=True).exclude(path="").select_related("label").order_by("-created_at")[:300]
+        return {"ignored": [{"count": len(g), "ids": [m.id for m in g], "samples": [media_lite(m) for m in g[:4]]}
+                            for g in vision.clusters(list(ign), s.image_threshold)[:40]]}
+    return {"labeled": _labeled_rows()}
+
+
+def _image_types(s):
+    from django.db.models import Sum
+
+    from . import screens, vision
+    labeled = {r["entry"]: r for r in _labeled_rows()}
     # turga kirmagan (yangi ekranlar) — guruhlab ko'rsatiladi: yangi tur ochish, mavjud turga qo'shish yoki rad etish
     unl = (Media.objects.filter(kind=Media.PHOTO, screen__isnull=True, label__isnull=True, ignored=False).exclude(dhash="")
            .exclude(path="").select_related("message__group").order_by("-created_at")[:600])

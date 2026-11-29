@@ -202,6 +202,12 @@ export interface ImageTypes {
   ignored: { count: number; ids: number[]; samples: MediaInfo[] }[];
   threshold: number; total: number;
 }
+/** Rasm turlari sahifasi qismlari (A2): types — sonlar va turlar; new / ignored / answers — tab ochilganda. */
+export interface ImagesTypesPart {
+  screens: ScreenTypeInfo[]; threshold: number; total: number; storage: ImageTypes["storage"];
+  counts: { new_photos: number; labeled: number; ignored: number };
+}
+export interface ImagesAnswersPage { count: number; results: ImageTypes["labeled"]; next: number | null }
 export interface HistoryJob {
   id: number; group: number; group_title: string; days: number; photos: boolean;
   status: "queued" | "running" | "done" | "failed" | "canceled";
@@ -399,6 +405,8 @@ export const supportApi = {
   mediaBlob: async (id: number, thumb = false) =>
     (await api.get<Blob>(`${B}media/${id}/file/`, { params: thumb ? { thumb: 1 } : undefined, responseType: "blob" })).data,
   images: () => get<ImageTypes>("images/"),
+  imagesPart: <T>(part: "types" | "new" | "ignored" | "answers", params: Record<string, string | number> = {}) =>
+    get<T>("images/", { part, ...params }),
   label: (ids: number[], entry: number | null) => post<{ done: number }>("images/label/", { ids, entry }),
   ignoreImages: (ids: number[], ignored = true) => post<{ done: number }>("images/ignore/", { ids, ignored }),
   screenAssign: (body: { ids: number[]; screen?: number; title?: string; tag?: string }) =>

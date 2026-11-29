@@ -1,12 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Ban, Check, ChevronDown, EyeOff, ExternalLink, FolderPlus, Gauge, HardDrive, Images, Layers, ListTree, MessageSquareText, RefreshCw,
   RotateCcw, ScanSearch, Search, Sparkles, Wand2, X,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useCan } from "@/hooks/use-org";
 import { cn } from "@/lib/utils";
 
-import { supportApi, type ImageTypes, type MediaInfo, type ScreenTypeInfo, type SupportTag } from "./api";
+import { supportApi, type ImageTypes, type ImagesAnswersPage, type ImagesTypesPart, type MediaInfo, type ScreenTypeInfo, type SupportTag } from "./api";
 import { EntryBadge, EntryPicker, Metric, Segmented, useSupportMutation } from "./common";
 import { useSt, type SKey, type ST } from "./i18n";
 import { MediaThumb } from "./media";
@@ -30,18 +30,27 @@ type Opt = { id: number; title: string; sub?: string };
 export function SupportImages() {
   const t = useSt();
   const [view, setView] = useState<View>("types");
-  const q = useQuery({ queryKey: ["support", "images"], queryFn: supportApi.images });
+  // A2: sahifa qismlarga bo'lingan — birinchi ochilishda faqat sonlar va turlar; og'ir qismlar tab ochilganda
+  const q = useQuery({ queryKey: ["support", "images", "types"], queryFn: () => supportApi.imagesPart<ImagesTypesPart>("types") });
+  const nw = useQuery({ queryKey: ["support", "images", "new"], enabled: view === "new",
+    queryFn: () => supportApi.imagesPart<{ unlabeled: ImageTypes["unlabeled"] }>("new") });
+  const ig = useQuery({ queryKey: ["support", "images", "ignored"], enabled: view === "ignored",
+    queryFn: () => supportApi.imagesPart<{ ignored: ImageTypes["ignored"] }>("ignored") });
+  const unlabeled = nw.data?.unlabeled;
+  const ignored = ig.data?.ignored;
   const entries = useQuery({ queryKey: ["support", "entries", "brief", "approved,review,new"], queryFn: () => supportApi.entriesBrief("approved,review,new"),
     staleTime: 60_000 });
   const tags = useQuery({ queryKey: ["support", "tags"], queryFn: supportApi.tags, staleTime: 60_000 });
   const d = q.data;
   const options = useMemo<Opt[]>(() => {
     const list: Opt[] = (entries.data ?? []).map((e) => ({ id: e.id, title: e.title, sub: t(`e_${e.status}` as SKey) }));
-    for (const g of q.data?.unlabeled ?? []) {
+    for (const g of unlabeled ?? []) {
       if (g.guess && !list.some((o) => o.id === g.guess)) list.push({ id: g.guess, title: g.guess_title, sub: "" });
     }
     return list;
-  }, [entries.data, q.data, t]);
+  }, [entries.data, unlabeled, t]);
+  const newCount = unlabeled ? unlabeled.length : q.data?.counts.new_photos ?? 0;
+  const ignoredCount = ignored ? ignored.reduce((n, g) => n + g.count, 0) : q.data?.counts.ignored ?? 0;
   const screenOpts = useMemo<Opt[]>(() => (d?.screens ?? []).map((s) => ({ id: s.id, title: s.title, sub: s.tag_title || undefined })), [d]);
 
   return (
@@ -52,7 +61,7 @@ export function SupportImages() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Metric label={t("imgStatTotal")} value={d.total} icon={Images} />
             <Metric label={t("imgStatScreens")} value={d.screens.length} icon={Layers} tone="success" hint={t("imgStatScreensHint")} />
-            <Metric label={t("imgStatClusters")} value={d.unlabeled.length} icon={ScanSearch} tone={d.unlabeled.length ? "warning" : undefined} />
+            <Metric label={t("imgStatClusters")} value={newCount} icon={ScanSearch} tone={newCount ? "warning" : undefined} />
             <Metric label={t("imgStatDisk")} value={`${d.storage.disk_mb} MB`} icon={HardDrive}
               hint={t("imgStatDiskHint", { mb: d.storage.saved_mb, n: d.storage.slim })} />
           </div>
@@ -60,9 +69,9 @@ export function SupportImages() {
           <div className="flex flex-wrap items-center gap-3">
             <Segmented value={view} onChange={setView} options={[
               { value: "types", label: t("imgTabTypes"), count: d.screens.length, icon: Layers },
-              { value: "new", label: t("imgTabNew2"), count: d.unlabeled.length, icon: Sparkles },
-              { value: "answers", label: t("imgTabAnswers"), count: d.labeled.length, icon: ListTree },
-              { value: "ignored", label: t("imgTabIgnored"), count: (d.ignored ?? []).reduce((n, g) => n + g.count, 0), icon: Ban },
+              { value: "new", label: t("imgTabNew2"), count: newCount, icon: Sparkles },
+              { value: "answers", label: t("imgTabAnswers"), count: d.counts.labeled, icon: ListTree },
+              { value: "ignored", label: t("imgTabIgnored"), count: ignoredCount, icon: Ban },
             ]} />
             <p className="min-w-0 flex-1 text-xs text-muted-foreground">
               {view === "types" ? t("imgTypesHint") : view === "new" ? t("imgNewHint2") : view === "answers" ? t("imgAnswersHint") : t("imgIgnoredHint")}
@@ -72,25 +81,27 @@ export function SupportImages() {
           {view === "types" && <ScreensView d={d} t={t} tags={tags.data ?? []} options={options} />}
 
           {view === "new" && (
-            d.unlabeled.length === 0
-              ? <EmptyState icon={Check} title={t("imgAllDone")} hint={t("imgAllDoneHint")} />
-              : (
-                <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                  {d.unlabeled.map((g) => <Cluster key={g.ids[0]} g={g} t={t} options={options} screens={screenOpts} />)}
-                </div>
-              )
+            !unlabeled ? <Skeleton className="h-80" />
+              : unlabeled.length === 0
+                ? <EmptyState icon={Check} title={t("imgAllDone")} hint={t("imgAllDoneHint")} />
+                : (
+                  <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                    {unlabeled.map((g) => <Cluster key={g.ids[0]} g={g} t={t} options={options} screens={screenOpts} />)}
+                  </div>
+                )
           )}
 
-          {view === "answers" && <AnswersTable rows={d.labeled} t={t} />}
+          {view === "answers" && <AnswersTable t={t} />}
 
           {view === "ignored" && (
-            (d.ignored ?? []).length === 0
-              ? <EmptyState icon={Ban} title={t("empty")} />
-              : (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                  {d.ignored.map((g) => <IgnoredCard key={g.ids[0]} g={g} t={t} />)}
-                </div>
-              )
+            !ignored ? <Skeleton className="h-60" />
+              : ignored.length === 0
+                ? <EmptyState icon={Ban} title={t("empty")} />
+                : (
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    {ignored.map((g) => <IgnoredCard key={g.ids[0]} g={g} t={t} />)}
+                  </div>
+                )
           )}
         </div>
       )}
@@ -99,7 +110,7 @@ export function SupportImages() {
 }
 
 /** Turlar teg (umumiy tur: moderatsiya, vizit, lokatsiya...) bo'yicha bo'limlarda; qidiruv va teg filtri. */
-function ScreensView({ d, t, tags, options }: { d: ImageTypes; t: ST; tags: SupportTag[]; options: Opt[] }) {
+function ScreensView({ d, t, tags, options }: { d: { screens: ScreenTypeInfo[] }; t: ST; tags: SupportTag[]; options: Opt[] }) {
   const can = useCan();
   const [search, setSearch] = useState("");
   const [tag, setTag] = useState("");
@@ -229,18 +240,27 @@ function ScreenCard({ s, t, tags, options }: { s: ScreenTypeInfo; t: ST; tags: S
 }
 
 /** Rasm bo'yicha o'rgatilgan javoblar — ixcham jadval (har biri alohida katta kartochka bo'lib joy olmaydi). */
-function AnswersTable({ rows, t }: { rows: ImageTypes["labeled"]; t: ST }) {
+/** Yozuvlar bo'yicha namunalar — serverdan 100 tadan (A2), qidiruv serverda; «Yana» — keyingi sahifa. */
+function AnswersTable({ t }: { t: ST }) {
+  const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
-  const shown = useMemo(() => {
-    const s = search.trim().toLowerCase();
-    return s ? rows.filter((r) => r.title.toLowerCase().includes(s)) : rows;
-  }, [rows, search]);
-  if (rows.length === 0) return <EmptyState icon={ListTree} title={t("empty")} />;
+  useEffect(() => { const h = setTimeout(() => setSearch(input.trim()), 350); return () => clearTimeout(h); }, [input]);
+  const list = useInfiniteQuery({
+    queryKey: ["support", "images", "answers", search],
+    queryFn: ({ pageParam }) => supportApi.imagesPart<ImagesAnswersPage>("answers", { limit: 100, offset: pageParam, ...(search ? { q: search } : {}) }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+  const shown = useMemo(() => (list.data?.pages ?? []).flatMap((p) => p.results), [list.data]);
+  const rows = shown;
+  if (list.isPending) return <Skeleton className="h-60" />;
+  if (rows.length === 0 && !search) return <EmptyState icon={ListTree} title={t("empty")} />;
   return (
     <div className="grid gap-3">
       <div className="relative max-w-xs">
         <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("imgSearch")} className="h-9 pl-8" />
+        <Input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("imgSearch")} className="h-9 pl-8" />
       </div>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
@@ -253,7 +273,7 @@ function AnswersTable({ rows, t }: { rows: ImageTypes["labeled"]; t: ST }) {
             </tr>
           </thead>
           <tbody>
-            {shown.slice(0, 300).map((r) => (
+            {shown.map((r) => (
               <tr key={r.entry} className="border-b last:border-0 hover:bg-muted/40">
                 <td className="max-w-md px-3 py-1.5">
                   <div className="flex items-center gap-2"><EntryBadge status={r.status} t={t} /><span className="truncate" title={r.title}>{r.title}</span></div>
@@ -271,7 +291,13 @@ function AnswersTable({ rows, t }: { rows: ImageTypes["labeled"]; t: ST }) {
             ))}
           </tbody>
         </table>
-        {shown.length > 300 && <p className="p-2 text-xs text-muted-foreground">{t("exTrunc", { n: 300, all: shown.length })}</p>}
+        {list.hasNextPage && (
+          <div className="border-t p-2 text-center">
+            <Button size="sm" variant="ghost" disabled={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
+              {t("more")} ({shown.length} / {list.data?.pages[0]?.count ?? 0})
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
