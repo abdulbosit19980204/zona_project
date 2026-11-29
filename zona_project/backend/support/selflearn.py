@@ -11,6 +11,7 @@
    xavfsiz takliflar (yangi savol ko'rinishlari) o'zi qo'llanadi, qolganlari — "AI takliflari"da.
 """
 import logging
+import re
 
 from django.utils import timezone
 
@@ -32,10 +33,35 @@ MAX_VARIANTS = 60
 CORE_VARIANTS = 20  # birinchi 20 ta ko'rinish o'rganish bilan o'chmaydi
 
 
-def add_variant(entry, text):
-    """Savolning yangi yozilishini yozuvga qo'shish (juda o'xshashi bo'lsa — qo'shilmaydi)."""
+_MENTION = re.compile(r"@\w+")
+# umumiy iltimos so'zlari («bir ko'rib berasizmi», «можете проверить», «tezroq») — mazmun emas
+_GENERIC = ("bir", "beras", "berin", "berila", "korib", "kurib", "prover", "mojet", "mozh", "tekshir", "qara", "pomog",
+            "posmot", "iltimos", "tezro", "srochn", "nima", "nma", "bold", "shu", "bu")
+
+
+def variant_ok(text):
+    """Savol ko'rinishi sifatida yaroqlimi (KOORDINATSIYA T7): faqat salomdan iborat («Ассалому алейкум»), 3 so'zdan kam
+    («Нукус к3», «Можете проверить») yoki @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid ko'rib
+    bering») xabar — yo'q: bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni beradi."""
+    from .tasks import strip_greeting
     t = " ".join((text or "").split())
-    if not entry or len(t) < 8 or len(t) > 300 or not engine.substantive(t):
+    if not t:
+        return False
+    rest = " ".join(_MENTION.sub(" ", strip_greeting(t)).split())
+    if not rest:
+        return False  # faqat salom va/yoki @belgi
+    if len(re.findall(r"\w+", rest)) < 3:
+        return False
+    core = [w for w in engine.query_core(rest) if not w.startswith(_GENERIC)]
+    if len(core) < 2:
+        return False  # «@StargroupSaid bir ko'rib berasizmi», «Можете проверить пожалуйста срочно» — mazmun yo'q
+    return engine.substantive(rest)
+
+
+def add_variant(entry, text):
+    """Savolning yangi yozilishini yozuvga qo'shish (juda o'xshashi yoki yaroqsizi — qo'shilmaydi, variant_ok)."""
+    t = " ".join((text or "").split())
+    if not entry or len(t) < 8 or len(t) > 300 or not variant_ok(t):
         return False
     variants = [entry.title, *(entry.questions or [])]
     if any(engine.similarity(t, v) >= 90 for v in variants):

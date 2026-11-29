@@ -144,6 +144,11 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 
 - Bot xodimlarning javoblaridan o'rganadi: e'tirozsiz javoblardagi savol ko'rinishlari bazaga qo'shiladi, xodim
   tuzatishi AI orqali javobga kiritiladi (daraja sozlamada). Hammasi versiyada qoladi.
+- **Qaysi ibora o'rganilmaydi:** faqat salom («Ассалому алейкум»), 3 so'zdan kam («Нукус к3», «Можете проверить»),
+  @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib berasizmi») yoki faqat umumiy iltimos
+  («Можете проверить пожалуйста срочно»). Bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni berardi.
+  Qisqa, lekin muhim iboralar («skidka chiqmayapti») standartga qo'lda yoziladi. Yozuvda birinchi 20 ta ko'rinish
+  (asosiy iboralar) o'rganish bilan o'chmaydi, 60 tadan oshsa eng eski o'rganilgani chiqadi.
 - Javob ostidagi **"⚠️ Xato javob"** tugmasi (xodimlar uchun) — noto'g'ri javob guruhda yashiriladi va tasdiqlash
   navbatiga tushadi.
 - Rasm turlari xodim javobi va ishonchli moslikdan avtomatik o'rgatiladi.
