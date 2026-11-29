@@ -158,8 +158,12 @@ def run(task, user, label, system, message, schema):
         raise AIUnavailable("AI vazifasi uchun provayder va model tanlanmagan.")
     if cfg.instructions:
         system += "\n\nQO'SHIMCHA KO'RSATMA (administrator):\n" + cfg.instructions
-    last, tried = None, []
+    last, tried, skipped = None, [], []
     for provider, model in chain:
+        why = budget.blocked(provider, model)
+        if why:  # haqiqiy limit tugagan — chaqirilmaydi (30.11: 30 kunda 17 577 urinishdan 16 000 dan ortig'i shunday edi)
+            skipped.append(f"{provider.name}/{model}: {why}")
+            continue
         t0 = time.monotonic()
         try:
             res = providers.call(provider, model, system, message, schema=schema, max_tokens=cfg.max_tokens,
@@ -172,6 +176,8 @@ def run(task, user, label, system, message, schema):
             if getattr(e, "status", None) in providers.RETRY_STATUS or "vaqt tugadi" in str(e) or "ulanib" in str(e):
                 quota = getattr(e, "status", None) == 429 or "quota" in str(e).lower() or "limit" in str(e).lower()
                 _cool[(provider.id, model)] = time.monotonic() + (QUOTA_COOLDOWN if quota else COOLDOWN)  # oxirga suriladi
+                if quota and DAILY_RX.search(str(e)):  # kunlik kvota — tiklanishgacha (hamma jarayonlar uchun)
+                    budget.mark_exhausted(provider, model)
             _log(task, provider, model, user, label, t0, error=str(e))
             continue
         ms = _log(task, provider, model, user, label, t0, res=res)
@@ -180,6 +186,8 @@ def run(task, user, label, system, message, schema):
                       "input_tokens": res.input_tokens, "output_tokens": res.output_tokens,
                       "cached_tokens": res.cached_tokens, "latency_ms": ms,
                       "fallback": provider != chain[0][0] or model != chain[0][1]}
+    if last is None and skipped:
+        raise AIUnavailable("AI limitlari tugagan: " + "; ".join(skipped[:3]) + ". Limitlar Sozlamalar → AI bo'limida.")
     if last is not None and getattr(last, "status", None) in providers.RETRY_STATUS:
         raise AIUnavailable(f"Barcha AI modellar hozir band ({len(tried)} ta sinab ko'rildi). Bir ozdan keyin qayta urining "
                             "yoki Sozlamalar → AI bo'limida boshqa provayder qo'shing.") from last

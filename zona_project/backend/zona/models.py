@@ -436,6 +436,9 @@ class AIProvider(models.Model):
     api_version = models.CharField("API versiya (Azure)", max_length=40, blank=True)
     is_active = models.BooleanField("Faol", default=True)
     models_cache = models.JSONField(default=list, blank=True)
+    # Haqiqiy limitlar (zona.ai.budget): reset_tz, daily_requests, daily_tokens, monthly_usd, cycle_day, price_in/out/cache
+    # ($ / 1M token), models: {model: {rpd, rpm}}, blocked: sabab. Bo'sh — cheklovsiz (eski xatti-harakat).
+    limits = models.JSONField("Limitlar", default=dict, blank=True, db_default={})
     last_check_at = models.DateTimeField(null=True, blank=True)
     last_check_ok = models.BooleanField(null=True)
     last_error = models.CharField(max_length=500, blank=True)
