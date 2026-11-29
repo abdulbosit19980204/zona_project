@@ -4,13 +4,14 @@ Har bir vazifa AITaskConfig orqali o'z provayderi/modeli/effort/limitiga ega; as
 bersa zaxira (fallback) model ishlatiladi. Har bir chaqiriq AIUsage jurnaliga yoziladi.
 """
 import json
+import re
 import time
 from collections import defaultdict
 
 from .. import conf
 from ..models import (AITaskConfig, AIUsage, Authority, Department, EdgeCase, Member, Process, ProcessRole,
                       Task)
-from . import providers
+from . import budget, providers
 from .providers import AIError
 
 DEFAULTS = {
@@ -92,6 +93,8 @@ AUTO_BACKUP = {
 }
 COOLDOWN = 120  # "band" degan model shuncha soniya zanjir oxiriga suriladi
 QUOTA_COOLDOWN = 1800  # limit tugagan (429) model — 30 daqiqa
+# kunlik kvota xabari (Gemini: «GenerateRequestsPerDayPerProjectPerModel-FreeTier») — budget.mark_exhausted, tiklanishgacha
+DAILY_RX = re.compile(r"per ?day|PerDay|daily|RPD", re.I)
 _cool = {}
 
 

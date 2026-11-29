@@ -1665,6 +1665,9 @@
     "ago_d": "{n} kun oldin",
     "in_m": "{n} daqiqadan keyin",
     "in_h": "{n} soatdan keyin",
-    "in_d": "{n} kundan keyin"
+    "in_d": "{n} kundan keyin",
+    "aiDayReq": "Bugun: {used} / {limit} so'rov ({pct}%)",
+    "aiDayTok": "Bugun: {used} / {limit} token ({pct}%)",
+    "aiMonthUsd": "Oy: ${used} / ${limit} ({pct}%) · ~{tok} token ≈ {req} so'rov"
   }
 }

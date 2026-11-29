@@ -4,6 +4,12 @@
 
 ## 2026-11-30
 
+- **AI limitlari — haqiqiy ma'lumotdan.** Har provayderga haqiqiy limitlar (Sozlamalar → AI, `limits`): Gemini bepul —
+  o'lchangan kunlik kvota (gemini-2.5-flash ~20, flash-lite ~230 so'rov; tiklanish Tinch okeani yarim tuni = Toshkent 13:00),
+  Claude — oylik $ byudjet narx bo'yicha tokenga aylantiriladi. Limitga yetgan model tiklanishgacha chaqirilmaydi (avval
+  30 kunda 17 577 urinishdan faqat 1 552 tasi muvaffaqiyatli edi). Bosh sahifa va ertalabki AI hisobotida bugun/oy sarfi va
+  % ko'rinadi; 50/80/95/100% da admin chatiga xabar.
+
 - **Rasm turlari tez ochiladi.** Sahifa endi qismlarga bo'lingan: ochilganda faqat sonlar va «Turlar» (oldin hamma tablar
   birga — 650 KB, 4–5 soniya); «Yangi», «Rad etilgan» — tab ochilganda, «Javoblar» — 100 tadan («Yana»), qidiruv serverda.
 - **Panel tezroq.** Support sahifalari holat panelini (savollar soni, menyu sanoqlari) endi bitta joydan, daqiqada bir yangilaydi

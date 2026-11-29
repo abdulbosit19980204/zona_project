@@ -198,6 +198,20 @@ def check(send, now=None):
             sent += 1
         if step != prev_step:
             _set("limit_step", step)
+    for r in _budgets(now):  # haqiqiy limitlar: kunlik so'rov/token, oylik $ — 50/80/95/100% da bir marta (davr bo'yicha)
+        if not r["pct"]:
+            continue
+        key, pct_b = max(r["pct"].items(), key=lambda kv: kv[1])
+        step = max([x for x in LIMIT_STEPS if pct_b >= x], default=0)
+        slot = f"bstep:{r['name']}:{key}:" + (r["reset_at"][:7] if key == "monthly_usd" else r["reset_at"][:10])
+        prev_step = _get(slot, 0)
+        if step > prev_step:
+            head = "🔴 tugadi" if step >= 100 else ("🟠 tugayapti" if step >= 80 else "🟡 yarmi ishlatildi")
+            what = {"daily_requests": "kunlik so'rov limiti", "daily_tokens": "kunlik token limiti",
+                    "monthly_usd": "oylik byudjet"}[key]
+            send(f"{head} — <b>AI: {esc(r['name'])}</b>, {what}: {pct_b}%.\n" + "\n".join(budget_lines(now)))
+            sent += 1
+            _set(slot, step)
     return sent
 
 
@@ -234,11 +248,44 @@ def summary(now=None, days=1):
                      f"• oxirgi muvaffaqiyatli: {_fmt_ago(last_ok.get(name), now)}")
     if not rows:
         lines.append("\nSo'rov bo'lmagan.")
+    blines = budget_lines(now)
+    if blines:
+        lines.append("\n<b>Haqiqiy limitlar (o'lchangan / byudjet)</b>")
+        lines.extend(blines)
     used, limit, pct = daily_use(now)
     if limit:
         lines.append(f"\n<b>Ichki kunlik limit (support)</b>: {used} / {limit} ({pct}%), qoldi {max(0, limit - used)}.")
-    lines.append("\nProvayderlar qolgan balansni bermaydi — holat xato javoblari va so'rovlar jurnalidan.")
     return "\n".join(lines)
+
+
+def _budgets(now=None):
+    from zona.ai import budget
+    from zona.models import AIProvider
+    return [budget.report(p, now) for p in AIProvider.objects.filter(is_active=True).order_by("name") if p.limits]
+
+
+def budget_lines(now=None):
+    """Har provayder: bugun (provayder kuni bo'yicha) va oy — so'rov, token, $; limitga nisbatan %."""
+    out = []
+    for r in _budgets(now):
+        L, t, m = r["limits"], r["today"], r["month"]
+        if r["blocked"]:
+            out.append(f"• {esc(r['name'])}: ⛔ {esc(r['blocked'])}")
+            continue
+        bits = []
+        if L.get("daily_requests"):
+            bits.append(f"bugun {t['requests']} / {L['daily_requests']} so'rov ({r['pct']['daily_requests']}%)")
+        if L.get("daily_tokens"):
+            bits.append(f"{_n(t['tokens'])} / {_n(L['daily_tokens'])} token ({r['pct']['daily_tokens']}%)")
+        if L.get("monthly_usd"):
+            bits.append(f"oy ${m['usd']:.2f} / ${L['monthly_usd']} ({r['pct']['monthly_usd']}%), "
+                        f"~{_n(r.get('monthly_token_budget'))} token ≈ {_n(r.get('monthly_request_budget'))} so'rov/oy")
+        models = L.get("models") or {}
+        per = [f"{esc(k)} {r['per_model'].get(k, 0)}/{v['rpd']}" for k, v in models.items() if v.get("rpd")]
+        if per:
+            bits.append("modellar: " + ", ".join(per))
+        out.append(f"• {esc(r['name'])}: " + "; ".join(bits))
+    return out
 
 
 def tick(send, now=None):

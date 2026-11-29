@@ -93,7 +93,8 @@ def ai_block(now):
     used, limit, pct = ai_watch.daily_use(now)
     return {"providers": [{"name": k, "state": v.get("state", ""), "ok": v.get("ok", 0), "fail": v.get("fail", 0),
                            "error": v.get("error", "")} for k, v in (states or {}).items()],
-            "daily_used": used, "daily_limit": limit, "daily_pct": pct}
+            "daily_used": used, "daily_limit": limit, "daily_pct": pct,
+            "budgets": ai_watch._budgets(now)}  # haqiqiy limitlar: bugun / oy, %, $ byudjetdan token
 
 
 def connections_block():

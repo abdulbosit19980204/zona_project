@@ -15,6 +15,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
+/** Haqiqiy AI limitlari (zona.ai.budget.report): bugun / oy sarfi, limitlar, foizlar */
+type AiBudget = {
+  name: string; blocked: string; reset_at: string; pct: Partial<Record<"daily_requests" | "daily_tokens" | "monthly_usd", number>>;
+  limits: { daily_requests?: number; daily_tokens?: number; monthly_usd?: number; models?: Record<string, { rpd?: number }> };
+  today: { requests: number; tokens: number; usd: number }; month: { requests: number; tokens: number; usd: number };
+  per_model: Record<string, number>; monthly_token_budget?: number; monthly_request_budget?: number;
+};
+
 interface HomeData {
   days: number;
   questions: { total: number; bot: number; bot_pct: number | null; prev_total: number; prev_bot_pct: number | null;
@@ -27,7 +35,7 @@ interface HomeData {
     median_minutes: number | null; untasked: number; by_assignee: { name: string; open: number; overdue: number }[] } | null;
   approvals: { counts: Record<string, number>; pending: { id: number; question: number; actions: string[]; expires_at: string }[] } | null;
   ai: { providers: { name: string; state: string; ok: number; fail: number; error: string }[]; daily_used: number;
-    daily_limit: number; daily_pct: number } | null;
+    daily_limit: number; daily_pct: number; budgets?: AiBudget[] } | null;
   connections: {
     bots: { name: string; enabled: boolean; mode: string; last_ok_at: string | null; last_error: string }[];
     prbc: { ready: boolean; enabled: boolean; last_sync_at: string | null; error: string } | null;
@@ -273,6 +281,7 @@ function AiCard({ d }: { d: HomeData }) {
               ))}
             </ul>
           )}
+          {(a.budgets ?? []).map((b) => <BudgetRow key={b.name} b={b} />)}
           {a.daily_limit > 0 && <p className="text-xs text-muted-foreground">{t("aiLimit", { used: a.daily_used, limit: a.daily_limit, pct: a.daily_pct })}</p>}
         </>
       )}
@@ -309,5 +318,44 @@ function ConnCard({ d }: { d: HomeData }) {
         </ul>
       )}
     </Section>
+  );
+}
+
+const fmtN = (n?: number) => (n ?? 0).toLocaleString("ru-RU");
+
+/** Bitta provayderning haqiqiy limitlari: bugun (so'rov / token) va oy ($ byudjet) — progress chiziqlari bilan. */
+function BudgetRow({ b }: { b: AiBudget }) {
+  const t = useTranslations("home");
+  const bar = (pct: number) => (
+    <span className="h-1.5 w-full overflow-hidden rounded bg-muted">
+      <span className={cn("block h-full", pct >= 95 ? "bg-destructive" : pct >= 80 ? "bg-warning" : "bg-success")}
+        style={{ width: `${Math.min(100, pct)}%` }} />
+    </span>
+  );
+  if (b.blocked) return <p className="text-xs text-muted-foreground">⛔ {b.name}: {b.blocked}</p>;
+  const L = b.limits;
+  return (
+    <div className="grid gap-1 rounded-lg border p-2 text-xs">
+      <span className="font-medium">{b.name}</span>
+      {L.daily_requests != null && (
+        <span className="grid gap-0.5">
+          <span className="text-muted-foreground">{t("aiDayReq", { used: b.today.requests, limit: L.daily_requests, pct: b.pct.daily_requests ?? 0 })}</span>
+          {bar(b.pct.daily_requests ?? 0)}
+        </span>
+      )}
+      {L.daily_tokens != null && (
+        <span className="grid gap-0.5">
+          <span className="text-muted-foreground">{t("aiDayTok", { used: fmtN(b.today.tokens), limit: fmtN(L.daily_tokens), pct: b.pct.daily_tokens ?? 0 })}</span>
+          {bar(b.pct.daily_tokens ?? 0)}
+        </span>
+      )}
+      {L.monthly_usd != null && (
+        <span className="grid gap-0.5">
+          <span className="text-muted-foreground">{t("aiMonthUsd", { used: b.month.usd.toFixed(2), limit: L.monthly_usd, pct: b.pct.monthly_usd ?? 0,
+            tok: fmtN(b.monthly_token_budget), req: fmtN(b.monthly_request_budget) })}</span>
+          {bar(b.pct.monthly_usd ?? 0)}
+        </span>
+      )}
+    </div>
   );
 }

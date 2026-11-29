@@ -1665,6 +1665,9 @@
     "ago_d": "{n} d ago",
     "in_m": "in {n} min",
     "in_h": "in {n} h",
-    "in_d": "in {n} d"
+    "in_d": "in {n} d",
+    "aiDayReq": "Today: {used} / {limit} requests ({pct}%)",
+    "aiDayTok": "Today: {used} / {limit} tokens ({pct}%)",
+    "aiMonthUsd": "Month: ${used} / ${limit} ({pct}%) · ~{tok} tokens ≈ {req} requests"
   }
 }
