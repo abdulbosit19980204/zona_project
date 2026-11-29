@@ -325,6 +325,25 @@ Har xabar holat o'zgarganda **bir marta** keladi (takrorlanmaydi). Vaqtinchalik 
 xabar bermaydi. Admin chati — bot sozlamalaridagi «Admin chat ID». Serverda qo'lda ko'rish: `manage.py support_ai_status`
 (`--send` — admin chatiga ham).
 
+## Ertalabki nazorat hisoboti — admin chatiga
+
+Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da baribir) admin chatiga bir marta
+🧭 **Nazorat hisoboti** keladi — egasi xodimlar ishini ko'rishi uchun qisqa, raqamli, havolali. Test guruhlar
+(Sozlamalar → Guruhlar → «Test guruh»), guruh tarixidan o'rganilgan, takror va «savol emas» xabarlar hisobga kirmaydi
+(/support holat paneli bilan bir xil doira).
+
+| Bo'lim | Nima ko'rsatadi |
+|---|---|
+| **Savollar** | kecha (Toshkent kuni) kelgan savollar soni |
+| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan savollar ulushi; **mustaqil** — davom xabari (shu odamning keyingi xabari, reply) ildiz savoli bilan bitta holat hisoblanadi; holat bot hal qilgan — hech bir xabari odamga uzatilmagan va bot javob bergan |
+| **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli |
+| **24 soatdan ortiq ochiq** | odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hali hal bo'lmagan savollar (oxirgi 14 kun): necha soat, guruh, mas'ul, mavzu; soat — Telegram'dagi xabarga havola. 10 tadan ko'p bo'lsa — qolgani soni |
+| **PRBC vazifalari** | bot ochgan vazifalar: jami ochiq va muddati o'tgan, ijrochi bo'yicha (Saidabror, Xusniddin, Jahongir…) |
+
+Qo'lda (serverda): `manage.py support_control_report` — kecha; `--date 2026-11-28` — boshqa kun; `--send` — admin
+chatiga ham. Hisobot faqat o'qiydi, hech narsani o'zgartirmaydi. Kelmasa — bot ishlayotganini va «Admin chat ID»
+to'ldirilganini tekshiring.
+
 ## AI so'rovi qanday tuziladi (tokenlarni tejash)
 
 Bot AI'ga faqat bilim bazasi, shablon va o'xshash savol qidiruvi javob topa olmaganda murojaat qiladi. So'rov ikki

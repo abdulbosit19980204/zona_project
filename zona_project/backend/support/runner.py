@@ -2301,6 +2301,11 @@ class BotWorker(threading.Thread):
         if first != self.bot_id:
             return
         ai_watch.tick(lambda text: client.send(bot.admin_chat_id, text))
+        try:  # ertalabki nazorat hisoboti (T13) — AI hisobotidan keyin, kuniga bir marta
+            from . import control_report
+            control_report.tick(lambda text: client.send(bot.admin_chat_id, text))
+        except Exception:  # noqa: BLE001
+            log.exception("control report failed")
 
     @staticmethod
     def _warm(bot, client):

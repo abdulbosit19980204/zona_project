@@ -1,0 +1,187 @@
+"""Ertalabki nazorat hisoboti (KOORDINATSIYA T13) — admin chatiga, AI hisobotidan keyin (09:00 dan keyin, kuniga bir marta).
+
+Egasi xodimlar ishini nazorat qiladi — qisqa, raqamli, havolali:
+  • kecha (Toshkent kuni) savollar soni; bot hal qildi — «hammasi» (har savol) va «mustaqil» (davom xabari ildiz savoli bilan
+    bitta holat — `evaluate.root_of`, jonli bot qoidalari, AI'siz); odamga uzatildi — mas'ul bo'yicha;
+  • 24 soatdan ortiq ochiq savollar (oxirgi OPEN_DAYS kun): guruh, mas'ul, Telegram havolasi;
+  • PRBC vazifalari (bizniki): ochiq / muddati o'tgan — ijrochi bo'yicha.
+Doira — statistika bilan bir xil (`workload.scoped`): jonli savollar, test guruhlarsiz, takror / «savol emas»siz.
+Qo'lda: `python manage.py support_control_report [--send] [--date YYYY-MM-DD]`."""
+import html
+from collections import Counter, defaultdict
+from datetime import datetime, time as dtime, timedelta
+
+from django.db.models import Q
+from django.utils import timezone
+
+from .models import Message, Settings
+
+esc = html.escape
+REPORT_HOUR = 9          # Toshkent vaqti; AI hisoboti bilan bir soatda, undan keyin yuboriladi
+BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")  # holat paneli bilan bir xil
+OPEN_HOURS = 24
+OPEN_DAYS = 14           # «ochiq» ro'yxatiga shu kundan eski savollar kirmaydi (eski qoldiqlar alohida tozalanadi)
+OPEN_LIST = 10           # ro'yxatda nechta savol ko'rsatiladi (qolgani — soni)
+
+
+def _tz():
+    from .resolution import TZ
+    return TZ
+
+
+def day_bounds(day):
+    """Toshkent kuni (date) -> [boshlanish, tugash) UTC."""
+    start = datetime.combine(day, dtime.min, tzinfo=_tz())
+    return start, start + timedelta(days=1)
+
+
+def questions(start, end):
+    from .workload import scoped
+    return (scoped(Message.objects.filter(kind=Message.QUESTION, created_at__gte=start, created_at__lt=end))
+            .exclude(stage="dup").exclude(status=Message.IGNORED))
+
+
+def open_questions(now):
+    """24 soatdan ortiq ochiq: odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hal bo'lmagan, yopilmagan."""
+    from .workload import scoped
+    return (scoped(Message.objects.filter(kind=Message.QUESTION, created_at__lt=now - timedelta(hours=OPEN_HOURS),
+                                          created_at__gte=now - timedelta(days=OPEN_DAYS)))
+            .filter(Q(status=Message.ESCALATED) | Q(resolution__in=[Message.NO, Message.WORK]))
+            .exclude(resolution=Message.YES).exclude(status__in=[Message.IGNORED, Message.CLOSED]).exclude(stage="dup")
+            .select_related("group", "entry__responsible", "handler").order_by("created_at"))
+
+
+class _Owners:
+    """Savol mas'uli: PRBC vazifa ijrochisi -> qabul qilgan xodim -> toifa mas'uli -> yozuv mas'uli."""
+
+    def __init__(self):
+        self.cat = {}
+        self.s = Settings.load()
+
+    def category(self, cat):
+        from .engine import category_owner
+        if cat not in self.cat:
+            o = category_owner(cat, self.s) if cat else None
+            self.cat[cat] = getattr(o, "name", "") if o is not None else ""
+        return self.cat[cat]
+
+    def of(self, q, task_assignee=""):
+        if task_assignee:
+            return task_assignee
+        if q.handler_id and q.handler is not None:
+            return q.handler.staff_name() or "—"
+        resp = q.entry.responsible.name if q.entry_id and q.entry and q.entry.responsible_id else ""
+        return self.category(q.category) or resp or "—"
+
+
+def independent(qs):
+    """Mustaqil holatlar: (holatlar soni, bot hal qilgani). Holat bot hal qilgan — a'zolaridan hech biri odamga
+    uzatilmagan va kamida bittasiga bot javob bergan."""
+    from . import engine, evaluate
+    window = Settings.load().thread_window or 0
+    memo, cases = {}, defaultdict(list)
+    with engine.no_ai():
+        for q in qs.select_related("bot", "user").order_by("created_at"):
+            root = evaluate.root_of(q, window, memo)
+            cases[root.pk if root is not None else q.pk].append(q)
+    solved = sum(1 for ms in cases.values()
+                 if any(m.stage in BOT_STAGES for m in ms) and not any(m.status == Message.ESCALATED for m in ms))
+    return len(cases), solved
+
+
+def _pct(a, b):
+    return f"{round(100 * a / b)}%" if b else "—"
+
+
+def _prbc_rows(now):
+    """PRBC vazifalari (bizniki, test guruhsiz): ijrochi -> (ochiq, muddati o'tgan)."""
+    try:
+        from prbc.control import OPEN
+        from prbc.models import Task
+    except Exception:  # noqa: BLE001 — prbc ilovasi yo'q
+        return None
+    rows = Counter(), Counter()
+    qs = (Task.objects.filter(kind=Task.OURS, status_category__in=OPEN)
+          .exclude(support_task__message__group__is_test=True).values_list("assignee", "due_at"))
+    for name, due in qs:
+        key = (name or "—").strip() or "—"
+        rows[0][key] += 1
+        if due and due < now:
+            rows[1][key] += 1
+    return rows
+
+
+def build(now=None, day=None):
+    """Hisobot matni (Telegram HTML). day — Toshkent kuni (standart: kecha)."""
+    now = now or timezone.now()
+    local = timezone.localtime(now, _tz())
+    day = day or (local.date() - timedelta(days=1))
+    start, end = day_bounds(day)
+    qs = questions(start, end)
+    total = qs.count()
+    bot = qs.filter(stage__in=BOT_STAGES).count()
+    cases, solved = independent(qs) if total else (0, 0)
+    owners = _Owners()
+    esc_rows = list(qs.filter(status=Message.ESCALATED).select_related("entry__responsible", "handler"))
+    tasks = _task_assignees([q.pk for q in esc_rows])
+    by_owner = Counter(owners.of(q, tasks.get(q.pk, "")) for q in esc_rows)
+
+    lines = [f"🧭 <b>Nazorat hisoboti</b> — {day:%d.%m.%Y} (test guruhlarsiz)",
+             f"\n<b>Savollar:</b> {total}",
+             f"• bot hal qildi: hammasi {bot}/{total} ({_pct(bot, total)}) · mustaqil {solved}/{cases} ({_pct(solved, cases)})",
+             f"• odamga uzatildi: {len(esc_rows)}"]
+    for name, n in by_owner.most_common(8):
+        lines.append(f"   – {esc(name)}: {n}")
+
+    opened = list(open_questions(now))
+    otasks = _task_assignees([q.pk for q in opened])
+    lines.append(f"\n<b>24 soatdan ortiq ochiq:</b> {len(opened)}")
+    for q in opened[:OPEN_LIST]:
+        hours = int((now - q.created_at).total_seconds() // 3600)
+        link = q.group.message_link(q.message_id) if q.group_id and q.group else ""
+        title = esc((q.group.title if q.group_id and q.group else "—")[:40])
+        raw = ((q.entry.title if q.entry_id and q.entry else "") or q.problem or q.text or q.ocr_text or "").strip()
+        what = esc(raw.splitlines()[0][:60]) if raw else ""
+        ref = f'<a href="{esc(link)}">{hours} soat</a>' if link else f"{hours} soat"
+        lines.append(f"• {ref} · {title} · {esc(owners.of(q, otasks.get(q.pk, '')))}" + (f" — {what}" if what else ""))
+    if len(opened) > OPEN_LIST:
+        lines.append(f"• … yana {len(opened) - OPEN_LIST} ta (/support → Savollar → «Odamga uzatilgan»)")
+
+    pr = _prbc_rows(now)
+    if pr is not None:
+        open_n, late_n = pr
+        lines.append(f"\n<b>PRBC vazifalari:</b> ochiq {sum(open_n.values())}, muddati o'tgan {sum(late_n.values())}")
+        for name, n in open_n.most_common(8):
+            lines.append(f"   – {esc(name)}: ochiq {n}, muddati o'tgan {late_n.get(name, 0)}")
+    return "\n".join(lines)
+
+
+def _task_assignees(qids):
+    """Savol id -> PRBC vazifa ijrochisi (vazifa ochilgan bo'lsa)."""
+    if not qids:
+        return {}
+    try:
+        from prbc.models import Task
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for mid, name in (Task.objects.filter(support_task__message_id__in=qids).exclude(assignee="")
+                      .values_list("support_task__message_id", "assignee")):
+        out[mid] = name
+    return out
+
+
+def tick(send, now=None, get=None, put=None):
+    """_periodic'dan (AI hisobotidan keyin): har kuni REPORT_HOUR dan keyin bir marta. -> yuborildimi."""
+    from . import ai_watch
+    get, put = get or ai_watch._get, put or ai_watch._set
+    now = now or timezone.now()
+    local = timezone.localtime(now, _tz())
+    day = local.strftime("%Y-%m-%d")
+    if local.hour < REPORT_HOUR or get("control_day") == day:
+        return False
+    if get("summary_day") != day and local.hour < REPORT_HOUR + 1:
+        return False  # AI hisoboti hali yuborilmagan — undan keyin (kechiksa ham, bir soatdan keyin baribir yuboriladi)
+    put("control_day", day)
+    send(build(now))
+    return True

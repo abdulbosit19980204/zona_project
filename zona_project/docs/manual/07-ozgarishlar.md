@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **Ertalabki nazorat hisoboti.** Har kuni 09:00 dan keyin (AI hisobotidan keyin) admin chatiga: kecha savollar, bot hal
+  qildi (hammasi / mustaqil), odamga uzatilgani — mas'ul bo'yicha, 24 soatdan ortiq ochiq savollar (guruh, mas'ul,
+  havola), PRBC vazifalari — ochiq / muddati o'tgan, ijrochi bo'yicha. Test guruhlar kirmaydi. Qo'lda:
+  `manage.py support_control_report`.
 - **Rasm namunalari tozalandi.** Avtomatik o'rgatilgan 55 ta aloqasiz rasm namunasi olib tashlandi (asosan «vizitni boshlab
   bo'lmayapti»ga yozilib qolgan vizitlar kalendari, do'kon kartasi, bo'sh ekranlar; rasmlar o'chirilmadi). Endi bot rasmni
   avtomatik o'rgatmaydi, agar ekran matni yozuvga zid bo'lsa yoki rasm qo'lda qo'yilgan namunalardan juda uzoq va matni
