@@ -83,6 +83,10 @@ Qo'shimcha:
 - **Albom va ketma-ket xabarlar** bitta savol sifatida olinadi (sozlamada soniya).
 - **Takror savol** — shu odam shu savolni qisqa vaqtda qayta yuborsa, bot ikkinchi marta javob bermaydi.
 
+**Javob bilan yuboriladigan fayllar.** Yozuv → «Media» → «Javob bilan yuboriladigan fayllar»: rasm, video yoki hujjat
+(10 tagacha). Mavjud yozuvda fayl yuklanishi bilan saqlanadi (✕ — o'chiradi, u ham darhol saqlanadi). Katta video panelda
+bir necha soniyada ochiladi («Yuklanmoqda…»).
+
 **Javob tili.** Savol matni bo'yicha: lotin yoki o'zbek kirill (ў/қ/ғ/ҳ, yoki «-япти», «беринг», «керак», «бошка» kabi
 so'zlar) — o'zbekcha; rus so'zlari ko'p bo'lsa — ruscha. Faqat skrinshot yoki 1–2 so'z bo'lsa — savol beruvchining oldingi
 savollari tili, ular bo'lmasa — o'zbekcha.

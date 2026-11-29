@@ -4,6 +4,13 @@
 
 ## 2026-11-29
 
+- **Bilim bazasi: biriktirma darhol saqlanadi.** Mavjud yozuvga rasm/video yuklansa yoki o'chirilsa — «Saqlash»ni
+  kutmasdan yoziladi (avval panel yopilsa fayl yo'qolardi). Video yuklanayotganda «Yuklanmoqda…» va hajmi ko'rinadi.
+  Tasdiq kutayotgan tahrirdagi biriktirmalar ham tasdiqlanganda qo'llanadi.
+- **Marshrutga qo'shish qoidasi (egasi).** Agent nuqtani o'z marshrutiga o'zi PRBC'da qo'shadi («Добавить в мой маршрут»);
+  qo'sha olmasa — supervayzer 1C orqali qo'shadi. 5 ta standart javob (#2427, #109, #74, #2432, #67) va AI qoidasi
+  shunga moslandi.
+
 - **O'rganish asosiy savol ko'rinishlarini o'chirmaydi.** Yozuvda 60 tadan ko'p ko'rinish bo'lsa, avval eng eskisi
   o'chardi — #2372 (aksiya) «skidka chiqmayapti», «скидка не выходит» kabi asosiy iboralarini yo'qotgan edi. Endi birinchi
   20 tasi saqlanadi, eng eski o'rganilgani chiqadi. Yo'qolgan iboralar 4 yozuvga qaytarildi.

@@ -1919,7 +1919,7 @@ def approve(entry, by):
     """Tasdiqlash. Kutayotgan tahrir bo'lsa — eski holat versiyaga yoziladi, tahrir qo'llanadi."""
     if entry.pending:
         snapshot(entry, by, "tahrir tasdiqlandi")
-        for f in ("title", "questions", "triggers", "extract", "answer", "answer_ru", "ask_first"):
+        for f in ("title", "questions", "triggers", "extract", "answer", "answer_ru", "ask_first", "attachments"):
             if f in entry.pending:
                 setattr(entry, f, entry.pending[f])
         entry.pending = None

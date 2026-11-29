@@ -80,6 +80,13 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
   );
   const act = useSupportMutation((fn: () => Promise<unknown>) => fn(), t("saved"));
   const upload = useSupportMutation((list: File[]) => supportApi.upload(list, { source: "answer" }));
+  // Mavjud yozuvda biriktirma darhol saqlanadi: avval faqat «Saqlash» bosilganda yozilardi va panel yopilsa fayl
+  // yo'qolardi (29.11: egasi yuklagan rasm javobga qo'shilmagan)
+  const keepFiles = useSupportMutation((ids: number[]) => supportApi.updateEntry(e!.id, { attachments: ids }), t("saved"));
+  const changeFiles = (next: MediaInfo[]) => {
+    setFiles(next);
+    if (e) keepFiles.mutate(next.map((f) => f.id));
+  };
   const teach = useSupportMutation((list: File[]) => supportApi.upload(list, { label: e!.id, source: "seed" }), t("taught"));
   const set = (k: keyof Draft) => (v: string) => setD({ ...d, [k]: v });
   const valid = d.title.trim().length >= 2 && d.answer.trim().length >= 2;
@@ -175,13 +182,13 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
                     <div key={f.id} className="relative">
                       <MediaThumb m={f} />
                       <button type="button" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-destructive text-[10px] text-white"
-                        onClick={() => setFiles(files.filter((x) => x.id !== f.id))} aria-label={t("delete")}>✕</button>
+                        onClick={() => changeFiles(files.filter((x) => x.id !== f.id))} aria-label={t("delete")}>✕</button>
                     </div>
                   ))}
                 </div>
-                <Input type="file" multiple accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx" disabled={upload.isPending}
+                <Input type="file" multiple accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx" disabled={upload.isPending || keepFiles.isPending}
                   onChange={(x) => { const list = Array.from(x.target.files ?? []); x.target.value = "";
-                    if (list.length) upload.mutate(list, { onSuccess: (r) => setFiles((prev) => [...prev, ...r].slice(0, 10)) }); }} />
+                    if (list.length) upload.mutate(list, { onSuccess: (r) => changeFiles([...files, ...r].slice(0, 10)) }); }} />
               </div>
             </FormRow>
             {e ? (

@@ -738,6 +738,9 @@ Qoidalar:
 - Agentga HECH QACHON faqat "qayta tekshiring / проверьте / tekshirib ko'ring" deb javob berma: bu xodim ishni o'zi
   bajarib bo'lgach aytadigan gap. So'rov xodim amalini talab qilsa (aksiya/skidka yoqish, marshrut, perechisleniye,
   limit, dostup) — kim bajarishini (MAS'ULLAR ro'yxatidan) ayt va kerakli ma'lumotni (nuqta kodi, nomi) so'ra.
+- NUQTANI MARSHRUTGA QO'SHISH: agent o'zi PRBC'da qo'shadi (nuqtani belgilab, kunni tanlab → «Добавить в мой
+  маршрут»). O'zi qo'sha olmasa — supervayzer uni 1C orqali agent marshrutiga qo'shadi. «Supervayzer PRBC orqali
+  qo'shadi» DEMA.
 - EKRANDAGI QIZIL XATO XABARI berilgan bo'lsa — bu eng muhim belgi: javobni aynan shu xabar sababiga qarab ber
   (ekrandagi boshqa so'zlar — menyu, to'lov turlari, tugmalar — sabab emas).
 - confidence: 0..1 — javob aynan shu savolga to'g'ri ekaniga ishonching."""

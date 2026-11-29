@@ -88,7 +88,8 @@ export function MediaThumb({ m, className }: { m: MediaInfo; className?: string 
     return <span ref={ref} className={wrap}><a className={box} href={url ?? undefined} download={m.name} title={m.name}><FileText className="size-6" /></a></span>;
   }
   return <span ref={ref} className={wrap}>{url ? <video src={url} controls className={cn("h-20 w-32 rounded-lg border bg-black object-contain", className)} />
-    : <div className={box}><Film className="size-5" /></div>}</span>;
+    : <div className={box} title={m.name}><span className="grid place-items-center gap-1 text-[10px]"><Film className="size-5" />
+        {q.isFetching ? t("loading") : q.isError ? "⚠" : ""}{m.size ? <span className="opacity-70">{(m.size / 1048576).toFixed(1)} MB</span> : null}</span></div>}</span>;
 }
 
 export function MediaRow({ items }: { items: MediaInfo[] }) {
