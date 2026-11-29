@@ -325,6 +325,28 @@ Har xabar holat o'zgarganda **bir marta** keladi (takrorlanmaydi). Vaqtinchalik 
 xabar bermaydi. Admin chati — bot sozlamalaridagi «Admin chat ID». Serverda qo'lda ko'rish: `manage.py support_ai_status`
 (`--send` — admin chatiga ham).
 
+## Haftalik standart taklifi — admin chatiga
+
+Har **dushanba 08:00 dan keyin** bot o'tgan 7 kunda **odamga uzatilgan va xodim mazmunli javob bergan** savollarni
+(test guruhlarsiz; bot hozir o'zi javob beradiganlari, «Готово», «ko'raman», aniqlashtiruvchi savol kabi javoblar
+kirmaydi) mavzu bo'yicha guruhlaydi va admin chatiga yozadi: «📝 Haftalik standart taklifi: N ta qoralama — tasdiqlang
+(havola)».
+
+| Holat | Nima qilinadi | Qayerda tasdiqlanadi |
+|---|---|---|
+| Mavzuga yaqin **tasdiqlangan standart** bor | standartga yangi savol ko'rinishlari taklif qilinadi — «tasdiq kutayotgan tahrir»; tasdiqlanmaguncha bot eski ko'rinishlar bilan ishlaydi | /support/review → Navbat (belgi «Tahrir tasdiq kutmoqda») |
+| Standart yo'q | yangi **qoralama** (holat «Ko'rib chiqilmoqda», muallif «haftalik taklif», mas'ul, manba savollar) | /support/review → navbat |
+| Shunday qoralama avvaldan bor | unga yangi ko'rinishlar qo'shiladi, takror qoralama ochilmaydi | — |
+
+Savol ko'rinishi — agent xabarining o'zi emas, **umumlashtirilgan ibora**: salom, @murojaat, UZ-kod, raqam, pozivnoy
+(«Sr4», «K3»), hudud va xodim ismi olib tashlanadi; asl xabarning o'zi bo'lsa — qo'shilmaydi (baholash natijasi
+«sizib» ketmasin). Claude ulangan bo'lsa — AI ko'rinishlarni umumlashtiradi va javobni o'zbekcha + ruscha yozadi; AI'siz —
+xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohida «ikkinchi til tarjimasini to'ldiring»).
+
+Qo'lda (serverda): `manage.py support_weekly_drafts --dry` — nima taklif qilinishini ko'rish (bazaga yozmaydi);
+`--send` — yozish va admin chatiga xabar; `--days 14` — boshqa davr; `--no-ai` — AI'siz. Taklif bo'lmasa xabar
+kelmaydi.
+
 ## Ertalabki nazorat hisoboti — admin chatiga
 
 Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da baribir) admin chatiga bir marta

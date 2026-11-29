@@ -1,0 +1,100 @@
+"""Haftalik standart taklifi (KOORDINATSIYA T14): o'tgan 7 kunda odamga uzatilgan, xodim mazmunli javob bergan savollar ->
+klaster -> mavjud standartga ibora taklifi (pending) yoki yangi qoralama (REVIEW); eval matni so'zma-so'z qo'shilmaydi;
+dushanba 08:00 dan keyin haftada bir marta; admin chatiga «N ta qoralama — tasdiqlang»."""
+from datetime import datetime, time as dtime, timedelta
+
+from django.test import TestCase
+from django.utils import timezone
+
+from zona.crypto import encrypt
+
+from . import weekly_drafts as W
+from .models import Bot, Entry, Group, Message, Settings, TgUser
+from .resolution import TZ
+
+PROMO_ANS = "Promo tovarlar ko'rinishi uchun ilovada «Синхронизировать» tugmasini bosing va 5 daqiqa kuting, keyin qayta oching."
+
+
+class WeeklyDraftsTests(TestCase):
+    def setUp(self):
+        Settings.load()
+        self.bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"), admin_chat_id=555)
+        self.g = Group.objects.create(bot=self.bot, chat_id=-100123, title="Samarqand SR")
+        self.test = Group.objects.create(bot=self.bot, chat_id=-100999, title="VAZIFALAR", is_test=True)
+        self.staff = TgUser.objects.create(tg_id=900, name="Xodim")
+        self.n = 0
+
+    def q(self, text, answer=None, group=None, days_ago=1, **kw):
+        self.n += 1
+        g = group or self.g
+        u = TgUser.objects.get_or_create(tg_id=100 + self.n, defaults={"name": f"Agent {self.n}"})[0]
+        m = Message.objects.create(bot=self.bot, group=g, chat_id=g.chat_id, message_id=self.n, user=u, text=text,
+                                   kind=Message.QUESTION, status=kw.pop("status", Message.ESCALATED), **kw)
+        Message.objects.filter(pk=m.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
+        if answer:
+            self.n += 1
+            Message.objects.create(bot=self.bot, group=g, chat_id=g.chat_id, message_id=self.n, user=self.staff,
+                                   kind=Message.STAFF, text=answer, question=m)
+        return m
+
+    def test_phrase_is_generalized_not_verbatim(self):
+        p = W.phrase("Assalomu alaykum, Samarqand Sr4 UZ-00012345 klientga promo tovarlar ko'rinmayapti")
+        self.assertIn("promo tovarlar", p)
+        for bit in ("UZ-", "Sr4", "Assalomu", "Samarqand"):
+            self.assertNotIn(bit, p)
+        self.assertEqual(W.phrase("promo tovarlar umuman ko'rinmayapti"), "")  # umumlashtirilmagan — asl matnning o'zi
+
+    def test_candidates_filter(self):
+        self.q("Assalomu alaykum Sr4 UZ-00012345 promo tovarlar ko'rinmayapti nima qilay", PROMO_ANS)
+        self.q("Sr5 UZ-00054321 promo tovarlar ko'rinmayapti", "Ko'raman")  # mazmunsiz javob
+        self.q("Sr6 UZ-00011111 promo tovarlar ko'rinmayapti", "Qaysi klient? STIR raqamini yuboring")  # aniqlashtirish
+        self.q("Sr7 UZ-00022222 promo tovarlar ko'rinmayapti", PROMO_ANS, group=self.test)  # test guruh
+        self.q("Sr8 UZ-00033333 promo tovarlar ko'rinmayapti", PROMO_ANS, days_ago=9)  # haftadan eski
+        self.q("Sr9 UZ-00044444 promo tovarlar ko'rinmayapti", PROMO_ANS, stage="faq", status=Message.ANSWERED)  # bot javobi
+        got = W.candidates()
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0][3])
+
+    def test_run_creates_review_draft_once_and_message(self):
+        self.q("Assalomu alaykum Sr4 UZ-00012345 promo tovarlar ko'rinmayapti nima qilay", PROMO_ANS)
+        self.q("Sr2 UZ-00054321 klientda promo tovarlar ko'rinmayapti", PROMO_ANS)
+        self.q("K3 UZ-00077777 savatga tovar qo'shsam savat bo'sh bo'lib qolyapti", "Savat bo'sh bo'lsa — ilovani "
+               "yangilang (Обновить), keshni tozalang va qayta kiring — tovarlar qaytadan saqlanadi.")
+        res = W.run(use_ai=False)
+        self.assertEqual((res["candidates"], res["clusters"], res["drafts"], res["phrases"]), (3, 2, 2, 0))
+        drafts = Entry.objects.filter(status=Entry.REVIEW, author=W.AUTHOR)
+        self.assertEqual(drafts.count(), 2)
+        promo = drafts.get(questions__icontains="promo")
+        self.assertEqual(promo.answer, PROMO_ANS)
+        self.assertEqual(len(promo.sources), 2)
+        for qtext in Message.objects.filter(kind=Message.QUESTION).values_list("text", flat=True):
+            self.assertNotIn(qtext, promo.questions)  # eval matni so'zma-so'z emas
+        text = W.message(res)
+        self.assertIn("2 ta qoralama — tasdiqlang", text)
+        W.run(use_ai=False)  # qayta — takror qoralama ochilmaydi
+        self.assertEqual(Entry.objects.filter(status=Entry.REVIEW, author=W.AUTHOR).count(), 2)
+
+    def test_close_approved_standard_gets_pending_phrases(self):
+        std = Entry.objects.create(kind=Entry.FAQ, status=Entry.APPROVED, title="Promo tovarlar ko'rinmayapti",
+                                   questions=["promo tovarlar ko'rinmayapti"], answer="x")
+        q = self.q("Sr4 UZ-00012345 klientda promo tovarlar ko'rinmayapti ilovada", PROMO_ANS)
+        g = {"key": "promo", "cat": "", "items": [(q, q.text, PROMO_ANS, W.phrase(q.text))]}
+        kind, e, added = W.propose(g)
+        self.assertEqual((kind, e, added), ("phrases", std, 1))
+        std.refresh_from_db()
+        self.assertEqual(std.questions, ["promo tovarlar ko'rinmayapti"])  # tasdiqlanmaguncha o'zgarmaydi
+        self.assertIn("klientda promo tovarlar ko'rinmayapti ilovada", std.pending["questions"])
+        self.assertEqual(std.pending["by"], W.AUTHOR)
+
+    def test_tick_monday_once_a_week(self):
+        store, started = {}, []
+        kw = {"get": store.get, "put": store.__setitem__, "start": started.append}
+        today = datetime.now(TZ).date()
+        monday = today - timedelta(days=today.weekday())
+        at = lambda d, h: datetime.combine(d, dtime(h, 30), tzinfo=TZ)  # noqa: E731
+        self.assertFalse(W.tick(print, now=at(monday, 7), **kw))
+        self.assertTrue(W.tick(print, now=at(monday, 8), **kw))
+        self.assertFalse(W.tick(print, now=at(monday, 15), **kw))
+        self.assertFalse(W.tick(print, now=at(monday + timedelta(days=1), 9), **kw))
+        self.assertTrue(W.tick(print, now=at(monday + timedelta(days=7), 8), **kw))
+        self.assertEqual(len(started), 2)

@@ -2306,6 +2306,11 @@ class BotWorker(threading.Thread):
             control_report.tick(lambda text: client.send(bot.admin_chat_id, text))
         except Exception:  # noqa: BLE001
             log.exception("control report failed")
+        try:  # haftalik standart taklifi (T14) — dushanba 08:00, fon oqimida
+            from . import weekly_drafts
+            weekly_drafts.tick(lambda text: client.send(bot.admin_chat_id, text))
+        except Exception:  # noqa: BLE001
+            log.exception("weekly drafts failed")
 
     @staticmethod
     def _warm(bot, client):

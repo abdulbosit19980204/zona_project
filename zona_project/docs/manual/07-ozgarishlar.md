@@ -4,6 +4,10 @@
 
 ## 2026-11-29
 
+- **Haftalik standart taklifi.** Har dushanba 08:00 dan keyin bot o'tgan hafta odamga uzatilgan va xodim javob bergan
+  savollardan mavzu bo'yicha qoralama standartlar (uz + ru) yoki mavjud standartga yangi iboralar taklif qiladi va admin
+  chatiga «N ta qoralama — tasdiqlang» deb yozadi. Iboralar umumlashtiriladi (mijoz kodi, ism, hudud olib tashlanadi).
+  Qo'lda: `manage.py support_weekly_drafts --dry`.
 - **Ertalabki nazorat hisoboti.** Har kuni 09:00 dan keyin (AI hisobotidan keyin) admin chatiga: kecha savollar, bot hal
   qildi (hammasi / mustaqil), odamga uzatilgani — mas'ul bo'yicha, 24 soatdan ortiq ochiq savollar (guruh, mas'ul,
   havola), PRBC vazifalari — ochiq / muddati o'tgan, ijrochi bo'yicha. Test guruhlar kirmaydi. Qo'lda:
