@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { endOfMonth, format, startOfMonth, subDays, subMonths } from "date-fns";
 import {
-  ArrowDownRight, ArrowUpRight, Boxes, Bot, BrainCircuit, CircleAlert, CircleHelp, Clock3, Gauge, ListChecks, Minus,
+  ArrowDownRight, ArrowUpRight, Boxes, Bot, BrainCircuit, CircleHelp, Clock3, Gauge, ListChecks, Minus,
   QrCode, SearchCheck, Timer, TrendingUp, Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -15,7 +15,7 @@ import {
 } from "recharts";
 
 import { axisProps, CHART, tooltipStyle } from "@/components/charts/chart-kit";
-import { EmptyState, Page, PageHeader } from "@/components/common/page";
+import { ErrorState, Page, PageHeader } from "@/components/common/page";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -165,7 +165,7 @@ function HomeInner() {
   return (
     <Page>
       <PageHeader title={t("title")} description={t("description")} actions={<PeriodPicker from={from} to={to} preset={preset} set={set} />} />
-      {q.isPending ? <Skeleton className="h-96 rounded-xl" /> : !d || !d.business ? <EmptyState icon={CircleAlert} title={t("loadError")} /> : (
+      {q.isPending ? <Skeleton className="h-96 rounded-xl" /> : !d || !d.business ? <ErrorState title={t("loadError")} onRetry={() => q.refetch()} retryLabel={t("retry")} /> : (
         <div className="space-y-4">
           <p className="text-xs text-muted-foreground">
             {t("periodLine", { from: d.period.from, to: d.period.to, pf: d.period.prev_from, pt: d.period.prev_to })}

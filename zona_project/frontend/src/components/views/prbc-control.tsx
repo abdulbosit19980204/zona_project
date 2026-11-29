@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyState, StatCard } from "@/components/common/page";
+import { EmptyState, ErrorState, StatCard } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -102,7 +102,7 @@ export function PrbcControl() {
   });
 
   if (q.isPending) return <Skeleton className="h-96 rounded-xl" />;
-  if (!data) return <EmptyState icon={CircleAlert} title={t("ctlError")} />;
+  if (!data) return <ErrorState title={t("ctlError")} />;
   const s = data.summary;
   const counts: Record<Filter, number> = {
     all: data.open.length, overdue: data.open.filter((x) => (left(x) ?? 1) < 0).length,

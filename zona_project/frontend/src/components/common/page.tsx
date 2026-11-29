@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { CircleAlert, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -80,6 +80,22 @@ export function EmptyState({ icon: Icon, title, hint, action }: { icon?: LucideI
       <div className="font-medium">{title}</div>
       {hint && <p className="max-w-md text-sm text-muted-foreground">{hint}</p>}
       {action}
+    </div>
+  );
+}
+
+/** Xato holati (U4): qizil chegara, sabab va «Qayta urinish» — bo'sh holatdan (EmptyState) farqli ko'rinadi. */
+export function ErrorState({ title, hint, onRetry, retryLabel }: { title: string; hint?: string; onRetry?: () => void; retryLabel?: string }) {
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-6 py-10 text-center">
+      <CircleAlert className="size-7 text-destructive" />
+      <div className="font-medium text-destructive">{title}</div>
+      {hint && <p className="max-w-md text-sm text-muted-foreground">{hint}</p>}
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="mt-1 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+          {retryLabel ?? "↻"}
+        </button>
+      )}
     </div>
   );
 }

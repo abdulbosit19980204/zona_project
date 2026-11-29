@@ -10,7 +10,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { EmptyState, StatCard } from "@/components/common/page";
+import { EmptyState, ErrorState, StatCard } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -89,7 +89,7 @@ export function PrbcAccess({ section = "access" }: { section?: "access" | "actio
   const [minutes, setMinutes] = useState<string | null>(null);
 
   if (q.isPending) return <Skeleton className="h-96 rounded-xl" />;
-  if (!q.data) return <EmptyState icon={CircleAlert} title={t("loadError")} />;
+  if (!q.data) return <ErrorState title={t("loadError")} onRetry={() => q.refetch()} />;
   const d = q.data;
   const rep = d.report || {};
   const c = rep.counts;

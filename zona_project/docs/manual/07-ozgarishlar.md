@@ -4,6 +4,11 @@
 
 ## 2026-11-30
 
+- **Telefon va qorong'i rejim tekshiruvi (U6).** 12 asosiy sahifa 375 px (yorug' va qorong'i) va 1440 px (qorong'i) da
+  tekshirildi: gorizontal surilish va kesilgan matn yo'q. Tuzatildi: Rasm turlari sahifasida telefonda o'ng ustundagi
+  kartalar kesilardi (umumiy tuzatish — ustunsiz grid endi ekran enidan chiqmaydi); Inventarizatsiya sarlavhasi telefonda
+  «Qurilma qo'shish» tugmasi ostida qolardi — endi yagona sarlavha (tugmalar keyingi qatorga o'tadi). Ma'lumot
+  yuklanmasa — alohida qizil «xato» holati va «Qayta urinish» tugmasi (bo'sh holatdan farqli).
 - **Yagona formatlar va ranglar (U4).** Sana va vaqt hamma joyda «dd.mm HH:MM» (joriy yil; boshqa yil — «dd.mm.yyyy
   HH:MM»), sana — «dd.mm.yyyy», sonlar — «12 345». Rang ma'nosi hamma modulda bir xil: **yashil** — joyida / bajarildi,
   **sariq** — ogohlantirish / ta'mirda, **qizil** — xato / muddati o'tgan / buzilgan. Inventarizatsiya sahifalaridagi

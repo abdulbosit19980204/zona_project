@@ -1783,7 +1783,8 @@
     "tAi": "AI spend",
     "tAiSub": "{req} requests · {fail}% errors · per question {per}",
     "aiUsage": "Today: {req} requests · {tok} tokens · month: {mtok} tokens",
-    "aiModels": "Models (today / daily capacity; * — measured): {list}"
+    "aiModels": "Models (today / daily capacity; * — measured): {list}",
+    "retry": "Retry"
   },
   "hub": {
     "title": "Settings",

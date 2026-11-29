@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { PageHeader } from "@/components/common/page";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -63,7 +64,6 @@ export function InvDesktop({ view }: { view: DesktopView }) {
   const openItem = useQuery({ queryKey: ["inv", "item", openItemId], queryFn: () => inv.item(openItemId!), enabled: !!openItemId });
   const initial = useMemo(() => filtersFrom(new URLSearchParams(params.toString())), [params]);
   const meta = META[view];
-  const Icon = meta.icon;
 
   const openBranch = (id: number, extra?: Record<string, boolean | string>) => router.push(`/inv/items${toQuery({ branch: String(id), ...extra })}`);
 
@@ -92,23 +92,19 @@ export function InvDesktop({ view }: { view: DesktopView }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="shrink-0 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex w-full max-w-[1800px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 sm:px-5">
-          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-4" /></span>
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <h1 className="shrink-0 text-[15px] font-semibold leading-tight tracking-tight">{t(meta.title)}</h1>
-            <p className="hidden truncate text-xs text-muted-foreground lg:block" title={t(meta.description)}>{t(meta.description)}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+      {/* U3/U6: yagona sahifa sarlavhasi (telefonda tugmalar keyingi qatorga o'tadi — sarlavha ustiga tushmaydi) */}
+      <header className="shrink-0">
+        <div className="mx-auto w-full max-w-[1800px] px-4 pt-5 sm:px-6 lg:px-8">
+          <PageHeader title={t(meta.title)} description={t(meta.description)} className="mb-3" actions={<>
             {actions}
             <LangToggle className="h-8 min-w-8 rounded-lg" />
             <Button variant="ghost" size="icon-sm" title={t("Mobil ko'rinish (filial xodimlari ko'radigan)")} asChild>
               <Link href="/inventory?mobile=1"><Smartphone className="size-4" /></Link>
             </Button>
-          </div>
+          </>} />
         </div>
       </header>
-      <div className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden", view === "overview" && "px-3 py-3 sm:px-5")}>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden", view === "overview" && "px-4 pb-4 sm:px-6 lg:px-8")}>
         {view === "overview" && <AnalyticsView embedded onOpenBranch={openBranch} />}
         {view === "items" && <ItemsView key={params.toString()} table initial={initial} onAdd={() => setAdding(true)} />}
         {view === "employees" && <EmployeesView table onShowItems={(id) => router.push(`/inv/items?employee=${id}`)} />}

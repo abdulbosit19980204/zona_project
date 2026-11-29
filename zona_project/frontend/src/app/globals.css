@@ -159,6 +159,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* U6: ustunlari ko'rsatilmagan grid — bitta «minmax(0, 1fr)» ustun: ichidagi keng element (jadval, suriladigan
+     yorliqlar, KPI qatori) sahifani 375 px dan kengaytirib, o'ng tomonni kesib qo'ymaydi. grid-cols-* (utilities) ustun. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   body {
     @apply bg-background text-foreground;
   }
