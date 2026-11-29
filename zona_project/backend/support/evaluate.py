@@ -22,6 +22,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import time
 from collections import Counter
 from datetime import timedelta
@@ -36,6 +37,10 @@ log = logging.getLogger(__name__)
 EVAL_DIR = os.environ.get("SUPPORT_EVAL_DIR", "/var/lib/foydali/eval")
 BLOCK_TTL = 3600
 COVER_BLOCKS = ("card", "ask")  # qamrovga kiradigan blok natijalari
+# xodim blok natijasini rad etgan: «Это не тот случай», «это не то», «boshqa holat» (T10, 28317)
+STAFF_REJECT_RX = re.compile(
+    r"не\s+тот\s+случай|это\s+не\s+то\b|это\s+друго|другой\s+случай|не\s+про\s+то|"
+    r"boshqa\s+(holat|narsa|masala|gap)|bu\s+(emas|boshqa)\b|unaqa\s+emas|shunaqa\s+emas", re.I)
 
 JUDGE_SCHEMA = {
     "type": "object",
@@ -264,6 +269,26 @@ def _decide(text, ocr, alert, lang, use_ai):
         return engine.decide(text or ocr, lang, text=text, ocr=ocr, alert=alert, live=False)
 
 
+def _ids(text):
+    """Holat identifikatorlari: UZ-kod, STIR, JShShIR, zakaz raqami (tovar kodisiz)."""
+    from .tasks import case_keys
+    return case_keys(text or "")
+
+
+def block_valid(blk, qtext, ocr, staff_text):
+    """Blok natijasi qamrovga kiradimi (T10): karta — undagi identifikator (UZ / STIR / zakaz) savolda (matn yoki skrinshot)
+    ham bo'lsa; xodim javobi rad («не тот случай», «boshqa holat») bo'lsa — yo'q. -> (ok, sabab)."""
+    if not blk or blk[0] not in COVER_BLOCKS:
+        return False, ""
+    if STAFF_REJECT_RX.search(staff_text or ""):
+        return False, "xodim rad etdi"
+    if blk[0] == "card":
+        card_ids = _ids(blk[1])
+        if card_ids and not (card_ids & _ids(f"{qtext or ''} {ocr or ''}")):
+            return False, "kartadagi identifikator savolda yo'q"
+    return True, ""
+
+
 def _judge_block(use_judge, question, staff, btext):
     if not use_judge:
         return ""
@@ -305,9 +330,9 @@ def run(days=30, limit=200, use_judge=True, out_path=None, progress=None, use_ai
                 d = engine.apply_owner(engine.Decision("", None, 0, "", True, []), text, q.ocr_text or "")
             sent = bool(d is not None and not d.needs_human and d.text)
             blk = None if sent else blocks(q, text, q.ocr_text or "", lang, d)
-            bverdict = _judge_block(use_judge, text or (q.ocr_text or "")[:500], r.text, blk[1]) \
-                if blk and blk[0] in COVER_BLOCKS else ""
-            covered = sent or bool(blk and blk[0] in COVER_BLOCKS and bverdict != "wrong")
+            bok, bwhy = block_valid(blk, text, q.ocr_text or "", r.text)
+            bverdict = _judge_block(use_judge, text or (q.ocr_text or "")[:500], r.text, blk[1]) if bok else ""
+            covered = sent or bool(bok and bverdict != "wrong")
             root = root_of(q, window, memo)
             owner = d.responsible[0]["name"] if d is not None and d.responsible else ""
             who = staff_key(r.user)
@@ -327,7 +352,7 @@ def run(days=30, limit=200, use_judge=True, out_path=None, progress=None, use_ai
                          "owner": owner, "owner_ok": owner_ok, "verdict": verdict, "reason": reason, "error": err,
                          "note": (d.note if d is not None else "")[:200],
                          "block": blk[0] if blk else "", "block_src": blk[2] if blk else "",
-                         "block_text": (blk[1] if blk else "")[:600], "block_verdict": bverdict,
+                         "block_text": (blk[1] if blk else "")[:600], "block_verdict": bverdict or bwhy,
                          "covered": covered, "root": root.pk if root is not None else None,
                          "secs": round(time.monotonic() - t0, 1)})
             if progress:
@@ -373,11 +398,11 @@ def independent(pairs, rows, memo, use_ai, use_judge):
         sent = bool(not d.needs_human and d.text)
         blk = None if sent else blocks(root, text, ocr, lang, d)
         staff = members[0][1]
-        bverdict = _judge_block(use_judge, text[:500], staff.text, blk[1]) if blk and blk[0] in COVER_BLOCKS else ""
+        bok, _why = block_valid(blk, text, ocr, " ".join(r.text or "" for _q, r in members))
+        bverdict = _judge_block(use_judge, text[:500], staff.text, blk[1]) if bok else ""
         owner = d.responsible[0]["name"] if d.responsible else ""
         who = set().union(*(staff_key(r.user) for _q, r in members))
-        out.append({"root": rid, "members": [q.pk for q, _r in members], "covered": sent or bool(
-            blk and blk[0] in COVER_BLOCKS and bverdict != "wrong"), "owner_ok": bool(owner) and owner.strip().lower() in who,
+        out.append({"root": rid, "members": [q.pk for q, _r in members], "covered": sent or bool(bok and bverdict != "wrong"), "owner_ok": bool(owner) and owner.strip().lower() in who,
             "sent": sent, "block": blk[0] if blk else ""})
     return out
 

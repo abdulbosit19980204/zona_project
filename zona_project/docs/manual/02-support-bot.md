@@ -174,7 +174,7 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
   sifatida baholanadi (matnlari birlashtiriladi), son — holatlar soni; davom xabarlari jim chiqarilmaydi, hisobotda
   alohida ro'yxat. **Bloklar** (jonli botdagi aksiya / 1C / PRBC tekshiruvlari: PRBC ariza holati, «1C'da allaqachon bor»,
   agent arizalari, marshrut, takror ariza, tuman, zakaz holati, qoldiq, aksiya so'rovi) ham o'lchanadi: bot o'zi hal
-  qildi deb faqat **aniq karta** (1C/PRBC fakti) yoki **to'g'ri so'rash** (yetishmagan ma'lumot) hisoblanadi; «karta +
+  qildi deb faqat **aniq karta** (1C/PRBC fakti; kartadagi UZ-kod / STIR / zakaz raqami savolda — matnda yoki skrinshotda — ham bo'lishi kerak) yoki **to'g'ri so'rash** (yetishmagan ma'lumot) hisoblanadi; xodim javobi rad bo'lsa («не тот случай», «это не то», «boshqa holat») — blok qamrovga kirmaydi; «karta +
   mas'ulga uzatish» (zakaz bekor, qoldiq 0, aksiya) va vazifa bilan uzatish — qamrovga emas, faqat «mas'ul to'g'ri» ga.
   1C/PRBC'ga faqat o'qish, natija 1 soat keshda. `--judge` bo'lsa blok javobi ham baholanadi — xodim javobiga zid
   («xato») bo'lsa qamrovdan chiqadi; hakamsiz — hisobotdagi «Bloklar» jadvalini PM ko'rib chiqadi.

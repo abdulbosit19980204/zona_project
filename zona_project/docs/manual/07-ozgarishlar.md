@@ -4,6 +4,7 @@
 
 ## 2026-11-29
 
+- **Baholash aniqroq.** PRBC / 1C kartasi faqat undagi mijoz yoki zakaz kodi savolda ham bo'lsa, xodim «не тот случай» kabi rad etmagan bo'lsa bot hal qilgan deb hisoblanadi.
 - **Aksiya turi kirillcha ham taniladi.** «Поставьте скидку соответствующую стронгу», «точка элит», «лояльный клиент» — bot aksiya turini (Strong, Elit, Loyal, VIP, Premium) taniydi va «qaysi aksiya?» deb qayta so'ramaydi.
 - **Reply — savolning davomi.** Agent bot saqlamagan xabarga (o'z rasmi, xodim yoki bot xabari) reply qilsa va yangi mijoz / zakaz kodi yozmasa — xabar uning ochiq savoliga qo'shiladi (avval yangi savol ochilardi: «@Guzel_Taipova», «Nma qlshm kere»). Boshqa agentning xabariga reply — alohida savol.
 - **O'rganish sifati.** Bot endi faqat salom, 3 so'zdan qisqa, «@kimdir ko'rib bering» kabi mazmunsiz xabarlarni bilim bazasiga savol ko'rinishi sifatida qo'shmaydi. Mavjud yozuvlardagi shunday iboralar ro'yxati PM'ga berildi.

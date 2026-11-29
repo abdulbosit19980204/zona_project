@@ -131,3 +131,20 @@ class EvalT6Tests(ControlsBase):
         oth.refresh_from_db()
         self.assertEqual(evaluate.root_of(cont, 2, memo), root)
         self.assertIsNone(evaluate.root_of(oth, 2, memo))
+
+
+class BlockValidT10Tests(ControlsBase):
+    """T10: karta faqat savoldagi identifikator kartadagi bilan mos bo'lsa; xodim rad etgan bo'lsa — qamrovga kirmaydi."""
+
+    def test_rules(self):
+        card = ("card", "📋 PRBC'dagi holat: UZ-00069329 — 1C da yaratildi", "prbc.outlets")
+        self.assertEqual(evaluate.block_valid(card, "Buyam qo'shildimi?", "Заявки на точки UZ-00069329", "Ha, bor")[0], True)
+        self.assertEqual(evaluate.block_valid(card, "Nma bo'ldi", "Заявки на точки UZ-00011111", "Tekshiraman"),
+                         (False, "kartadagi identifikator savolda yo'q"))
+        self.assertEqual(evaluate.block_valid(card, "UZ-00069329 qo'shildimi", "", "Это не тот случай"),
+                         (False, "xodim rad etdi"))
+        ask = ("ask", "Nuqta kodini yozing", "promo")
+        self.assertEqual(evaluate.block_valid(ask, "skidka yoqing", "", "Bu boshqa holat, supervayzerga yozing")[0], False)
+        stock = ("card", "📦 Master FRESH — omborda 5 dona", "1c.stock")  # identifikatorsiz karta — mos kelmaslik yo'q
+        self.assertEqual(evaluate.block_valid(stock, "Nima kam", "", "Ostatka yetmayapti")[0], True)
+        self.assertEqual(evaluate.block_valid(("handoff", "x", "promo"), "a", "", "b")[0], False)
