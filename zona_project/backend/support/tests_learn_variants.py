@@ -28,3 +28,11 @@ class VariantFilterTests(TestCase):
         self.assertTrue(selflearn.add_variant(e, "Namangan zakazida chegirma tushmadi"))
         e.refresh_from_db()
         self.assertEqual(e.questions, ["skidka chiqmayapti", "Namangan zakazida chegirma tushmadi"])
+
+    def test_staff_name_is_not_content(self):
+        from zona.models import Department, Member
+        Member.objects.create(name="Eldar", role="PT", department=Department.objects.create(name="IT"))
+        from . import engine
+        engine._NAMES["at"] = 0.0
+        self.assertFalse(selflearn.variant_ok("Ассаламу алейкум Eldar ko'rib bering"))
+        self.assertTrue(selflearn.variant_ok("Eldar vizit yopilmayapti nima qilay"))

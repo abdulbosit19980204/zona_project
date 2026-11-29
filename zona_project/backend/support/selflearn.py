@@ -51,8 +51,11 @@ def content_words(text):
             continue  # qo'shtirnoqdagi matn — mazmun
         t = re.sub(pat, " ", t)
     polite = set(engine.toks(engine.POLITE_TEXT))
+    names = engine._staff_first_names()  # «Eldar ko'rib bering», «Ассаламу алейкум Guzel» — murojaat, savol emas
     return [w for w in engine.toks(t) if w not in polite and not w.startswith(_GENERIC)
-            and not w.startswith(engine.REGION_STEMS)]
+            and w not in engine.GREETING and not w.startswith(engine._LEAD_GREET)  # «Ассаламу алейкум» imlolari
+            and not w.startswith(engine.REGION_STEMS) and w not in names
+            and not any(len(n) >= 5 and w.startswith(n) for n in names)]
 
 
 def variant_ok(text):
