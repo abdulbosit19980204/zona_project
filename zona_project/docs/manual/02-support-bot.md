@@ -345,6 +345,11 @@ Savol ko'rinishi — agent xabarining o'zi emas, **umumlashtirilgan ibora** (kam
 «sizib» ketmasin). Claude ulangan bo'lsa — AI ko'rinishlarni umumlashtiradi va javobni o'zbekcha + ruscha yozadi; AI'siz —
 xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohida «ikkinchi til tarjimasini to'ldiring»).
 
+Xabarning oxirida — **xodimga ketgan L1** haftasi: soni va o'tgan hafta bilan farqi (▲ / ▼), sabablar va takliflar
+(«yangi standart kerak», «tekshiruv kerak (PRBC / 1C)», «aniqlovchi savol / ma'lumot so'rash», shu hafta ochilgan qoralama
+yoki ibora). Har savol bo'yicha to'liq ro'yxat (havola, sabab, taklif) — serverda `eval/l1_hafta_YYYYMMDD.md` (PM tasdiqlaydi).
+Haftalik maqsad — xodimga ketgan L1 kamaysin.
+
 Qo'lda (serverda): `manage.py support_weekly_drafts --dry` — nima taklif qilinishini ko'rish (bazaga yozmaydi);
 `--send` — yozish va admin chatiga xabar; `--days 14` — boshqa davr; `--no-ai` — AI'siz. Taklif bo'lmasa xabar
 kelmaydi.

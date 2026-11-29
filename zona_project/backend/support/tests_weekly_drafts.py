@@ -107,3 +107,27 @@ class WeeklyDraftsTests(TestCase):
         self.assertFalse(W.tick(print, now=at(monday + timedelta(days=1), 9), **kw))
         self.assertTrue(W.tick(print, now=at(monday + timedelta(days=7), 8), **kw))
         self.assertEqual(len(started), 2)
+
+    def test_l1_review_proposals_trend_and_file(self):
+        """L1-3: xodimga ketgan L1 ning haftalik tahlili — har biriga taklif, o'tgan hafta bilan, PM uchun fayl."""
+        import tempfile
+        from unittest import mock
+        self.q("Assalomu alaykum Sr4 UZ-00012345 promo tovarlar ko'rinmayapti nima qilay", PROMO_ANS)
+        self.q("Sr2 UZ-00054321 klientda promo tovarlar ko'rinmayapti", PROMO_ANS)
+        self.q("Ilovada hisobot bo'limi umuman ochilmayapti nima qilish kerak", "Ilovani yangilang, keyin qayta kiring.")
+        self.q("Sr-7", None)  # kontekst
+        self.q("Ilovada xarita bo'limi ochilmayapti nima qilish kerak", "Yangilang.", days_ago=9)  # o'tgan hafta
+        with tempfile.TemporaryDirectory() as d, mock.patch("support.evaluate.EVAL_DIR", d):
+            res = W.run(use_ai=False)
+            l1 = res["l1"]
+            self.assertEqual((l1["cur"]["l1_staff"], l1["prev"]["l1_staff"]), (4, 1))
+            props = {r["text"][:20]: r["proposal"] for r in l1["rows"]}
+            self.assertTrue(any(p.startswith("qoralama #") for p in props.values()))  # promo mavzusi — qoralama
+            self.assertIn("aniqlovchi savol / ma'lumot so'rash", props.values())  # «Sr-7»
+            self.assertIn("yangi standart kerak", props.values())
+            with open(res["l1_file"], encoding="utf-8") as f:
+                body = f.read()
+            self.assertIn("xodimga ketgan L1: **4** (o'tgan hafta 1)", body)
+        text = W.message(res)
+        self.assertIn("L1 xodimga ketgan:</b> 4 (o'tgan hafta 1, ▲ 3)", text)
+        self.assertIn("taklif:", text)

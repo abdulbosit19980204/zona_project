@@ -4,6 +4,9 @@
 
 ## 2026-11-29
 
+- **Haftalik L1 tahlili.** Dushanbadagi haftalik taklif xabarida endi xodimga ketgan L1 soni o'tgan hafta bilan
+  solishtiriladi va har biriga taklif beriladi (yangi standart / ibora / tekshiruv / aniqlovchi savol); to'liq ro'yxat —
+  `eval/l1_hafta_YYYYMMDD.md`.
 - **Noma'lum skrinshotga — bitta aniqlovchi savol.** Izohsiz rasm yoki «ko'rib bering» kabi mazmunsiz xabar darhol
   xodimga ketmaydi: bot «Nima ishlamayapti?» deb so'raydi (tugmalar: vizit / zakaz / aksiya / nuqta qo'shish / boshqa),
   javob kelgach odatdagidek javob beradi yoki uzatadi; 15 daqiqada javob bo'lmasa — xodimga.

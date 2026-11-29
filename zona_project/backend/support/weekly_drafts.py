@@ -14,6 +14,7 @@ Test guruhlar, tarix importi, takror va «savol emas» — kirmaydi (`workload.s
 Qo'lda: `python manage.py support_weekly_drafts [--days 7] [--dry] [--send] [--ai/--no-ai]`."""
 import logging
 import re
+from collections import Counter
 from datetime import timedelta
 
 from django.utils import timezone
@@ -248,14 +249,80 @@ def run(now=None, days=DAYS, use_ai=None, dry=False):
     use_ai = ai_ready() if use_ai is None else use_ai
     items = candidates(now, days)
     groups = clusters(items)
-    res = {"candidates": len(items), "clusters": len(groups), "drafts": 0, "phrases": 0, "items": [], "ai": use_ai}
+    res = {"candidates": len(items), "clusters": len(groups), "drafts": 0, "phrases": 0, "items": [], "ai": use_ai,
+           "by_q": {}}
     for g in groups:
         kind, e, n = propose(g, use_ai=use_ai, dry=dry)
         if kind == "skip":
             continue
         res["drafts" if kind.startswith("draft") else "phrases"] += 1
         res["items"].append((kind, e.pk if e else None, (e.title if e else g["key"])[:80], len(g["items"]), n))
+        for q, *_x in g["items"]:
+            res["by_q"][q.pk] = (kind, e.pk if e else None)
+    res["l1"] = l1_review(now, days, res["by_q"])
+    if not dry:
+        res["l1_file"] = write_l1_report(res["l1"], now)
     return res
+
+
+PROPOSAL = {"standart yo'q": "yangi standart kerak", "tekshiruv yo'q": "tekshiruv kerak (PRBC / 1C)",
+            "kontekst": "aniqlovchi savol / ma'lumot so'rash", "AI yo'q": "AI sozlamasi / limit"}
+
+
+def l1_review(now=None, days=DAYS, by_q=None):
+    """Xodimga ketgan L1 ning haftalik tahlili (KOORDINATSIYA L1-3): har biri uchun taklif — shu hafta ochilgan qoralama /
+    ibora (bo'lsa) yoki sababiga ko'ra «yangi standart / tekshiruv / aniqlovchi savol kerak»; o'tgan hafta bilan solishtirish.
+    -> {"cur": levels.summary, "prev": levels.summary, "rows": [{id, text, reason, group, link, proposal}]}."""
+    from . import levels
+    from .workload import scoped
+    now = now or timezone.now()
+    by_q = by_q or {}
+
+    def qs(a, b):
+        return (scoped(Message.objects.filter(kind=Message.QUESTION, created_at__gte=a, created_at__lt=b))
+                .exclude(stage="dup").exclude(status=Message.IGNORED))
+    week = timedelta(days=days)
+    link = (lambda q: q.group.message_link(q.message_id) if q.group_id and q.group else "")
+    cur = levels.summary(qs(now - week, now), limit=500, link=link)
+    prev = levels.summary(qs(now - 2 * week, now - week), limit=0)
+    rows = []
+    for it in cur["items"]:
+        kind, eid = by_q.get(it["id"], (None, None))
+        if kind == "phrases":
+            prop = f"ibora taklif qilindi → #{eid}"
+        elif kind and eid:
+            prop = f"qoralama #{eid}"
+        else:
+            prop = PROPOSAL.get(it["reason"], "")
+        rows.append({**it, "proposal": prop})
+    return {"cur": cur, "prev": prev, "rows": rows}
+
+
+def write_l1_report(l1, now=None):
+    """PM uchun fayl: EVAL_DIR/l1_hafta_YYYYMMDD.md (har xodimga ketgan L1 — sabab, taklif, havola). -> yo'l yoki «»."""
+    import os
+
+    from .evaluate import EVAL_DIR
+    now = now or timezone.now()
+    cur, prev = l1["cur"], l1["prev"]
+    lines = [f"# L1 — xodimga ketganlar, hafta ({timezone.localtime(now):%d.%m.%Y})", "",
+             f"L1: {cur['l1']}, bot o'zi {cur['l1_bot']} ({cur['l1_bot_pct']}%), maqsad {cur['target']}% · "
+             f"xodimga ketgan L1: **{cur['l1_staff']}** (o'tgan hafta {prev['l1_staff']}) · L2: {cur['l2']}", "",
+             "Sabablar: " + ", ".join(f"{r} {n}" for r, n in cur["reasons"].items()), "",
+             "| # | Guruh | Savol | Sabab | Taklif |", "|---|---|---|---|---|"]
+    for r in l1["rows"]:
+        ref = f"[{r['id']}]({r['link']})" if r["link"] else str(r["id"])
+        text = r["text"].replace("|", "/")[:90]
+        lines.append(f"| {ref} | {r['group']} | {text} | {r['reason']} | {r['proposal']} |")
+    path = os.path.join(EVAL_DIR, f"l1_hafta_{timezone.localtime(now):%Y%m%d}.md")
+    try:
+        os.makedirs(EVAL_DIR, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError as e:
+        log.info("l1 report: %s", e)
+        return ""
+    return path
 
 
 def message(res):
@@ -272,6 +339,18 @@ def message(res):
     for kind, eid, title, nq, added in res["items"][:12]:
         what = "ibora +" + str(added) if kind == "phrases" else ("qoralama" if kind == "draft" else "qoralamaga +" + str(added))
         lines.append(f"• #{eid} {html.escape(title)} — {nq} savol, {what}")
+    l1 = res.get("l1")
+    if l1 and l1["cur"]["l1"]:
+        cur, prev = l1["cur"], l1["prev"]
+        diff = cur["l1_staff"] - prev["l1_staff"]
+        trend = f"{'▼' if diff < 0 else '▲'} {abs(diff)}" if diff else "o'zgarmadi"
+        why = ", ".join(f"{r} {n}" for r, n in cur["reasons"].items() if n)
+        lines.append(f"\n<b>L1 xodimga ketgan:</b> {cur['l1_staff']} (o'tgan hafta {prev['l1_staff']}, {trend}) · bot o'zi "
+                     f"{cur['l1_bot_pct']}%, maqsad {cur['target']}%" + (f"\n• sabab: {html.escape(why)}" if why else ""))
+        todo = Counter(r["proposal"] for r in l1["rows"] if r["proposal"])
+        if todo:
+            lines.append("• taklif: " + html.escape(", ".join(f"{p} — {n}" for p, n in todo.most_common(5)))
+                         + " (batafsil — /support, L1 qatori)")
     return "\n".join(lines)
 
 
@@ -291,7 +370,7 @@ def tick(send, now=None, get=None, put=None, start=None):
         from django.db import close_old_connections
         try:
             res = run(now)
-            if res["drafts"] + res["phrases"]:
+            if res["drafts"] + res["phrases"] or res["l1"]["cur"]["l1_staff"]:
                 send(message(res))
         except Exception:  # noqa: BLE001
             log.exception("weekly drafts failed")
