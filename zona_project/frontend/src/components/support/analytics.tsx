@@ -144,7 +144,7 @@ function Scope({ a, t }: { a: Analytics; t: ST }) {
     <p className="-mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
       <span>{t("anScope")}</span>
       {parts.length > 0 && <span>— {parts.join(" · ")}.</span>}
-      <Link href="/support/settings?tab=groups" className="font-medium text-primary hover:underline">{t("anScopeEdit")}</Link>
+      <Link href="/settings?s=groups" className="font-medium text-primary hover:underline">{t("anScopeEdit")}</Link>
     </p>
   );
 }

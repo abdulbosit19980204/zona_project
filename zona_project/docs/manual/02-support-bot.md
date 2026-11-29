@@ -14,7 +14,7 @@
 | **Tahlil** | Savollar statistikasi: guruhlar, toifalar, javob tezligi, bot ulushi. Xodimlar jadvalida umumiy akkaunt (@IT_StarGroup) javoblari asosiy operatoriga (Xusniddin) yoziladi; bot javoblari xodim hisobiga kirmaydi |
 | **Konstruktor** | Savollarni turli kesimda o'rganish |
 | **PRBC vazifalar** | Vazifalar nazorati, vazifalar, 1C xodimlari, jurnal — [PRBC qo'llanmasi](/docs/prbc) |
-| **Botlar va sozlamalar** | Botlar, guruhlar, AI, vazifalar va boshqa sozlamalar |
+| **Sozlamalar** (`/settings`) | Botlar, guruhlar, AI, PRBC, 1C, avtomatik amallar, mas'ullar, ish vaqti — bitta markaz |
 
 ## Savol qanday javob oladi (zinapoya)
 
@@ -198,7 +198,7 @@ faollashadi.
   avtomatik: har yakshanba 03:45 (kunlik zaxiradan keyin) `--older-than 7` ishga tushadi (`foydali-close-review.timer`);
   faqat qo'shish: `--only-same`. Qaytarish: `Entry.objects.filter(pk__in=ids).update(status="new")`.
 
-## Barcha sozlamalar (Botlar va sozlamalar)
+## Barcha sozlamalar (Sozlamalar → Bot va guruhlar)
 
 ### Javob berish
 | Sozlama | Standart | Izoh |
@@ -332,7 +332,7 @@ xabar bermaydi. Admin chati — bot sozlamalaridagi «Admin chat ID». Serverda 
 ## Pro-target paketi (geoteg va moderatsiya)
 
 Pro-target — tashqi jamoa: ular uchun PRBC vazifa **ochilmaydi**, bot hammasini **shu guruhda** Pro-target a'zolari @belgisi
-bilan yozadi. Yoqish: PRBC → Yangi tochka ruxsatlari → Avtomatik amallar → «Pro-target» guruhi (O'chiq / Avtomatik),
+bilan yozadi. Yoqish: Sozlamalar → Avtomatik amallar → «Pro-target» guruhi (O'chiq / Avtomatik),
 standart — O'chiq; limit, ish vaqti va guruhlar — shu yerda.
 
 **Geoteg (nuqta joylashuvini o'zgartirish).** Bot standart javob o'rniga 4 bandni so'raydi: xato skrinshoti, savdo nuqtasi

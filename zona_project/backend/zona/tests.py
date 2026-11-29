@@ -141,6 +141,25 @@ class AdminTests(Base):
         p.refresh_from_db()
         self.assertEqual(decrypt(p.api_key_enc), "sk-ant-test-123456789")
 
+    def test_provider_limits_editable_and_validated(self):
+        """U2: AIProvider.limits paneldan tahrirlanadi — faqat ma'lum kalitlar, manfiy / noto'g'ri qiymat rad etiladi."""
+        self.login("admin")
+        p = AIProvider.objects.create(name="Gemini", kind="gemini")
+        r = self.call("patch", f"admin/ai/providers/{p.id}/", {"limits": {
+            "daily_requests": "250", "monthly_usd": 100, "reset_tz": "America/Los_Angeles", "price_in": 3, "price_out": 15,
+            "models": {"gemini-2.5-flash": {"rpd": 20, "rpm": ""}}, "junk": 1, "blocked": ""}})
+        self.assertEqual(r.status_code, 200, r.content)
+        p.refresh_from_db()
+        self.assertEqual(p.limits, {"daily_requests": 250, "monthly_usd": 100.0, "reset_tz": "America/Los_Angeles",
+                                    "price_in": 3.0, "price_out": 15.0, "models": {"gemini-2.5-flash": {"rpd": 20}}})
+        self.assertEqual(self.call("get", f"admin/ai/providers/{p.id}/").json()["limits"]["daily_requests"], 250)
+        for bad in ({"daily_requests": -1}, {"reset_tz": "Mars/Base"}, {"cycle_day": 31}, {"models": {"x": 5}}):
+            r = self.call("patch", f"admin/ai/providers/{p.id}/", {"limits": bad})
+            self.assertEqual(r.status_code, 400, bad)
+        self.call("patch", f"admin/ai/providers/{p.id}/", {"limits": {}})
+        p.refresh_from_db()
+        self.assertEqual(p.limits, {})
+
     def test_task_config_requires_model(self):
         self.login("admin")
         tasks = self.call("get", "admin/ai/tasks/").json()

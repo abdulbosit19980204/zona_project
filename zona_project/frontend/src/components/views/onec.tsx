@@ -7,7 +7,6 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Page, PageHeader } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,12 +27,11 @@ type CheckResult = OneCConn & { ok: boolean; ms: number; error: string };
 const KEY = ["onec", "connections"];
 
 /** 1C (DMS) ulanishi: FOOD va NONFOOD — manzil, login, parol (faqat yoziladi), yoqish, «Ulanishni tekshirish». */
-export function OneCSettings() {
+export function OneCPanel() {
   const t = useTranslations("onec");
   const q = useQuery({ queryKey: KEY, queryFn: async () => (await api.get<OneCList>("onec/connections/")).data });
   return (
-    <Page>
-      <PageHeader title={t("title")} description={t("desc")} />
+    <div>
       <p className="mb-4 flex max-w-3xl items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
         <Lock className="mt-0.5 size-3.5 shrink-0" />{t("help")}
       </p>
@@ -50,7 +48,7 @@ export function OneCSettings() {
           </Card>
         </div>
       )}
-    </Page>
+    </div>
   );
 }
 

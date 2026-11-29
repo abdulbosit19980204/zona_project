@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { OneCSettings } from "@/components/views/onec";
-
-export const metadata: Metadata = { title: "1C ulanishi" };
-
+/** Eski manzil (U2): 1C ulanishi — Sozlamalar markazida. */
 export default function OneCPage() {
-  return <OneCSettings />;
+  redirect("/settings?s=onec");
 }

@@ -735,7 +735,30 @@
     "u_daily": "Kunlar boʻyicha soʻrovlar",
     "u_busy": "Hozir band modellar (10 daqiqa)",
     "u_busyNone": "Hammasi ishlayapti",
-    "u_byTask": "Vazifalar boʻyicha"
+    "u_byTask": "Vazifalar boʻyicha",
+    "lim": {
+      "none": "Limit qo'yilmagan — cheklovsiz",
+      "edit": "Limitlar",
+      "sumReq": "kuniga {n} so'rov",
+      "sumTok": "kuniga {n} token",
+      "sumUsd": "oyiga ${n}",
+      "sumModels": "{n} model kvotasi",
+      "title": "{name} — haqiqiy limitlar",
+      "hint": "Bo'sh maydon — cheklov yo'q. Limitga yetgan model tiklanishgacha chaqirilmaydi; sarf va narx — bosh sahifada va AI hisobotida.",
+      "daily_requests": "Kunlik so'rovlar",
+      "daily_tokens": "Kunlik tokenlar",
+      "monthly_usd": "Oylik byudjet ($)",
+      "cycle_day": "Oy boshlanadigan kun (1–28)",
+      "price_in": "Narx: kirish ($ / 1M token)",
+      "price_out": "Narx: chiqish ($ / 1M token)",
+      "price_cache": "Narx: keshdan o'qish ($ / 1M token)",
+      "reset_tz": "Kunlik kvota tiklanish vaqt zonasi",
+      "models": "Model kvotalari — har qatorda: model kunlik_so'rov daqiqalik_so'rov (masalan: gemini-2.5-flash 20 5; 0 — chaqirilmaydi)",
+      "blocked": "Bloklash sababi (to'ldirilsa — provayder umuman chaqirilmaydi)",
+      "save": "Saqlash",
+      "cancel": "Bekor qilish",
+      "saved": "Limitlar saqlandi"
+    }
   },
   "cheatsheet": {
     "pageTitle": "Kimga murojaat qilish",

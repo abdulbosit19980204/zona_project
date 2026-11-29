@@ -735,7 +735,30 @@
     "u_daily": "Requests per day",
     "u_busy": "Busy now (10 min)",
     "u_busyNone": "All working",
-    "u_byTask": "By task"
+    "u_byTask": "By task",
+    "lim": {
+      "none": "No limits — unlimited",
+      "edit": "Limits",
+      "sumReq": "{n} requests/day",
+      "sumTok": "{n} tokens/day",
+      "sumUsd": "${n}/month",
+      "sumModels": "{n} model quotas",
+      "title": "{name} — real limits",
+      "hint": "Empty field — no limit. A model that hits its limit is not called until reset; spend and price are on the home page and AI report.",
+      "daily_requests": "Requests per day",
+      "daily_tokens": "Tokens per day",
+      "monthly_usd": "Monthly budget ($)",
+      "cycle_day": "Billing cycle day (1–28)",
+      "price_in": "Price: input ($ / 1M tokens)",
+      "price_out": "Price: output ($ / 1M tokens)",
+      "price_cache": "Price: cache read ($ / 1M tokens)",
+      "reset_tz": "Daily quota reset time zone",
+      "models": "Model quotas — one per line: model requests_per_day requests_per_minute (e.g. gemini-2.5-flash 20 5; 0 — never call)",
+      "blocked": "Block reason (if filled — the provider is never called)",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Limits saved"
+    }
   },
   "cheatsheet": {
     "pageTitle": "Who to contact",

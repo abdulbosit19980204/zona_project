@@ -249,7 +249,7 @@ function UserMenu() {
           <div className="text-xs text-muted-foreground">{me.username} · {t(`appRoles.${me.role}`)}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild><Link href="/settings?tab=profile"><User className="size-4" />{t("top.profile")}</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link href="/settings?s=profile"><User className="size-4" />{t("top.profile")}</Link></DropdownMenuItem>
         {me.member && <DropdownMenuItem asChild><Link href={`/employees/${me.member}`}><Orbit className="size-4" />{t("top.my360")}</Link></DropdownMenuItem>}
         <DropdownMenuItem asChild><Link href="/settings"><Settings className="size-4" />{t("nav.settings")}</Link></DropdownMenuItem>
         <DropdownMenuSeparator />

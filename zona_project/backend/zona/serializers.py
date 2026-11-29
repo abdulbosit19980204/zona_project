@@ -479,7 +479,7 @@ class AIProviderSerializer(serializers.ModelSerializer):
     class Meta:
         model = AIProvider
         fields = ["id", "name", "kind", "base_url", "api_version", "is_active", "api_key", "api_key_masked",
-                  "has_key", "models_cache", "last_check_at", "last_check_ok", "last_error", "updated_at"]
+                  "has_key", "models_cache", "last_check_at", "last_check_ok", "last_error", "updated_at", "limits"]
         read_only_fields = ["models_cache", "last_check_at", "last_check_ok", "last_error", "updated_at"]
 
     def get_api_key_masked(self, obj):
@@ -493,6 +493,57 @@ class AIProviderSerializer(serializers.ModelSerializer):
         if value and not value.startswith(("http://", "https://")):
             raise serializers.ValidationError("Manzil http:// yoki https:// bilan boshlansin.")
         return value
+
+    LIMIT_NUMS = {"daily_requests": int, "daily_tokens": int, "monthly_usd": float, "cycle_day": int,
+                  "price_in": float, "price_out": float, "price_cache": float}
+
+    def validate_limits(self, value):
+        """Haqiqiy limitlar (zona.ai.budget): faqat ma'lum kalitlar, manfiy emas; models — {model: {rpd, rpm}}."""
+        from zoneinfo import ZoneInfo
+        if value in (None, ""):
+            return {}
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Limitlar: {kalit: qiymat}.")
+        out = {}
+        for k, cast in self.LIMIT_NUMS.items():
+            v = value.get(k)
+            if v in (None, ""):
+                continue
+            try:
+                v = cast(v)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError(f"{k}: son bo'lsin.") from None
+            if v < 0 or (k == "cycle_day" and not 1 <= v <= 28):
+                raise serializers.ValidationError(f"{k}: noto'g'ri qiymat.")
+            out[k] = v
+        tz = str(value.get("reset_tz") or "").strip()
+        if tz:
+            try:
+                ZoneInfo(tz)
+            except Exception:  # noqa: BLE001
+                raise serializers.ValidationError("reset_tz: noto'g'ri vaqt zonasi (masalan America/Los_Angeles).") from None
+            out["reset_tz"] = tz
+        models = value.get("models") or {}
+        if not isinstance(models, dict):
+            raise serializers.ValidationError("models: {model: {rpd, rpm}}.")
+        rows = {}
+        for name, spec in models.items():
+            if not isinstance(spec, dict) or not str(name).strip():
+                raise serializers.ValidationError("models: {model: {rpd, rpm}}.")
+            row = {}
+            for kk in ("rpd", "rpm"):
+                if spec.get(kk) not in (None, ""):
+                    try:
+                        row[kk] = max(0, int(spec[kk]))
+                    except (TypeError, ValueError):
+                        raise serializers.ValidationError(f"models.{name}.{kk}: son bo'lsin.") from None
+            rows[str(name).strip()[:120]] = row
+        if rows:
+            out["models"] = rows
+        blocked = str(value.get("blocked") or "").strip()[:200]
+        if blocked:
+            out["blocked"] = blocked
+        return out
 
     def _apply_key(self, validated):
         key = validated.pop("api_key", None)

@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { SupportSettingsPage } from "@/components/support/settings";
-
-export const metadata: Metadata = { title: "Support — sozlamalar" };
-
-export default function Page() {
-  return <SupportSettingsPage />;
+/** Eski manzil (U2): Support sozlamalari endi bitta «Sozlamalar» markazida — /settings?s=<yorliq>. */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const tab = (await searchParams).tab;
+  const s = typeof tab === "string" && /^[a-z]+$/.test(tab) ? tab : "bots";
+  redirect(`/settings?s=${s}`);
 }

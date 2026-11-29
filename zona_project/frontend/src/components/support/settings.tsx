@@ -1,9 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Bot, ChevronDown, History, Images, Link2, ListTodo, LogOut, MessageSquareText, Plus, Save, Search, Send, Settings2, ShieldCheck, Trash2, Users, Wifi, type LucideIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { ChevronDown, History, Link2, LogOut, Plus, Save, Search, Send, ShieldCheck, Trash2, Wifi } from "lucide-react";
+import { useState } from "react";
 
 import { ConfirmDialog, FormRow } from "@/components/qrdrive/common";
 import { Badge } from "@/components/ui/badge";
@@ -19,72 +18,35 @@ import { supportApi, SYS_CATEGORIES, type HistoryJob, type Mode, type SupportBot
 import { DataTable, type Column } from "./data-table";
 import { fmtDate, ModeBadge, SearchPicker, Segmented, useSupportGroups, useSupportMutation } from "./common";
 import { useSt, type SKey, type ST } from "./i18n";
-import { SettingRow, SupportShell } from "./shell";
+import { SettingRow } from "./shell";
 import { TasksPanel } from "./tasks-panel";
 
 import { TagsEditor } from "./tags-editor";
 
 const MODES: Mode[] = ["collect", "shadow", "live", "off"];
 
-/** Botlar, guruhlar, umumiy sozlamalar va bot taniydigan xodimlar (faqat administrator). */
-const SETTING_TABS: { key: string; label: SKey; hint: SKey; icon: LucideIcon }[] = [
-  { key: "bots", label: "stBots", hint: "stBotsHint", icon: Bot },
-  { key: "groups", label: "stGroups", hint: "stGroupsHint", icon: Users },
-  { key: "answering", label: "stAnswering", hint: "stAnsweringHint", icon: MessageSquareText },
-  { key: "images", label: "stImages", hint: "stImagesHint", icon: Images },
-  { key: "history", label: "stHistory", hint: "stHistoryHint", icon: History },
-  { key: "tasks", label: "stTasks", hint: "stTasksHint", icon: ListTodo },
-  { key: "people", label: "stPeople", hint: "stPeopleHint", icon: Link2 },
-  { key: "general", label: "stGeneral", hint: "stGeneralHint", icon: Settings2 },
-];
-
-export function SupportSettingsPage() {
-  return <Suspense><SettingsInner /></Suspense>;
+/** Sozlamalar markazi (U2, /settings?s=…) → Support bo'limlari: botlar, guruhlar, javob berish, rasmlar, tarix, vazifalar,
+ *  xodimlar, umumiy (faqat administrator). Eski /support/settings?tab=… shu yerga yo'naltiriladi. */
+export function SupportSettingsSection({ tab }: { tab: string }) {
+  const t = useSt();
+  return (
+    <>
+      {tab === "bots" && <BotsSection t={t} />}
+      {tab === "groups" && <GroupsSection t={t} />}
+      {tab === "answering" && <div className="grid gap-6"><SettingsForm t={t} part="answering" /><TagsEditor t={t} /></div>}
+      {tab === "images" && <SettingsForm t={t} part="images" />}
+      {tab === "history" && <HistorySection t={t} />}
+      {tab === "tasks" && <TasksPanel t={t} />}
+      {tab === "people" && <div className="grid gap-6"><TgUsersSection t={t} /><StaffSection t={t} /></div>}
+      {tab === "general" && <SettingsForm t={t} part="general" />}
+    </>
+  );
 }
 
-function SettingsInner() {
+/** Markazdagi alohida bo'limlar: «AI va limitlar» (bot AI javoblari), «Mas'ullar» (toifa egalari, zaxira), «Ish vaqti». */
+export function SupportSettingsForm({ part }: { part: "ai" | "owners" | "hours" }) {
   const t = useSt();
-  const params = useSearchParams();  // tahlil sahifasidan "Guruhlarni sozlash": /support/settings?tab=groups
-  const [tab, setTab] = useState(() => {
-    const want = params.get("tab");
-    return want && SETTING_TABS.some((x) => x.key === want) ? want : "bots";
-  });
-  const cur = SETTING_TABS.find((x) => x.key === tab)!;
-  return (
-    <SupportShell title={t("setTitle")} description={t("setDesc")}>
-      <div className="grid gap-5 lg:grid-cols-[230px_1fr]">
-        <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 lg:sticky lg:top-0 lg:mx-0 lg:flex-col lg:self-start lg:overflow-visible lg:px-0">
-          {SETTING_TABS.map((x) => {
-            const on = x.key === tab;
-            return (
-              <button key={x.key} type="button" onClick={() => setTab(x.key)}
-                className={cn("flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                  on ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
-                <x.icon className="size-4 shrink-0" />{t(x.label)}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="min-w-0">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><cur.icon className="size-4" /></span>
-            <div className="min-w-0">
-              <h2 className="font-semibold leading-tight">{t(cur.label)}</h2>
-              <p className="text-xs text-muted-foreground">{t(cur.hint)}</p>
-            </div>
-          </div>
-          {tab === "bots" && <BotsSection t={t} />}
-          {tab === "groups" && <GroupsSection t={t} />}
-          {tab === "answering" && <div className="grid gap-6"><SettingsForm t={t} part="answering" /><TagsEditor t={t} /></div>}
-          {tab === "images" && <SettingsForm t={t} part="images" />}
-          {tab === "history" && <HistorySection t={t} />}
-          {tab === "tasks" && <TasksPanel t={t} />}
-          {tab === "people" && <div className="grid gap-6"><TgUsersSection t={t} /><StaffSection t={t} /></div>}
-          {tab === "general" && <SettingsForm t={t} part="general" />}
-        </div>
-      </div>
-    </SupportShell>
-  );
+  return <SettingsForm t={t} part={part} />;
 }
 
 /* ---------------------------------------------------------------- botlar */
@@ -354,7 +316,7 @@ function RedirectRow({ g, list, t, onSave, pending }: {
 
 /* ---------------------------------------------------------------- sozlamalar (javob berish, rasmlar, umumiy) */
 type Form = Omit<SupportSettings, "ocr_available" | "ocr_languages" | "ai_ready" | "ai_quota_left" | "has_api_hash">;
-type Part = "answering" | "images" | "general";
+type Part = "answering" | "images" | "general" | "ai" | "owners" | "hours";
 
 function SettingsForm({ t, part }: { t: ST; part: Part }) {
   const q = useQuery({ queryKey: ["support", "settings"], queryFn: supportApi.settings });
@@ -402,7 +364,7 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
     </div>
   ) : null;
 
-  if (part === "answering") {
+  if (part === "hours") {
     const days = new Set(String(f.work_days ?? "").split(",").filter(Boolean).map(Number));
     const toggleDay = (d: number) => {
       const next = new Set(days);
@@ -429,6 +391,24 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
             </div>
           </div>
         </Section>
+        {saveBar}
+      </div>
+    );
+  }
+  if (part === "owners") {
+    return (
+      <div className="grid gap-3">
+        <Section title={t("t_owners")} hint={t("t_ownersHint")} open>
+          <CategoryOwners t={t} value={f.category_owners} backups={f.category_backups}
+            onSave={(v) => { setF({ ...f, category_owners: v }); toggle.mutate({ category_owners: v }); }}
+            onSaveBackup={(v) => { setF({ ...f, category_backups: v }); toggle.mutate({ category_backups: v }); }} />
+        </Section>
+      </div>
+    );
+  }
+  if (part === "answering") {
+    return (
+      <div className="grid gap-3">
         <Section title={t("polTitle")} hint={t("polHint")} open>
           <div className="grid gap-2">
             <Segmented value={f.answer_policy ?? "all"} className="w-full sm:w-auto"
@@ -436,11 +416,6 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
               options={(["standard", "kb", "all"] as const).map((v) => ({ value: v, label: t(`pol_${v}` as SKey) }))} />
             <p className="rounded-lg bg-muted/50 p-2.5 text-xs leading-relaxed">{t(`pol_${f.answer_policy ?? "all"}_h` as SKey)}</p>
           </div>
-        </Section>
-        <Section title={t("t_owners")} hint={t("t_ownersHint")} open>
-          <CategoryOwners t={t} value={f.category_owners} backups={f.category_backups}
-            onSave={(v) => { setF({ ...f, category_owners: v }); toggle.mutate({ category_owners: v }); }}
-            onSaveBackup={(v) => { setF({ ...f, category_backups: v }); toggle.mutate({ category_backups: v }); }} />
         </Section>
         <Section title={t("grpReply")} hint={t("behaviorHint")}>
           {sw("mention_asker", t("t_mentionAsker"), t("t_mentionAskerHint"))}
@@ -526,15 +501,26 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
       </div>
     );
   }
+  if (part === "ai") {
+    return (
+      <div className="grid gap-3">
+        <Card className="gap-0 p-4">
+          <div className="mb-1 text-sm font-semibold">{t("ai")}</div>
+          <p className="mb-2 text-xs text-muted-foreground">{t("aiHint")}</p>
+          {sw("ai_enabled", t("ai"), !s.ai_ready ? <span className="text-warning">{t("aiNotReady")}</span> : undefined)}
+          {field(t("aiLimit"), t("aiLeft", { n: s.ai_quota_left }), <Input type="number" value={f.ai_daily_limit} onChange={num("ai_daily_limit")} />)}
+          {field(t("aiMin"), undefined, <Input type="number" value={f.ai_min_confidence} onChange={num("ai_min_confidence")} />)}
+        </Card>
+        {saveBar}
+      </div>
+    );
+  }
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card className="gap-0 p-4">
-        <div className="mb-1 text-sm font-semibold">{t("ai")}</div>
-        <p className="mb-2 text-xs text-muted-foreground">{t("aiHint")}</p>
-        {sw("ai_enabled", t("ai"), !s.ai_ready ? <span className="text-warning">{t("aiNotReady")}</span> : undefined)}
-        {field(t("aiLimit"), t("aiLeft", { n: s.ai_quota_left }), <Input type="number" value={f.ai_daily_limit} onChange={num("ai_daily_limit")} />)}
-        {field(t("aiMin"), undefined, <Input type="number" value={f.ai_min_confidence} onChange={num("ai_min_confidence")} />)}
-        {field(t("hourCost"), t("hourCostHint"), <Input type="number" min={0} step={1000} value={f.hour_cost ?? 0} onChange={num("hour_cost")} />)}
+        <div className="mb-1 text-sm font-semibold">{t("hourCost")}</div>
+        <p className="mb-2 text-xs text-muted-foreground">{t("hourCostHint")}</p>
+        {field(t("hourCost"), undefined, <Input type="number" min={0} step={1000} value={f.hour_cost ?? 0} onChange={num("hour_cost")} />)}
       </Card>
       <Card className="gap-0 p-4">
         <div className="mb-1 text-sm font-semibold">Telegram API</div>

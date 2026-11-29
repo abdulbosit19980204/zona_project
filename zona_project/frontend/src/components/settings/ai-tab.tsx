@@ -17,12 +17,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { queryKeys } from "@/hooks/use-org";
 import { errorMessage } from "@/lib/api/client";
 import { adminApi } from "@/lib/api/endpoints";
-import type { AIProvider, AIProviderKind, AITaskConfig, Effort } from "@/lib/api/types";
+import type { AILimits, AIProvider, AIProviderKind, AITaskConfig, Effort } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const KEYS = {
@@ -107,6 +109,7 @@ function ProviderCard({ provider: p, kind, onEdit }: { provider: AIProvider; kin
         </div>
         <Button variant="ghost" size="icon" className="size-8" onClick={onEdit}><Pencil className="size-4" /></Button>
       </div>
+      <LimitsRow provider={p} />
       <div className="space-y-1 text-xs text-muted-foreground">
         <div className="truncate font-mono">{p.base_url || kind?.base_url || "—"}</div>
         <div className="font-mono">{p.has_key ? p.api_key_masked : t("ai.noKey")}</div>
@@ -120,6 +123,87 @@ function ProviderCard({ provider: p, kind, onEdit }: { provider: AIProvider; kin
         </Button>
       </div>
     </Card>
+  );
+}
+
+const LIMIT_FIELDS = ["daily_requests", "daily_tokens", "monthly_usd", "cycle_day", "price_in", "price_out", "price_cache"] as const;
+
+/** Haqiqiy limitlar (U2): qisqa xulosa + «Limitlar» oynasi — kunlik so'rov / token, oylik $, narx, model kvotasi, bloklash. */
+function LimitsRow({ provider: p }: { provider: AIProvider }) {
+  const t = useTranslations("ai");
+  const [open, setOpen] = useState(false);
+  const L = p.limits ?? {};
+  const parts = [
+    L.daily_requests != null && t("lim.sumReq", { n: L.daily_requests }),
+    L.daily_tokens != null && t("lim.sumTok", { n: L.daily_tokens.toLocaleString("ru-RU") }),
+    L.monthly_usd != null && t("lim.sumUsd", { n: L.monthly_usd }),
+    L.models && Object.keys(L.models).length > 0 && t("lim.sumModels", { n: Object.keys(L.models).length }),
+  ].filter(Boolean) as string[];
+  return (
+    <div className="flex items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs">
+      <span className={cn("min-w-0 flex-1 truncate", L.blocked ? "text-destructive" : "text-muted-foreground")}>
+        {L.blocked ? `⛔ ${L.blocked}` : parts.length ? parts.join(" · ") : t("lim.none")}
+      </span>
+      <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setOpen(true)}>{t("lim.edit")}</Button>
+      {open && <LimitsDialog provider={p} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function LimitsDialog({ provider: p, onClose }: { provider: AIProvider; onClose: () => void }) {
+  const t = useTranslations("ai");
+  const qc = useQueryClient();
+  const L = p.limits ?? {};
+  const [f, setF] = useState<Record<string, string>>(() => Object.fromEntries(
+    [...LIMIT_FIELDS, "reset_tz", "blocked"].map((k) => [k, L[k as keyof AILimits] != null ? String(L[k as keyof AILimits]) : ""])));
+  const [models, setModels] = useState(() => Object.entries(L.models ?? {})
+    .map(([m, v]) => [m, v.rpd ?? "", v.rpm ?? ""].join(" ").trim()).join("\n"));
+  const save = useMutation({
+    mutationFn: () => {
+      const body: Record<string, unknown> = {};
+      for (const k of LIMIT_FIELDS) if (f[k].trim() !== "") body[k] = Number(f[k]);
+      if (f.reset_tz.trim()) body.reset_tz = f.reset_tz.trim();
+      if (f.blocked.trim()) body.blocked = f.blocked.trim();
+      const m: Record<string, { rpd?: number; rpm?: number }> = {};
+      for (const line of models.split("\n")) {
+        const [name, rpd, rpm] = line.trim().split(/\s+/);
+        if (!name) continue;
+        m[name] = { ...(rpd && rpd !== "-" ? { rpd: Number(rpd) } : {}), ...(rpm ? { rpm: Number(rpm) } : {}) };
+      }
+      if (Object.keys(m).length) body.models = m;
+      return adminApi.providers.update(p.id, { limits: body as AILimits });
+    },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: KEYS.providers }); toast.success(t("lim.saved")); onClose(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const input = (k: string, type = "number") => (
+    <label key={k} className="grid gap-1 text-xs">
+      <span className="text-muted-foreground">{t(`lim.${k}`)}</span>
+      <Input type={type} min={type === "number" ? 0 : undefined} step="any" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className="h-8" />
+    </label>
+  );
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t("lim.title", { name: p.name })}</DialogTitle>
+          <DialogDescription>{t("lim.hint")}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          {input("daily_requests")}{input("daily_tokens")}{input("monthly_usd")}{input("cycle_day")}
+          {input("price_in")}{input("price_out")}{input("price_cache")}{input("reset_tz", "text")}
+        </div>
+        <label className="grid gap-1 text-xs">
+          <span className="text-muted-foreground">{t("lim.models")}</span>
+          <Textarea rows={4} value={models} onChange={(e) => setModels(e.target.value)} placeholder="gemini-2.5-flash 20 5" className="font-mono text-xs" />
+        </label>
+        {input("blocked", "text")}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>{t("lim.cancel")}</Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate()}>{t("lim.save")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

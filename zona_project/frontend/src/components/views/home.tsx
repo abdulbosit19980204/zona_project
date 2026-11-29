@@ -165,7 +165,7 @@ export function ApprovalsCard({ d }: { d: HomeData }) {
   const a = d.approvals;
   const keys = ["pending", "done", "rejected", "expired", "failed"];
   return (
-    <Section icon={CheckCheck} title={t("aprTitle")} href="/prbc/access" linkLabel={t("open")}>
+    <Section icon={CheckCheck} title={t("aprTitle")} href="/settings?s=actions" linkLabel={t("open")}>
       {!a ? <Empty text={t("na")} /> : (
         <>
           <div className="flex flex-wrap gap-1.5">
@@ -196,7 +196,7 @@ export function AiCard({ d }: { d: HomeData }) {
   const a = d.ai;
   const tone = (s: string) => (s === "ok" ? "border-success/40 text-success" : s === "idle" ? "text-muted-foreground" : "border-destructive/40 text-destructive");
   return (
-    <Section icon={BrainCircuit} title={t("aiTitle")} href="/settings" linkLabel={t("open")}>
+    <Section icon={BrainCircuit} title={t("aiTitle")} href="/settings?s=ai" linkLabel={t("open")}>
       {!a ? <Empty text={t("na")} /> : (
         <>
           {a.providers.length === 0 ? <Empty text={t("aiNone")} /> : (

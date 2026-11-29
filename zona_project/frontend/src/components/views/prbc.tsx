@@ -111,7 +111,7 @@ export function PrbcIntegration({ view = "control" }: { view?: PrbcView }) {
           </Button>
         </div>} />
       <nav className="mb-5 flex flex-wrap gap-1.5 border-b pb-3">
-        {(["control", "tasks", "people", "access", "log", "settings"] as PrbcView[]).map((v) => (
+        {(["control", "tasks", "people", "access", "log"] as PrbcView[]).map((v) => (
           <Link key={v} href={v === "control" ? "/prbc" : `/prbc/${v}`}
             className={cn("rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
               view === v ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:text-foreground")}>
@@ -152,9 +152,44 @@ export function PrbcIntegration({ view = "control" }: { view?: PrbcView }) {
       )}
       {view === "access" && <PrbcAccess />}
       {view === "log" && <LogTab runs={ov.data?.runs ?? []} />}
-      {view === "settings" && (c ? <ConnTab conn={c} /> : <Skeleton className="h-96 rounded-xl" />)}
     </Page>
   );
+}
+
+/** Sozlamalar markazi → «PRBC ulanishi» (U2): holat ogohlantirishlari va ulanish formasi. */
+export function PrbcConnSettings() {
+  const ov = useQuery({ queryKey: ["prbc", "overview"], queryFn: () => get<Overview>("prbc/overview/"), refetchInterval: 15_000 });
+  const c = ov.data?.connection;
+  if (!c) return <Skeleton className="h-96 rounded-xl" />;
+  return (
+    <div className="grid gap-4">
+      {!c.ready && (
+        <Card className="flex-row items-center gap-2 border-warning/40 bg-warning/5 p-3 text-sm text-warning"><CircleAlert className="size-4" />{c.not_ready}</Card>
+      )}
+      {c.ready && c.last_error && (
+        <Card className="flex-row items-center gap-2 border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><CircleAlert className="size-4" />{c.last_error}</Card>
+      )}
+      <ConnTab conn={c} />
+    </div>
+  );
+}
+
+/** Sozlamalar markazi → «Ish vaqti» (U2): PRBC vazifa muddati (SLA), ish soatlari va kunlari — faqat shu maydonlar saqlanadi. */
+export function PrbcHours() {
+  const ov = useQuery({ queryKey: ["prbc", "overview"], queryFn: () => get<Overview>("prbc/overview/") });
+  const c = ov.data?.connection;
+  if (!c) return <Skeleton className="h-72 rounded-xl" />;
+  return <PrbcHoursForm key={c.last_sync_at ?? "x"} conn={c} />;
+}
+
+function PrbcHoursForm({ conn }: { conn: Conn }) {
+  const t = useTranslations("prbc");
+  const [f, setF] = useState<SlaFields>({
+    sla_minutes: conn.sla_minutes, task_priority: conn.task_priority, work_start: conn.work_start, work_end: conn.work_end,
+    work_days: conn.work_days, sync_status: conn.sync_status, overdue_alert: conn.overdue_alert, task_all_escalated: conn.task_all_escalated,
+  });
+  const save = useAction(() => api.patch("prbc/connection/", f), t("saved"));
+  return <SlaCard f={f} setF={setF} onSave={() => save.mutate(undefined)} saving={save.isPending} />;
 }
 
 function PeopleTab() {
@@ -666,7 +701,7 @@ function ConnTab({ conn }: { conn: Conn }) {
     toast.success(t("testOk", { name: r.data.me?.full_name ?? "" }));
   });
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+    <div className="grid gap-4">
       <Card className="grid gap-4 p-5">
         <p className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">{t("cHelp")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -706,9 +741,8 @@ function ConnTab({ conn }: { conn: Conn }) {
           <Button variant="outline" onClick={() => runTest.mutate(undefined)} disabled={runTest.isPending}><Plug className="size-4" />{t("test")}</Button>
         </div>
       </Card>
-      <SlaCard f={f} setF={setF} onSave={() => save.mutate(undefined)} saving={save.isPending} />
-      <GroupProjects projects={plist} className="lg:col-span-2" />
-      <OutletCheck className="lg:col-span-2" />
+      <GroupProjects projects={plist} />
+      <OutletCheck />
       {test && (
         <Card className="h-fit gap-2 p-5 text-sm">
           <div className="font-medium text-success">{t("testOk", { name: test.me?.full_name ?? "" })}</div>

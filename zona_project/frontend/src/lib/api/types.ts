@@ -335,8 +335,16 @@ export interface AIText {
   meta: AIMeta;
 }
 
+/** Haqiqiy limitlar (zona.ai.budget) — hammasi ixtiyoriy. */
+export interface AILimits {
+  daily_requests?: number; daily_tokens?: number; monthly_usd?: number; cycle_day?: number; reset_tz?: string;
+  price_in?: number; price_out?: number; price_cache?: number; blocked?: string;
+  models?: Record<string, { rpd?: number; rpm?: number }>;
+}
+
 export interface AIProvider {
   id: number;
+  limits?: AILimits;
   name: string;
   kind: string;
   base_url: string;

@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Bitta «Sozlamalar» markazi (U2).** Avval 5 joyda bo'lgan sozlamalar (`/settings`, `/support/settings`, `/prbc/settings`,
+  `/prbc/access` dagi avtomatik amallar, `/onec`) endi bitta sahifada — chap menyu → **Sozlamalar**: Bot va guruhlar ·
+  Ulanishlar (AI va limitlar, PRBC, 1C) · Qoidalar (Avtomatik amallar, Mas'ullar, Ish vaqti) · Kirish va profil
+  (Foydalanuvchilar, Profil, Lug'at). Eski manzillar mos bo'limga o'tkaziladi. Funksiya o'zgarmadi — faqat joylashuv.
 - **Bosh sahifa — butun tizim tahlili (H).** Davr tanlash (Bugun standart, Kecha, 7 / 30 kun, bu / o'tgan oy, ixtiyoriy
   oraliq) — manzilda va brauzerda saqlanadi. Har raqam oldingi teng davr bilan solishtiriladi (▲/▼, yashil — yaxshi, qizil —
   yomon). Yangi bo'limlar: biznesga foyda (bot hal qilgan, tejalgan xodim vaqti — soat va so'm, «N marta tezroq», ochiq

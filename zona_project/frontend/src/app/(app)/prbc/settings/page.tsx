@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { PrbcIntegration } from "@/components/views/prbc";
-
-export const metadata: Metadata = { title: "PRBC — sozlamalar" };
-
+/** Eski manzil (U2): PRBC ulanishi — Sozlamalar markazida. */
 export default function PrbcSettingsPage() {
-  return <PrbcIntegration view="settings" />;
+  redirect("/settings?s=prbc");
 }

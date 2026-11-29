@@ -6,6 +6,7 @@ import {
   CheckCircle2, CircleAlert, FlaskConical, KeyRound, MapPinOff, OctagonPause, Play, RefreshCcwDot, RotateCcw, Search, ShieldCheck,
   Undo2, Users, Wrench,
 } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -60,7 +61,8 @@ interface SimResult { kind: string; text: string; note?: string; planned: { key:
 const KEYS: Key[] = ["mapping", "seat", "role", "node"];
 const dt = (v?: string | null) => (v ? format(new Date(v), "dd.MM.yyyy HH:mm") : "—");
 
-export function PrbcAccess() {
+/** section: "access" — /prbc/access (ruxsatlar, tekshiruv, bog'lash); "actions" — Sozlamalar → Avtomatik amallar (U2). */
+export function PrbcAccess({ section = "access" }: { section?: "access" | "actions" }) {
   const t = useTranslations("prbcAccess");
   const qc = useQueryClient();
   const q = useQuery({
@@ -93,8 +95,19 @@ export function PrbcAccess() {
   const c = rep.counts;
   const rows = (rep.rows ?? []).filter((r) => !only || r.issues.includes(only));
 
+  if (section === "actions") return (
+    <div className="space-y-5">
+      <ActionsCard d={d} busy={save.isPending} onSave={(v) => save.mutate(v)} />
+      <Simulator ready={d.ready} />
+    </div>
+  );
+
   return (
     <div className="space-y-5">
+      <Card className="flex-row flex-wrap items-center justify-between gap-2 p-4 text-sm">
+        <span className="flex items-center gap-2"><Wrench className="size-4" />{t("actionsMoved")}</span>
+        <Link href="/settings?s=actions" className="font-medium text-primary hover:underline">{t("actionsOpen")}</Link>
+      </Card>
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -122,75 +135,6 @@ export function PrbcAccess() {
           </div>
         </div>
       </Card>
-
-      <Card className="gap-3 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 font-semibold"><Wrench className="size-4" />{t("actionsTitle")}</div>
-            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("actionsHint")}</p>
-          </div>
-          <Button variant={d.paused ? "default" : "destructive"} disabled={save.isPending}
-            onClick={() => { if (d.paused || window.confirm(t("pauseConfirm"))) save.mutate({ actions_paused: !d.paused }); }}>
-            {d.paused ? <Play className="size-4" /> : <OctagonPause className="size-4" />}{d.paused ? t("resumeAll") : t("pauseAll")}
-          </Button>
-        </div>
-        {d.paused && (
-          <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            <OctagonPause className="mt-0.5 size-4 shrink-0" />{t("pausedBanner")}
-          </div>
-        )}
-        {(["outlet", "module", "request", "route", "binding", "protarget"] as const).map((g) => (
-          <div key={g} className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`grp_${g}`)}</div>
-            {d.actions.filter((a) => a.group === g).map((a) => (
-              <ActionRow key={a.key} a={a} groups={d.groups ?? []} busy={save.isPending}
-                onSave={(rule) => save.mutate({ action_rules: { [a.key]: rule } })} />
-            ))}
-          </div>
-        ))}
-        {d.planned.length > 0 && (
-          <div className="rounded-lg border border-dashed p-3">
-            <div className="text-sm font-medium">{t("plannedTitle")}</div>
-            <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-              {d.planned.map((p) => <li key={p.key}><span className="font-medium text-foreground">{p.title}</span> — {p.does}</li>)}
-            </ul>
-          </div>
-        )}
-        <p className="text-xs text-muted-foreground">{t("approveNote")}</p>
-        {(d.requests ?? []).length > 0 && (
-          <div className="space-y-2 rounded-lg border p-3">
-            <div className="text-sm font-medium">{t("reqTitle")}</div>
-            <p className="text-xs text-muted-foreground">{t("reqHint")}</p>
-            <div className="max-h-72 overflow-auto">
-              <Table>
-                <TableHeader><TableRow>
-                  <TableHead>{t("when")}</TableHead><TableHead>{t("asker")}</TableHead><TableHead>{t("action")}</TableHead>
-                  <TableHead>{t("result")}</TableHead>
-                </TableRow></TableHeader>
-                <TableBody>
-                  {(d.requests ?? []).map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="whitespace-nowrap text-xs">{dt(r.created_at)}</TableCell>
-                      <TableCell className="text-xs">{r.asker || `#${r.question}`}</TableCell>
-                      <TableCell className="text-xs">{r.actions.join(", ")}</TableCell>
-                      <TableCell className="text-xs">
-                        <Badge variant="outline" className={cn(r.status === "done" && "border-success/40 text-success",
-                          r.status === "pending" && "border-warning/50 text-warning",
-                          ["failed", "rejected"].includes(r.status) && "border-destructive/40 text-destructive")}>
-                          {t.has(`req_${r.status}`) ? t(`req_${r.status}`) : r.status}
-                        </Badge>
-                        {r.decided_by && <span className="ml-1 text-muted-foreground">{r.decided_by}</span>}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-        )}
-      </Card>
-
-      <Simulator ready={d.ready} />
 
       <PrbcBinding ready={d.ready} bot={d.bind_bot} strict={d.bind_strict_name} report={d.bind_report || {}}
         onSave={(v) => save.mutate(v)} />
@@ -299,6 +243,79 @@ export function PrbcAccess() {
 const MODES: Mode[] = ["off", "approve", "auto"];
 
 /** Bitta amal: 3 rejim (o'chiq / tasdiq bilan / avtomatik), bajarilgan soni, hozirgi cheklov va cheklovlar formasi. */
+/** Avtomatik amallar: 3 rejim (o'chiq / tasdiq bilan / avtomatik), hammasini to'xtatish, «Tasdiq bilan» so'rovlari. */
+function ActionsCard({ d, busy, onSave }: { d: AccessData; busy: boolean; onSave: (v: Record<string, unknown>) => void }) {
+  const t = useTranslations("prbcAccess");
+  return (
+    <Card className="gap-3 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 font-semibold"><Wrench className="size-4" />{t("actionsTitle")}</div>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("actionsHint")}</p>
+        </div>
+        <Button variant={d.paused ? "default" : "destructive"} disabled={busy}
+          onClick={() => { if (d.paused || window.confirm(t("pauseConfirm"))) onSave({ actions_paused: !d.paused }); }}>
+          {d.paused ? <Play className="size-4" /> : <OctagonPause className="size-4" />}{d.paused ? t("resumeAll") : t("pauseAll")}
+        </Button>
+      </div>
+      {d.paused && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+          <OctagonPause className="mt-0.5 size-4 shrink-0" />{t("pausedBanner")}
+        </div>
+      )}
+      {(["outlet", "module", "request", "route", "binding", "protarget"] as const).map((g) => (
+        <div key={g} className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`grp_${g}`)}</div>
+          {d.actions.filter((a) => a.group === g).map((a) => (
+            <ActionRow key={a.key} a={a} groups={d.groups ?? []} busy={busy}
+              onSave={(rule) => onSave({ action_rules: { [a.key]: rule } })} />
+          ))}
+        </div>
+      ))}
+      {d.planned.length > 0 && (
+        <div className="rounded-lg border border-dashed p-3">
+          <div className="text-sm font-medium">{t("plannedTitle")}</div>
+          <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
+            {d.planned.map((p) => <li key={p.key}><span className="font-medium text-foreground">{p.title}</span> — {p.does}</li>)}
+          </ul>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">{t("approveNote")}</p>
+      {(d.requests ?? []).length > 0 && (
+        <div className="space-y-2 rounded-lg border p-3">
+          <div className="text-sm font-medium">{t("reqTitle")}</div>
+          <p className="text-xs text-muted-foreground">{t("reqHint")}</p>
+          <div className="max-h-72 overflow-auto">
+            <Table>
+              <TableHeader><TableRow>
+                <TableHead>{t("when")}</TableHead><TableHead>{t("asker")}</TableHead><TableHead>{t("action")}</TableHead>
+                <TableHead>{t("result")}</TableHead>
+              </TableRow></TableHeader>
+              <TableBody>
+                {(d.requests ?? []).map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="whitespace-nowrap text-xs">{dt(r.created_at)}</TableCell>
+                    <TableCell className="text-xs">{r.asker || `#${r.question}`}</TableCell>
+                    <TableCell className="text-xs">{r.actions.join(", ")}</TableCell>
+                    <TableCell className="text-xs">
+                      <Badge variant="outline" className={cn(r.status === "done" && "border-success/40 text-success",
+                        r.status === "pending" && "border-warning/50 text-warning",
+                        ["failed", "rejected"].includes(r.status) && "border-destructive/40 text-destructive")}>
+                        {t.has(`req_${r.status}`) ? t(`req_${r.status}`) : r.status}
+                      </Badge>
+                      {r.decided_by && <span className="ml-1 text-muted-foreground">{r.decided_by}</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ActionRow({ a, groups, busy, onSave }: {
   a: Action; groups: { id: number; title: string }[]; busy: boolean; onSave: (rule: Partial<Rule>) => void;
 }) {

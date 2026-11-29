@@ -95,7 +95,7 @@ export function WorkloadView() {
             <StatCard label={t("time.overloaded")} value={over.length} icon={AlertTriangle} tone={over.length ? "warning" : "default"} />
           </div>
           {!aiOn && (
-            <Alert className="mb-4"><AlertDescription>{t("time.aiHint")} <Link href="/settings?tab=ai" className="font-medium text-primary underline">{t("time.aiSettings")}</Link></AlertDescription></Alert>
+            <Alert className="mb-4"><AlertDescription>{t("time.aiHint")} <Link href="/settings?s=ai" className="font-medium text-primary underline">{t("time.aiSettings")}</Link></AlertDescription></Alert>
           )}
           {guessed > 0 && (
             <p className="mb-4 text-xs text-muted-foreground">{t("time.guessedHint", { guessed, total: tasks.length })}</p>

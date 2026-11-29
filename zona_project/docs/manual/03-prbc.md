@@ -4,7 +4,8 @@
 > holat sinxroni, vazifalar nazorati, 1C xodimlari sinxroni, mijoz holatini tekshirish va barcha sozlamalar.
 
 Menyu: **Support bot → PRBC vazifalar** (Vazifalar nazorati, Vazifalar, 1C xodimlari, Jurnal) va
-**Support bot → Sozlash → PRBC sozlamalari**. Har PRBC sahifasining tepasida bo'limlar paneli bor.
+**Sozlamalar → PRBC ulanishi** (`/settings?s=prbc`; vazifa muddati — Sozlamalar → **Ish vaqti**, avtomatik amallar —
+Sozlamalar → **Avtomatik amallar**). «PRBC sozlamalari» deyilgan joylar — shu bo'limlar.
 
 ## Qanday ishlaydi
 
@@ -234,7 +235,7 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
   amalda bo'lsa — sinxronizatsiya va «Podklyucheniya» dagi nuqtalarni faollashtirish, tashrif kunini supervayzer
   tekshiradi. Bot marshrutni o'zi **uzaytirmaydi** — faqat «Marshrut muddatini uzaytirish» amali yoqilgan bo'lsa va
   supervayzer tasdiqlasa (pastda).
-- **Uzaytirish (supervayzer tasdig'i bilan).** PRBC → Yangi tochka ruxsatlari → Avtomatik amallar → «Agent marshruti» —
+- **Uzaytirish (supervayzer tasdig'i bilan).** Sozlamalar → Avtomatik amallar → «Agent marshruti» —
   faqat **O'chiq / Tasdiq bilan**, standart O'chiq, yoqish — egasi. Yoqilgan bo'lsa va hujjat muddati tugagan hamda 1C
   uzaytirishga ruxsat bersa (`extendable`): yangi tugash sanasi = **min(eski tugash + shu davr uzunligi, eng kech ruxsat
   etilgan sana)** (masalan 01.11–15.11 davri → 30.11, eng kechi 25.11 bo'lsa → 25.11). Agentga: «🕐 Supervayzer tasdiqlasa

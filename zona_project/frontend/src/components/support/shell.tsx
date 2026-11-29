@@ -19,7 +19,7 @@ const TABS: { href: string; key: SKey; icon: typeof Inbox; admin?: boolean }[] =
   { href: "/support/knowledge", key: "tabKnowledge", icon: BotMessageSquare },
   { href: "/support/images", key: "tabImages", icon: Images },
   { href: "/support/analytics", key: "tabAnalytics", icon: BarChart3 },
-  { href: "/support/settings", key: "tabSettings", icon: Settings2, admin: true },
+  { href: "/settings", key: "tabSettings", icon: Settings2, admin: true },
 ];
 
 const MODE_DOT: Record<Mode, string> = { live: "bg-success", shadow: "bg-violet-500", collect: "bg-sky-500", off: "bg-muted-foreground/50" };
@@ -56,7 +56,7 @@ export function SupportShell({ title, description, actions, children, fill }: {
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           {bot ? (
-            <Link href={can.admin ? "/support/settings" : "#"}
+            <Link href={can.admin ? "/settings?s=bots" : "#"}
               className="flex shrink-0 items-center gap-2 rounded-full border bg-card py-1 pl-2.5 pr-3 text-xs shadow-xs transition-colors hover:bg-muted"
               title={bot.last_error || undefined}>
               <span className="relative flex size-2">
@@ -67,7 +67,7 @@ export function SupportShell({ title, description, actions, children, fill }: {
               <span className="hidden text-muted-foreground sm:inline">{t(`mode_${bot.mode}` as SKey)}</span>
             </Link>
           ) : s && (
-            <Link href="/support/settings" className="rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs text-warning">{t("botMissing")}</Link>
+            <Link href="/settings?s=bots" className="rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs text-warning">{t("botMissing")}</Link>
           )}
         </div>
       </header>
@@ -110,7 +110,7 @@ function SetupGuide() {
       {steps.filter((x) => !x.done).map((x) => (
         <span key={x.key} className="inline-flex items-center gap-1 text-muted-foreground"><Circle className="size-3 text-primary" />{t(x.key)}</span>
       ))}
-      <Link href="/support/settings" className="ml-auto inline-flex items-center gap-0.5 font-medium text-primary hover:underline">
+      <Link href="/settings?s=bots" className="ml-auto inline-flex items-center gap-0.5 font-medium text-primary hover:underline">
         {t("setupOpen")}<ChevronRight className="size-3.5" />
       </Link>
       <button type="button" onClick={hide} className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"

@@ -7,27 +7,38 @@
 > Skrinshotlar **namunaviy ma'lumot** bilan olingan (sahifa ko'rinishi prod bilan bir xil; guruh, vazifa, ism-familiyalar
 > misol uchun). Telefon raqamlari va parollar rasmlarda yashirilgan.
 
-## Menyuda qayerda
+## Menyuda qayerda — bitta «Sozlamalar» markazi
 
-Barcha sozlamalar chap menyuda. **Support bot** bo'limi ochilganda: savollar, PRBC vazifalari va sozlash bandlari.
+Hamma sozlamalar **bitta sahifada**: chap menyu → **Sozlamalar** (`/settings`). Chapda bo'limlar to'rt guruhda,
+telefonda — yuqorida suriladigan qator. Har bo'limning manzili bor (`/settings?s=<bo'lim>`) — havolani yuborsangiz,
+o'sha bo'lim ochiladi. Oddiy foydalanuvchi faqat **Profil** va **Lug'at**ni ko'radi; qolganlari — administrator.
 
-![Chap menyu: Support bot → Savollar, PRBC vazifalar, Sozlash](img/prbc-menyu.jpg)
+| Guruh | Bo'lim (`?s=`) | Nima sozlanadi |
+|---|---|---|
+| **Bot va guruhlar** | Botlar (`bots`) · Guruhlar (`groups`) · Javob berish (`answering`) · Rasmlar (`images`) · Guruh tarixi (`history`) · Vazifalar (`tasks`) · Xodimlar (`people`) · Umumiy (`general`) | Support bot — 1-bo'lim |
+| **Ulanishlar** | AI va limitlar (`ai`) · PRBC ulanishi (`prbc`) · 1C ulanishi (`onec`) | bot AI javoblari va AI provayderlar (6-bo'lim); PRBC (2-bo'lim); 1C ([1C bobi](/docs/1c)) |
+| **Qoidalar** | Avtomatik amallar (`actions`) · Mas'ullar (`owners`) · Ish vaqti (`hours`) | bot PRBC'da bajaradigan amallar ([PRBC bobi](/docs/prbc)); toifa egalari va zaxira; bot javob vaqti va PRBC vazifa muddati (SLA) |
+| **Kirish va profil** | Foydalanuvchilar (`users`) · Profil (`profile`) · Lug'at (`dictionary`) | panel loginlari va rollar; o'z profilingiz |
 
-| Nima sozlanadi | Menyu yo'li |
+**Eski manzillar ishlaydi** — mos bo'limga o'tkaziladi: `/support/settings?tab=…` → `/settings?s=…`,
+`/prbc/settings` → `/settings?s=prbc`, `/onec` → `/settings?s=onec`, `/settings?tab=profile` → Profil.
+**Yangi tochka ruxsatlari** (`/prbc/access`) — ish sahifasi bo'lib qoldi (PRBC vazifalar menyusida); undagi avtomatik
+amallar kartasi Sozlamalar → **Avtomatik amallar**ga ko'chdi.
+
+| Boshqa joyda qolganlar | Menyu yo'li |
 |---|---|
-| Botlar, guruhlar, javob berish, rasmlar, tarix, vazifa rejimi, xodimlar, umumiy | Support bot → Sozlash → **Botlar va sozlamalar** |
-| PRBC ulanishi, vazifa muddati, guruh → loyiha / ijrochi, mijoz holati | Support bot → Sozlash → **PRBC sozlamalari** |
 | Vazifalarni kuzatish | Support bot → PRBC vazifalar → **Vazifalar nazorati** |
 | Bilim bazasi (javoblar) | Support bot → Savollar → **Bilim bazasi** |
-| Inventar katalogi va loginlar | IT inventarizatsiya → **Katalog**, **Loginlar va huquqlar** |
-| Panel foydalanuvchilari, AI provayderlar | Mas'uliyat platformasi → Tizim → **Sozlamalar** |
+| Inventar katalogi va loginlar | IT inventarizatsiya → Sozlamalar → **Katalog**, **Loginlar va huquqlar** |
 
 ---
 
 ## 1. Support bot sozlamalari
 
-Support bot → **Botlar va sozlamalar**. Chapda bo'limlar: Botlar, Guruhlar, Javob berish, Rasmlar, Guruh tarixi,
-PRBC vazifalari, Xodimlar, Umumiy. Har o'zgarishdan keyin **Saqlash**.
+Sozlamalar → **Bot va guruhlar** guruhi: Botlar, Guruhlar, Javob berish, Rasmlar, Guruh tarixi, Vazifalar, Xodimlar,
+Umumiy. Kalitlar bosilishi bilan saqlanadi; raqam va matn maydonlari — pastdagi **Saqlash** paneli bilan.
+**Ish vaqti** (bot javob vaqti hisobi) va **toifa mas'ullari** endi alohida bo'limlarda — Sozlamalar → Qoidalar →
+**Ish vaqti** / **Mas'ullar**; bot AI javoblari (yoqish, kunlik limit, minimal ishonch) — Sozlamalar → **AI va limitlar**.
 
 ### 1.1 Botlar
 
@@ -150,8 +161,8 @@ ko'rsatiladi (tejalgan soat × narx). 0 bo'lsa — faqat soat.
 
 ## 2. PRBC sozlamalari
 
-Support bot → Sozlash → **PRBC sozlamalari**. Sahifa tepasidagi panel orqali Nazorat, Vazifalar, 1C xodimlari,
-Jurnalga o'tiladi.
+Sozlamalar → Ulanishlar → **PRBC ulanishi** (`/settings?s=prbc`). Vazifa muddati (SLA), ish soatlari va kunlari —
+Sozlamalar → Qoidalar → **Ish vaqti** (shu yerda bot ish vaqti ham).
 
 ![PRBC sozlamalari (to'liq sahifa)](img/prbc-sozlamalar.jpg)
 
@@ -272,7 +283,7 @@ ochib tahrirlash.
 
 ## 6. Panel foydalanuvchilari va AI
 
-Mas'uliyat platformasi → Tizim → **Sozlamalar**.
+Sozlamalar → **Foydalanuvchilar** (`?s=users`), **AI va limitlar** (`?s=ai`), **Profil**, **Lug'at**.
 
 ![Foydalanuvchilar va rollar](img/zona-foydalanuvchilar.jpg)
 
