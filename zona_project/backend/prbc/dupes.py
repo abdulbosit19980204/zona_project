@@ -91,8 +91,23 @@ def _row(r, lang):
     if r.get("fact_address"):
         line += "\n   " + " ".join(r["fact_address"].split())[:90]
     if r.get("reason"):
-        line += "\n   " + _t(lang, "Sabab: ", "Причина: ") + " ".join(r["reason"].split())[:90]
+        code = (r["reason"] or "").strip().lower()
+        why = REASON.get(code)
+        why = _t(lang, *why) if why else " ".join(r["reason"].split())[:90]
+        line += "\n   " + _t(lang, "Nega takror: ", "Почему повтор: ") + why
     return line
+
+
+# PRBC «reason» kodi -> tushunarli matn (noma'lumi o'zgarmay ko'rsatiladi)
+REASON = {
+    "inn": ("STIR bir xil", "тот же ИНН"),
+    "pinfl": ("JShShIR bir xil", "тот же ПИНФЛ"),
+    "location": ("joylashuvi juda yaqin", "очень близкое местоположение"),
+    "geo": ("joylashuvi juda yaqin", "очень близкое местоположение"),
+    "coords": ("joylashuvi juda yaqin", "очень близкое местоположение"),
+    "name": ("nomi o'xshash", "похожее название"),
+    "phone": ("telefon raqami bir xil", "тот же телефон"),
+}
 
 
 def card(found, tax, lang="uz"):

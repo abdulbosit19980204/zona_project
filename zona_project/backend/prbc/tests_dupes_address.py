@@ -56,6 +56,7 @@ class DupesTests(SimpleTestCase):
         self.assertIn("№812", r.text)
         self.assertIn("Tekshiruv kutilmoqda", r.text)
         self.assertIn("Yangi ariza ochmang", r.text)
+        self.assertIn("Nega takror: STIR bir xil", r.text)  # PRBC «reason: inn» — tushunarli matn
         dup_calls = [p for path, p in fake.calls if path.endswith("duplicates/")]
         self.assertEqual(dup_calls, [{"connection": 3, "inn": "301234567", "page_size": 20}])  # «copy» baza so'ralmaydi
 
