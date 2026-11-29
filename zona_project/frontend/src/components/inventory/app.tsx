@@ -87,8 +87,8 @@ function CollectorHome({ boot, go, add }: { boot: Boot; go: (t: Tab) => void; ad
         <span><span className="block text-lg font-bold">{t("Qurilma qo'shish")}</span><span className="text-sm opacity-90">{t("Rasmga olib, ro'yxatdan tanlang")}</span></span>
       </button>
       <div className="grid grid-cols-2 gap-3">
-        <MenuTile icon={<Laptop className="size-6" />} label={t("Kiritilganlar")} tone="bg-emerald-500/10 text-emerald-600" onClick={() => go("items")} />
-        <MenuTile icon={<Users className="size-6" />} label={t("Xodimlar")} tone="bg-amber-500/10 text-amber-600" onClick={() => go("employees")} />
+        <MenuTile icon={<Laptop className="size-6" />} label={t("Kiritilganlar")} tone="bg-success/10 text-success" onClick={() => go("items")} />
+        <MenuTile icon={<Users className="size-6" />} label={t("Xodimlar")} tone="bg-warning/10 text-warning" onClick={() => go("employees")} />
 
       </div>
       {s?.branches.map((b) => (
@@ -110,12 +110,12 @@ function CollectorHome({ boot, go, add }: { boot: Boot; go: (t: Tab) => void; ad
             </div>
           )}
           {(b.no_serial > 0 || b.no_employee > 0) && (
-            <div className="mt-3 rounded-xl bg-amber-500/8 p-3 text-xs text-amber-800 dark:text-amber-300">
+            <div className="mt-3 rounded-xl bg-warning/8 p-3 text-xs text-warning dark:text-warning">
               {t("Tekshiring:")} {b.no_serial > 0 && <>{t("{n} ta qurilmada seriya raqam yo'q.", { n: b.no_serial })} </>}{b.no_employee > 0 && <>{t("{n} tasiga xodim biriktirilmagan.", { n: b.no_employee })}</>}
             </div>
           )}
           {boot.me.can.write && (b.status === "done" ? (
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-success/10 p-3 text-sm text-success dark:text-success">
               <CheckCircle2 className="size-5" /><span className="flex-1 font-semibold">{t("Yakunlandi")}</span>
               <Btn variant="ghost" size="sm" onClick={() => finish(b.id, false)}>{t("Qayta ochish")}</Btn>
             </div>
@@ -151,14 +151,14 @@ function ManagerHome({ boot, go, add, openBranch }: { boot: Boot; go: (t: Tab) =
     <div className="mx-auto w-full max-w-3xl space-y-4 p-4 pb-28">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {boot.me.can.write && <MenuTile icon={<Plus className="size-6" />} label={t("Yangi qurilma")} tone="bg-indigo-500/10 text-indigo-600" onClick={add} />}
-        <MenuTile icon={<Laptop className="size-6" />} label={t("Qurilmalar")} tone="bg-emerald-500/10 text-emerald-600" onClick={() => go("items")} />
-        <MenuTile icon={<Users className="size-6" />} label={t("Xodimlar")} tone="bg-amber-500/10 text-amber-600" onClick={() => go("employees")} />
+        <MenuTile icon={<Laptop className="size-6" />} label={t("Qurilmalar")} tone="bg-success/10 text-success" onClick={() => go("items")} />
+        <MenuTile icon={<Users className="size-6" />} label={t("Xodimlar")} tone="bg-warning/10 text-warning" onClick={() => go("employees")} />
         <MenuTile icon={<BarChart3 className="size-6" />} label={t("Analitika")} tone="bg-violet-500/10 text-violet-600" onClick={() => go("analytics")} />
         <MenuTile icon={<Building2 className="size-6" />} label={t("Filiallar")} tone="bg-sky-500/10 text-sky-600" onClick={() => go("branches")} />
-        <MenuTile icon={<Upload className="size-6" />} label={t("Import / Eksport")} tone="bg-rose-500/10 text-rose-600" onClick={() => go("exchange")} />
+        <MenuTile icon={<Upload className="size-6" />} label={t("Import / Eksport")} tone="bg-destructive/10 text-destructive" onClick={() => go("exchange")} />
         {boot.me.can.manage && <MenuTile icon={<ShieldCheck className="size-6" />} label={t("Loginlar")} tone="bg-cyan-500/10 text-cyan-600" onClick={() => go("users")} />}
         <MenuTile icon={<History className="size-6" />} label={t("Tarix")} tone="bg-zinc-500/10 text-zinc-600" onClick={() => go("history")} />
-        {boot.me.can.manage && <MenuTile icon={<Settings2 className="size-6" />} label={t("Katalog")} tone="bg-orange-500/10 text-orange-600" onClick={() => go("catalog")} />}
+        {boot.me.can.manage && <MenuTile icon={<Settings2 className="size-6" />} label={t("Katalog")} tone="bg-warning/10 text-warning" onClick={() => go("catalog")} />}
       </div>
       <Card>
         <SectionTitle icon={<Package className="size-4" />}>{t("Tizim xulosasi")}</SectionTitle>

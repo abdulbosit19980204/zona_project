@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import {
   CheckCircle2, CircleAlert, ExternalLink, Link2, ListTodo, MessageSquareText, Plug, RefreshCcwDot, RotateCcw, Search, Timer, UserMinus, Users,
 } from "lucide-react";
@@ -23,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { fmtD, fmtDT } from "@/lib/format";
 
 import { PrbcAccess } from "./prbc-access";
 import { PrbcControl } from "./prbc-control";
@@ -78,7 +78,7 @@ interface GroupProject {
 }
 
 const get = async <T,>(url: string, params?: Record<string, string | number>) => (await api.get<T>(url, { params })).data;
-const d = (v: string | null | undefined, time = false) => (v ? format(new Date(v), time ? "dd.MM.yyyy HH:mm" : "dd.MM.yyyy") : "—");
+const d = (v: string | null | undefined, time = false) => (time ? fmtDT(v) : fmtD(v));
 const STATUS_TONE: Record<Status, string> = { active: "bg-success/15 text-success", leaving: "bg-warning/15 text-warning", left: "bg-destructive/15 text-destructive" };
 const LINKS: LinkField[] = ["staff_person", "member", "inv_employee", "tg_user"];
 const LINK_KEY: Record<LinkField, string> = { staff_person: "lStaff", member: "lMember", inv_employee: "lInv", tg_user: "lTg" };

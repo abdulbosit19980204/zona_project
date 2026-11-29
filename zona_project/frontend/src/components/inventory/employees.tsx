@@ -255,14 +255,14 @@ export function EmployeesView({ onShowItems, table }: { onShowItems: (employeeId
                   <tr key={e.id} onClick={() => setEdit(e)} className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
                     <td className="px-3 py-2.5 font-medium">{e.full_name}</td>
                     <td className="px-2 text-muted-foreground">{e.position || "—"}</td>
-                    <td className="whitespace-nowrap px-2 text-muted-foreground">{e.phone || <span className="text-amber-600">—</span>}</td>
-                    <td className="px-2 text-muted-foreground">{e.telegram ? `@${e.telegram}` : <span className="text-amber-600">—</span>}</td>
-                    <td className="px-2">{e.branch_name || <span className="text-amber-600">{t("filialsiz")}</span>}</td>
+                    <td className="whitespace-nowrap px-2 text-muted-foreground">{e.phone || <span className="text-warning">—</span>}</td>
+                    <td className="px-2 text-muted-foreground">{e.telegram ? `@${e.telegram}` : <span className="text-warning">—</span>}</td>
+                    <td className="px-2">{e.branch_name || <span className="text-warning">{t("filialsiz")}</span>}</td>
                     <td className="px-2 text-muted-foreground">{e.org_name || "—"}</td>
                     <td className="px-2 text-muted-foreground">{e.project || "—"}</td>
                     <td className="px-2 text-right">
                       <button onClick={(ev) => { ev.stopPropagation(); onShowItems(e.id); }} disabled={!e.devices}
-                        className={cn("rounded-lg px-2 py-1 text-xs font-bold tabular-nums", e.devices ? "bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
+                        className={cn("rounded-lg px-2 py-1 text-xs font-bold tabular-nums", e.devices ? "bg-success/12 text-success hover:bg-success/20 dark:text-success" : "bg-muted text-muted-foreground")}>
                         <Laptop className="mr-1 inline size-3" />{e.devices}
                       </button>
                     </td>
@@ -283,13 +283,13 @@ export function EmployeesView({ onShowItems, table }: { onShowItems: (employeeId
               <div className="truncate font-semibold">{e.full_name}</div>
               <div className="truncate text-xs text-muted-foreground">{[e.position, e.project, e.department].filter(Boolean).join(" · ") || "—"}</div>
               <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                <span>{e.branch_name || <span className="text-amber-600">{t("filialsiz")}</span>}</span>
+                <span>{e.branch_name || <span className="text-warning">{t("filialsiz")}</span>}</span>
                 {e.phone && <span className="inline-flex items-center gap-1"><Phone className="size-3" />{e.phone}</span>}
                 {e.telegram && <span className="inline-flex items-center gap-1"><AtSign className="size-3" />{e.telegram}</span>}
               </div>
               {e.devices > 0 && <div className="mt-1"><AckBadge status={e.ack?.status ?? "none"} opened={!!e.ack?.opened_at} /></div>}
             </div>
-            <span className={cn("shrink-0 rounded-lg px-2 py-1 text-xs font-bold tabular-nums", e.devices ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
+            <span className={cn("shrink-0 rounded-lg px-2 py-1 text-xs font-bold tabular-nums", e.devices ? "bg-success/12 text-success dark:text-success" : "bg-muted text-muted-foreground")}>
               <Laptop className="mr-1 inline size-3" />{e.devices}
             </span>
           </button>

@@ -95,7 +95,7 @@ function ConnCard({ conn }: { conn: OneCConn }) {
       <div className="text-xs text-muted-foreground">
         {t("lastCheck")}:{" "}
         {conn.checked_at ? (
-          <span className={conn.check_ok ? "text-emerald-600" : "text-destructive"}>
+          <span className={conn.check_ok ? "text-success" : "text-destructive"}>
             {conn.check_ok ? <CheckCircle2 className="mr-1 inline size-3.5" /> : <CircleAlert className="mr-1 inline size-3.5" />}
             {format(new Date(conn.checked_at), "dd.MM HH:mm")}{conn.check_ms != null ? ` · ${conn.check_ms} ms` : ""}
             {conn.check_error ? ` · ${conn.check_error}` : ""}

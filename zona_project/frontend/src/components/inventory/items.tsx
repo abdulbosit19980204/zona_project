@@ -74,7 +74,7 @@ export function warrantyState(until: string | null | undefined): WarrantyState {
   return until < today ? "expired" : until <= soon ? "soon" : "active";
 }
 export const WARRANTY_STYLE: Record<WarrantyState, string> = {
-  expired: "text-red-600", soon: "text-amber-600", active: "text-emerald-600", none: "text-muted-foreground",
+  expired: "text-destructive", soon: "text-warning", active: "text-success", none: "text-muted-foreground",
 };
 
 const LAST_KEY = "inv-last";
@@ -158,7 +158,7 @@ function PhotoBlock({ photos, setPhotos, disabled }: {
       </div>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         <button type="button" disabled={disabled || progress !== null} onClick={() => camera.current?.click()}
-          className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-500/5 text-emerald-700 active:scale-95 dark:text-emerald-400">
+          className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-success/40 bg-success/5 text-success active:scale-95 dark:text-success">
           <Camera className="size-6" /><span className="text-xs font-semibold">{t("Kamera")}</span>
         </button>
         <button type="button" disabled={disabled || progress !== null} onClick={() => gallery.current?.click()}
@@ -570,8 +570,8 @@ function ItemFormBody({ boot, onClose, item, preset }: {
             }} />
         </Field>
         {type && (type.serial_hint || type.extra_hint) && (
-          <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/8 p-3 text-sm">
-            <Info className="mt-0.5 size-4 shrink-0 text-amber-600" />
+          <div className="flex gap-3 rounded-xl border border-warning/30 bg-warning/8 p-3 text-sm">
+            <Info className="mt-0.5 size-4 shrink-0 text-warning" />
             <div className="space-y-1">
               {type.serial_hint && <div><b>{t("Seriya raqami:")}</b> {loc(type, "serial_hint", lang)}</div>}
               {type.extra_hint && <div><b>{t("Qo'shimcha:")}</b> {loc(type, "extra_hint", lang)}</div>}
@@ -596,7 +596,7 @@ function ItemFormBody({ boot, onClose, item, preset }: {
             autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="SN-998811-X" />
         </Field>
         {dup && (
-          <div className="flex gap-2 rounded-xl border border-red-500/30 bg-red-500/8 p-3 text-sm text-red-700 dark:text-red-400">
+          <div className="flex gap-2 rounded-xl border border-destructive/30 bg-destructive/8 p-3 text-sm text-destructive dark:text-destructive">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span>{t("Bu seriya raqam allaqachon kiritilgan: {n} ({b}). Qayta kiritmayapsizmi?", { n: dup.inv_number, b: dup.branch })}</span>
           </div>
@@ -670,7 +670,7 @@ function ItemFormBody({ boot, onClose, item, preset }: {
               </div>
             )}
             {canWrite && (confirmDel ? (
-              <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3">
+              <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
                 <span className="flex-1 text-sm">{t("O'chirilsinmi? (keyin qaytarish mumkin)")}</span>
                 <Btn variant="outline" size="sm" onClick={() => setConfirmDel(false)}>{t("Yo'q")}</Btn>
                 <Btn variant="danger" size="sm" onClick={remove}>{t("Ha, o'chirish")}</Btn>
@@ -712,13 +712,13 @@ export function ItemCard({ it, onClick }: { it: Item; onClick: () => void }) {
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="font-mono font-semibold text-primary">{it.inv_number}</span>
           <CondBadge value={it.condition} />
-          {it.is_deleted && <span className="rounded-full bg-red-500/10 px-2 text-[11px] font-semibold text-red-600">{t("O'chirilgan")}</span>}
+          {it.is_deleted && <span className="rounded-full bg-destructive/10 px-2 text-[11px] font-semibold text-destructive">{t("O'chirilgan")}</span>}
         </div>
         <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           {it.employee_name ? <span className="inline-flex items-center gap-1"><User className="size-3" />{it.employee_name}</span>
-            : <span className="text-amber-600">{t("xodim yo'q")}</span>}
-          {!it.serial && <span className="text-amber-600">{t("S/N yo'q")}</span>}
-          {warrantyState(it.warranty_until) === "expired" && <span className="text-red-600">{t("kafolat tugagan")}</span>}
+            : <span className="text-warning">{t("xodim yo'q")}</span>}
+          {!it.serial && <span className="text-warning">{t("S/N yo'q")}</span>}
+          {warrantyState(it.warranty_until) === "expired" && <span className="text-destructive">{t("kafolat tugagan")}</span>}
           <span>{it.branch_name}{it.location ? ` · ${names.place(it.location)}` : ""}</span>
           <span>{ago(it.updated_at)}</span>
         </div>
@@ -766,10 +766,10 @@ function ItemsTable({ rows, onOpen }: { rows: Item[]; onOpen: (it: Item) => void
               </td>
               <td className="whitespace-nowrap px-2 font-mono text-xs font-semibold text-primary">{it.inv_number}</td>
               <td className="px-2"><div className="font-medium">{names.type(it.device_type, it.device_type_name)}</div><div className="text-xs text-muted-foreground">{[it.brand, it.model].filter(Boolean).join(" ") || "—"}</div>{it.specs_text && <div className="max-w-xs truncate text-[11px] text-muted-foreground" title={it.specs_text}>{it.specs_text}</div>}</td>
-              <td className="px-2 font-mono text-xs">{it.serial || <span className="font-sans text-amber-600">{t("yo'q")}</span>}</td>
+              <td className="px-2 font-mono text-xs">{it.serial || <span className="font-sans text-warning">{t("yo'q")}</span>}</td>
               <td className="px-2 text-right tabular-nums">{it.quantity}</td>
-              <td className="px-2"><CondBadge value={it.condition} />{it.is_deleted && <div className="mt-0.5 text-[11px] text-red-600">{t("o'chirilgan")}</div>}</td>
-              <td className="px-2">{it.employee_name ? <><div>{it.employee_name}</div><div className="text-xs text-muted-foreground">{it.employee_position}</div></> : <span className="text-xs text-amber-600">{t("biriktirilmagan")}</span>}</td>
+              <td className="px-2"><CondBadge value={it.condition} />{it.is_deleted && <div className="mt-0.5 text-[11px] text-destructive">{t("o'chirilgan")}</div>}</td>
+              <td className="px-2">{it.employee_name ? <><div>{it.employee_name}</div><div className="text-xs text-muted-foreground">{it.employee_position}</div></> : <span className="text-xs text-warning">{t("biriktirilmagan")}</span>}</td>
               <td className="px-2"><div>{it.branch_name}</div><div className="text-xs text-muted-foreground">{names.place(it.location) || "—"}</div></td>
               <td className="whitespace-nowrap px-2 text-xs">
                 {it.warranty_until ? <span className={WARRANTY_STYLE[warrantyState(it.warranty_until)]}>{dmy(it.warranty_until)}</span> : <span className="text-muted-foreground">—</span>}

@@ -1,6 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
 import { Check, CircleHelp, Copy, RefreshCw, ServerOff } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -15,12 +14,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { blobUrl, isQrDown, qrError, type FileStatus } from "@/lib/api/qrdrive";
 import { cn } from "@/lib/utils";
+import { fmtD, fmtDT } from "@/lib/format";
 
 import { useQt, type QKey } from "./i18n";
 
 export function fmtDate(iso: string | null | undefined, withTime = true): string {
   if (!iso) return "—";
-  return format(new Date(iso), withTime ? "dd.MM.yyyy HH:mm" : "dd.MM.yyyy");
+  return withTime ? fmtDT(iso) : fmtD(iso);  // yagona format (U4): «dd.mm HH:MM»
 }
 
 export function useDuration() {

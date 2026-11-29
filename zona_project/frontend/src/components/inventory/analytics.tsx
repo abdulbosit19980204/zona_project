@@ -89,11 +89,11 @@ export function AnalyticsView({ onOpenBranch, embedded }: {
 
       <Card>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <div className="text-sm font-semibold">{t("Filiallar")}: <span className="text-emerald-600">{t("{n} yakunlandi", { n: tt.done })}</span> · <span className="text-blue-600">{t("{n} jarayonda", { n: tt.active })}</span> · <span className="text-muted-foreground">{t("{n} rejada", { n: tt.planned })}</span></div>
+          <div className="text-sm font-semibold">{t("Filiallar")}: <span className="text-success">{t("{n} yakunlandi", { n: tt.done })}</span> · <span className="text-blue-600">{t("{n} jarayonda", { n: tt.active })}</span> · <span className="text-muted-foreground">{t("{n} rejada", { n: tt.planned })}</span></div>
           <div className="text-2xl font-bold tabular-nums">{donePct}%</div>
         </div>
         <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-l-full bg-emerald-500" style={{ width: `${(100 * tt.done) / Math.max(1, tt.branches)}%` }} />
+          <div className="h-full rounded-l-full bg-success" style={{ width: `${(100 * tt.done) / Math.max(1, tt.branches)}%` }} />
           <div className="h-full bg-blue-500" style={{ width: `${(100 * tt.active) / Math.max(1, tt.branches)}%` }} />
         </div>
       </Card>
@@ -109,8 +109,8 @@ export function AnalyticsView({ onOpenBranch, embedded }: {
       </div>
 
       {!!lagging.length && (
-        <Card className="border-red-500/25 bg-red-500/[0.03]">
-          <SectionTitle icon={<AlertTriangle className="size-4 text-red-500" />}>{t("E'tibor talab qiladi — sust filiallar ({n})", { n: lagging.length })}</SectionTitle>
+        <Card className="border-destructive/25 bg-destructive/[0.03]">
+          <SectionTitle icon={<AlertTriangle className="size-4 text-destructive" />}>{t("E'tibor talab qiladi — sust filiallar ({n})", { n: lagging.length })}</SectionTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {lagging.map((b) => (
               <button key={b.id} onClick={() => onOpenBranch(b.id)} className="flex items-center gap-3 rounded-xl border bg-card p-3 text-left hover:border-primary/40">
@@ -154,14 +154,14 @@ export function AnalyticsView({ onOpenBranch, embedded }: {
                   <td className="w-32 px-2">{b.coverage === null ? <span className="text-xs text-muted-foreground">{t("xodim yo'q")}</span> : (
                     <div><Progress value={b.coverage} /><div className="mt-0.5 text-[11px] text-muted-foreground">{b.employees_with_devices}/{b.employees} · {b.coverage}%</div></div>)}</td>
                   <td className="w-28 px-2">{b.employees_with_devices ? (
-                    <div><Progress value={(100 * b.acks_signed) / b.employees_with_devices} tone="bg-emerald-500" />
+                    <div><Progress value={(100 * b.acks_signed) / b.employees_with_devices} tone="bg-success" />
                       <div className="mt-0.5 text-[11px] text-muted-foreground">{b.acks_signed}/{b.employees_with_devices}{b.acks_pending ? ` · ${t("kutilmoqda: {n}", { n: b.acks_pending })}` : ""}</div></div>
                   ) : "—"}</td>
                   <td className="w-20 px-2">{b.photo_pct === null ? "—" : <div><Progress value={b.photo_pct} tone="bg-violet-500" /><div className="mt-0.5 text-[11px] text-muted-foreground">{b.photo_pct}%</div></div>}</td>
                   <td className="px-2 text-xs">
-                    {b.no_serial > 0 && <button className="mr-2 text-amber-600 hover:underline" onClick={(e) => { e.stopPropagation(); onOpenBranch(b.id, { no_serial: true }); }}>{t("S/N yo'q")}: {b.no_serial}</button>}
-                    {b.no_employee > 0 && <button className="mr-2 text-amber-600 hover:underline" onClick={(e) => { e.stopPropagation(); onOpenBranch(b.id, { no_employee: true }); }}>{t("xodimsiz")}: {b.no_employee}</button>}
-                    {b.broken > 0 && <span className="text-red-600">{condLabel("broken", lang).toLowerCase()}: {b.broken}</span>}
+                    {b.no_serial > 0 && <button className="mr-2 text-warning hover:underline" onClick={(e) => { e.stopPropagation(); onOpenBranch(b.id, { no_serial: true }); }}>{t("S/N yo'q")}: {b.no_serial}</button>}
+                    {b.no_employee > 0 && <button className="mr-2 text-warning hover:underline" onClick={(e) => { e.stopPropagation(); onOpenBranch(b.id, { no_employee: true }); }}>{t("xodimsiz")}: {b.no_employee}</button>}
+                    {b.broken > 0 && <span className="text-destructive">{condLabel("broken", lang).toLowerCase()}: {b.broken}</span>}
                     {!b.no_serial && !b.no_employee && !b.broken && <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="pr-4 text-xs text-muted-foreground">{ago(b.last_at)}<div>{t("{n} login", { n: b.collectors })}</div></td>
@@ -270,7 +270,7 @@ export function AnalyticsView({ onOpenBranch, embedded }: {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <SectionTitle icon={<Trophy className="size-4 text-amber-500" />}>{t("Kim qancha ish qildi")}</SectionTitle>
+          <SectionTitle icon={<Trophy className="size-4 text-warning" />}>{t("Kim qancha ish qildi")}</SectionTitle>
           {s.leaderboard.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

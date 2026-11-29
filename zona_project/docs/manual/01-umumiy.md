@@ -35,6 +35,8 @@ Har modul chap menyusi bir xil tartibda: **Asosiy → Boshqaruv / Savollar → T
 
 Har sahifa tepasida bir xil sarlavha: nom, bir qatorli tavsif va o'ngda amallar (filtr, davr, yangilash). Bo'limlar
 orasida — faqat chap menyu orqali (sahifa ichida takroriy yorliqlar qatori yo'q).
+Hamma joyda bir xil: sana «dd.mm HH:MM», sonlar «12 345»; **yashil** — joyida, **sariq** — ogohlantirish, **qizil** —
+xato yoki muddati o'tgan.
 
 **Sozlamalar** — bitta joy: menyudagi «Sozlamalar» hamma sozlamalarni (bot, AI, PRBC, 1C, avtomatik amallar,
 mas'ullar, ish vaqti, foydalanuvchilar) bitta sahifada ochadi — [Sozlamalar qo'llanmasi](/docs/sozlamalar).

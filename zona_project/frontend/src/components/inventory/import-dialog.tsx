@@ -76,7 +76,7 @@ export function ImportDialog({ open, onClose, title, hint, run }: {
         {hint && <div className="rounded-xl bg-muted/60 p-3 text-sm text-muted-foreground">{hint}</div>}
         <button onClick={() => input.current?.click()} disabled={busy}
           className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center hover:border-primary/50 hover:bg-primary/5">
-          {file ? <FileSpreadsheet className="size-8 text-emerald-600" /> : <Upload className="size-8 text-muted-foreground" />}
+          {file ? <FileSpreadsheet className="size-8 text-success" /> : <Upload className="size-8 text-muted-foreground" />}
           <span className="font-semibold">{file ? file.name : t("Faylni tanlang")}</span>
           <span className="text-xs text-muted-foreground">{t("Excel (.xlsx) yoki CSV")}</span>
         </button>
@@ -85,7 +85,7 @@ export function ImportDialog({ open, onClose, title, hint, run }: {
         {result && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              {done ? <><CheckCircle2 className="size-4 text-emerald-600" />{t("Saqlandi")}</> : t("Tekshiruv natijasi (hali saqlanmadi)")}
+              {done ? <><CheckCircle2 className="size-4 text-success" />{t("Saqlandi")}</> : t("Tekshiruv natijasi (hali saqlanmadi)")}
             </div>
             <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
               {result.created !== undefined && <Stat label={t("Yangi qurilma")} value={result.created} />}
@@ -94,15 +94,15 @@ export function ImportDialog({ open, onClose, title, hint, run }: {
               <Stat label={t("Xodim yangilanadi")} value={result.employees_updated} />
             </div>
             {!!result.errors.length && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3">
-                <div className="mb-1 text-sm font-semibold text-red-700 dark:text-red-400">{t("{n} ta qator o'tkazib yuboriladi", { n: result.errors.length })}</div>
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+                <div className="mb-1 text-sm font-semibold text-destructive dark:text-destructive">{t("{n} ta qator o'tkazib yuboriladi", { n: result.errors.length })}</div>
                 <div className="max-h-48 space-y-0.5 overflow-y-auto text-xs">
                   {result.errors.map((e, i) => <div key={i}>{e.sheet ? `${e.sheet}, ` : ""}{tr("{n}-qator", { n: e.row })}: {e.message}</div>)}
                 </div>
               </div>
             )}
             {!!result.warnings.length && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
+              <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs">
                 {result.warnings.map((e, i) => <div key={i}>{tr("{n}-qator", { n: e.row })}: {e.message}</div>)}
               </div>
             )}

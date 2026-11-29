@@ -38,8 +38,8 @@ async function copyText(text: string) {
 }
 
 export const ACK_STYLE: Record<AckStatus | "none", string> = {
-  signed: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-  pending: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  signed: "bg-success/12 text-success dark:text-success",
+  pending: "bg-warning/15 text-warning dark:text-warning",
   revoked: "bg-zinc-500/15 text-zinc-600",
   none: "bg-zinc-500/12 text-zinc-600 dark:text-zinc-300",
 };
@@ -154,8 +154,8 @@ export function AckDetail({ id, onClose }: { id: number | null; onClose: () => v
         <div className="space-y-4 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <AckBadge status={a.status} opened={!!a.opened_at} />
-            {a.outdated && <span className="rounded-full bg-orange-500/12 px-2 py-0.5 text-[11px] font-semibold text-orange-700">{t("Qurilmalar o'zgargan — yangi havola kerak")}</span>}
-            {a.issues > 0 && <span className="rounded-full bg-red-500/12 px-2 py-0.5 text-[11px] font-semibold text-red-700">{t("{n} ta e'tiroz", { n: a.issues })}</span>}
+            {a.outdated && <span className="rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">{t("Qurilmalar o'zgargan — yangi havola kerak")}</span>}
+            {a.issues > 0 && <span className="rounded-full bg-destructive/12 px-2 py-0.5 text-[11px] font-semibold text-destructive">{t("{n} ta e'tiroz", { n: a.issues })}</span>}
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground sm:grid-cols-4">
             <div>{t("Yaratildi")}<br /><b className="text-foreground">{dt(a.created_at)}</b></div>
@@ -165,7 +165,7 @@ export function AckDetail({ id, onClose }: { id: number | null; onClose: () => v
           </div>
           <div className="space-y-2">
             {(a.items ?? []).map((it) => (
-              <div key={it.id} className={cn("flex gap-3 rounded-xl border p-3", it.result && !it.result.ok && "border-red-500/40 bg-red-500/5")}>
+              <div key={it.id} className={cn("flex gap-3 rounded-xl border p-3", it.result && !it.result.ok && "border-destructive/40 bg-destructive/5")}>
                 <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-muted">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {it.photos[0] && <img src={it.photos[0].thumb} alt="" className="size-full object-cover" />}
@@ -174,8 +174,8 @@ export function AckDetail({ id, onClose }: { id: number | null; onClose: () => v
                   <div className="font-semibold">{(lang === "ru" && it.type_ru) || it.type} <span className="font-mono text-xs text-primary">{it.inv_number}</span></div>
                   <div className="text-xs text-muted-foreground">{[it.brand, it.model, it.serial && `S/N ${it.serial}`, `×${it.quantity}`].filter(Boolean).join(" · ")}</div>
                   {it.result && (it.result.ok
-                    ? <div className="mt-1 text-xs font-semibold text-emerald-600">✓ {t("Tasdiqlandi")}</div>
-                    : <div className="mt-1 text-xs font-semibold text-red-600">✕ {t("Menda yo'q")}{it.result.comment && `: ${it.result.comment}`}</div>)}
+                    ? <div className="mt-1 text-xs font-semibold text-success">✓ {t("Tasdiqlandi")}</div>
+                    : <div className="mt-1 text-xs font-semibold text-destructive">✕ {t("Menda yo'q")}{it.result.comment && `: ${it.result.comment}`}</div>)}
                 </div>
               </div>
             ))}
@@ -274,7 +274,7 @@ export function AcksView({ table }: { table?: boolean }) {
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{e.full_name}</div>
                   <div className="text-xs text-muted-foreground">{[e.branch_name, e.phone, e.telegram && `@${e.telegram}`, t("{n} ta qurilma", { n: e.devices })].filter(Boolean).join(" · ")}</div>
-                  {(!e.phone || !e.telegram) && <div className="text-xs text-amber-600">{t("Telefon yoki Telegram yozilmagan")}</div>}
+                  {(!e.phone || !e.telegram) && <div className="text-xs text-warning">{t("Telefon yoki Telegram yozilmagan")}</div>}
                 </div>
                 {boot.me.can.write && <Btn size="sm" onClick={() => create(e)}><Send className="size-4" />{t("Havola")}</Btn>}
               </div>
@@ -287,7 +287,7 @@ export function AcksView({ table }: { table?: boolean }) {
       ) : (
         <div className="space-y-2">
           {rows.map((a) => (
-            <div key={a.id} className={cn("rounded-2xl border bg-card p-3 shadow-xs", a.issues > 0 && "border-red-500/30")}>
+            <div key={a.id} className={cn("rounded-2xl border bg-card p-3 shadow-xs", a.issues > 0 && "border-destructive/30")}>
               <div className="flex flex-wrap items-start gap-2">
                 <button onClick={() => setDetail(a.id)} className="min-w-0 flex-1 basis-full text-left sm:basis-0">
                   <div className="font-semibold">{a.employee_name}</div>
@@ -295,8 +295,8 @@ export function AcksView({ table }: { table?: boolean }) {
                 </button>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <AckBadge status={a.status} opened={!!a.opened_at} />
-                  {a.outdated && <span className="rounded-full bg-orange-500/12 px-2 py-0.5 text-[11px] font-semibold text-orange-700">{t("eskirgan")}</span>}
-                  {a.issues > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-red-500/12 px-2 py-0.5 text-[11px] font-semibold text-red-700"><AlertTriangle className="size-3" />{t("{n} ta e'tiroz", { n: a.issues })}</span>}
+                  {a.outdated && <span className="rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">{t("eskirgan")}</span>}
+                  {a.issues > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/12 px-2 py-0.5 text-[11px] font-semibold text-destructive"><AlertTriangle className="size-3" />{t("{n} ta e'tiroz", { n: a.issues })}</span>}
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

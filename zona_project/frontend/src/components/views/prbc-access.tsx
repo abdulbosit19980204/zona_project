@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import {
   CheckCircle2, CircleAlert, FlaskConical, KeyRound, MapPinOff, OctagonPause, Play, RefreshCcwDot, RotateCcw, Search, ShieldCheck,
   Undo2, Users, Wrench,
@@ -24,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { fmtDT } from "@/lib/format";
 
 import { type BindReport, PrbcBinding } from "./prbc-binding";
 
@@ -59,7 +59,7 @@ interface GroupRow { id: number; title: string; node: string; node_id: number | 
 interface SimResult { kind: string; text: string; note?: string; planned: { key: string; title: string; need: string; enabled: boolean }[] }
 
 const KEYS: Key[] = ["mapping", "seat", "role", "node"];
-const dt = (v?: string | null) => (v ? format(new Date(v), "dd.MM.yyyy HH:mm") : "—");
+const dt = fmtDT;
 
 /** section: "access" — /prbc/access (ruxsatlar, tekshiruv, bog'lash); "actions" — Sozlamalar → Avtomatik amallar (U2). */
 export function PrbcAccess({ section = "access" }: { section?: "access" | "actions" }) {

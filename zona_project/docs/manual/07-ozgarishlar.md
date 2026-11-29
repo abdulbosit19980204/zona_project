@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Yagona formatlar va ranglar (U4).** Sana va vaqt hamma joyda «dd.mm HH:MM» (joriy yil; boshqa yil — «dd.mm.yyyy
+  HH:MM»), sana — «dd.mm.yyyy», sonlar — «12 345». Rang ma'nosi hamma modulda bir xil: **yashil** — joyida / bajarildi,
+  **sariq** — ogohlantirish / ta'mirda, **qizil** — xato / muddati o'tgan / buzilgan. Inventarizatsiya sahifalaridagi
+  alohida ranglar umumiy mavzu ranglariga o'tkazildi — qorong'i rejimda ham bir xil o'qiladi.
 - **Til (U5).** PRBC vazifalari holati endi interfeys tilida: «Yangi / Jarayonda / Bajarildi / Bekor qilingan» (avval
   PRBC'dagi inglizcha «New / In Progress / Done» ko'rinardi). PRBC'dagi asl nom — belgining ustiga sichqonchani olib
   borsangiz ko'rinadi. Ruscha — faqat ru tilida.

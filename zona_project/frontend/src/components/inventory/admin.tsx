@@ -22,7 +22,7 @@ const fail = (e: unknown) => toast.error(errorMessage(e));
 function Tile({ icon, title, hint, onClick, tone = "indigo" }: {
   icon: ReactNode; title: string; hint: string; onClick: () => void; tone?: "indigo" | "emerald" | "amber" | "violet";
 }) {
-  const tones = { indigo: "bg-indigo-500/10 text-indigo-600", emerald: "bg-emerald-500/10 text-emerald-600", amber: "bg-amber-500/10 text-amber-600", violet: "bg-violet-500/10 text-violet-600" };
+  const tones = { indigo: "bg-indigo-500/10 text-indigo-600", emerald: "bg-success/10 text-success", amber: "bg-warning/10 text-warning", violet: "bg-violet-500/10 text-violet-600" };
   return (
     <button onClick={onClick} className="flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/40">
       <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", tones[tone])}>{icon}</span>
@@ -246,7 +246,7 @@ function UserFormBody({ onClose, row }: { open: boolean; onClose: () => void; ro
       footer={created ? <Btn size="lg" className="w-full" onClick={onClose}>{t("Tayyor")}</Btn> : <Btn size="lg" className="w-full" loading={busy} onClick={save}>{t("Saqlash")}</Btn>}>
       {created ? (
         <div className="space-y-3 p-4">
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+          <div className="rounded-xl border border-success/30 bg-success/5 p-4">
             <div className="text-sm text-muted-foreground">{t("Login")}</div><div className="font-mono text-lg font-bold">{created.username}</div>
             <div className="mt-2 text-sm text-muted-foreground">{t("Parol")}</div><div className="font-mono text-lg font-bold">{created.password}</div>
           </div>
@@ -365,10 +365,10 @@ export function UsersView() {
                 <div className="min-w-0 flex-1">
                   <div className="font-mono font-semibold">{r.username}</div>
                   <div className="text-xs text-muted-foreground">{r.name} · {levelLabel(r.level, lang)}</div>
-                  <div className="mt-1 text-xs">{r.branch_names.join(", ") || (r.level === "collector" ? <span className="text-amber-600">{t("filial biriktirilmagan")}</span> : t("Barcha filiallar"))}</div>
+                  <div className="mt-1 text-xs">{r.branch_names.join(", ") || (r.level === "collector" ? <span className="text-warning">{t("filial biriktirilmagan")}</span> : t("Barcha filiallar"))}</div>
                   <div className="mt-1 text-[11px] text-muted-foreground">{t("Kirgan")}: {r.last_login ? dt(r.last_login) : t("hali kirmagan")} · {t("{n} ta qurilma kiritgan", { n: r.items })}</div>
                 </div>
-                {!r.is_active && <span className="rounded-full bg-red-500/10 px-2 text-[11px] font-semibold text-red-600">{t("bloklangan")}</span>}
+                {!r.is_active && <span className="rounded-full bg-destructive/10 px-2 text-[11px] font-semibold text-destructive">{t("bloklangan")}</span>}
               </div>
               <div className="mt-2 flex gap-1.5">
                 <Btn variant="outline" size="sm" onClick={() => setEdit(r)}><Pencil className="size-3.5" />{t("Tahrirlash")}</Btn>
@@ -540,7 +540,7 @@ function ActiveSwitch({ on, busy, onChange, label }: { on: boolean; busy?: boole
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} title={label} disabled={busy} onClick={() => onChange(!on)}
       className={cn("relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
-        on ? "bg-emerald-600" : "bg-zinc-300 dark:bg-zinc-700")}>
+        on ? "bg-success" : "bg-zinc-300 dark:bg-zinc-700")}>
       <span className={cn("inline-block size-5 rounded-full bg-white shadow transition-transform", on ? "translate-x-6" : "translate-x-1")} />
     </button>
   );
@@ -610,7 +610,7 @@ export function CatalogView() {
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium">{loc(d, "name", lang)}
                           {!d.is_active && <span className="ml-2 rounded-full bg-zinc-500/12 px-2 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">{t("nofaol")}</span>}
-                          {!d.name_ru && <span className="ml-2 text-[11px] text-amber-600">{t("ruscha nomi yo'q")}</span>}</div>
+                          {!d.name_ru && <span className="ml-2 text-[11px] text-warning">{t("ruscha nomi yo'q")}</span>}</div>
                         <div className="truncate text-xs text-muted-foreground">{d.brands.join(", ")}{d.specs?.length ? ` · ${t("{n} ta maxsus maydon", { n: d.specs.length })}` : ""}</div>
                       </div>
                       <Pencil className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
@@ -646,8 +646,8 @@ export function HistoryView({ onOpenItem, table }: { onOpenItem: (id: number) =>
   const params = { branch, user, action, entity, page, page_size: 50 };
   const logs = useQuery({ queryKey: ["inv", "logs", params], queryFn: () => inv.logs(params) });
   const d = logs.data;
-  const ACT_STYLE: Record<string, string> = { create: "bg-emerald-500/12 text-emerald-700", update: "bg-blue-500/12 text-blue-700", delete: "bg-red-500/12 text-red-700",
-    restore: "bg-violet-500/12 text-violet-700", import: "bg-amber-500/15 text-amber-700", status: "bg-sky-500/12 text-sky-700", login: "bg-zinc-500/12 text-zinc-700",
+  const ACT_STYLE: Record<string, string> = { create: "bg-success/12 text-success", update: "bg-blue-500/12 text-blue-700", delete: "bg-destructive/12 text-destructive",
+    restore: "bg-violet-500/12 text-violet-700", import: "bg-warning/15 text-warning", status: "bg-sky-500/12 text-sky-700", login: "bg-zinc-500/12 text-zinc-700",
     sign: "bg-teal-500/15 text-teal-700" };
   const branchOpts = boot.branches.map((b) => ({ value: String(b.id), label: b.name }));
   const userOpts = (d?.users ?? []).map((u) => ({ value: String(u.id), label: u.name }));

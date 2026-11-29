@@ -304,9 +304,9 @@ export function Spinner({ className }: { className?: string }) {
 
 /* ------------------------------------------------------------------ holat belgilari */
 export const COND_STYLE: Record<Condition, string> = {
-  ok: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
-  repair: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  broken: "bg-red-500/12 text-red-700 dark:text-red-400",
+  ok: "bg-success/12 text-success dark:text-success",
+  repair: "bg-warning/15 text-warning dark:text-warning",
+  broken: "bg-destructive/12 text-destructive dark:text-destructive",
   spare: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
   missing: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
 };
@@ -321,7 +321,7 @@ export function CondBadge({ value }: { value: Condition; label?: string }) {
 export const STATUS_STYLE: Record<BranchStatus, string> = {
   planned: "bg-zinc-500/12 text-zinc-600 dark:text-zinc-300",
   active: "bg-blue-500/12 text-blue-700 dark:text-blue-400",
-  done: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+  done: "bg-success/12 text-success dark:text-success",
 };
 export function StatusBadge({ value }: { value: BranchStatus; label?: string }) {
   const lang = useLang();
@@ -329,10 +329,10 @@ export function StatusBadge({ value }: { value: BranchStatus; label?: string }) 
 }
 
 export const FLAG: Record<Flag, { label: string; cls: string; dot: string }> = {
-  done: { label: "Yakunlandi", cls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
+  done: { label: "Yakunlandi", cls: "bg-success/12 text-success dark:text-success", dot: "bg-success" },
   active: { label: "Faol", cls: "bg-blue-500/12 text-blue-700 dark:text-blue-400", dot: "bg-blue-500" },
-  slowing: { label: "Sekinlashdi", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
-  slow: { label: "Sust", cls: "bg-red-500/12 text-red-700 dark:text-red-400", dot: "bg-red-500" },
+  slowing: { label: "Sekinlashdi", cls: "bg-warning/15 text-warning dark:text-warning", dot: "bg-warning" },
+  slow: { label: "Sust", cls: "bg-destructive/12 text-destructive dark:text-destructive", dot: "bg-destructive" },
   idle: { label: "Boshlanmagan", cls: "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300", dot: "bg-zinc-400" },
 };
 export function FlagBadge({ value }: { value: Flag }) {
@@ -371,10 +371,10 @@ export function Kpi({ label, value, tone = "primary", hint, onClick, compact }: 
 }) {
   const tones = {
     primary: "text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
-    amber: "text-amber-600 dark:text-amber-400 border-amber-500/25",
-    green: "text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
+    amber: "text-warning dark:text-warning border-warning/25",
+    green: "text-success dark:text-success border-success/25",
     violet: "text-violet-600 dark:text-violet-400 border-violet-500/25",
-    red: "text-red-600 dark:text-red-400 border-red-500/25",
+    red: "text-destructive dark:text-destructive border-destructive/25",
     slate: "text-slate-600 dark:text-slate-300 border-slate-500/25",
   };
   const Comp = onClick ? "button" : "div";

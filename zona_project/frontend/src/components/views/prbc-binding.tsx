@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { format } from "date-fns";
 import { ExternalLink, FlaskConical, Link2, Search, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -16,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { fmtDT } from "@/lib/format";
 
 interface Acc { id: number; name: string; status: string; login: string; telegram: boolean; phone: string; joined: string; position: string; link: string }
 interface Gate { code: string; ok: boolean; label: string; why: string }
@@ -23,7 +23,7 @@ interface CheckResult { a: Acc | null; b: Acc | null; phone: string; by: string;
 interface SimResult { kind: string; text: string; note?: string; planned: { key: string; text: string; enabled?: boolean }[] }
 export interface BindReport { at?: string; pairs?: number; old_pending?: number; rows?: { a: Acc; b: Acc }[] }
 
-const dt = (v?: string | null) => (v ? format(new Date(v), "dd.MM.yyyy HH:mm") : "—");
+const dt = fmtDT;
 
 export function PrbcBinding({ ready, bot, strict, report, onSave }: {
   ready: boolean; bot: boolean; strict: boolean; report: BindReport; onSave: (v: Record<string, unknown>) => void;

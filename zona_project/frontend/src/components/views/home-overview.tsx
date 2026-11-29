@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { fmtDT } from "@/lib/format";
 
 import { AiCard, ApprovalsCard, ConnCard, LevelsCard, PrbcCard, StaffCard, type HomeData } from "./home";
 
@@ -109,7 +110,7 @@ function usePeriod() {
 /* ------------------------------------------------------------------ formatlar */
 const nf = (n?: number | null, digits = 0) =>
   n == null ? "—" : n.toLocaleString("ru-RU", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
-const dm = (v?: string | null) => (v ? format(new Date(v), "dd.MM HH:mm") : "—");
+const dm = fmtDT;
 const axisLabel = (t: string, hourly: boolean) => (hourly ? t : `${t.slice(8, 10)}.${t.slice(5, 7)}`);
 
 /** ▲ / ▼ farq: yashil — yaxshi tomonga, qizil — yomon; good: "up" | "down" | null (betaraf). */

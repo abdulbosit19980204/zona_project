@@ -152,8 +152,8 @@ export function AckPublicPage() {
 
         {q.isLoading && <div className="grid place-items-center py-20"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>}
         {q.isError && !done && (
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/5 p-6 text-center">
-            <X className="mx-auto mb-2 size-8 text-red-500" />
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+            <X className="mx-auto mb-2 size-8 text-destructive" />
             <div className="font-semibold">{t("Havola topilmadi yoki bekor qilingan.")}</div>
             <p className="mt-1 text-sm text-muted-foreground">{t("Inventarizatsiya o'tkazayotgan xodimdan yangi havola so'rang.")}</p>
           </div>
@@ -168,8 +168,8 @@ export function AckPublicPage() {
             </div>
 
             {a.status === "signed" ? (
-              <div className="mb-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5 text-center">
-                <CheckCircle2 className="mx-auto mb-2 size-10 text-emerald-600" />
+              <div className="mb-4 rounded-2xl border border-success/30 bg-success/5 p-5 text-center">
+                <CheckCircle2 className="mx-auto mb-2 size-10 text-success" />
                 <div className="text-lg font-bold">{t("Rahmat! Tasdiqlandi.")}</div>
                 <p className="mt-1 text-sm text-muted-foreground">{t("{n} imzoladi · {d}", { n: a.signer_name, d: dt(a.signed_at) })}</p>
               </div>
@@ -184,7 +184,7 @@ export function AckPublicPage() {
                 const ans = a.status === "signed" ? it.result ?? { ok: true, comment: "" } : answers[it.id] ?? { ok: true, comment: "" };
                 const set = (v: Partial<{ ok: boolean; comment: string }>) => setAnswers((x) => ({ ...x, [it.id]: { ...ans, ...v } }));
                 return (
-                  <div key={it.id} className={cn("rounded-2xl border bg-card p-3", !ans.ok && "border-red-500/40")}>
+                  <div key={it.id} className={cn("rounded-2xl border bg-card p-3", !ans.ok && "border-destructive/40")}>
                     <div className="flex gap-3">
                       <div className="flex shrink-0 gap-1.5">
                         {it.photos.slice(0, 2).map((p) => (
@@ -201,16 +201,16 @@ export function AckPublicPage() {
                       </div>
                     </div>
                     {a.status === "signed" ? (
-                      <div className={cn("mt-2 text-sm font-semibold", ans.ok ? "text-emerald-600" : "text-red-600")}>
+                      <div className={cn("mt-2 text-sm font-semibold", ans.ok ? "text-success" : "text-destructive")}>
                         {ans.ok ? `✓ ${t("Menda bor")}` : `✕ ${t("Menda yo'q")}${ans.comment ? `: ${ans.comment}` : ""}`}
                       </div>
                     ) : (
                       <>
                         <div className="mt-3 grid grid-cols-2 gap-2">
                           <button onClick={() => set({ ok: true })} className={cn("h-11 rounded-xl border text-sm font-semibold",
-                            ans.ok ? "border-emerald-600 bg-emerald-600 text-white" : "bg-card text-muted-foreground")}>✓ {t("Menda bor")}</button>
+                            ans.ok ? "border-success/60 bg-success text-white" : "bg-card text-muted-foreground")}>✓ {t("Menda bor")}</button>
                           <button onClick={() => set({ ok: false })} className={cn("h-11 rounded-xl border text-sm font-semibold",
-                            !ans.ok ? "border-red-600 bg-red-600 text-white" : "bg-card text-muted-foreground")}>✕ {t("Menda yo'q")}</button>
+                            !ans.ok ? "border-destructive/60 bg-destructive text-white" : "bg-card text-muted-foreground")}>✕ {t("Menda yo'q")}</button>
                         </div>
                         {!ans.ok && (
                           <input className={cn(inputCls, "mt-2")} value={ans.comment} onChange={(e) => set({ comment: e.target.value })}
@@ -239,7 +239,7 @@ export function AckPublicPage() {
                   <SignaturePad onChange={setSignature} />
                 </div>
                 <p className="text-xs text-muted-foreground">{t("«Tasdiqlayman» tugmasini bosib, yuqoridagi qurilmalar menda ekanini (yoki ko'rsatilgan e'tirozlarni) tasdiqlayman.")}</p>
-                {error && <div className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700">{error}</div>}
+                {error && <div className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
                 <Btn size="lg" className="w-full" loading={busy} onClick={submit}><CheckCircle2 className="size-5" />{t("Tasdiqlayman va imzolayman")}</Btn>
               </div>
             )}
