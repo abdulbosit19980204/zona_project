@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 
 import { PrbcAccess } from "./prbc-access";
 import { PrbcControl } from "./prbc-control";
+import { statusLabel } from "./prbc-status";
 
 type Status = "active" | "leaving" | "left";
 type LinkField = "staff_person" | "member" | "inv_employee" | "tg_user";
@@ -337,7 +338,7 @@ function TaskCard({ x, now, onOpen }: { x: PTask; now: number; onOpen: () => voi
           <span className="mt-0.5 font-mono text-[11px] text-muted-foreground">{x.code}</span>
           <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium">{x.title}</span>
           <Badge variant="outline" className={cn("shrink-0", done && "border-success/40 text-success", x.category === "in_progress" && "border-primary/40 text-primary",
-            overdue && "border-destructive/40 text-destructive", cancelled && "text-muted-foreground")}>{x.status || "—"}</Badge>
+            overdue && "border-destructive/40 text-destructive", cancelled && "text-muted-foreground")} title={x.status}>{statusLabel(t, x)}</Badge>
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span title={t("responsible")}>👤 <span className="text-foreground/80">{x.assignee || "—"}</span></span>
@@ -572,7 +573,7 @@ function TaskDialog({ id, onClose }: { id: number | null; onClose: () => void })
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="pr-6">{x ? `${x.code} — ${x.title}` : "…"}</DialogTitle>
-          <DialogDescription>{x && [x.status, x.project, x.category === "done" ? `✓ ${d(x.completed_at, true)}` : `${t("tDue")}: ${d(x.due_at, true)}`].filter(Boolean).join(" · ")}</DialogDescription>
+          <DialogDescription>{x && [statusLabel(t, x), x.project, x.category === "done" ? `✓ ${d(x.completed_at, true)}` : `${t("tDue")}: ${d(x.due_at, true)}`].filter(Boolean).join(" · ")}</DialogDescription>
         </DialogHeader>
         {!x ? <Skeleton className="h-40" /> : (
           <div className="grid gap-4 text-sm">

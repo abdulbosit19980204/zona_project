@@ -20,6 +20,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
+import { statusLabel } from "./prbc-status";
+
 export interface CTask {
   id: number; code: string; title: string; status: string; category: string; assignee: string; due_at: string | null;
   due_in: number | null; url: string; created_at: string | null; completed_at: string | null; completed_by: string;
@@ -202,8 +204,8 @@ export function PrbcControl() {
                         {x.status_error && <span className="text-destructive"> · ⚠ {x.status_error}</span>}
                       </div>
                     </div>
-                    <Badge variant="outline" className={cn("gap-1", x.category === "in_progress" && "border-primary/40 text-primary")}>
-                      <CircleDot className="size-3" />{x.status || "—"}
+                    <Badge variant="outline" className={cn("gap-1", x.category === "in_progress" && "border-primary/40 text-primary")} title={x.status}>
+                      <CircleDot className="size-3" />{statusLabel(t, x)}
                     </Badge>
                     <div className="flex items-center gap-1">
                       {x.category === "new" && (

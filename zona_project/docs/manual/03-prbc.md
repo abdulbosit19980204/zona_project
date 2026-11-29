@@ -7,6 +7,9 @@ Menyu: **Support bot → PRBC vazifalar** (Vazifalar nazorati, Vazifalar, 1C xod
 **Sozlamalar → PRBC ulanishi** (`/settings?s=prbc`; vazifa muddati — Sozlamalar → **Ish vaqti**, avtomatik amallar —
 Sozlamalar → **Avtomatik amallar**). «PRBC sozlamalari» deyilgan joylar — shu bo'limlar.
 
+Vazifa holati panelda interfeys tilida ko'rsatiladi: **Yangi**, **Jarayonda**, **Bajarildi**, **Bekor qilingan** (PRBC'dagi
+asl nom — masalan «In Progress» — belgi ustida sichqoncha turganda ko'rinadi).
+
 ## Qanday ishlaydi
 
 - Ulanish — administratorning **o'z PRBC akkaunti** (telefon + parol, shifrlangan). Tizim PRBC'da shu odam nomidan

@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Til (U5).** PRBC vazifalari holati endi interfeys tilida: «Yangi / Jarayonda / Bajarildi / Bekor qilingan» (avval
+  PRBC'dagi inglizcha «New / In Progress / Done» ko'rinardi). PRBC'dagi asl nom — belgining ustiga sichqonchani olib
+  borsangiz ko'rinadi. Ruscha — faqat ru tilida.
 - **Yagona sahifa sarlavhasi (U3).** Hamma modulda sarlavha bir xil: nom, bir qatorli tavsif (telefonda 2 qator, to'liq
   matn — sichqoncha ustida), o'ngda amallar. PRBC sahifalari tepasidagi yorliqlar qatori olib tashlandi — u chap menyuni
   takrorlardi (PRBC bo'limlari chap menyuda: Support bot → PRBC vazifalar). Support sahifalari ham shu sarlavhada (bot holati —

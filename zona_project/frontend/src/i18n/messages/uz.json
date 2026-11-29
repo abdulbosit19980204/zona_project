@@ -1422,7 +1422,7 @@
     "st_all": "Jami",
     "st_open": "Ochiq",
     "st_overdue": "Muddati o'tgan",
-    "st_done": "Bajarilgan",
+    "st_done": "Bajarildi",
     "st_late": "Kech bajarilgan",
     "st_cancelled": "Bekor qilingan",
     "daysN": "{n} kun",
@@ -1440,7 +1440,9 @@
     "lateBy": "{d} kechikdi",
     "leftUntil": "{d} qoldi",
     "v_access": "Yangi tochka ruxsatlari",
-    "v_accessDesc": "Savdo vakili PRBC'da yangi tochka yarata olishi uchun 4 shart — bot tekshiradi va to'g'rilaydi"
+    "v_accessDesc": "Savdo vakili PRBC'da yangi tochka yarata olishi uchun 4 shart — bot tekshiradi va to'g'rilaydi",
+    "st_new": "Yangi",
+    "st_in_progress": "Jarayonda"
   },
   "prbcAccess": {
     "howTitle": "Qanday ishlaydi",

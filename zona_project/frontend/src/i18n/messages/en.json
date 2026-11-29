@@ -1440,7 +1440,9 @@
     "lateBy": "{d} late",
     "leftUntil": "{d} left",
     "v_access": "New outlet access",
-    "v_accessDesc": "The 4 conditions a sales rep needs to create an outlet in PRBC — the bot checks and fixes them"
+    "v_accessDesc": "The 4 conditions a sales rep needs to create an outlet in PRBC — the bot checks and fixes them",
+    "st_new": "New",
+    "st_in_progress": "In progress"
   },
   "prbcAccess": {
     "howTitle": "How it works",
