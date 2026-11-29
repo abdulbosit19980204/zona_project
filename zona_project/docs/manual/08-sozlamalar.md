@@ -280,6 +280,12 @@ inventarizatsiya).
 
 **AI** — provayderlar va kalitlar (shifrlangan), qaysi vazifaga qaysi model.
 
+Asosiy va zaxira model javob bermasa, bot avtomatik ravishda faol provayderlarning tejamkor modellarini sinaydi (Gemini:
+flash-latest, flash-lite-latest, 2.5-flash; Claude: haiku, sonnet; OpenAI: gpt-5-mini). Xato bergan model zanjir oxiriga
+suriladi: band (503) — 2 daqiqa, limit yoki balans tugagan — 30 daqiqa, provayderda yo'q («no longer available») —
+24 soat. Shunda har savolda ishlamaydigan modelni kutib javob kechikmaydi. AI holati va xatolar — bosh sahifa va har
+kungi 📊 AI hisoboti.
+
 ---
 
 ## Qo'llanmaning o'zi

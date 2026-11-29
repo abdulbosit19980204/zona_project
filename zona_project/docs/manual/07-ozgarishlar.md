@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **AI xatolari kamaydi.** Google o'chirgan `gemini-2.5-flash-lite` modeli zaxiradan olib tashlandi (29.11 AI hisobotida
+  xatolarning katta qismi shu edi); ishlamaydigan model (provayderda yo'q — 24 soat, balans tugagan — 30 daqiqa) har
+  savolda qayta sinalmaydi — javob tezroq.
 - **AI limitlari — haqiqiy ma'lumotdan.** Har provayderga haqiqiy limitlar (Sozlamalar → AI, `limits`): Gemini bepul —
   o'lchangan kunlik kvota (gemini-2.5-flash ~20, flash-lite ~230 so'rov; tiklanish Tinch okeani yarim tuni = Toshkent 13:00),
   Claude — oylik $ byudjet narx bo'yicha tokenga aylantiriladi. Limitga yetgan model tiklanishgacha chaqirilmaydi (avval

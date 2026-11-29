@@ -86,15 +86,19 @@ def status():
 
 # Asosiy/zaxira band bo'lsa avtomatik sinab ko'riladigan modellar (provayder turi bo'yicha, tejamkoridan)
 AUTO_BACKUP = {
-    "gemini": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
+    # gemini-2.5-flash-lite — Google o'chirgan («no longer available», 30.11: 2 kunda 268 xato) — ro'yxatda yo'q
+    "gemini": ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"],
     "anthropic": ["claude-haiku-5-5", "claude-sonnet-5-5"],
     "openai": ["gpt-5-mini"], "groq": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], "deepseek": ["deepseek-chat"],
     "mistral": ["mistral-small-latest"], "openrouter": ["openrouter/auto"],
 }
 COOLDOWN = 120  # "band" degan model shuncha soniya zanjir oxiriga suriladi
-QUOTA_COOLDOWN = 1800  # limit tugagan (429) model — 30 daqiqa
+QUOTA_COOLDOWN = 1800  # limit tugagan (429) yoki balans tugagan (credit) model — 30 daqiqa
 # kunlik kvota xabari (Gemini: «GenerateRequestsPerDayPerProjectPerModel-FreeTier») — budget.mark_exhausted, tiklanishgacha
 DAILY_RX = re.compile(r"per ?day|PerDay|daily|RPD", re.I)
+GONE_COOLDOWN = 24 * 3600  # model provayderda yo'q («no longer available», «not found») — 24 soat zanjir oxirida
+GONE_RX = re.compile(r"no longer available|model yoki manzil topilmadi|model .{0,40}not found|does not exist", re.I)
+CREDIT_RX = re.compile(r"credit balance is too low|no credits|insufficient[_ ]quota|purchase credits", re.I)
 _cool = {}
 
 
@@ -176,7 +180,11 @@ def run(task, user, label, system, message, schema):
         except AIError as e:
             last = e
             tried.append(f"{provider.name}/{model}")
-            if getattr(e, "status", None) in providers.RETRY_STATUS or "vaqt tugadi" in str(e) or "ulanib" in str(e):
+            if GONE_RX.search(str(e)):  # eskirgan model — har so'rovda qayta urinmaslik (javob kechikadi)
+                _cool[(provider.id, model)] = time.monotonic() + GONE_COOLDOWN
+            elif CREDIT_RX.search(str(e)):  # balans tugagan (masalan Claude 400 «credit balance») — 30 daqiqa
+                _cool[(provider.id, model)] = time.monotonic() + QUOTA_COOLDOWN
+            elif getattr(e, "status", None) in providers.RETRY_STATUS or "vaqt tugadi" in str(e) or "ulanib" in str(e):
                 quota = getattr(e, "status", None) == 429 or "quota" in str(e).lower() or "limit" in str(e).lower()
                 _cool[(provider.id, model)] = time.monotonic() + (QUOTA_COOLDOWN if quota else COOLDOWN)  # oxirga suriladi
                 if quota and DAILY_RX.search(str(e)):  # kunlik kvota — tiklanishgacha (hamma jarayonlar uchun)
