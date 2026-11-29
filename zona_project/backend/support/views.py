@@ -4,6 +4,7 @@ Rollar (zona Profile): viewer — ko'rish, savolga javob yozish, yangi javob tak
 editor — javoblarni tasdiqlash/tahrirlash, shablonlar; admin — botlar va sozlamalar.
 """
 import logging
+import re
 
 from django.db.models import Case, Count, Prefetch, Q, When
 from django.utils import timezone
@@ -376,7 +377,7 @@ class EntryViewSet(ZonaViewSet):
             qs = qs.filter(approved_at__gte=timezone.now() - timezone.timedelta(hours=int(p["approved_since"])))
         if p.get("approved_by"):
             qs = qs.filter(approved_by=p["approved_by"])
-        if p.get("q"):
+        if p.get("q") and p.get("lite") != "1":  # lite: smart qidiruv (_lite_page) — kirill/lotin, imlo xatosi
             q = p["q"]
             qs = qs.filter(Q(title__icontains=q) | Q(answer__icontains=q) | Q(questions__icontains=q))
         return qs
@@ -391,6 +392,8 @@ class EntryViewSet(ZonaViewSet):
         if p.get("brief") == "1":
             return Response(list(qs.order_by("title").values("id", "title", "status", "kind")))
         qs = qs.annotate(n_images=Count("image_examples"))
+        if p.get("lite") == "1":
+            return self._lite_page(qs, p)
         count = None
         if p.get("limit"):
             limit, offset = max(1, min(int(p["limit"]), 100)), max(0, int(p.get("offset") or 0))
@@ -404,6 +407,87 @@ class EntryViewSet(ZonaViewSet):
                "with_sources": count is not None and p.get("sources") == "1"}
         data = EntrySerializer(rows, many=True, context=ctx).data
         return Response(data if count is None else {"count": count, "results": data})
+
+    ROUTING = re.compile(r"hal qiladi|Avval \*\*.+\*\*ga yozing|Mas'ul: \*\*", re.I)  # = knowledge.tsx isRouting
+
+    @classmethod
+    def _routing(cls, answer):
+        return bool(answer) and len(answer) < 320 and bool(cls.ROUTING.search(answer))
+
+    def _lite_page(self, qs, p):
+        """Bilim bazasi sahifasi uchun yengil sahifa (29.11: 347 yozuvning hammasi to'liq maydonlar bilan 637 KB / 6–40 s edi).
+        Filtrlar serverda: resp, zone, flags=routing,images,variants,novariants,task; sort=used|images|new; q — smart qidiruv.
+        ?facets=1 — holatlar soni, yo'naltiruvchilar soni, mas'ul va zona variantlari (birinchi sahifada)."""
+        from . import smart_search
+        limit, offset = max(1, min(int(p.get("limit") or 30), 100)), max(0, int(p.get("offset") or 0))
+        if p.get("resp"):
+            qs = qs.filter(responsible_id=p["resp"])
+        if p.get("zone"):
+            qs = qs.filter(zone__name=p["zone"])
+        flags = set(filter(None, (p.get("flags") or "").split(",")))
+        if "task" in flags:
+            qs = qs.filter(creates_task=True)
+        if "images" in flags:
+            qs = qs.filter(n_images__gt=0)
+        if "variants" in flags:
+            qs = qs.exclude(variants__isnull=True).exclude(variants=[])
+        if "novariants" in flags:
+            qs = qs.filter(Q(variants__isnull=True) | Q(variants=[]))
+        q = (p.get("q") or "").strip()
+        facets = None
+        if p.get("facets") == "1":
+            base = Entry.objects.all()
+            if p.get("kind"):
+                base = base.filter(kind=p["kind"])
+            st = {r["status"]: r["n"] for r in base.order_by().values("status").annotate(n=Count("id"))}
+            scope = self.get_queryset()  # joriy holat va tur bo'yicha (mas'ul/zona/belgilarsiz)
+            light = list(scope.values_list("answer", "responsible_id", "responsible__name", "zone__name"))
+            facets = {"status": st, "routing": sum(1 for a, *_ in light if self._routing(a)),
+                      "resp": sorted({(r, n) for _a, r, n, _z in light if r}, key=lambda x: x[1] or ""),
+                      "zones": sorted({z for *_x, z in light if z})}
+            facets["resp"] = [{"id": r, "title": n} for r, n in facets["resp"]]
+        if "routing" in flags or q:
+            # Python'da filtr/tartib: id + matn (yengil), keyin faqat sahifa qatorlari to'liq o'qiladi
+            cand = list(qs.values_list("id", "title", "answer", "questions", "uses", "n_images", "updated_at"))
+            if "routing" in flags:
+                cand = [c for c in cand if self._routing(c[2])]
+            if q:
+                scored = [(smart_search.score(f"{c[1]} {' '.join(c[3] or [])} {c[2]}", q), c) for c in cand]
+                cand = [c for sc, c in sorted((x for x in scored if x[0] > 0), key=lambda x: -x[0])]
+            else:
+                cand = self._sorted(cand, p.get("sort"))
+            count = len(cand)
+            ids = [c[0] for c in cand[offset:offset + limit]]
+            by_id = {e.id: e for e in qs.filter(id__in=ids)}
+            rows = [by_id[i] for i in ids if i in by_id]
+        else:
+            order = {"images": ("-n_images", "-uses", "-id"), "new": ("-updated_at", "-id")}.get(p.get("sort"), ("-uses", "-id"))
+            qs = qs.order_by(*order)
+            count = qs.count()
+            rows = list(qs[offset:offset + limit])
+        data = [self._lite(e) for e in rows]
+        out = {"count": count, "results": data, "next": offset + limit if offset + limit < count else None}
+        if facets is not None:
+            out["facets"] = facets
+        return Response(out)
+
+    @staticmethod
+    def _sorted(cand, sort):
+        if sort == "images":
+            return sorted(cand, key=lambda c: (-(c[5] or 0), -(c[4] or 0), -c[0]))
+        if sort == "new":
+            return sorted(cand, key=lambda c: (c[6], c[0]), reverse=True)
+        return sorted(cand, key=lambda c: (-(c[4] or 0), -c[0]))
+
+    @staticmethod
+    def _lite(e):
+        return {"id": e.id, "kind": e.kind, "status": e.status, "title": e.title, "answer": (e.answer or "")[:320],
+                "pending": bool(e.pending), "answer_mode": e.answer_mode, "creates_task": e.creates_task,
+                "priority": e.priority, "attachments_count": len(e.attachments or []),
+                "image_examples_count": getattr(e, "n_images", 0), "ask_first": bool((e.ask_first or "").strip()),
+                "variants_count": len(e.variants or []), "author": e.author, "updated_at": e.updated_at,
+                "uses": e.uses, "likes": e.likes, "dislikes": e.dislikes, "responsible": e.responsible_id,
+                "responsible_name": e.responsible.name if e.responsible_id else "", "zone_name": e.zone.name if e.zone_id else ""}
 
     def retrieve(self, request, *args, **kwargs):
         e = self.get_object()

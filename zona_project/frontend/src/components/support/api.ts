@@ -40,6 +40,17 @@ export interface PendingEdit {
   title?: string; questions?: string[]; triggers?: string[]; extract?: string[]; answer?: string; answer_ru?: string;
   by?: string; at?: string;
 }
+/** Bilim bazasi kartasi uchun yengil yozuv (to'liq maydonlar — EntryEditor ochilganda) */
+export interface EntryLite {
+  id: number; kind: EntryKind; status: EntryStatus; title: string; answer: string; pending: boolean;
+  answer_mode?: "" | "on" | "off"; creates_task: boolean; priority: boolean; attachments_count: number;
+  image_examples_count: number; ask_first: boolean; variants_count: number; author: string; updated_at: string;
+  uses: number; likes: number; dislikes: number; responsible: number | null; responsible_name: string; zone_name: string;
+}
+export interface EntryPage {
+  count: number; next: number | null; results: EntryLite[];
+  facets?: { status: Partial<Record<EntryStatus, number>>; routing: number; resp: { id: number; title: string }[]; zones: string[] };
+}
 export interface Entry {
   id: number; kind: EntryKind; title: string; questions: string[]; triggers: string[]; extract: string[];
   answer: string; answer_ru: string; ask_first: string; attachments: number[]; attachments_info?: MediaInfo[];
@@ -330,6 +341,8 @@ export const supportApi = {
   leaveGroup: (id: number) => post<SupportGroup & { note: string }>(`groups/${id}/leave/`, {}),
   groupsRedirect: (body: { target: number | null; ids?: number[]; not_admin?: boolean }) => post<{ done: number }>("groups-redirect/", body),
   entries: (params: Record<string, string | number> = {}) => get<Entry[]>("entries/", params),
+  /** Bilim bazasi sahifasi: yengil sahifa (30 ta), filtr va smart qidiruv serverda; facets=1 — holatlar soni va variantlar */
+  kbPage: (params: Record<string, string | number> = {}) => get<EntryPage>("entries/", { ...params, lite: 1 }),
   /** sahifa (backend'da filtr va tartib): {count, results}; sources=1 — manba savollar faqat shu sahifa uchun */
   entriesPage: (params: Record<string, string | number>) => get<{ count: number; results: Entry[] }>("entries/", params),
   /** tanlash ro'yxatlari uchun yengil ro'yxat: faqat id, sarlavha, holat */

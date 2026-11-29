@@ -1,9 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { BotMessageSquare, Check, CheckSquare, FlaskConical, Images, ListChecks, ListTodo, Paperclip, Plus, Route, Search, Shuffle, Star, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
 import { supportApi, type EntryStatus, type TestResult } from "./api";
-import { EntryBadge, fmtDate, SearchPicker, Segmented, stageLabel, useStepper, useSupportMutation } from "./common";
+import { EntryBadge, fmtDate, SearchPicker, Segmented, stageLabel, useSupportMutation } from "./common";
 import { EntryEditor } from "./entry-editor";
-import { smartFilter } from "./smart-search";
 import { useSt, type SKey, type ST } from "./i18n";
 import { SupportShell } from "./shell";
 
@@ -28,10 +27,6 @@ const KINDS: KindFilter[] = ["any", "template", "faq"];
 type Flag = "routing" | "images" | "variants" | "novariants" | "task";
 type Sort = "used" | "images" | "new";
 
-/** Faqat "falonchi hal qiladi" deb yo'naltiradigan (haqiqiy yechimi yo'q) javoblar — birinchi navbatda to'ldirish kerak. */
-const isRouting = (a: string) => /hal qiladi|Avval \*\*.+\*\*ga yozing|Mas'ul: \*\*/i.test(a) && a.length < 320;
-const uniq = <T extends { id: number | string; title: string }>(xs: T[]) => [...new Map(xs.map((x) => [String(x.id), x])).values()]
-  .sort((a, b) => a.title.localeCompare(b.title));
 
 export function SupportKnowledge() {
   return <Suspense><KnowledgeInner /></Suspense>;
@@ -47,38 +42,47 @@ function KnowledgeInner() {
   const [editing, setEditing] = useState<number | null>(() => Number(params.get("entry")) || null);
   const [open, setOpen] = useState(() => !!Number(params.get("entry")));
   const [testing, setTesting] = useState(false);
-  const stats = useQuery({ queryKey: ["support", "stats"], queryFn: () => supportApi.stats(7) });
-  const counts = stats.data?.entries ?? {};
-  const list = useQuery({
-    queryKey: ["support", "entries", status, kind],
-    queryFn: () => supportApi.entries({ status, ...(kind !== "any" ? { kind } : {}) }),
-  });
-  // filtrlar: mas'ul, zona, tezkor belgilar va tartib; qidiruv — smart (kirill/lotin, imlo xatosiga chidamli)
+  // filtrlar: mas'ul, zona, tezkor belgilar va tartib — hammasi serverda; qidiruv — smart (kirill/lotin, imlo xatosi), serverda
   const [resp, setResp] = useState("");
   const [zone, setZone] = useState("");
   const [flags, setFlags] = useState<Set<Flag>>(new Set());
   const [sort, setSort] = useState<Sort>("used");
   const toggleFlag = (f: Flag) => setFlags((s) => { const n = new Set(s); if (n.has(f)) n.delete(f); else n.add(f); return n; });
-  const respOptions = useMemo(() => uniq((list.data ?? []).filter((e) => e.responsible).map((e) => ({ id: e.responsible!, title: e.responsible_name }))), [list.data]);
-  const zoneOptions = useMemo(() => uniq((list.data ?? []).filter((e) => e.zone_name).map((e) => ({ id: e.zone_name, title: e.zone_name }))), [list.data]);
-  const shown = useMemo(() => {
-    if (!list.data) return undefined;
-    const rows = list.data.filter((e) => (!resp || String(e.responsible) === resp) && (!zone || e.zone_name === zone)
-      && (!flags.has("task") || e.creates_task) && (!flags.has("routing") || isRouting(e.answer))
-      && (!flags.has("images") || (e.image_examples_count ?? 0) > 0) && (!flags.has("variants") || (e.variants?.length ?? 0) > 0)
-      && (!flags.has("novariants") || !(e.variants?.length)));
-    if (q.trim()) return smartFilter(rows, q, (e) => `${e.title} ${(e.questions ?? []).join(" ")} ${e.answer}`);
-    const key = sort === "used" ? (e: (typeof rows)[number]) => -(e.uses ?? 0) : sort === "images"
-      ? (e: (typeof rows)[number]) => -(e.image_examples_count ?? 0) : (e: (typeof rows)[number]) => -new Date(e.updated_at).getTime();
-    return [...rows].sort((a, b) => key(a) - key(b));
-  }, [list.data, q, resp, zone, flags, sort]);
-  const [limit, sentinel] = useStepper(shown?.length ?? 0, `${status}|${kind}|${q}|${resp}|${zone}|${[...flags].join()}|${sort}`);
+  const [qd, setQd] = useState("");  // qidiruv — yozish to'xtagach 300 ms
+  useEffect(() => { const h = setTimeout(() => setQd(q.trim()), 300); return () => clearTimeout(h); }, [q]);
+  const query: Record<string, string> = {
+    status, ...(kind !== "any" ? { kind } : {}), ...(resp ? { resp } : {}), ...(zone ? { zone } : {}),
+    ...(flags.size ? { flags: [...flags].sort().join(",") } : {}), sort, ...(qd ? { q: qd } : {}),
+  };
+  const list = useInfiniteQuery({
+    queryKey: ["support", "kb", query],
+    queryFn: ({ pageParam }) => supportApi.kbPage({ ...query, limit: 30, offset: pageParam, ...(pageParam === 0 ? { facets: 1 } : {}) }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+  const first = list.data?.pages[0];
+  const facets = first?.facets;
+  const counts = facets?.status ?? {};
+  const shown = list.data ? list.data.pages.flatMap((pg) => pg.results) : undefined;
+  const total = first?.count ?? 0;
+  const respOptions = (facets?.resp ?? []).map((r) => ({ id: r.id, title: r.title }));
+  const zoneOptions = (facets?.zones ?? []).map((z) => ({ id: z, title: z }));
+  const routingCount = facets?.routing;
+  // pastga yaqinlashganda keyingi 30 ta o'zi yuklanadi
+  const [sentinelEl, sentinel] = useState<Element | null>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  useEffect(() => {
+    if (!sentinelEl || !hasNextPage || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting) && !isFetchingNextPage) fetchNextPage(); },
+      { rootMargin: "600px" });
+    io.observe(sentinelEl);
+    return () => io.disconnect();
+  }, [sentinelEl, hasNextPage, isFetchingNextPage, fetchNextPage]);
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const bulk = useSupportMutation((a: "kind_template" | "kind_faq" | "mode_auto" | "mode_on" | "mode_off") => supportApi.bulk([...sel], a),
     (r) => t("bulkDone", { n: r.done }));
   const toggleSel = (id: number) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const routingCount = useMemo(() => (list.data ?? []).filter((e) => isRouting(e.answer)).length, [list.data]);
   const edit = (id: number | null) => { setEditing(id); setOpen(true); };
 
   return (
@@ -147,9 +151,9 @@ function KnowledgeInner() {
       )}
       {shown && shown.length > 0 && (
         <>
-          <p className="mb-2 text-xs text-muted-foreground">{t("kbCount", { n: shown.length })}</p>
+          <p className="mb-2 text-xs text-muted-foreground">{t("kbCount", { n: total })}</p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {shown.slice(0, limit).map((e) => (
+            {shown.map((e) => (
               <button key={e.id} type="button" onClick={() => (selecting ? toggleSel(e.id) : edit(e.id))}
                 className={`group flex flex-col rounded-xl border bg-card text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md ${selecting && sel.has(e.id) ? "border-primary ring-2 ring-primary/30" : ""}`}>
                 <div className="flex flex-1 flex-col gap-2 p-4">
@@ -167,10 +171,10 @@ function KnowledgeInner() {
                   <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{e.answer.replace(/\*\*/g, "")}</p>
                 </div>
                 <div className="flex items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
-                  {(e.attachments?.length ?? 0) > 0 && <span className="inline-flex items-center gap-0.5" title={t("attachments")}><Paperclip className="size-3" />{e.attachments.length}</span>}
+                  {e.attachments_count > 0 && <span className="inline-flex items-center gap-0.5" title={t("attachments")}><Paperclip className="size-3" />{e.attachments_count}</span>}
                   {(e.image_examples_count ?? 0) > 0 && <span className="inline-flex items-center gap-0.5"><Images className="size-3" />{e.image_examples_count}</span>}
                   {e.ask_first && <span className="inline-flex items-center" title={t("askFirst")}><ListChecks className="size-3" /></span>}
-                  {(e.variants?.length ?? 0) > 0 && <span className="inline-flex items-center gap-0.5" title={t("kbFVariants")}><Shuffle className="size-3" />{e.variants!.length}</span>}
+                  {e.variants_count > 0 && <span className="inline-flex items-center gap-0.5" title={t("kbFVariants")}><Shuffle className="size-3" />{e.variants_count}</span>}
                   <span className="truncate">{e.author || "—"} · {fmtDate(e.updated_at, false)}</span>
                   <span className="ml-auto inline-flex shrink-0 items-center gap-2 tabular-nums">
                     <span title={t("uses")}>{e.uses}×</span>
@@ -181,7 +185,8 @@ function KnowledgeInner() {
               </button>
             ))}
           </div>
-          {limit < shown.length && <div ref={sentinel} className="py-4 text-center text-xs text-muted-foreground">{t("kbCount", { n: `${limit} / ${shown.length}` })}</div>}
+          {hasNextPage && <div ref={sentinel} className="py-4 text-center text-xs text-muted-foreground">
+            {isFetchingNextPage ? t("loading") : t("kbCount", { n: `${shown.length} / ${total}` })}</div>}
         </>
       )}
       <EntryEditor entryId={editing} open={open} onOpenChange={setOpen} />

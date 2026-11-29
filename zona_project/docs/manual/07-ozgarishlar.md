@@ -4,6 +4,11 @@
 
 ## 2026-11-30
 
+- **Bilim bazasi tez ochiladi.** Ro'yxat 30 tadan yuklanadi va pastga aylantirganda keyingilari o'zi keladi (avval
+  hammasi — 347 yozuv, 637 KB — birdaniga, 6–40 soniya). Holat, tur, mas'ul, zona, tezkor belgilar, tartib va qidiruv
+  serverda ishlaydi; qidiruv avvalgidek kirill/lotin va bitta harf xatosiga chidamli. Yozuv ochilganda to'liq ma'lumoti
+  alohida yuklanadi.
+
 - **Bosh sahifa — bot tahlili.** Panelga kirganda endi bot tahlili ochiladi: savollar va bot ulushi, L1, ochiq savollar,
   PRBC vazifalari xodim bo'yicha, xodimlar yuklamasi, «Tasdiq bilan» so'rovlari, AI holati va ulanishlar — bir sahifada,
   telefonda ham. Mas'uliyat platformasining umumiy ko'rinishi — `/zona`.
