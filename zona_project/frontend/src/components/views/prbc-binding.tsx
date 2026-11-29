@@ -14,8 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, errorMessage } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 import { fmtDT } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 interface Acc { id: number; name: string; status: string; login: string; telegram: boolean; phone: string; joined: string; position: string; link: string }
 interface Gate { code: string; ok: boolean; label: string; why: string }

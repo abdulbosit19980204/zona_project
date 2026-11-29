@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState, Page, PageHeader, StatCard } from "@/components/common/page";
+import { Segmented } from "@/components/support/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,8 +22,8 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 import { fmtD, fmtDT } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import { PrbcAccess } from "./prbc-access";
 import { PrbcControl } from "./prbc-control";
@@ -196,14 +197,14 @@ function PeopleTab() {
   const left = useAction((v: { id: number; revert?: boolean }) => api.post(`prbc/people/${v.id}/left/`, { revert: v.revert }), t("saved"));
   return (
     <>
+      {/* filtr qatori — bilim bazasi naqshi (U4): qidiruv, keyin segmentlar */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {["all", "active", "leaving", "left", "unlinked"].map((f) => (
-          <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>{t(f === "all" ? "all" : f)}</Button>
-        ))}
-        <div className="relative ml-auto w-72">
+        <div className="relative w-full sm:w-72">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="pl-8" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-9 pl-8" />
         </div>
+        <Segmented value={filter} onChange={setFilter}
+          options={["all", "active", "leaving", "left", "unlinked"].map((f) => ({ value: f, label: t(f === "all" ? "all" : f) }))} />
       </div>
       {list.isPending ? <Skeleton className="h-80 rounded-xl" /> : !list.data?.items.length ? <EmptyState icon={Users} title={t("emptyPeople")} /> : (
         <Card className="gap-0 overflow-hidden p-0">
@@ -474,18 +475,12 @@ function TasksTab({ conn }: { conn?: Conn }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
       <div className="grid min-w-0 content-start gap-4">
+        {/* filtr qatori — bilim bazasi naqshi (U4): tur va davr — segmentlar */}
         <div className="flex flex-wrap items-center gap-2">
-          {[["ours", "kindOurs"], ["leave", "kindLeave"], ["hire", "kindHire"], ["all", "all"]].map(([k, l]) => (
-            <Button key={k} size="sm" variant={kind === k ? "default" : "outline"} onClick={() => { setKind(k); clear(); }}>{t(l)}</Button>
-          ))}
-          <div className="ml-auto flex items-center gap-1 rounded-lg border p-0.5">
-            {[7, 30, 90, 0].map((n) => (
-              <button key={n} type="button" onClick={() => setDays(n)}
-                className={cn("h-7 rounded-md px-2.5 text-xs font-medium", days === n ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                {n ? t("daysN", { n }) : t("all")}
-              </button>
-            ))}
-          </div>
+          <Segmented value={kind} onChange={(k) => { setKind(k); clear(); }}
+            options={[["ours", "kindOurs"], ["leave", "kindLeave"], ["hire", "kindHire"], ["all", "all"]].map(([k, l]) => ({ value: k, label: t(l) }))} />
+          <Segmented className="ml-auto" value={String(days)} onChange={(v) => setDays(Number(v))}
+            options={[7, 30, 90, 0].map((n) => ({ value: String(n), label: n ? t("daysN", { n }) : t("all") }))} />
         </div>
 
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">

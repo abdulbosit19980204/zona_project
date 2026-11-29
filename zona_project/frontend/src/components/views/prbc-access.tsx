@@ -22,8 +22,8 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api, errorMessage } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
 import { fmtDT } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import { type BindReport, PrbcBinding } from "./prbc-binding";
 
