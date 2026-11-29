@@ -1141,6 +1141,15 @@ class Handler:
         self._bg("_bind_continue", q.pk, chat_id)
         return q
 
+    def _clarify_continue(self, qid):
+        """Aniqlovchi savolga tugma bilan javob keldi yoki 15 daqiqa o'tdi: savol odatdagi yo'ldan qayta ishlanadi (bot
+        javob topsa — javob, topmasa — xodimga). Qayta so'ralmaydi (skip_ask)."""
+        q = Message.objects.select_related("user", "group").filter(pk=qid).first()
+        if q is None or q.group is None or q.stage != "ask" or q.status != Message.NEW:
+            return None  # agent matn bilan javob berib, savol allaqachon qayta ishlangan
+        q.stage = ""
+        return self.process_question(q, q.group.effective_mode(), skip_ask=True)
+
     def _bind_continue(self, qid, chat_id):
         """Raqam keldi (yoki urinishlar tugadi): savol guruhda qayta ishlanadi, natija shaxsiy chatga ham."""
         q = Message.objects.select_related("user", "group").get(pk=qid)
@@ -1233,6 +1242,10 @@ class Handler:
             return q
 
         # jonli rejim
+        if d.needs_human and settings.ask_first_prompt and not skip_ask:
+            from . import clarify
+            if clarify.needed(q, d):  # noma'lum skrinshot / mazmunsiz xabar — avval bitta aniqlovchi savol (L1-2)
+                return clarify.ask(self, q)
         ask = engine.ask_first_text(d.entry, q.lang, q.text or "")  # faqat yetishmagan bandlar (T15)
         if ask and engine.info_given(d.entry.ask_first, q.text or ""):
             ask = ""  # so'raladigan ma'lumot xabarda bor — qayta so'ramaymiz, javob va mas'ulga vazifa
@@ -1491,6 +1504,11 @@ class Handler:
                 if q.resolution != Message.YES and not resolution.is_final(q):  # 👍 — hal bo'ldi, 👎 — hal bo'lmadi
                     resolution.mark(q, Message.YES if q.feedback > 0 else Message.NO, "savol egasi (👍/👎)")
             return self.tg.answer_callback(cb["id"], "Rahmat!")
+        if kind == "clr":  # aniqlovchi savol tugmasi (L1-2): vizit / zakaz / aksiya / nuqta qo'shish / boshqa
+            from . import clarify
+            mid, _, key = rest.partition(":")
+            q = Message.objects.filter(pk=int(mid or 0), bot=self.bot).select_related("user", "group").first()
+            return clarify.on_button(self, cb, q, key, user)
         if kind == "bad":  # ⚠️ Xato javob — har kim bosa oladi (agent ham): javob yashiriladi va tuzatishga tushadi
             q = Message.objects.filter(pk=int(rest or 0), bot=self.bot).select_related("group", "user").first()
             if not q:
@@ -2277,6 +2295,11 @@ class BotWorker(threading.Thread):
                 resolution.followups(client, bot_id=self.bot_id)
             except Exception:  # noqa: BLE001
                 log.exception("resolution followups failed")
+            try:  # aniqlovchi savolga 15 daqiqa javob yo'q — xodimga (L1-2)
+                from . import clarify
+                clarify.timeouts(Handler(Bot.objects.get(pk=self.bot_id), client, executor=getattr(self, "pool", None)))
+            except Exception:  # noqa: BLE001
+                log.exception("clarify timeouts failed")
             try:  # ma'lumot xabarlari (moderatsiyaga yuborildi) — vaqt o'tib avtomatik yopiladi
                 resolution.auto_close_due(client, bot_id=self.bot_id)
             except Exception:  # noqa: BLE001
@@ -2353,6 +2376,7 @@ class BotWorker(threading.Thread):
         backoff = 5
         workers = max(1, min(Settings.load().workers or 10, 24))
         pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"support-q{self.bot_id}")
+        self.pool = pool  # davriy ishlar ham (aniqlovchi savol muddati) og'ir qayta ishlashni shu yerga beradi
         self._resume(client, pool)
         while not self.stop_event.is_set():
             close_old_connections()

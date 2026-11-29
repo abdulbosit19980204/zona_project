@@ -218,7 +218,7 @@ Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks 
 | Javob topilmasa «qabul qilindi» | Guruhga yoziladi |
 | Mas'ulni @ bilan belgilash / savol beruvchini belgilash / supervayzerni belgilash | |
 | 👍/👎 tugmalari, «⚠️ Xato javob» tugmasi | |
-| Kerakli ma'lumot yo'q bo'lsa avval so'rash | |
+| Kerakli ma'lumot yo'q bo'lsa avval so'rash | yoqiq — mazmunsiz xabar / noma'lum skrinshotga aniqlovchi savol ham shu sozlama bilan |
 | Xodim reaksiyasi — savol qabul qilindi | |
 
 ### Rasm va OCR
@@ -348,6 +348,21 @@ xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohid
 Qo'lda (serverda): `manage.py support_weekly_drafts --dry` — nima taklif qilinishini ko'rish (bazaga yozmaydi);
 `--send` — yozish va admin chatiga xabar; `--days 14` — boshqa davr; `--no-ai` — AI'siz. Taklif bo'lmasa xabar
 kelmaydi.
+
+## Noma'lum skrinshot yoki mazmunsiz xabar — aniqlovchi savol
+
+Bot javob topmagan va xabarda muammo mazmuni yo'q bo'lsa — izohsiz yoki «ko'rib bering» izohli rasm (ekran tanilmagan),
+«Sr-7 ko'rib bering?», «@kimdir» — savol darhol xodimga ketmaydi. Bot **bir marta** so'raydi:
+
+> Aniqlashtiring, iltimos: nima ishlamayapti? Tugmani bosing yoki qisqa yozing.
+> [🚶 Vizit] [🛒 Zakaz] [🏷 Aksiya / skidka] [📍 Nuqta qo'shish] [✍️ Boshqa]
+
+- Tugma bosilsa — mavzu savolga qo'shiladi («Vizitni boshlab bo'lmayapti») va savol odatdagi yo'ldan qayta ishlanadi:
+  standart bo'lsa — javob, bo'lmasa — xodimga. Tugmani faqat savol egasi (yoki xodim) bosa oladi.
+- «✍️ Boshqa» — bot qisqa yozishni so'raydi; agent yozsa (reply yoki ketma-ket xabar) — odatdagi yo'l.
+- **15 daqiqada** javob bo'lmasa — savol odatdagidek xodimga uzatiladi.
+- Matnli, mazmunli savolga (masalan, «Klient qo'shishda STIR xato chiqyapti») aniqlovchi savol berilmaydi.
+- O'chirish: Sozlamalar → «Kerakli ma'lumot yo'q bo'lsa avval so'rash».
 
 ## L1 va L2 — savol darajasi
 

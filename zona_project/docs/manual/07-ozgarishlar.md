@@ -4,6 +4,9 @@
 
 ## 2026-11-29
 
+- **Noma'lum skrinshotga — bitta aniqlovchi savol.** Izohsiz rasm yoki «ko'rib bering» kabi mazmunsiz xabar darhol
+  xodimga ketmaydi: bot «Nima ishlamayapti?» deb so'raydi (tugmalar: vizit / zakaz / aksiya / nuqta qo'shish / boshqa),
+  javob kelgach odatdagidek javob beradi yoki uzatadi; 15 daqiqada javob bo'lmasa — xodimga.
 - **L1 / L2 o'lchovi.** Har savol L1 (ma'lumot / tekshiruv bilan yopiladi) yoki L2 (xodim amali kerak) deb belgilanadi.
   /support bosh sahifasida va ertalabki hisobotda: «L1: bot o'zi X%, maqsad 90%, xodimga ketgan L1: N» — har biri sababi
   bilan (standart yo'q / tekshiruv yo'q / kontekst / AI yo'q) va savolga havola.
