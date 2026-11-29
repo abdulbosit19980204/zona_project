@@ -805,6 +805,10 @@ class Handler:
                 if acc is None:
                     acc = self._my_route(q, d)  # «19 nuqta o'rniga 4», «marshrut tugagan» — 1C marshrut (prbc.routes)
                 if acc is None:
+                    acc = self._prbc_lookup(q, d, skip_ask, "dupes")  # «dublikat ariza» — PRBC'dagi takror arizalar
+                if acc is None:
+                    acc = self._prbc_lookup(q, d, skip_ask, "address")  # «tuman tanlab bo'lmayapti» — lokatsiya bo'yicha
+                if acc is None:
                     acc = self._order_status(q, d, skip_ask)  # «zakaz №… отменен» — 1C'dagi holati (onec.orders)
                 if acc is None:
                     acc = self._stock_check(q, d, skip_ask)  # «недостаточно остатка», «tovar yo'q» — 1C qoldiq (onec.stock)
@@ -892,6 +896,27 @@ class Handler:
                                 asked=skip_ask or q.stage == "ask")
         except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
             log.exception("1C'dagi nuqtalar")
+            return None
+        if r is None:
+            return None
+        if r.kind == "ask":
+            return self._ask_once(q, d, r.text)
+        return self._with_card(d, r.text, r.note)
+
+    def _prbc_lookup(self, q, d, skip_ask, kind):
+        """PRBC o'qish (KOORDINATSIYA 3d P5 / P6, T5): «dupes» — shu STIR bo'yicha takror arizalar (prbc.dupes); «address» —
+        yuborilgan lokatsiya bo'yicha viloyat / tuman (prbc.address). Ma'lumot yo'q bo'lsa — bir marta so'raladi.
+        Qaytaradi: None — bu holat emas / PRBC javob bermadi; "asked"; yoki Decision."""
+        if d.stage == "prbc" or d.live:
+            return None
+        try:
+            if kind == "dupes":
+                from prbc import dupes as mod
+            else:
+                from prbc import address as mod
+            r = mod.handle(q.text or "", q.ocr_text or "", q.lang, asked=skip_ask or q.stage == "ask")
+        except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
+            log.exception("PRBC %s", kind)
             return None
         if r is None:
             return None

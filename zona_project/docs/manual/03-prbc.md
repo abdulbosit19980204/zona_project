@@ -254,6 +254,22 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 - Koordinata va telefon javobga chiqmaydi. PRBC'da 1C bazasining «mavjud nuqtalar» kaliti o'chiq bo'lsa yoki PRBC javob
   bermasa (8 soniya) — karta yo'q, bot oddiy javob beradi. Natija 10 daqiqa keshda.
 
+### «Dublikat ariza», «ikki marta zayavka» — PRBC'dagi takror arizalar
+
+Savolda «dublikat», «ikki marta zayavka», «такая заявка уже есть» bo'lsa, bot mijozning STIR / JShShIR'i bo'yicha PRBC'dagi
+arizalarni o'qiydi (`GET /integrations/outlet-requests/duplicates/`, har yoqilgan 1C bazasi, faqat o'qiydi): ariza №,
+nuqta nomi, holati (Qoralama / Tekshiruv kutilmoqda / …), sanasi, 1C kodi va sababi — «Yangi ariza ochmang, mavjudini
+kuzating». STIR yozilmagan bo'lsa — bir marta so'raydi. Raqam faqat skrinshotda bo'lsa va ariza topilmasa — javob bermaydi
+(OCR xato o'qigan bo'lishi mumkin). «Dublikat zakaz» — bu boshqa holat (zakaz ikki marta tushgan), bu yerga kirmaydi.
+
+### «Tuman / viloyat tanlab bo'lmayapti» — lokatsiya bo'yicha aniqlash
+
+«Tumanni tanlab bo'lmayapti», «район не выбирается», «viloyat ro'yxatda yo'q», «адрес не определяется» — bot agent
+yuborgan Telegram lokatsiyasi (yoki matndagi koordinata) bo'yicha PRBC manzil aniqlagichidan viloyat va tumanni oladi
+(`POST /integrations/addressing/resolve/`, hech narsa yozmaydi) va «arizada shu viloyat va tumanni tanlang» deydi;
+chegaradagi nuqtada ogohlantiradi. Lokatsiya yo'q bo'lsa — bir marta so'raydi («📎 → Joylashuv», do'kon ichida), lokatsiya
+kelgach javob beradi. «Manzil noto'g'ri, to'g'irlab bering» — bu ma'lumotni tuzatish so'rovi, bu yerga kirmaydi.
+
 ## Yangi tochka ruxsatlari (bot tekshiradi va ruxsat bilan tuzatadi)
 
 Belgi: savdo vakili PRBC ilovasida **«Заявки на точки»**ni ochadi va «Заявок пока нет. Для вашей организации ещё не
