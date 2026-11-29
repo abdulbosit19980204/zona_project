@@ -258,7 +258,7 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 
 Savolda «dublikat», «ikki marta zayavka», «такая заявка уже есть» bo'lsa, bot mijozning STIR / JShShIR'i bo'yicha PRBC'dagi
 arizalarni o'qiydi (`GET /integrations/outlet-requests/duplicates/`, har yoqilgan 1C bazasi, faqat o'qiydi): ariza №,
-nuqta nomi, holati (Qoralama / Tekshiruv kutilmoqda / …), sanasi, 1C kodi va sababi — «Yangi ariza ochmang, mavjudini
+nuqta nomi, holati (Qoralama / Tekshiruv kutilmoqda / …), sanasi, 1C kodi va nega takror (STIR bir xil, joylashuvi juda yaqin, nomi o'xshash…) — «Yangi ariza ochmang, mavjudini
 kuzating». STIR yozilmagan bo'lsa — bir marta so'raydi. Raqam faqat skrinshotda bo'lsa va ariza topilmasa — javob bermaydi
 (OCR xato o'qigan bo'lishi mumkin). «Dublikat zakaz» — bu boshqa holat (zakaz ikki marta tushgan), bu yerga kirmaydi.
 
