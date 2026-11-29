@@ -43,6 +43,7 @@ class WeeklyDraftsTests(TestCase):
         for bit in ("UZ-", "Sr4", "Assalomu", "Samarqand"):
             self.assertNotIn(bit, p)
         self.assertEqual(W.phrase("promo tovarlar umuman ko'rinmayapti"), "")  # umumlashtirilmagan — asl matnning o'zi
+        self.assertEqual(W.phrase("@Said_Abror илтимос шуни тезлаштириб куриб беринг"), "")  # mazmunli so'z kam
 
     def test_candidates_filter(self):
         self.q("Assalomu alaykum Sr4 UZ-00012345 promo tovarlar ko'rinmayapti nima qilay", PROMO_ANS)
@@ -58,10 +59,12 @@ class WeeklyDraftsTests(TestCase):
     def test_run_creates_review_draft_once_and_message(self):
         self.q("Assalomu alaykum Sr4 UZ-00012345 promo tovarlar ko'rinmayapti nima qilay", PROMO_ANS)
         self.q("Sr2 UZ-00054321 klientda promo tovarlar ko'rinmayapti", PROMO_ANS)
-        self.q("K3 UZ-00077777 savatga tovar qo'shsam savat bo'sh bo'lib qolyapti", "Savat bo'sh bo'lsa — ilovani "
-               "yangilang (Обновить), keshni tozalang va qayta kiring — tovarlar qaytadan saqlanadi.")
+        savat = ("Savat bo'sh bo'lsa — ilovani yangilang (Обновить), keshni tozalang va qayta kiring — tovarlar qaytadan "
+                 "saqlanadi.")
+        self.q("K3 UZ-00077777 savatga tovar qo'shsam savat bo'sh bo'lib qolyapti", savat)
+        self.q("Sr1 UZ-00088888 savatga tovar qo'shsam savat bo'sh bo'lib qolyapti yana", savat)
         res = W.run(use_ai=False)
-        self.assertEqual((res["candidates"], res["clusters"], res["drafts"], res["phrases"]), (3, 2, 2, 0))
+        self.assertEqual((res["candidates"], res["clusters"], res["drafts"], res["phrases"]), (4, 2, 2, 0))
         drafts = Entry.objects.filter(status=Entry.REVIEW, author=W.AUTHOR)
         self.assertEqual(drafts.count(), 2)
         promo = drafts.get(questions__icontains="promo")
@@ -73,6 +76,12 @@ class WeeklyDraftsTests(TestCase):
         self.assertIn("2 ta qoralama — tasdiqlang", text)
         W.run(use_ai=False)  # qayta — takror qoralama ochilmaydi
         self.assertEqual(Entry.objects.filter(status=Entry.REVIEW, author=W.AUTHOR).count(), 2)
+
+    def test_single_question_topic_is_not_a_draft(self):
+        q = self.q("Sr4 UZ-00012345 hisobotda rejadagi summa noto'g'ri chiqyapti", PROMO_ANS)
+        g = {"key": "hisobot", "cat": "", "items": [(q, q.text, PROMO_ANS, W.phrase(q.text))]}
+        self.assertEqual(W.propose(g), ("skip", None, 0))
+        self.assertFalse(Entry.objects.exists())
 
     def test_close_approved_standard_gets_pending_phrases(self):
         std = Entry.objects.create(kind=Entry.FAQ, status=Entry.APPROVED, title="Promo tovarlar ko'rinmayapti",

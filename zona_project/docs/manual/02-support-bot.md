@@ -338,7 +338,9 @@ kirmaydi) mavzu bo'yicha guruhlaydi va admin chatiga yozadi: «📝 Haftalik sta
 | Standart yo'q | yangi **qoralama** (holat «Ko'rib chiqilmoqda», muallif «haftalik taklif», mas'ul, manba savollar) | /support/review → navbat |
 | Shunday qoralama avvaldan bor | unga yangi ko'rinishlar qo'shiladi, takror qoralama ochilmaydi | — |
 
-Savol ko'rinishi — agent xabarining o'zi emas, **umumlashtirilgan ibora**: salom, @murojaat, UZ-kod, raqam, pozivnoy
+Yangi qoralama faqat **kamida 2 savolli** mavzudan ochiladi (bittalik — tasodif; mavjud standart yoki qoralamaga ibora
+taklifi esa bitta savoldan ham). Izohsiz rasm (faqat skrinshot matni), salom va «@kimdir ko'rib bering» kirmaydi.
+Savol ko'rinishi — agent xabarining o'zi emas, **umumlashtirilgan ibora** (kamida 3 mazmunli so'z): salom, @murojaat, UZ-kod, raqam, pozivnoy
 («Sr4», «K3»), hudud va xodim ismi olib tashlanadi; asl xabarning o'zi bo'lsa — qo'shilmaydi (baholash natijasi
 «sizib» ketmasin). Claude ulangan bo'lsa — AI ko'rinishlarni umumlashtiradi va javobni o'zbekcha + ruscha yozadi; AI'siz —
 xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohida «ikkinchi til tarjimasini to'ldiring»).
@@ -346,6 +348,28 @@ xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohid
 Qo'lda (serverda): `manage.py support_weekly_drafts --dry` — nima taklif qilinishini ko'rish (bazaga yozmaydi);
 `--send` — yozish va admin chatiga xabar; `--days 14` — boshqa davr; `--no-ai` — AI'siz. Taklif bo'lmasa xabar
 kelmaydi.
+
+## L1 va L2 — savol darajasi
+
+Har savolga daraja beriladi (toifa, tanilgan yozuv va xodim javobi bo'yicha):
+
+| Daraja | Nima | Belgisi |
+|---|---|---|
+| **L1** | ma'lumot yoki tekshiruv bilan yopiladi: tushuntirish, ko'rsatma, holatni aytish | qolgan hamma savollar |
+| **L2** | xodim amali kerak: tizimda yoqish, qo'shish, o'zgartirish, bog'lash, tasdiqlash | xodim javobi amalni aytadi («qo'shdim», «отвязала», «готово»); savol amal so'raydi («skidka yoqib bering», «отвяжите номер»); tanilgan yozuvda «Vazifa yaratiladi» belgisi |
+
+**Maqsad: L1 ning ≥90% i xodimsiz** (bot o'zi javob bergan va odamga uzatilmagan). /support bosh sahifasida, holat
+panelidan pastda — «L1 (7 kun): bot o'zi X% (a/b) · maqsad 90% · xodimga ketgan L1: N — sabablar»; bosilsa ro'yxat
+(har biri savolga havola). Ertalabki nazorat hisobotida ham (kecha bo'yicha).
+
+Xodimga ketgan L1 sababi:
+
+| Sabab | Ma'nosi | Nima qilish kerak |
+|---|---|---|
+| **standart yo'q** | bilim bazasida mos tasdiqlangan javob yo'q (yoki ishonch past) | standart yozish / iborani qo'shish (haftalik taklif yordam beradi) |
+| **tekshiruv yo'q** | aniq mijoz / zakaz (UZ-kod, STIR, zakaz raqami) holati so'ralgan, jonli tekshiruv natijasi yo'q | PRBC / 1C tekshiruvini ulash |
+| **kontekst** | xabar mazmunsiz (izohsiz rasm, «@kimdir ko'rib bering») yoki bot so'ragan ma'lumot kelmadi | aniqlovchi savol (bot so'raydi) |
+| **AI yo'q** | standart topilmadi va AI ishlamadi | AI sozlamalari / limit |
 
 ## Ertalabki nazorat hisoboti — admin chatiga
 
@@ -357,8 +381,9 @@ Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da
 | Bo'lim | Nima ko'rsatadi |
 |---|---|
 | **Savollar** | kecha (Toshkent kuni) kelgan savollar soni |
-| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan savollar ulushi; **mustaqil** — davom xabari (shu odamning keyingi xabari, reply) ildiz savoli bilan bitta holat hisoblanadi; holat bot hal qilgan — hech bir xabari odamga uzatilmagan va bot javob bergan |
+| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil** — davom xabari (shu odamning keyingi xabari, reply) ildiz savoli bilan bitta holat hisoblanadi; holat bot hal qilgan — hech bir xabari odamga uzatilmagan va bot javob bergan |
 | **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli |
+| **L1** | L1 savollarning bot o'zi yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni sabab bo'yicha va 5 tasi havola bilan (pastdagi «L1 va L2» bo'limi) |
 | **24 soatdan ortiq ochiq** | odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hali hal bo'lmagan savollar (oxirgi 14 kun): necha soat, guruh, mas'ul, mavzu; soat — Telegram'dagi xabarga havola. 10 tadan ko'p bo'lsa — qolgani soni |
 | **PRBC vazifalari** | bot ochgan vazifalar: jami ochiq va muddati o'tgan, ijrochi bo'yicha (Saidabror, Xusniddin, Jahongir…) |
 

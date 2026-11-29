@@ -106,6 +106,36 @@ function StatusPanel({ t, total, bot, panel, escalated, queue, onEscalated }: {
   );
 }
 
+/** L1 o'lchovi (7 kun): L1 — ma'lumot yoki tekshiruv bilan yopiladigan savol; maqsad — ≥90% i xodimsiz. Xodimga ketgan
+ *  L1 — sababi bilan (standart yo'q / tekshiruv yo'q / kontekst / AI yo'q), har biri savolga havola. */
+function L1Strip({ t, lv }: { t: ST; lv: NonNullable<NonNullable<SupportStats["panel"]>["levels"]> }) {
+  const pct = lv.l1_bot_pct ?? 0;
+  const reasons = Object.entries(lv.reasons).filter(([, n]) => n > 0).map(([r, n]) => `${r} ${n}`).join(" · ");
+  return (
+    <details className="mb-3 shrink-0 rounded-xl border bg-card px-3 py-2 text-xs shadow-xs">
+      <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <b className="text-sm">{t("l1Title")}</b>
+        <span className={cn("tabular-nums font-semibold", pct >= lv.target ? "text-success" : "text-foreground")}>
+          {t("l1Bot", { pct, bot: lv.l1_bot, total: lv.l1 })}
+        </span>
+        <span className="text-muted-foreground">{t("l1Target", { n: lv.target })} · {t("l1Staff", { n: lv.l1_staff })}{reasons ? ` — ${reasons}` : ""} · L2 {lv.l2}</span>
+      </summary>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">{t("l1Hint")}</p>
+      {lv.items.length > 0 && (
+        <ul className="mt-1.5 grid gap-1">
+          {lv.items.map((it) => (
+            <li key={it.id} className="flex min-w-0 gap-2">
+              <span className="shrink-0 rounded bg-muted px-1.5 text-[11px] text-muted-foreground">{it.reason}</span>
+              <Link href={`/support?q=${it.id}`} className="min-w-0 flex-1 truncate hover:underline" title={it.text}>{it.text}</Link>
+              <span className="hidden shrink-0 text-muted-foreground sm:inline">{it.group}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
 export function SupportInbox() {
   return <Suspense><InboxInner /></Suspense>;
 }
@@ -188,6 +218,7 @@ function InboxInner() {
     <SupportShell title={t("inboxTitle")} description={t("inboxDesc2")} fill>
       <StatusPanel t={t} total={s?.total} bot={s?.panel?.bot ?? botClosed} panel={s?.panel} escalated={bs.escalated ?? 0} queue={queue}
         onEscalated={() => setFilter("escalated")} />
+      {s?.panel?.levels && s.panel.levels.l1 > 0 && <L1Strip t={t} lv={s.panel.levels} />}
 
       <div className="grid min-h-[560px] flex-1 overflow-hidden rounded-xl border bg-card shadow-xs lg:grid-cols-[minmax(300px,360px)_1fr] 2xl:grid-cols-[360px_1fr_300px]">
         {/* ro'yxat */}

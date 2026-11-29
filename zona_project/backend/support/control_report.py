@@ -22,6 +22,7 @@ BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")  # holat paneli 
 OPEN_HOURS = 24
 OPEN_DAYS = 14           # «ochiq» ro'yxatiga shu kundan eski savollar kirmaydi (eski qoldiqlar alohida tozalanadi)
 OPEN_LIST = 10           # ro'yxatda nechta savol ko'rsatiladi (qolgani — soni)
+LEVEL_LIST = 5           # xodimga ketgan L1 — nechtasi havola bilan
 
 
 def _tz():
@@ -119,7 +120,7 @@ def build(now=None, day=None):
     start, end = day_bounds(day)
     qs = questions(start, end)
     total = qs.count()
-    bot = qs.filter(stage__in=BOT_STAGES).count()
+    bot = qs.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()  # bot javob bergan va odamga uzatilmagan
     cases, solved = independent(qs) if total else (0, 0)
     owners = _Owners()
     esc_rows = list(qs.filter(status=Message.ESCALATED).select_related("entry__responsible", "handler"))
@@ -132,6 +133,8 @@ def build(now=None, day=None):
              f"• odamga uzatildi: {len(esc_rows)}"]
     for name, n in by_owner.most_common(8):
         lines.append(f"   – {esc(name)}: {n}")
+    if total:
+        lines += _levels_lines(qs)
 
     opened = list(open_questions(now))
     otasks = _task_assignees([q.pk for q in opened])
@@ -154,6 +157,22 @@ def build(now=None, day=None):
         for name, n in open_n.most_common(8):
             lines.append(f"   – {esc(name)}: ochiq {n}, muddati o'tgan {late_n.get(name, 0)}")
     return "\n".join(lines)
+
+
+def _levels_lines(qs):
+    """L1 (ma'lumot / tekshiruv bilan yopiladi): bot o'zi yopgan ulush va xodimga ketgan L1 — sababi, havola bilan."""
+    from . import levels
+    lv = levels.summary(qs, limit=LEVEL_LIST, link=lambda q: q.group.message_link(q.message_id) if q.group_id and q.group else "")
+    if not lv["l1"]:
+        return []
+    why = ", ".join(f"{r} {n}" for r, n in lv["reasons"].items() if n)
+    out = [f"\n<b>L1</b> (ma'lumot / tekshiruv bilan yopiladi): bot o'zi {lv['l1_bot']}/{lv['l1']} ({lv['l1_bot_pct']}%), "
+           f"maqsad {lv['target']}% · L2 (xodim amali): {lv['l2']}",
+           f"• xodimga ketgan L1: {lv['l1_staff']}" + (f" — {why}" if why else "")]
+    for it in lv["items"]:
+        ref = f'<a href="{esc(it["link"])}">#{it["id"]}</a>' if it["link"] else f"#{it['id']}"
+        out.append(f"   – {ref} [{esc(it['reason'])}] {esc(it['text'][:70])}")
+    return out
 
 
 def _task_assignees(qids):

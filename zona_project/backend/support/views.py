@@ -813,6 +813,8 @@ def stats(request):
              "wrong": qs.filter(review__in=["wrong", "check"]).count()}
     from . import evaluate
     panel["eval"] = evaluate.latest()  # oxirgi support_eval: «hammasi» va «mustaqil savollar» (T6)
+    from . import levels
+    panel["levels"] = levels.summary(qs, limit=10)  # L1/L2: L1 ning bot o'zi yopgan ulushi, xodimga ketgan L1 — sababi bilan
     return Response({"total": qs.count(), "by_status": by_status, "by_stage": by_stage, "entries": entries,
                      "pending_edits": Entry.objects.filter(pending__isnull=False).count(),
                      "top": top, "bots": bots, "modes": dict(MODES), "panel": panel})

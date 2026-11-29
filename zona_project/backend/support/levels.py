@@ -1,0 +1,110 @@
+"""Savol darajasi (KOORDINATSIYA L1-1): L1 — ma'lumot yoki tekshiruv bilan yopiladi (tushuntirish, ko'rsatma, holatni
+aytish); L2 — xodim amali kerak (tizimda nimanidir yoqish, qo'shish, o'zgartirish, bog'lash, tasdiqlash).
+
+Daraja: (1) xodim javobi amal bajarilganini aytsa («qo'shdim», «отвязала», «готово») — L2; (2) savol amal so'rasa («skidka
+yoqib bering», «отвяжите номер») — L2; (3) tanilgan yozuvda «vazifa yaratiladi» belgisi (odam harakati kerak) — L2;
+aks holda — L1. Maqsad: L1 ning ≥90% i xodimsiz (bot o'zi).
+
+Xodimga ketgan L1 — sababi bilan:
+  kontekst      — xabar mazmunsiz (izohsiz rasm, «@kimdir ko'rib bering», qisqa) yoki bot so'ragan ma'lumot kelmadi;
+  tekshiruv yo'q — aniq obyekt (UZ-kod / STIR / zakaz raqami) bo'yicha holat so'ralgan, jonli tekshiruv natijasi yo'q;
+  AI yo'q       — standart topilmadi va AI ishlamadi (xato / o'chirilgan);
+  standart yo'q — bilim bazasida mos tasdiqlangan javob yo'q (yoki ishonch past)."""
+import re
+
+from .models import Message
+
+BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")
+TARGET = 90
+REASONS = ("standart yo'q", "tekshiruv yo'q", "kontekst", "AI yo'q")
+
+# xodim amalni bajardi: o'zbek (lotin/kirill) va rus, o'tgan zamon / «tayyor»
+DONE_RX = re.compile(
+    r"\b(qo'?sh(dim|ildi|ib\s+qo'?ydim)|yoq(dim|ildi|ib\s+qo'?ydim)|o'?zgartir(dim|ildi)|to'?g'?rila(dim|ndi)|och(dim|ildi)|"
+    r"o'?chir(dim|ildi)|bog'?la(dim|ndi)|uz(dim|ildi)|tasdiqla(dim|ndi)|ulab\s+qo'?ydim|qilib\s+qo'?ydim|qildim|bajarildi|"
+    r"тайёр|қўшдим|ёқдим|ўзгартирдим|"
+    r"(от|при|за)вязал[аи]?|добавил[аи]?|включил[аи]?|поставил[аи]?|изменил[аи]?|исправил[аи]?|открыл[аи]?|удалил[аи]?|"
+    r"сделал[аи]?|подключил[аи]?|одобрил[аи]?|сбросил[аи]?|перенес(ла|ли)?|готово|сделано|выполнено|tayyor|gotovo)\b|"
+    # «Qayta jo'nating endi», «endi ishlaydi», «теперь проверьте» — xodim tuzatdi, agentga qayta urinishni aytyapti
+    r"\b(endi|теперь)\s+(qayta|ishla|chiq|bo'?l|tekshir|работ|провер|отправ|выход|попроб)\w*|\bqayta\s+\w+\s+endi\b", re.I)
+# savol amal so'raydi
+ASK_ACTION_RX = re.compile(
+    r"\b(yoqib|qo'?shib|o'?zgartirib|to'?g'?rilab|ochib|o'?chirib|bog'?lab|uzib|ulab|tasdiqlab|qilib|o'?tkazib|"
+    r"almashtirib|tiklab|sbros\s+qilib)\s+(ber|qo'?y)\w*|"
+    r"\b(отвяж|привяж|добавьт|включит|поставьт|измените|исправьт|откройт|удалит|сбросьт|подключит|одобрит|перенесит|"
+    r"верните|разблокир|поменяйт|смените|уберите|снимите|активируйт)\w*|"
+    # kirillda (rus klaviaturasida ham: «кушиб беринг») va «w» bilan («quwib bering»)
+    r"\b(ёқиб|ёкиб|қўшиб|кушиб|қушиб|ўзгартириб|узгартириб|тўғрилаб|тугрилаб|очиб|улаб|боғлаб|боглаб)\s+бер\w*|"
+    r"\b(quwib|qowib|yoqib|qushib)\s+ber\w*", re.I)
+_ID_RX = re.compile(r"(?i)\b(uz|уз)[-\s]?\d{4,9}\b|(?<!\d)\d{9}(?!\d)|(?<!\d)\d{14}(?!\d)|(?<!\d)\d{5,7}(?:/\d{1,2})?(?!\d)")
+_UZ_RX = re.compile(r"(?i)\b(uz|уз)[-\s]?\d{4,9}\b")  # skrinshotdan faqat UZ-kod (boshqa raqamlar — summa, telefon, sana)
+_MENTION = re.compile(r"@\w+")
+CHECK_CATEGORIES = ("order", "stock", "promo", "prbc_outlet", "client", "delivery", "payment", "route")
+
+
+def _staff_text(q, replies=None):
+    rows = replies if replies is not None else list(q.staff_replies.filter(kind=Message.STAFF).values_list("text", flat=True)[:5])
+    return " ".join(r if isinstance(r, str) else (r.text or "") for r in rows)
+
+
+def level(q, replies=None):
+    """'L1' yoki 'L2'. replies — xodim javoblari (oldindan olingan bo'lsa: matnlar yoki Message'lar).
+    Tartib: xodim amalni bajardi -> L2; savol amal so'raydi -> L2; xodim mazmunli tushuntirish berdi -> L1 (yozuv belgisidan
+    ustun: «visit kunlarini tekshirib ko'ring»); xodim javobi yo'q va yozuvda «vazifa yaratiladi» -> L2; aks holda L1."""
+    staff = _staff_text(q, replies)
+    if DONE_RX.search(staff):
+        return "L2"
+    if ASK_ACTION_RX.search(q.text or ""):
+        return "L2"
+    if len(_MENTION.sub("", staff).strip()) >= 15:
+        return "L1"
+    e = q.entry if q.entry_id else None
+    if e is not None and e.creates_task:
+        return "L2"
+    return "L1"
+
+
+def bot_solved(q):
+    return q.stage in BOT_STAGES and q.status != Message.ESCALATED
+
+
+def reason(q):
+    """Xodimga ketgan L1 sababi (REASONS dan biri)."""
+    from . import engine
+    text = (q.text or "").strip()
+    from .selflearn import content_words
+    if q.stage == "ask" or not engine.learnable_question(text) or len(content_words(text)) < 2:
+        # bot so'ragan ma'lumot kelmadi; salom, «Sr-7», «@kimdir», izohsiz rasm (ekran tanilmagan) — mazmun yo'q
+        return "kontekst"
+    if (q.category in CHECK_CATEGORIES or q.stage == "prbc") and (_ID_RX.search(text) or _UZ_RX.search(q.ocr_text or "")):
+        return "tekshiruv yo'q"
+    if not q.entry_id and re.search(r"(?i)\bai\b|provayder|gemini|claude|anthropic|openai", q.error or ""):
+        return "AI yo'q"
+    return "standart yo'q"
+
+
+def summary(qs, limit=20, link=None):
+    """L1/L2 o'lchovi: {"l1", "l2", "l1_bot", "l1_bot_pct", "target", "l1_staff", "reasons": {sabab: n},
+    "items": [{"id", "text", "reason", "group", "link"}]} (xodimga ketgan L1, yangisi tepada)."""
+    from collections import Counter
+
+    from django.db.models import Prefetch
+    rows = list(qs.select_related("entry", "group").prefetch_related(
+        Prefetch("staff_replies", queryset=Message.objects.filter(kind=Message.STAFF).only("id", "text", "question_id"),
+                 to_attr="_staff")))
+    l1 = [q for q in rows if level(q, q._staff) == "L1"]
+    staff = [q for q in l1 if not bot_solved(q)]
+    reasons = Counter()
+    items = []
+    for q in sorted(staff, key=lambda x: x.created_at, reverse=True):
+        why = reason(q)
+        reasons[why] += 1
+        if len(items) < limit:
+            raw = (q.text or q.ocr_text or "").strip()
+            items.append({"id": q.pk, "text": raw.splitlines()[0][:120] if raw else "(rasm)", "reason": why,
+                          "group": q.group.title[:40] if q.group_id and q.group else "",
+                          "link": (link(q) if link else "")})
+    bot = len(l1) - len(staff)
+    return {"l1": len(l1), "l2": len(rows) - len(l1), "l1_bot": bot,
+            "l1_bot_pct": round(100 * bot / len(l1)) if l1 else None, "target": TARGET, "l1_staff": len(staff),
+            "reasons": {r: reasons.get(r, 0) for r in REASONS}, "items": items}

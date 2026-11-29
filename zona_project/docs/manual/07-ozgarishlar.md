@@ -4,6 +4,12 @@
 
 ## 2026-11-29
 
+- **L1 / L2 o'lchovi.** Har savol L1 (ma'lumot / tekshiruv bilan yopiladi) yoki L2 (xodim amali kerak) deb belgilanadi.
+  /support bosh sahifasida va ertalabki hisobotda: «L1: bot o'zi X%, maqsad 90%, xodimga ketgan L1: N» — har biri sababi
+  bilan (standart yo'q / tekshiruv yo'q / kontekst / AI yo'q) va savolga havola.
+- **Hisobot va haftalik taklif aniqroq.** Nazorat hisobotida «bot hal qildi» endi odamga uzatilganlarni sanamaydi.
+  Haftalik taklifda yangi qoralama faqat kamida 2 savolli mavzudan, ibora kamida 3 mazmunli so'z bilan; izohsiz rasm
+  va «ko'rib bering» kabi xabarlar kirmaydi.
 - **Bot faqat yetishmagan ma'lumotni so'raydi.** Agent ma'lumotning bir qismini yozgan bo'lsa (masalan, faqat telefon),
   bot «avval so'raladigan ma'lumot» ro'yxatining hammasini emas, faqat yo'q bandlarini so'raydi: «Rahmat! Yana
   quyidagilarni yuboring: ism-familiya, hudud…».

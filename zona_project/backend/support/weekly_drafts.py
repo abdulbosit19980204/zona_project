@@ -29,6 +29,8 @@ STANDARD_SIM = 60              # mavjud tasdiqlangan standartga «yaqin»
 DRAFT_SIM = 85                 # mavjud qoralama — o'sha holat
 MAX_CLUSTERS = 15
 MAX_PHRASES = 5
+MIN_NEW = 2                    # yangi qoralama faqat kamida shuncha savolli mavzudan (bittalik — tasodif / shovqin)
+MIN_CONTENT = 3                # iborada kamida shuncha mazmunli so'z («шуни тезлаштириб куриб беринг» — yo'q)
 BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")
 AUTHOR = "haftalik taklif"
 _MENTION = re.compile(r"@\w+")
@@ -57,17 +59,9 @@ def phrase(text):
             continue
         keep.append(w)
     t = " ".join(keep[:14]).strip(" -—,.;:!?")
-    if not t or _norm(t) == _norm(raw) or not selflearn.variant_ok(t):
+    if not t or _norm(t) == _norm(raw) or not selflearn.variant_ok(t) or len(selflearn.content_words(t)) < MIN_CONTENT:
         return ""
     return t[:200]
-
-
-def _question_text(q):
-    from . import ocr
-    text = (q.text or "").strip()
-    if text:
-        return text
-    return (ocr.main_message(q.ocr_text) if q.ocr_text else "") or ""
 
 
 def _staff_answer(q):
@@ -101,14 +95,18 @@ def candidates(now=None, days=DAYS):
           .exclude(stage="dup").exclude(status=Message.IGNORED).exclude(stage__in=BOT_STAGES)
           .select_related("group").order_by("created_at"))
     out = []
+    from . import engine
     for q in qs:
-        text = _question_text(q)
-        if not text:
-            continue
+        text = (q.text or "").strip()
+        if not engine.substantive(text) or not engine.learnable_question(text):
+            continue  # izohsiz rasm (OCR matni ibora bo'lolmaydi), salom, «@kimdir ko'rib bering»
+        p = phrase(text)
+        if not p:
+            continue  # umumlashtirib bo'lmadi — so'zma-so'z qo'shilmaydi
         ans = _staff_answer(q)
         if ans is None or _covered(q, text):
             continue
-        out.append((q, text, ans[1], phrase(text)))
+        out.append((q, text, ans[1], p))
     return out
 
 
@@ -188,18 +186,10 @@ def propose(g, use_ai=False, dry=False):
         e, s = engine.match_faq(t, approved)
         if e is not None and s > score:
             best, score = e, s
-    draft = None
-    if use_ai:
-        try:
-            draft = _ai_draft(g)
-        except Exception as e:  # noqa: BLE001 — AI ishlamasa AI'siz qoralama
-            log.info("weekly draft ai: %s", e)
-    draft = draft if draft and draft["questions"] else _plain_draft(g)
-    if not draft["questions"]:
-        return "skip", None, 0
     ids = [q.pk for q, *_x in g["items"]]
     now = timezone.now().isoformat()
     if best is not None and score >= STANDARD_SIM:
+        draft = _plain_draft(g)  # mavjud standartga — umumlashtirilgan iboralar (AI shart emas)
         cur = (best.pending or {}).get("questions", best.questions or [])
         merged = _merge_questions(cur, draft["questions"])
         added = len(merged) - len(cur)
@@ -210,6 +200,7 @@ def propose(g, use_ai=False, dry=False):
                             "note": f"{len(ids)} ta savol (7 kun): {', '.join(map(str, ids[:10]))}"}
             best.save(update_fields=["pending", "updated_at"])
         return "phrases", best, added
+    draft = _plain_draft(g)
     pool = list(Entry.objects.filter(kind=Entry.FAQ, status__in=[Entry.NEW, Entry.REVIEW]))
     prev, pscore = None, 0
     for t in [*texts, *draft["questions"]]:
@@ -219,6 +210,8 @@ def propose(g, use_ai=False, dry=False):
     if prev is not None and pscore >= DRAFT_SIM:
         merged = _merge_questions(prev.questions or [], draft["questions"])
         added = len(merged) - len(prev.questions or [])
+        if not added:
+            return "skip", prev, 0
         if not dry:
             prev.questions = merged
             for q, *_x in g["items"]:
@@ -227,6 +220,17 @@ def propose(g, use_ai=False, dry=False):
                 prev.status = Entry.REVIEW
             prev.save(update_fields=["questions", "sources", "status", "updated_at"])
         return "draft+", prev, added
+    if len(g["items"]) < MIN_NEW:
+        return "skip", None, 0  # bittalik mavzu — yangi qoralama ochilmaydi
+    if use_ai and not dry:
+        try:
+            ai_draft = _ai_draft(g)
+            if ai_draft["questions"]:
+                draft = ai_draft
+        except Exception as e:  # noqa: BLE001 — AI ishlamasa AI'siz qoralama
+            log.info("weekly draft ai: %s", e)
+    if not draft["questions"]:
+        return "skip", None, 0
     if dry:
         return "draft", None, len(draft["questions"])
     e = Entry.objects.create(kind=Entry.FAQ, status=Entry.REVIEW, source="bot", author=AUTHOR,

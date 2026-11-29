@@ -234,6 +234,9 @@ export interface SupportStats {
     /** oxirgi support_eval (AI'siz): «hammasi» va «mustaqil savollar» (davom xabarlari ildiz bilan bitta holat) */
     eval?: { at: string; questions: number; covered: number; coverage_pct: number;
              independent: { cases: number; covered: number; coverage_pct: number; merged: number } | null } | null;
+    /** L1 (ma'lumot / tekshiruv bilan yopiladi) va L2 (xodim amali): L1 ning bot o'zi yopgan ulushi, xodimga ketgan L1 — sababi */
+    levels?: { l1: number; l2: number; l1_bot: number; l1_bot_pct: number | null; target: number; l1_staff: number;
+               reasons: Record<string, number>; items: { id: number; text: string; reason: string; group: string; link: string }[] };
   };
 }
 export interface StaffRow {
