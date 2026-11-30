@@ -39,22 +39,40 @@ def _keys(c):
     return out
 
 
+SAME_KEY_HOURS = 24  # bir odam, bir mijoz (UZ-kod), bir toifa — shu muddatda takror yozsa ham bitta holat (AN11: promo 4 marta)
+
+
+def _fam(cat):
+    return "cvr" if cat in FAMILY else cat
+
+
+def _families(c):
+    return {_fam(_cat(q)) for q in c} - {""}
+
+
 def _family(c):
     cats = {_cat(q) for q in c} - {""}
     return bool(cats) and cats <= set(FAMILY)
 
 
 def _mergeable(a, b):
-    """a — oldingi holat, b — keyingi: bir odam, bir guruh, ≤ MERGE_MIN, client/visit/route, identifikator to'qnashmaydi."""
+    """a — oldingi holat, b — keyingi, bir odam va bir guruh: (1) ≤ MERGE_MIN va bir toifa oilasi (client / visit / route —
+    bitta oila; boshqalari — o'z toifasi), identifikator to'qnashmaydi; yoki (2) ≤ SAME_KEY_HOURS, bir xil mijoz kodi va bir
+    toifa (28648, 28651, 28660, 28691 — UZ-00026479 aksiyasi)."""
     last, head = a[-1], b[0]
     if not last.user_id or last.user_id != head.user_id or last.chat_id != head.chat_id:
         return False
-    if head.created_at - last.created_at > timedelta(minutes=MERGE_MIN):
-        return False
-    if not (_family(a) and _family(b)):
-        return False
+    gap = head.created_at - last.created_at
+    fa, fb = _families(a), _families(b)
     ka, kb = _keys(a), _keys(b)
-    return not (kb - ka) or not ka  # yangi holatda boshqa identifikator — alohida (3 xil klient — 3 holat)
+    if gap <= timedelta(minutes=MERGE_MIN) and fa and fb and fa & fb:
+        return not (kb - ka) or not ka  # yangi holatda boshqa identifikator — alohida (3 xil klient — 3 holat)
+    if gap <= timedelta(hours=SAME_KEY_HOURS) and ka and kb and (ka & kb) and fa & fb:
+        return True
+    ea, eb = {q.entry_id for q in a if q.entry_id}, {q.entry_id for q in b if q.entry_id}
+    if gap <= timedelta(hours=SAME_KEY_HOURS) and ea & eb and not (ka and kb and not ka & kb):
+        return True  # bir odamga bir xil standart qayta (28628 → 28652 → 28675) — bitta muammo
+    return False
 
 
 def staff_reply_root(q):
@@ -86,6 +104,8 @@ def build(qs):
             if levels.not_question(q):
                 continue
             root = staff_reply_root(q) or evaluate.root_of(q, window, memo)
+            if root is not None and root.user_id != q.user_id:
+                root = None  # AN11 (4): boshqa odamning savoli — bitta holat emas ({28643 Нарина, 28705 Тима})
             key = root.pk if root is not None else q.pk
             if key not in groups:
                 groups[key] = []
@@ -127,13 +147,27 @@ def _complained_after(c):
     return False
 
 
-def solved(c, staff=None):
-    """Holatni bot hal qildimi: bot javob bergan savol bor, odamga uzatilmagan, «hal bo'lmadi» yo'q, xodimning mazmunli
-    javobi yo'q va bot javobidan keyin agent yana muammo yozmagan."""
+def tasked_ids(qs_ids):
+    """PRBC vazifasi (SupportTask) ochilgan savollar — asosiy va takrorlar (dublikat)."""
+    from .models import SupportTask
+    ids = set(qs_ids)
+    out = set(SupportTask.objects.filter(message_id__in=ids).values_list("message_id", flat=True))
+    for dups in SupportTask.objects.exclude(duplicates=[]).values_list("duplicates", flat=True).order_by("-pk")[:2000]:
+        out |= ids & set(dups or [])
+    return out
+
+
+def solved(c, staff=None, tasked=None):
+    """Holatni bot hal qildimi: bot javob bergan savol bor, odamga uzatilmagan, «hal bo'lmadi» yo'q, PRBC vazifasi ochilmagan,
+    👎 / «noto'g'ri» yo'q, xodimning mazmunli javobi yo'q va bot javobidan keyin agent yana muammo yozmagan (AN11)."""
     if not any(q.stage in BOT_STAGES for q in c) or any(q.status == Message.ESCALATED for q in c):
         return False
     if any(q.resolution == Message.NO for q in c):
         return False
+    if any(q.review in ("wrong", "check") or q.feedback == -1 for q in c):
+        return False  # 28723
+    if (tasked if tasked is not None else tasked_ids([q.pk for q in c])) & {q.pk for q in c}:
+        return False  # odamga PRBC vazifasi ochilgan (28657 → TASK-3319, 28660 → TASK-3318)
     rows = staff if staff is not None else list(Message.objects.filter(
         question_id__in=[q.pk for q in c], kind__in=[Message.STAFF, Message.CLARIFY]).values_list("kind", "text"))
     if any(staff_answer(k, t) for k, t in rows):
@@ -158,7 +192,8 @@ def count(qs, ttl=0):
     for qid, kind, txt in Message.objects.filter(question_id__in=[q.pk for c in cs for q in c],
                                                  kind__in=[Message.STAFF, Message.CLARIFY]).values_list("question_id", "kind", "text"):
         staff.setdefault(qid, []).append((kind, txt))
-    res = (len(cs), sum(1 for c in cs if solved(c, [t for q in c for t in staff.get(q.pk, [])])))
+    tasked = tasked_ids([q.pk for c in cs for q in c])
+    res = (len(cs), sum(1 for c in cs if solved(c, [t for q in c for t in staff.get(q.pk, [])], tasked)))
     if ttl:
         cache.set(key, list(res), ttl)
     return res

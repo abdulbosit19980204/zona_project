@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Mustaqil holat aniqroq (AN11).** Vazifa ochilgan / 👎 holat — bot hal qilmagan; bir odamning 30 daqiqadagi bir toifali savollari,
+  bir mijoz + bir toifa yoki bir xil standart 24 soatda — bitta holat; boshqa odamning savoli bitta holatga tushmaydi (30.11: 30 holat / bot 9).
+  **AN15:** bazada yo'q xatoga AI xodim ismi yoki «1C hal qiladi» deb to'qisa — javob o'rniga aniqlovchi savol va mas'ulga.
 - **«In Progress» faqat xodim ishlaganda (AN12).** Bot javobi yoki faqat @belgi PRBC vazifasini «Ish boshlandi» qilmaydi — ichki
   xodimning mazmunli javobi, reaksiya bilan qabul qilish yoki «⏳ Jarayonda». Vazifa sarlavhasidan «Salom aleykum» to'liq olinadi.
   **Avto-yopish shikoyatni yopmaydi (AN13):** ma'lumot xabariga 👎 / «noto'g'ri», xodim javobi yoki shu agentning 2 soat ichida shu

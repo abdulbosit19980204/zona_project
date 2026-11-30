@@ -180,6 +180,9 @@ havolasi va fayl yo'li. Qo'lda: `manage.py support_daily_audit [--day 2026-11-30
   «жду», «kutyapman», «javob bering» deb yozsa — bot guruhda mas'ulni belgilab eslatadi («⏰ @… — agent javob kutyapti: savol
   45 daqiqa oldin yozilgan»), bir savolga 30 daqiqada bir marta. Test guruhda — yo'q.
 - **Javob tili:** «Ассалому алайкум» kabi o'zbekcha kirill salom — o'zbekcha (agentning oldingi savollari ruscha bo'lsa ham).
+- **Bazada yo'q xato — ijrochi to'qilmaydi (AN15).** AI javobi bilim bazasidagi yozuvga tayanmagan, savol toifasi aniqlanmagan va
+  javobda xodim ismi yoki «1C / Pro-target hal qiladi» bo'lsa — bu javob yuborilmaydi: bot aniqlovchi savol beradi (nima bo'lyapti,
+  skrinshot, nuqta / zakaz) va savol mas'ulga o'tadi (28727). Kunlik auditda «bazada yo'q ism» belgisi.
 - **Qaysi ibora o'rganilmaydi:** faqat salom («Ассалому алейкум»), 3 so'zdan kam («Нукус к3», «Можете проверить»),
   @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib berasizmi») yoki faqat umumiy iltimos
   («Можете проверить пожалуйста срочно»). Bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni berardi.
@@ -515,7 +518,7 @@ Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da
 | Bo'lim | Nima ko'rsatadi |
 |---|---|
 | **Savollar** | kecha (Toshkent kuni) kelgan savollar soni |
-| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil holatlar** — bitta agentning bitta muammosi: davom xabari (reply, suhbat oynasi) ildiz savoli bilan bitta; **bir odam, bir guruh, 30 daqiqa ichida, klient / vizit / marshrut** mavzusidagi savollar (boshqa UZ-kod / zakaz / STIR bo'lmasa) — bitta holat; «savol emas» (rahmat, xodimga gap) sanalmaydi. Holat bot hal qilgan — bot javob bergan, hech bir xabari odamga uzatilmagan va **xodim holatga mazmunli javob yozmagan**. Bu son ertalabki hisobotda, /support holat panelida («Holatlar: bot K / N») va bosh sahifada («holatlar: bot K / N») **bir xil**; panel va bosh sahifada son fonda hisoblanadi (sahifa kutmaydi, ~2 daqiqada yangilanadi; birinchi ochilishda ko'rinmasligi mumkin) |
+| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil holatlar** — bitta agentning bitta muammosi: davom xabari (reply, suhbat oynasi) ildiz savoli bilan bitta; **bir odam, bir guruh, 30 daqiqa ichida, bir toifa oilasidagi** savollar (klient / vizit / marshrut — bitta oila; boshqalari — o'z toifasi; boshqa UZ-kod / zakaz / STIR bo'lmasa), **bir mijoz kodi + bir toifa** yoki **bir xil standart javob** 24 soat ichida takrorlansa — bitta holat; boshqa odamning savoli bitta holatga tushmaydi; «savol emas» (rahmat, xodimga gap) sanalmaydi. Holat bot hal qilgan — bot javob bergan, hech bir xabari odamga uzatilmagan, **PRBC vazifasi ochilmagan**, 👎 / «noto'g'ri» belgisi yo'q va **xodim holatga mazmunli javob yozmagan**. Bu son ertalabki hisobotda, /support holat panelida («Holatlar: bot K / N») va bosh sahifada («holatlar: bot K / N») **bir xil**; panel va bosh sahifada son fonda hisoblanadi (sahifa kutmaydi, ~2 daqiqada yangilanadi; birinchi ochilishda ko'rinmasligi mumkin) |
 | **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli |
 | **L1** | L1 savollarning bot o'zi yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni sabab bo'yicha va 5 tasi havola bilan (pastdagi «L1 va L2» bo'limi) |
 | **24 soatdan ortiq ochiq** | odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hali hal bo'lmagan savollar (oxirgi 14 kun): necha soat, guruh, mas'ul, mavzu; soat — Telegram'dagi xabarga havola. 10 tadan ko'p bo'lsa — qolgani soni |

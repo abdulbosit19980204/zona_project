@@ -303,3 +303,27 @@ class PM1645Tests(ThreadBase):
             self.assertNotEqual(resolution.feedback_kind(t), "yes", t)
         for t in ("Рахмат", "Спасибо, всё работает", "Ishladi rahmat", "Ҳал қилдик, раҳмат!"):
             self.assertEqual(resolution.feedback_kind(t), "yes", t)
+
+
+class AN15Tests(TestCase):
+    """AN15: bazada yo'q xatoga AI ijrochi / tizim to'qimasin (28727) — aniqlovchi savol va mas'ulga."""
+
+    def test_ungrounded_owner_claim_is_not_sent(self):
+        from unittest import mock
+
+        from zona.models import Department, Member
+
+        from . import engine
+        dep = Department.objects.create(name="IT")
+        Member.objects.create(name="Saidabror", role="Operator", department=dep, level="L1", telegram="StargroupSaid")
+        fake = {"text": "Bu xato odatda 1C dagi ma'lumotlar bilan bog'liq va Saidabror tomonidan hal qilinadi.",
+                "confidence": 90, "needs_human": False, "reason": "", "meta": {}}
+        from .models import Settings
+        Settings.objects.update(ai_enabled=True, ai_primary=True)
+        with mock.patch.object(engine, "ai_answer", return_value=fake):
+            d = engine.decide("Введённые данные некорректны", "ru", text="Введённые данные некорректны")
+        self.assertTrue(d.needs_human)
+        self.assertIn("AN15", d.note)
+        self.assertTrue(engine.ungrounded_owner("Обратитесь в Pro-target, они проверят", "Ошибка при входе"))
+        self.assertFalse(engine.ungrounded_owner("Перезапустите приложение и повторите попытку", "Ошибка при входе"))
+        self.assertFalse(engine.ungrounded_owner("Saidabror tekshiradi", "aksiya chiqmayapti"))  # toifa bor (promo)

@@ -106,3 +106,28 @@ class CasesTests(TestCase):
         start = timezone.now() - timedelta(days=7)
         b = home.questions_block(start, timezone.now() + timedelta(minutes=1))
         self.assertEqual((b["cases_total"], b["cases_bot"]), (2, 1))
+
+    def test_an11_rules(self):
+        """AN11: vazifa ochilgan / 👎 holat — bot emas; bir odamning 30 daqiqadagi bir toifali savoli odamga ketsa — oldingisi
+        ham bot emas (bitta holat); bir mijoz + bir toifa 24 soatda — bitta holat; ikki xil odam — bitta holat emas."""
+        from .models import SupportTask
+        self.t0 = timezone.now() - timedelta(hours=20)
+        t1 = self.q(0, "Login kira olmayapman", category="login")
+        SupportTask.objects.create(message=t1, assignee="x", title="t")
+        self.q(100, "Skidka chiqmayapti", category="promo", review="wrong")
+        self.q(200, "Profilni yakunlab bo'lmayapti", category="prbc_outlet")
+        self.q(215, "Hali ham bo'lmayapti profil", category="prbc_outlet", status=Message.ESCALATED, stage="staff")
+        for i, m in enumerate((300, 340, 700, 1000)):
+            self.q(m, f"UZ-00026479 skidka ishlamayapti {i}", category="promo")
+        total, bot = cases.count(self.qs())
+        self.assertEqual(total, 4)  # login, promo(wrong), prbc_outlet juftligi, UZ-00026479 aksiyasi (4 xabar — bitta)
+        self.assertEqual(bot, 1)  # faqat UZ-00026479 holati (vazifa, 👎, odamga ketgan — bot emas)
+
+    def test_same_standard_repeats_one_case(self):
+        """AN11: 28628 → 28652 → 28675 — bir odamga bir xil standart (moderatsiya) 24 soatda — bitta holat."""
+        from .models import Entry
+        self.t0 = timezone.now() - timedelta(hours=10)
+        e = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="Moderatsiya", answer="Kuting")
+        for m in (0, 90, 200):
+            self.q(m, "Yana shuqa bolyapti", stage="image", entry=e, category="client")
+        self.assertEqual(cases.count(self.qs()), (1, 1))

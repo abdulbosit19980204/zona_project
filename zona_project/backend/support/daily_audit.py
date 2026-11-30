@@ -68,7 +68,8 @@ def flags(q):
         out["bad"] = q.review
     if q.stage == "ai":
         if q.entry is None:
-            out["ai"] = "yozuvsiz AI javobi"
+            who = engine.named_staff(q.answer_text or "")
+            out["ai"] = f"yozuvsiz AI javobi — bazada yo'q ism: {who.name}" if who is not None else "yozuvsiz AI javobi"
         else:
             ov = engine.answer_overlap(engine._answer_words(q.answer_text), q.entry)
             if ov < AI_OVERLAP_MIN:

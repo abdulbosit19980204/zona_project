@@ -1488,6 +1488,8 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         if ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence:
             # yorliq — AI javobi tuzilgan yozuv (FAQ topgani javobga mos kelmasa — u emas): 0q, 28558
             top = ai_source(ai["text"], [*([e] if faq_ok else []), *seen_by_ai], keep=e if faq_ok else None)
+            if top is None and ungrounded_owner(ai["text"], qtext, ocr):
+                return Decision("", None, 0, "", True, resp, note=UNGROUNDED_NOTE)
             return Decision("ai", top, ai["confidence"], ai["text"], False, own(top) if top else resp, note=ai["reason"])
     if faq_ok:
         return Decision("faq", e, score, render_answer(e, {}, lang), False, own(e), {}, e.status != Entry.APPROVED)
@@ -1498,12 +1500,32 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
                        image_entries=[d[0] for d in distinct], asker=asker, history=history, alert=alert)
         if ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence:
             src = ai_source(ai["text"], seen_by_ai)
+            if src is None and ungrounded_owner(ai["text"], qtext, ocr):
+                return Decision("", None, 0, "", True, resp, note=UNGROUNDED_NOTE)
             return Decision("ai", src, ai["confidence"], ai["text"], False, own(src) if src else resp, note=ai["reason"])
     d = Decision("", None, max(score, rule_conf), "", True, resp)
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"
         d.text = ai["text"]  # admin uchun qoralama sifatida ko'rsatiladi
     return d
+
+
+# AN15 (PM 17:25): bazada yo'q xato (28727 «Введённые данные некорректны») — AI «odatda 1C … Saidabror tomonidan hal
+# qilinadi» deb ijrochi to'qigan (xodim: «INN ni tekshirib qayta kiriting»). Manbasiz AI javobi toifasiz savolda xodim ismi
+# yoki «tizim / jamoa hal qiladi» desa — javob yuborilmaydi: aniqlovchi savol (clarify) va mas'ulga
+OWNER_CLAIM_RX = re.compile(r"(?i)(tomonidan\s+hal|hal\s+qil|решает|решается|реша\w+\s+через|провер(ит|ят|яет|яют)|tekshiradi|"
+                            r"ko.?rib\s+chiqadi|обратитесь\s+(к|в)|murojaat\s+qiling|занимается)")
+SYS_NAME_RX = re.compile(r"(?i)((?<!\w)1\s?[СC](?!\w)|PRBC|pro[-\s]?target|протаргет|про[-\s]?таргет)")
+UNGROUNDED_NOTE = "AI javobi bazada yo'q — xodim / tizim nomini to'qimasin (AN15): aniqlovchi savol va mas'ulga"
+
+
+def ungrounded_owner(ai_text, qtext, ocr=""):
+    """AI javobi yozuvga tayanmagan, savol toifasi noma'lum va javob kim / qaysi tizim hal qilishini aytadi."""
+    from . import systems
+    if systems.detect(qtext or "", ocr or "")["category"]:
+        return False
+    t = ai_text or ""
+    return named_staff(t) is not None or bool(OWNER_CLAIM_RX.search(t) and SYS_NAME_RX.search(t))
 
 
 SOURCE_MIN = 70        # AI javobi mazmunli so'zlarining shuncha foizi yozuv javobida bo'lsa — javob shu yozuvdan
