@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 
+import { fmtNum } from "@/lib/format";
 import { useUI, type Locale } from "@/stores/ui";
 
 /** Support bot matnlari. uz — asosiy; ru/en to'liqligi TypeScript bilan tekshiriladi. */
@@ -3312,12 +3313,15 @@ const en: Record<SKey, string> = {
 
 const DICT: Record<Locale, Record<SKey, string>> = { uz, ru, en };
 
+const COUNT_VARS = new Set(["n", "m", "total", "all", "bot", "of", "mb", "pages"]);
+
 export function useSt() {
   const locale = useUI((s) => s.locale);
   return useCallback(
     (key: SKey, vars?: Record<string, string | number>) => {
       let text = DICT[locale]?.[key] ?? uz[key] ?? key;
-      if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
+      // U4: son o'zgaruvchilari (n, m, total, …) — «12 345», kasr vergul bilan; kod / sana / id — o'zgarishsiz
+      if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, typeof v === "number" && COUNT_VARS.has(k) ? fmtNum(v, 1) : String(v));
       return text;
     },
     [locale],

@@ -715,7 +715,8 @@ def stats(since=None, kinds=None):
 def group_stats(since=None):
     """Guruhlar bo'yicha: savollardan ochilgan vazifalar — jami, bajarilgan, ochiq, muddati o'tgan, bekor qilingan."""
     now = timezone.now()
-    qs = Task.objects.filter(kind=Task.OURS)
+    # test guruh ([TEST] vazifalari) — nazorat xulosasidagi kabi hisobga kirmaydi (PM 06:45)
+    qs = Task.objects.filter(kind=Task.OURS).exclude(support_task__message__group__is_test=True)
     if since:
         qs = qs.filter(since_q(since))
     rows = {}

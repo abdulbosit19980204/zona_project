@@ -281,7 +281,7 @@ function AnswersTable({ t }: { t: ST }) {
                 </td>
                 <td className="max-w-56 truncate px-3 py-1.5 text-xs text-muted-foreground">{r.screens.join(", ") || "—"}</td>
                 <td className="px-3 py-1.5 text-right font-mono text-xs tabular-nums">
-                  {r.count}{r.auto > 0 && <span className="text-muted-foreground"> ({t("imgAutoN", { n: r.auto })})</span>}
+                  {fmtNum(r.count)}{r.auto > 0 && <span className="text-muted-foreground"> ({t("imgAutoN", { n: r.auto })})</span>}
                 </td>
                 <td className="px-3 py-1.5 text-right">
                   <Link href={`/support/knowledge?entry=${r.entry}`} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">

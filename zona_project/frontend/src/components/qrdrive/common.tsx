@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { blobUrl, isQrDown, qrError, type FileStatus } from "@/lib/api/qrdrive";
-import { fmtD, fmtDT } from "@/lib/format";
+import { fmtD, fmtDT, fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { useQt, type QKey } from "./i18n";
@@ -29,7 +29,7 @@ export function useDuration() {
     if (ms === null || ms === undefined) return "—";
     if (ms < 60_000) return t("seconds", { n: (ms / 1000).toFixed(ms < 10_000 ? 1 : 0) });
     if (ms < 3_600_000) return t("minutes", { n: Math.round(ms / 60_000) });
-    return t("hours", { n: (ms / 3_600_000).toFixed(1) });
+    return t("hours", { n: fmtNum(ms / 3_600_000, 1) });
   };
 }
 

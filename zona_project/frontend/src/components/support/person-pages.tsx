@@ -9,6 +9,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { axisProps, CHART, tooltipStyle } from "@/components/charts/chart-kit";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { fmtNum } from "@/lib/format";
 
 import { supportApi, type AskerDetail, type Insight, type Range, type SlowQ, type TypeRow } from "./api";
 import { fmtDate, fmtDur, Initials, Metric, Panel, Segmented } from "./common";
@@ -45,7 +46,7 @@ function Stars({ v, n, t }: { v: number | null | undefined; n?: number; t: ST })
         <div className="text-xs text-muted-foreground">{t("pRating")}</div>
         <div className="flex items-center gap-0.5" aria-label={v != null ? `${v} / 5` : "—"}>
           {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`size-4 ${v != null && v >= i - 0.25 ? "fill-warning text-warning" : "text-muted-foreground/40"}`} />)}
-          <span className="ml-1.5 text-sm font-semibold tabular-nums">{v != null ? v.toFixed(1) : "—"}</span>
+          <span className="ml-1.5 text-sm font-semibold tabular-nums">{v != null ? fmtNum(v, 1) : "—"}</span>
         </div>
         <div className="text-[11px] text-muted-foreground">{t("pRatingN", { n: n ?? 0 })}</div>
       </div>

@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Sonlar va birliklar hamma joyda bir xil (U4, U5 — PM 06:45).** Support sahifalaridagi barcha sonlar («8 686 ta rasm»,
+  «1 293», filtr yorliqlaridagi sonlar), Tahlil → «Rasmlar va zonalar», AI sarfi grafigi sanalari («18.11.2026»), kasrlar vergul
+  bilan («49,5 soat», «3,4 GB»). PRBC nazoratida qolgan vaqt «2:29 soat» (avval «h»). PRBC «Guruhlar bo'yicha» jadvalida test
+  guruhi (VAZIFALAR) endi yo'q; «Xodimlar bo'yicha» izohi — ishga olish / bo'shatish vazifalari ham kirishi aytildi.
 - **PM tekshiruvidan keyingi tuzatishlar (U3, U4, U5, U1).** Yuqoridagi yo'l (breadcrumb) endi qidiruv maydoni ostiga
   kirmaydi — joy yetmasa qidiruv torayadi. Qo'llanma sahifasi ham yagona sarlavhada. Sanalar hamma joyda «dd.mm.yyyy»
   (bosh sahifadagi davr, Tahlil sanasi), sonlar «8 686», «55,2 MB». Birliklar o'zbekcha: «8 daq», «+0,7 soat» (avval

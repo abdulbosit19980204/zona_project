@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api/client";
+import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { statusLabel } from "./prbc-status";
@@ -42,10 +43,10 @@ interface ControlData {
 
 type Filter = "all" | "overdue" | "new" | "in_progress";
 
-/** Soniya -> "4:05" yoki "1 soat 12 daq". */
-function clock(sec: number) {
+/** Soniya -> "4:05" (daq:son) yoki "2:29 soat" (soat:daq; birlik interfeys tilida — U5). */
+function clock(sec: number, hUnit = "soat") {
   const s = Math.abs(sec);
-  if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} h`;
+  if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} ${hUnit}`;
   return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 }
 
@@ -192,7 +193,7 @@ export function PrbcControl() {
                     <span className={cn("absolute inset-y-0 left-0 w-1", BAR[tn])} />
                     <span className={cn("inline-flex h-7 min-w-[74px] items-center justify-center gap-1 rounded-md px-2 font-mono text-xs font-semibold tabular-nums", CHIP[tn])}
                       title={x.due_at ? `${t("tDue")}: ${format(new Date(x.due_at), "dd.MM HH:mm")}` : t("ctlNoDue")}>
-                      {l == null ? "—" : l < 0 ? `+${clock(l)}` : clock(l)}
+                      {l == null ? "—" : l < 0 ? `+${clock(l, t("hUnit"))}` : clock(l, t("hUnit"))}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -265,7 +266,7 @@ export function PrbcControl() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <StatTable title={t("ctlByAssignee")} hint={t("ctl30days")} icon={UserRound} rows={data.by_assignee} sla={s.sla_minutes} who={who}
+        <StatTable title={t("ctlByAssignee")} hint={t("ctl30daysAll")} icon={UserRound} rows={data.by_assignee} sla={s.sla_minutes} who={who}
           onPick={(n) => setWho(who === n ? "" : n)} t={t} />
         <StatTable title={t("ctlByGroup")} hint={t("ctl30days")} icon={Users} rows={data.by_group} sla={s.sla_minutes} t={t} />
       </div>
@@ -324,7 +325,7 @@ function StatTable({ title, hint, icon: Icon, rows, sla, who, onPick, t }: {
                   <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{r.total}</td>
                   {r.avg_minutes !== undefined && (
                     <td className={cn("px-4 py-2 text-right tabular-nums", r.avg_minutes != null && r.avg_minutes > sla ? "text-warning" : "text-muted-foreground")}>
-                      {r.avg_minutes == null ? "—" : r.avg_minutes >= 120 ? t("hours", { n: Math.round(r.avg_minutes / 6) / 10 }) : t("ctlMin", { n: r.avg_minutes })}
+                      {r.avg_minutes == null ? "—" : r.avg_minutes >= 120 ? t("hours", { n: fmtNum(Math.round(r.avg_minutes / 6) / 10, 1) }) : t("ctlMin", { n: r.avg_minutes })}
                     </td>
                   )}
                 </tr>

@@ -732,7 +732,7 @@
     "u_err_key": "kalit",
     "u_err_other": "boshqa",
     "u_support": "Support bot: bugungi AI limiti qoldi",
-    "u_supportHint": "Limitni Support → Sozlamalar → Umumiy'da oʻzgartiring",
+    "u_supportHint": "Limitni Sozlamalar → AI va limitlar'da oʻzgartiring",
     "u_daily": "Kunlar boʻyicha soʻrovlar",
     "u_busy": "Hozir band modellar (10 daqiqa)",
     "u_busyNone": "Hammasi ishlayapti",
@@ -1443,7 +1443,9 @@
     "v_access": "Yangi tochka ruxsatlari",
     "v_accessDesc": "Savdo vakili PRBC'da yangi tochka yarata olishi uchun 4 shart — bot tekshiradi va to'g'rilaydi",
     "st_new": "Yangi",
-    "st_in_progress": "Jarayonda"
+    "st_in_progress": "Jarayonda",
+    "hUnit": "soat",
+    "ctl30daysAll": "oxirgi 30 kun · ishga olish / bo'shatish vazifalari bilan"
   },
   "prbcAccess": {
     "howTitle": "Qanday ishlaydi",

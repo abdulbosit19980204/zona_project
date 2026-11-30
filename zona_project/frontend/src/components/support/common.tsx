@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { errorMessage } from "@/lib/api/client";
+import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { supportApi, type EntryStatus, type Mode, type MsgStatus } from "./api";
@@ -127,7 +128,7 @@ export function useSupportMutation<V, R>(fn: (v: V) => Promise<R>, success?: str
 /** Davomiylik (soniyadan): 12 s · 3.5 daq · 1.6 soat · 2.1 kun — aniq va o'qilishi oson. */
 export function fmtDur(t: ST, secs: number | null | undefined) {
   if (secs == null) return "—";
-  if (secs < 60) return t("durS", { n: secs < 10 ? secs.toFixed(1).replace(/\.0$/, "") : Math.round(secs) });
+  if (secs < 60) return t("durS", { n: secs < 10 ? fmtNum(secs, 1) : Math.round(secs) });
   if (secs < 3600) return t("anMin", { n: +(secs / 60).toFixed(1) });
   if (secs < 86400) return t("wlHours", { n: +(secs / 3600).toFixed(1) });
   return t("durD", { n: +(secs / 86400).toFixed(1) });
@@ -156,7 +157,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
             {o.label}
             {o.count != null && o.count > 0 && (
               <span className={cn("rounded-full px-1.5 text-[10px] font-semibold tabular-nums leading-4",
-                on ? "bg-primary text-primary-foreground" : "bg-foreground/10")}>{o.count}</span>
+                on ? "bg-primary text-primary-foreground" : "bg-foreground/10")}>{fmtNum(o.count)}</span>
             )}
           </button>
         );

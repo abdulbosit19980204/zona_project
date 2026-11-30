@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { queryKeys } from "@/hooks/use-org";
 import { errorMessage } from "@/lib/api/client";
 import { adminApi } from "@/lib/api/endpoints";
+import { fmtDay } from "@/lib/format";
 import type { AILimits, AIProvider, AIProviderKind, AITaskConfig, Effort } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -503,12 +504,12 @@ function UsageSection() {
                 <div className="flex h-32 items-end gap-[2px] border-b">
                   {(d.daily ?? []).map((x) => (
                     <div key={x.date} className="group flex h-full flex-1 flex-col justify-end"
-                      title={`${x.date}: ${x.calls} · ${t("ai.errors")} ${x.errors} · ${t("ai.u_tokens")} ${x.tokens}`}>
+                      title={`${fmtDay(x.date)}: ${x.calls} · ${t("ai.errors")} ${x.errors} · ${t("ai.u_tokens")} ${x.tokens}`}>
                       <div className="rounded-t-[3px] bg-primary group-hover:opacity-80" style={{ height: `${(100 * x.calls) / maxDay}%`, minHeight: x.calls ? 2 : 0 }} />
                     </div>
                   ))}
                 </div>
-                <div className="flex justify-between text-[11px] text-muted-foreground"><span>{d.daily?.[0]?.date}</span><span>{d.daily?.[d.daily.length - 1]?.date}</span></div>
+                <div className="flex justify-between text-[11px] text-muted-foreground"><span>{fmtDay(d.daily?.[0]?.date)}</span><span>{fmtDay(d.daily?.[d.daily.length - 1]?.date)}</span></div>
               </>
             )}
           </Card>

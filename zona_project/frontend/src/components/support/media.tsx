@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { fmtNum } from "@/lib/format";
 
 import { supportApi, type MediaInfo } from "./api";
 import { useSt } from "./i18n";
@@ -89,7 +90,7 @@ export function MediaThumb({ m, className }: { m: MediaInfo; className?: string 
   }
   return <span ref={ref} className={wrap}>{url ? <video src={url} controls className={cn("h-20 w-32 rounded-lg border bg-black object-contain", className)} />
     : <div className={box} title={m.name}><span className="grid place-items-center gap-1 text-[10px]"><Film className="size-5" />
-        {q.isFetching ? t("loading") : q.isError ? "⚠" : ""}{m.size ? <span className="opacity-70">{(m.size / 1048576).toFixed(1)} MB</span> : null}</span></div>}</span>;
+        {q.isFetching ? t("loading") : q.isError ? "⚠" : ""}{m.size ? <span className="opacity-70">{fmtNum(m.size / 1048576, 1)} MB</span> : null}</span></div>}</span>;
 }
 
 export function MediaRow({ items }: { items: MediaInfo[] }) {

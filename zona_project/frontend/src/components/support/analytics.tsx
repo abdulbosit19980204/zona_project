@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { supportApi, type Analytics, type Range } from "./api";
 import { Input } from "@/components/ui/input";
-import { fmtDay } from "@/lib/format";
+import { fmtDay, fmtNum } from "@/lib/format";
 
 import { fmtDur, Metric, Panel, Segmented, stageLabel } from "./common";
 import { useSt, type SKey, type ST } from "./i18n";
@@ -126,7 +126,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-lg bg-muted/50 px-3 py-2">
       <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="font-semibold tabular-nums">{value}</div>
+      <div className="font-semibold tabular-nums">{typeof value === "number" ? fmtNum(value) : value}</div>
     </div>
   );
 }

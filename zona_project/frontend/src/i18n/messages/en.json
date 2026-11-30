@@ -732,7 +732,7 @@
     "u_err_key": "key",
     "u_err_other": "other",
     "u_support": "Support bot: AI limit left today",
-    "u_supportHint": "Change it in Support → Settings → General",
+    "u_supportHint": "Change the limit in Settings → AI and limits",
     "u_daily": "Requests per day",
     "u_busy": "Busy now (10 min)",
     "u_busyNone": "All working",
@@ -1443,7 +1443,9 @@
     "v_access": "New outlet access",
     "v_accessDesc": "The 4 conditions a sales rep needs to create an outlet in PRBC — the bot checks and fixes them",
     "st_new": "New",
-    "st_in_progress": "In progress"
+    "st_in_progress": "In progress",
+    "hUnit": "h",
+    "ctl30daysAll": "last 30 days · including hiring / leaving tasks"
   },
   "prbcAccess": {
     "howTitle": "How it works",

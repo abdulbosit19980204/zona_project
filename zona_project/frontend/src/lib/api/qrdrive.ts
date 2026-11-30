@@ -169,5 +169,5 @@ export function formatBytes(n: number | null | undefined): string {
     v /= 1024;
     i++;
   }
-  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return `${(v >= 10 || i === 0 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString("ru-RU")} ${units[i]}`;  // «3,4 GB» (U4)
 }
