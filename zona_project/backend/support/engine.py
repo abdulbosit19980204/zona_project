@@ -790,6 +790,35 @@ def team_names(text):
     return text
 
 
+# Marshrutga qo'shish: agent o'zi PRBC'da, bo'lmasa supervayzer 1C orqali. AI buni ko'rsatmaga qaramay «supervayzer PRBC
+# orqali qo'shadi» deb yozardi (28.11 va 30.11, xabar 28643) — shuning uchun qator kod bilan to'g'rilanadi.
+_ROUTE_SUP = re.compile(r"супервайзер|супервизор|supervayzer|supervizor|supervisor", re.I)
+_ROUTE_PRBC = re.compile(r"PRBC|ПРБС", re.I)
+_ROUTE_1C = re.compile(r"(?<!\w)1\s?[CС](?!\w)", re.I)
+_ROUTE_ADD = re.compile(r"добав|привяж|привяз|прикреп|назнач|постав|внес|qo.?sh|biriktir", re.I)
+_ROUTE_OBJ = re.compile(r"маршрут|визит|план|точк|клиент|(?<!\w)(её|ее|ТТ)(?!\w)|marshrut|vizit|tashrif|reja|nuqta|do.?kon|klient", re.I)
+ROUTE_RU = ("Если точки нет в маршруте — добавьте её сами в PRBC: отметьте точку, выберите день → «Добавить в мой "
+            "маршрут». Если не получается — супервайзер добавит её через 1С.")
+ROUTE_UZ = ("Nuqta marshrutda bo'lmasa — uni o'zingiz PRBC'da qo'shing: nuqtani belgilang, kunni tanlang → «Добавить в мой "
+            "маршрут». Bo'lmasa — supervayzeringiz 1C orqali qo'shadi.")
+
+
+def route_rule(text, lang):
+    """«Supervayzer … PRBC orqali (marshrutga) qo'shadi» qatori -> to'g'ri qoida. 1C aytilgan yoki boshqa mavzudagi
+    qatorlarga tegilmaydi; qoida bir marta yoziladi."""
+    out, used = [], False
+    for line in (text or "").split("\n"):
+        if (_ROUTE_SUP.search(line) and _ROUTE_PRBC.search(line) and not _ROUTE_1C.search(line)
+                and _ROUTE_ADD.search(line) and _ROUTE_OBJ.search(line)):
+            if used:
+                continue
+            used = True
+            out.append(re.match(r"\s*(?:\d+[.)]|[-•*])?\s*", line).group(0) + (ROUTE_RU if lang == "ru" else ROUTE_UZ))
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 # ------------------------------------------------------------------ 4. AI
 AI_SCHEMA = {
     "type": "object",
@@ -966,7 +995,7 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
     except AIError:
         return None
     conf_pct = round(100 * max(0.0, min(1.0, float(data.get("confidence") or 0))))
-    return {"text": team_names(str(data.get("answer") or "").strip()), "confidence": conf_pct,
+    return {"text": route_rule(team_names(str(data.get("answer") or "").strip()), lang), "confidence": conf_pct,
             "needs_human": bool(data.get("needs_human")), "reason": str(data.get("reason") or "")[:300], "meta": meta}
 
 
@@ -1013,6 +1042,11 @@ def other_intent(text):
     return ""
 
 
+# «Mijozni qo'shdim, vizitda chiqmayapti»: so'ralayotgani — qo'shilgan nuqtaning holati (vizit xatosi emas)
+ADDED_RX = re.compile(r"(добав|созда|подключ|qo.?sh|кўш|куш|қўш|қуш|kush|ula[dn])\w*[\s\S]{0,60}?"
+                      r"(не (выход|появ|отобр|видн|показ)|нет в |(chiq|чик|чиқ|ko.?rin|kurin|кўрин|курин)\w*(ma|ма))", re.I)
+
+
 def live_prbc(d, raw, text, ocr, lang):
     """Savolda/skrinshotda mijozning STIR, JShShIR yoki 1C kodi bo'lsa — arizaning PRBC'dagi haqiqiy holati (prbc.outlets).
 
@@ -1023,6 +1057,8 @@ def live_prbc(d, raw, text, ocr, lang):
     from prbc.outlets import request_ids
     screen = request_ids(ocr or "")  # PRBC ariza ekrani skrinshoti (#3862 · Создана в 1С) — matn nima bo'lsa ham karta (AN7)
     asked = "" if screen else other_intent(text if text is not None else raw)
+    if asked == "visit" and ADDED_RX.search((text if text is not None else raw) or ""):
+        asked = ""
     if asked:
         # «Можете этому клиенту изменить локацию?» + TT kartasi skrinshoti: savol lokatsiya haqida, ariza holati emas —
         # PRBC kartasi javob o'rnini egallamaydi (28.11: UZ-00034372 ga faqat «Статус в PRBC» berilgan edi)
@@ -1228,6 +1264,17 @@ def apply_owner(d, text, ocr=""):
     return d
 
 
+SPLASH_QUERY = "программа не грузит"
+TOPIC_SURE = 90
+
+
+def off_topic(text, e):
+    """Savol aksiya/skidka yoki to'lov haqida, yozuvda esa bu mavzu umuman yo'q — o'xshashlik umumiy so'zlardan."""
+    from . import systems
+    blob = " ".join([e.title or "", *(e.triggers or []), *(e.questions or []), e.answer or "", e.answer_ru or ""])
+    return any(rx.search(text or "") and not rx.search(blob) for k, rx in systems.CAT_RX if k in ("promo", "payment"))
+
+
 def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="", images=None, fast=False,  # noqa: C901
             asker="", history="", alert=""):
     """Savol -> Decision. allow_unapproved: soya rejimida ko'rib chiqilayotgan shablonlar ham.
@@ -1330,6 +1377,16 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
                             note="albom: " + ", ".join(f"{i + 1}-rasm→#{e.pk}" for e, _c, i in distinct),
                             parts=[(i, e, c) for e, c, i in sorted(distinct, key=lambda x: x[2])])
 
+    if not strong_text and ocr and not meaningful(text) and not set(meaningful(ocr)) - _ocr_generic():
+        # ekranda faqat ilova nomi («PRO TARGET» + aylanayotgan belgi): ilova yuklanmayapti. Avval bu yozuv «pro target kim»
+        # iborasiga 100% mos kelib, moderatorlar vazifasi yuborilgan (30.11, xabar 28723)
+        if re.search(r"pro.?\s?target", ocr, re.I):
+            fe, fscore = match_faq(SPLASH_QUERY, faqs)
+            if fe and fscore >= settings.faq_threshold:
+                return Decision("faq", fe, fscore, render_answer(fe, {}, lang), False, own(fe), {},
+                                fe.status != Entry.APPROVED, note="ekranda faqat ilova nomi — ilova yuklanmayapti")
+            return Decision("", None, 0, "", True, [], note="ekranda faqat ilova nomi, savol matni yo'q")
+
     # aniq matnli savolda shablon va bazadan qidiruv faqat matn bo'yicha (uzun rasm matni javobni chalg'itmasin)
     qtext = text if strong_text else raw
     e, fields, conf = match_template(qtext, templates)
@@ -1338,13 +1395,15 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
                         e.status != Entry.APPROVED)
 
     e, score = match_faq(qtext, faqs)
+    if e and score < TOPIC_SURE and off_topic(qtext, e):
+        e, score = None, 0  # «скидку дайте пожалуйста» ≠ «подключите пожалуйста» (30.11, xabar 28719)
     faq_ok = bool(e) and score >= settings.faq_threshold
     ai_first = settings.ai_enabled and settings.ai_primary and not (faq_ok and score >= settings.ai_primary_below)
     if faq_ok and not ai_first:
         return Decision("faq", e, score, render_answer(e, {}, lang), False, own(e), {}, e.status != Entry.APPROVED)
     if not faq_ok:
         sd = semantic_decision(qtext, lang, entries, settings, own)
-        if sd is not None:
+        if sd is not None and not off_topic(qtext, sd.entry):
             return sd
     if fast:
         return None
@@ -1501,6 +1560,11 @@ def meaningful(text):
 
 
 OCR_GENERIC = {"prbc", "protarget", "x", "orqaga", "назад"}  # ilova sarlavhasi — holat haqida hech narsa demaydi
+
+
+def _ocr_generic():
+    """Ilova nomi so'zlari o'zak ko'rinishida («target» -> «targ»)."""
+    return OCR_GENERIC | set(toks("pro target " + " ".join(OCR_GENERIC)))
 
 
 REJECT_RX = re.compile(r"отклон[её]н|отклонил|rad etil|rad qilin|отказан|rejected", re.I)

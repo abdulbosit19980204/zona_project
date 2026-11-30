@@ -75,10 +75,23 @@ def variant_ok(text):
     return bool(content_words(t)) and engine.substantive(rest)
 
 
+def on_topic(entry, text):
+    """Ibora yozuv mavzusiga tegishlimi: kamida bitta mazmunli so'z o'zagi yozuvda (sarlavha, shart, asosiy ko'rinishlar,
+    javob) bor. «Yana shuqa bolib qolyaptiku» moderatsiya yozuviga qo'shilgach, har qanday ekranga shu javob ketardi
+    (30.11, 28687)."""
+    topic = {w[:4] for w in engine.toks(" ".join([
+        entry.title or "", *(entry.triggers or []), *(entry.questions or [])[:CORE_VARIANTS],
+        entry.answer or "", entry.answer_ru or ""])) if len(w) >= 4}
+    if any(len(w) >= 4 and w[:4] in topic for w in content_words(text)):
+        return True
+    from . import systems
+    return any(rx.search(text) for _k, rx in systems.CAT_RX)  # «chegirma», «do'kon» — soha so'zi bor, imlosi boshqacha
+
+
 def add_variant(entry, text):
     """Savolning yangi yozilishini yozuvga qo'shish (juda o'xshashi yoki yaroqsizi — qo'shilmaydi, variant_ok)."""
     t = " ".join((text or "").split())
-    if not entry or len(t) < 8 or len(t) > 300 or not variant_ok(t):
+    if not entry or len(t) < 8 or len(t) > 300 or not variant_ok(t) or not on_topic(entry, t):
         return False
     variants = [entry.title, *(entry.questions or [])]
     if any(engine.similarity(t, v) >= 90 for v in variants):

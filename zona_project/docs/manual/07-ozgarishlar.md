@@ -4,6 +4,11 @@
 
 ## 2026-11-30
 
+- **Noto'g'ri javoblar tuzatildi (egasi 16:10).** (1) «Supervayzer PRBC orqali qo'shadi» — AI bilim paketidan (bot_skill.md) olib
+  tashlandi, AI javobidagi bunday qator kod bilan to'g'ri qoidaga almashtiriladi: agent o'zi PRBC'da, bo'lmasa supervayzer 1C orqali.
+  (2) ProTarget yuklanish ekrani («PRO TARGET», matnsiz) endi «ilova yuklanmayapti» javobini oladi — moderatorlar ta'rifini emas.
+  (3) Aksiya / to'lov savoliga o'xshashlik faqat umumiy so'zlardan bo'lsa boshqa mavzu javobi berilmaydi. (4) Mavzuga aloqasiz ibora («Yana shuqa
+  bolib qolyapti») yozuvga o'rganilmaydi.
 - **PRBC «Done» ≠ hal bo'ldi (AN3).** Ijrochi guruhda mazmunli javob yozmagan va PRBC'da izoh qoldirmagan bo'lsa, Done'dan keyin
   savol darhol yopilmaydi — bot savol egasidan «hal bo'ldimi?» deb so'raydi; javob bo'lmasa 4 soatdan keyin yopiladi. Paneldan
   admin yopsa — darhol. Vazifa matnida **«🔁 takroriy, oldingisi: …»** — shu mijoz kodi bo'yicha 7 kunda oldin ham savol bo'lgan bo'lsa.
