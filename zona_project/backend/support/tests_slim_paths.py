@@ -105,7 +105,7 @@ class SlimPathTests(ControlsBase):
         self.full.return_value = FULL
         h = self.handler()
         h.tg.send_media = mock.Mock(return_value=["new-fid"])
-        h._send_files(q, [att.pk])
+        h._send_files(q, [{"media": att, "kind": "photo", "name": "a", "key": str(self.bot.pk), "file_id": None}])
         self.assertEqual(h.tg.send_media.call_args[0][1][0]["data"], FULL)
         att.refresh_from_db()
         self.assertEqual(att.tg_file_ids[str(self.bot.pk)], "new-fid")

@@ -120,6 +120,12 @@ class Settings(models.Model):
                                  db_default="0,1,2,3,4")
     # bosh sahifa «tejalgan xodim vaqti» so'mda (0 — faqat soat ko'rsatiladi)
     hour_cost = models.PositiveIntegerField("1 soat xodim ishi narxi (so'm)", default=0, db_default=0)
+    # javob mediasi (30.11): matn va media bitta xabarda; fayl ko'rinishida guruhda joy kam egallaydi
+    MEDIA_MODES = [("file", "Fayl ko'rinishida"), ("photo", "Rasm / video ko'rinishida"), ("off", "Yuborilmaydi")]
+    media_mode = models.CharField("Javob mediasi", max_length=6, choices=MEDIA_MODES, default="file", db_default="file")
+    media_max = models.PositiveSmallIntegerField("Bitta javobda ko'pi bilan nechta fayl", default=1, db_default=1)
+    media_repeat_hours = models.PositiveSmallIntegerField("Shu odamga shu media qayta yuborilmaydi (soat, 0 — har safar)",
+                                                          default=24, db_default=24)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -241,6 +247,9 @@ class Entry(models.Model):
     priority = models.BooleanField("Ustuvor (bot javobini xodim tuzatgan)", default=False)
     pending = models.JSONField("Tasdiq kutayotgan tahrir", null=True, blank=True)
     attachments = models.JSONField("Javob bilan yuboriladigan fayllar (Media id)", default=list, blank=True)
+    media_drafts = models.JSONField("Chernovik fayllar (Media id) — yozuvda turadi, guruhga yuborilmaydi", null=True, blank=True)
+    media_mode = models.CharField("Media: '' — umumiy sozlama, file / photo / off", max_length=6, blank=True, default="",
+                                  db_default="", choices=[("", "Umumiy"), ("file", "Fayl"), ("photo", "Rasm"), ("off", "Yo'q")])
     # qaysi savollardan o'rganilgan (Message id) — tasdiqlashda savol matni va barcha fayllari ko'rsatiladi
     sources = models.JSONField("Manba savollar (Message id)", null=True, blank=True)
     answer_mode = models.CharField("Chatda javob: '' — umumiy sozlama, on — har doim, off — faqat o'rganish",

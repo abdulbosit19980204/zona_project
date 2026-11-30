@@ -171,7 +171,7 @@ function KnowledgeInner() {
                   <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{e.answer.replace(/\*\*/g, "")}</p>
                 </div>
                 <div className="flex items-center gap-3 border-t px-4 py-2 text-xs text-muted-foreground">
-                  {e.attachments_count > 0 && <span className="inline-flex items-center gap-0.5" title={t("attachments")}><Paperclip className="size-3" />{e.attachments_count}</span>}
+                  {e.attachments_count > 0 && <span className="inline-flex items-center gap-0.5" title={t("attachments")}><Paperclip className="size-3" />{e.attachments_count}{(e.media_off ?? 0) > 0 && <span className="text-warning">· {t("amDraftN", { n: e.media_off ?? 0 })}</span>}</span>}
                   {(e.image_examples_count ?? 0) > 0 && <span className="inline-flex items-center gap-0.5"><Images className="size-3" />{e.image_examples_count}</span>}
                   {e.ask_first && <span className="inline-flex items-center" title={t("askFirst")}><ListChecks className="size-3" /></span>}
                   {e.variants_count > 0 && <span className="inline-flex items-center gap-0.5" title={t("kbFVariants")}><Shuffle className="size-3" />{e.variants_count}</span>}

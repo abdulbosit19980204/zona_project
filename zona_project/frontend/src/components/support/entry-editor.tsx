@@ -67,11 +67,15 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
   const [d, setD] = useState<Draft>(initial);
   const [files, setFiles] = useState<MediaInfo[]>(e?.attachments_info ?? []);
 
+  const [drafts, setDrafts] = useState<number[]>(e?.media_drafts ?? []);
+  const [mediaMode, setMediaMode] = useState<"" | "file" | "photo" | "off">(e?.media_mode ?? "");
+
   const body = () => ({
     kind: d.kind, title: d.title.trim(), questions: lines(d.questions), triggers: lines(d.triggers), extract: lines(d.extract),
     answer: d.answer.trim(), answer_ru: d.answer_ru.trim(), ask_first: d.ask_first.trim(),
     creates_task: d.creates_task, task_assignee: d.task_assignee.trim().replace(/^@/, ""), answer_mode: d.answer_mode,
-    attachments: files.map((f) => f.id), responsible: d.responsible, auto_close: Math.max(0, Math.min(1440, d.auto_close || 0)),
+    attachments: files.map((f) => f.id), media_drafts: drafts.filter((i) => files.some((f) => f.id === i)), media_mode: mediaMode,
+    responsible: d.responsible, auto_close: Math.max(0, Math.min(1440, d.auto_close || 0)),
   });
   const save = useSupportMutation(
     (approve: boolean) => (e ? supportApi.updateEntry(e.id, body()).then((r) => (approve ? supportApi.approve(r.id) : r))
@@ -86,6 +90,16 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
   const changeFiles = (next: MediaInfo[]) => {
     setFiles(next);
     if (e) keepFiles.mutate(next.map((f) => f.id));
+  };
+  // chernovik: fayl yozuvda turadi, lekin guruhga yuborilmaydi; yozuv bo'yicha ko'rinish — umumiy sozlamadan ustun
+  const keepMedia = useSupportMutation((p: Partial<Entry>) => supportApi.updateEntry(e!.id, p), t("saved"));
+  const changeDrafts = (next: number[]) => {
+    setDrafts(next);
+    if (e) keepMedia.mutate({ media_drafts: next });
+  };
+  const changeMode = (v: "" | "file" | "photo" | "off") => {
+    setMediaMode(v);
+    if (e) keepMedia.mutate({ media_mode: v });
   };
   const teach = useSupportMutation((list: File[]) => supportApi.upload(list, { label: e!.id, source: "seed" }), t("taught"));
   const set = (k: keyof Draft) => (v: string) => setD({ ...d, [k]: v });
@@ -177,14 +191,25 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
           <TabsContent value="media" className="grid gap-4">
             <FormRow label={t("attachments")} hint={t("attachmentsHint")}>
               <div className="grid gap-2">
-                <div className="flex flex-wrap gap-2">
-                  {files.map((f) => (
-                    <div key={f.id} className="relative">
-                      <MediaThumb m={f} />
+                <Segmented size="sm" value={mediaMode || "auto"} onChange={(v) => changeMode(v === "auto" ? "" : v)}
+                  options={[{ value: "auto", label: t("am_auto") }, { value: "file", label: t("am_file") },
+                    { value: "photo", label: t("am_photo") }, { value: "off", label: t("am_off") }]} />
+                <div className="flex flex-wrap gap-3">
+                  {files.map((f) => {
+                    const draft = mediaMode === "off" || drafts.includes(f.id);
+                    return (
+                    <div key={f.id} className="relative grid justify-items-center gap-1">
+                      <div className={cn(draft && "opacity-45 grayscale")}><MediaThumb m={f} /></div>
+                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Switch checked={!draft} disabled={mediaMode === "off" || keepMedia.isPending}
+                          onCheckedChange={(v) => changeDrafts(v ? drafts.filter((x) => x !== f.id) : [...drafts, f.id])} />
+                        {draft ? t("amDraft") : t("amSend")}
+                      </label>
                       <button type="button" className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-destructive text-[10px] text-white"
                         onClick={() => changeFiles(files.filter((x) => x.id !== f.id))} aria-label={t("delete")}>✕</button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <Input type="file" multiple accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx" disabled={upload.isPending || keepFiles.isPending}
                   onChange={(x) => { const list = Array.from(x.target.files ?? []); x.target.value = "";

@@ -137,7 +137,49 @@ class Client:
         if buttons:
             params["reply_markup"] = {"inline_keyboard": buttons}
         # animatsiya kadri qisqa kutadi: tarmoqda uzoq "osilib" qolib, keyin yakuniy javobni bosib ketmasin
-        return self.call("editMessageText", params, retries=0 if quiet else 1, timeout=8 if quiet else None)
+        try:
+            return self.call("editMessageText", params, retries=0 if quiet else 1, timeout=8 if quiet else None)
+        except TelegramError as e:
+            if "no text in the message" not in str(e):
+                raise
+        # javob mediali (matn — caption): yig'ish, tuzatish, «xato» belgisi ham shu yerdan o'tadi
+        from .answer_media import CAPTION_MAX, plain, visible_len
+        cap, mode = text, "HTML" if html else None
+        if visible_len(text) > CAPTION_MAX:
+            cap, mode = plain(text)[:900] + "…", None
+        return self.call("editMessageCaption", {"chat_id": chat_id, "message_id": int(message_id), "caption": cap,
+                                                "parse_mode": mode, "reply_markup": params.get("reply_markup")},
+                         retries=0 if quiet else 1, timeout=8 if quiet else None)
+
+    EDIT_KINDS = ("photo", "video", "animation", "document")
+
+    def edit_media(self, chat_id, message_id, item, caption, buttons=None):
+        """Matnli xabarga media qo'shish (matn — caption). item: send_media'dagidek. -> (natija, file_id)."""
+        media = {"type": item["kind"], "media": item.get("file_id") or "attach://f0", "caption": caption, "parse_mode": "HTML"}
+        params = {"chat_id": chat_id, "message_id": int(message_id), "media": media,
+                  "reply_markup": {"inline_keyboard": buttons} if buttons else None}
+        if item.get("file_id"):
+            r = self.call("editMessageMedia", params)
+        else:
+            if item["kind"] == "document":
+                media["disable_content_type_detection"] = True
+            r = self.call_multipart("editMessageMedia", params, {"f0": (item.get("name") or "file", item["data"])})
+        return r, (self._file_id(r, item["kind"]) if isinstance(r, dict) else None)
+
+    def send_captioned(self, chat_id, item, caption, reply_to=None, buttons=None):
+        """Bitta xabar: media + caption (+ tugmalar). -> (natija, file_id)."""
+        method, field = self.SEND.get(item["kind"], self.SEND["document"])
+        params = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML",
+                  "reply_parameters": {"message_id": int(reply_to), "allow_sending_without_reply": True} if reply_to else None,
+                  "reply_markup": {"inline_keyboard": buttons} if buttons else None}
+        self._throttle(chat_id)
+        if item.get("file_id"):
+            r = self.call(method, {**params, field: item["file_id"]})
+        else:
+            if item["kind"] == "document":
+                params["disable_content_type_detection"] = "true"
+            r = self.call_multipart(method, params, {field: (item.get("name") or field, item["data"])})
+        return r, self._file_id(r, item["kind"])
 
     def react(self, chat_id, message_id, emoji="👍"):
         """Xabarga reaksiya (masalan, "rahmat" ga 👍)."""
@@ -210,6 +252,8 @@ class Client:
         reply = {"message_id": int(reply_to), "allow_sending_without_reply": True} if reply_to else None
         ids = [None] * len(items)
         album = [i for i, it in enumerate(items) if it["kind"] in ("photo", "video")]
+        if len(items) > 1 and all(it["kind"] == "document" for it in items):
+            album = list(range(len(items)))  # hujjatlar ham bitta ixcham guruhda
         single = [i for i in range(len(items)) if i not in album] if len(album) > 1 else list(range(len(items)))
         if len(album) > 1:
             for start in range(0, len(album), 10):

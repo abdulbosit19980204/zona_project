@@ -115,6 +115,18 @@ Sahifa yuqoridan pastga (standart qiymatlar — [Support bot bobi](/docs/support
 
 ### 1.4 Rasmlar
 
+**Javob mediasi** — bot javobiga biriktirilgan rasm, video va fayllar:
+
+| Sozlama | Standart | Nima qiladi |
+|---|---|---|
+| Ko'rinishi | Fayl | Fayl — ixcham qator; Rasm / video — to'liq ko'rinish; Yuborilmaydi — faqat matn |
+| Bitta javobda fayllar soni | 1 | Birinchisi javob matni bilan bitta xabarda, qolganlari bitta guruhda |
+| Takror yubormaslik (soat) | 24 | Shu odam shu javobni yaqinda olgan bo'lsa — media qayta ketmaydi (0 — har safar) |
+
+Bitta yozuv uchun: Bilim bazasi → yozuv → **Media**: ko'rinishni tanlang yoki faylni **Chernovik** ga o'tkazing (fayl yozuvda turadi,
+guruhga yuborilmaydi). Javob matni 1024 belgidan uzun bo'lsa (masalan, jonli PRBC kartasi bilan) — Telegram chegarasi sababli
+fayl alohida ketadi.
+
 ![Rasmlar: OCR, rasm turini tanish, saqlash muddati](img/sup-rasmlar.jpg)
 
 OCR (rasmdagi yozuv), rasm turini namunalar bo'yicha tanish va chegarasi, avtomatik o'rgatish, asl rasm va eskizni

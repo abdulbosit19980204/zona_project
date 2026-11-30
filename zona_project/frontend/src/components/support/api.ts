@@ -43,7 +43,7 @@ export interface PendingEdit {
 /** Bilim bazasi kartasi uchun yengil yozuv (to'liq maydonlar — EntryEditor ochilganda) */
 export interface EntryLite {
   id: number; kind: EntryKind; status: EntryStatus; title: string; answer: string; pending: boolean;
-  answer_mode?: "" | "on" | "off"; creates_task: boolean; priority: boolean; attachments_count: number;
+  answer_mode?: "" | "on" | "off"; creates_task: boolean; priority: boolean; attachments_count: number; media_off?: number;
   image_examples_count: number; ask_first: boolean; variants_count: number; author: string; updated_at: string;
   uses: number; likes: number; dislikes: number; responsible: number | null; responsible_name: string; zone_name: string;
 }
@@ -54,6 +54,7 @@ export interface EntryPage {
 export interface Entry {
   id: number; kind: EntryKind; title: string; questions: string[]; triggers: string[]; extract: string[];
   answer: string; answer_ru: string; ask_first: string; attachments: number[]; attachments_info?: MediaInfo[];
+  media_drafts?: number[] | null; media_mode?: "" | "file" | "photo" | "off";
   answer_mode?: "" | "on" | "off";
   creates_task?: boolean; task_assignee?: string; variants?: { uz: string; ru: string }[] | null;
   image_examples_count?: number; zone: number | null; zone_name: string; responsible: number | null;
@@ -129,6 +130,7 @@ export interface SupportSettings {
   confirm_resolution: boolean; confirm_after: number; thanks_reaction: boolean; thread_window: number; category_owners: Record<string, number | string> | null; category_backups: Record<string, number | string> | null; semantic_enabled: boolean; semantic_threshold: number; answer_keep_days: number; answer_test_note: boolean; review_button: boolean;
   react_accept: boolean; ask_staff_after: number; reask_after: number; remind_max: number;
   collapse_after: number; media_full_days: number; work_from: number; work_to: number; work_days: string; hour_cost: number;
+  media_mode: "file" | "photo" | "off"; media_max: number; media_repeat_hours: number;
 }
 export interface SupportTaskInfo {
   id: number; status: "queued" | "sent" | "failed" | "skipped" | "reminded" | "done"; assignee: string; title: string; text: string; link: string;

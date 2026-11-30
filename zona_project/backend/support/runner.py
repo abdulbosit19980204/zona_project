@@ -1945,40 +1945,78 @@ class Handler:
 
     def _send_answer(self, q, body_html, entry=None, buttons=None):
         """Javob matni + (bo'lsa) yozuvga biriktirilgan rasm/video/fayllar, savolga reply qilib."""
-        sent = self._pg().finish(body_html, buttons) or self._safe_send(q.chat_id, body_html, reply_to=q.message_id, buttons=buttons)
-        ids = list(entry.attachments or []) if entry else []
-        if sent and ids and self.executor is not None and not self.history:
-            # fayllar fonda: javob matni darhol, video/rasm ortidan (worker keyingi savolga o'tadi)
-            threading.Thread(target=self._send_files, args=(q, ids), name="support-files", daemon=True).start()
-        elif sent and ids:
-            self._send_files(q, ids)
+        return self._send_with_media(q, body_html, entry, buttons, self._pg())
+
+    def _send_with_media(self, q, body_html, entry=None, buttons=None, pg=None):
+        """Matn va media BITTA xabarda (30.11): file_id tayyor bo'lsa — oraliq xabar darhol mediali javobga aylanadi;
+        tayyor bo'lmasa — matn darhol, media fonda yuklanib SHU xabarga qo'shiladi (yangi xabar emas). Matn caption
+        chegarasidan uzun yoki ortiqcha fayl bo'lsa — qolgani alohida, bitta guruhda."""
+        from . import answer_media
+        try:
+            items = answer_media.plan(q, entry, Settings.load(), self.bot.id) if entry else []
+        except Exception:  # noqa: BLE001 — media javob matnini to'xtatmasin
+            log.exception("answer media plan")
+            items = []
+        head, rest = None, items
+        if (items and items[0]["kind"] in getattr(self.tg, "EDIT_KINDS", ())
+                and answer_media.visible_len(body_html) <= answer_media.CAPTION_MAX):
+            head, rest = items[0], items[1:]
+        ready = head if head and head["file_id"] else None
+        sent = pg.finish(body_html, buttons, media=ready) if pg is not None else None
+        if sent is None and ready:
+            sent = self._captioned(q, ready, body_html, buttons)
+            if sent is None:
+                rest = items
+        elif sent is not None and ready and not sent.get("media"):
+            rest = items  # mediali tahrir o'tmadi — matn ketdi, fayl alohida
+        if sent is None:
+            sent = self._safe_send(q.chat_id, body_html, reply_to=q.message_id, buttons=buttons)
+        if not sent:
+            return sent
+        late = head if head is not None and ready is None else None
+        if late or rest:
+            args = (q, rest, late, sent.get("message_id"), body_html, buttons)
+            if self.executor is not None and not self.history:
+                threading.Thread(target=self._send_files, args=args, name="support-files", daemon=True).start()
+            else:
+                self._send_files(*args)
         return sent
 
-    def _send_files(self, q, ids):
-        """Javob fayllari (rasm/video/hujjat). Saqlangan file_id bo'lsa — qayta yuklanmaydi (bir zumda)."""
+    def _captioned(self, q, item, body_html, buttons):
         try:
-            files = {m.id: m for m in Media.objects.filter(id__in=ids)}
-            items, order = [], []
-            for i in ids:
-                m = files.get(i)
-                if not m:
-                    continue
-                fid = (m.tg_file_ids or {}).get(str(self.bot.id))
-                data = None
-                if not fid:
-                    # diskdagi fayl; yo'q bo'lsa (slim — asli Telegram'da) boshqa bot orqali olinadi
-                    data = slim.best_bytes(m)
-                    if not data:
-                        continue
-                items.append({"kind": m.kind, "name": m.name or f"file{m.id}", "data": data, "file_id": fid})
-                order.append(m)
+            r, _fid = self.tg.send_captioned(q.chat_id, item, body_html, reply_to=q.message_id, buttons=buttons)
+            return r
+        except TelegramError as e:
+            log.warning("send_captioned failed: %s", e)
+            return None
+
+    @staticmethod
+    def _load_file(item):
+        """Fayl baytlari: diskdagi; yo'q bo'lsa (slim — asli Telegram'da) boshqa bot orqali."""
+        if not item.get("file_id") and not item.get("data"):
+            item["data"] = slim.best_bytes(item["media"])
+        return bool(item.get("file_id") or item.get("data"))
+
+    def _send_files(self, q, items, late=None, message_id=None, body_html="", buttons=None):
+        """late — yuborilgan javob xabariga qo'shiladigan media; items — alohida yuboriladiganlar."""
+        from . import answer_media
+        try:
+            if late is not None and message_id and self._load_file(late):
+                try:
+                    _r, fid = self.tg.edit_media(q.chat_id, message_id, late, body_html, buttons)
+                    answer_media.remember(late, fid)
+                except TelegramError as e:
+                    log.warning("edit_media failed: %s", e)
+                    items = [late, *items]
+            items = [x for x in items if self._load_file(x)]
             if items:
                 new_ids = self.tg.send_media(q.chat_id, items, reply_to=q.message_id)
-                for m, fid in zip(order, new_ids or []):
-                    if fid and (m.tg_file_ids or {}).get(str(self.bot.id)) != fid:
-                        Media.objects.filter(pk=m.pk).update(tg_file_ids={**(m.tg_file_ids or {}), str(self.bot.id): fid})
+                for x, fid in zip(items, new_ids or []):
+                    answer_media.remember(x, fid)
         except TelegramError as e:
             log.warning("send_media failed: %s", e)
+        except Exception:  # noqa: BLE001
+            log.exception("answer files")
         finally:
             if threading.current_thread().name == "support-files":
                 close_old_connections()
@@ -2012,7 +2050,10 @@ class Handler:
         if not d.text:
             parts.append("❔ Javob topilmadi")
         if d.entry and d.entry.attachments:
-            parts.append(f"📎 {len(d.entry.attachments)} ta fayl javob bilan yuboriladi")
+            from . import answer_media
+            n = len(answer_media.active_ids(d.entry)) if answer_media.mode(d.entry, Settings.load()) != "off" else 0
+            off = len(d.entry.attachments) - n
+            parts.append(f"📎 {n} ta fayl javob bilan yuboriladi" + (f", {off} tasi chernovik / o'chiq" if off else ""))
         if d.stage == "image":
             parts.append("🖼 Rasm turi o'rgatilgan namunadan tanildi")
         if d.note:
@@ -2104,9 +2145,7 @@ class Handler:
                 if first:
                     q.reply_html, q.collapsed_at = html_text, None
             else:
-                self._safe_send(q.chat_id, html_text, reply_to=q.message_id)
-                if e.attachments:
-                    threading.Thread(target=self._send_files, args=(q, list(e.attachments)), name="support-files", daemon=True).start()
+                self._send_with_media(q, html_text, e)
         if first is None:
             self._pg().drop()
         q.status, q.answered_by, q.answered_at = Message.ANSWERED, "bot", timezone.now()
@@ -2222,7 +2261,7 @@ def approve(entry, by):
     """Tasdiqlash. Kutayotgan tahrir bo'lsa — eski holat versiyaga yoziladi, tahrir qo'llanadi."""
     if entry.pending:
         snapshot(entry, by, "tahrir tasdiqlandi")
-        for f in ("title", "questions", "triggers", "extract", "answer", "answer_ru", "ask_first", "attachments"):
+        for f in ("title", "questions", "triggers", "extract", "answer", "answer_ru", "ask_first", "attachments", "media_drafts"):
             if f in entry.pending:
                 setattr(entry, f, entry.pending[f])
         entry.pending = None
@@ -2387,7 +2426,7 @@ class Progress:
         if self._thread:
             self._thread.join(0.6)
 
-    def finish(self, html_text, buttons=None):
+    def finish(self, html_text, buttons=None, media=None):
         """Oraliq xabarni javobga aylantirish. Bo'lmasa — None (chaqiruvchi oddiy xabar yuboradi)."""
         self.stop()
         Progress._live.pop(self.id, None)
@@ -2395,13 +2434,21 @@ class Progress:
             return None
         got = self._edit_lock.acquire(timeout=self.LOCK_WAIT)  # yo'ldagi kadr tugashini kutish (tarmoq sekin bo'lsa ham tartib saqlanadi)
         try:
-            self.tg.edit_text(self.q.chat_id, self.id, html_text, buttons=buttons)
+            with_media = False
+            if media is not None and hasattr(self.tg, "edit_media"):
+                try:
+                    self.tg.edit_media(self.q.chat_id, self.id, media, html_text, buttons)
+                    with_media = True
+                except Exception as e:  # noqa: BLE001 — media o'tmasa ham matn ketadi
+                    log.warning("edit_media failed: %s", e)
+            if not with_media:
+                self.tg.edit_text(self.q.chat_id, self.id, html_text, buttons=buttons)
             cb = getattr(self, "on_done", None)
             if cb:
                 cb()
             if self._net_err or not got:
                 self._confirm(html_text, buttons)
-            return {"message_id": self.id}
+            return {"message_id": self.id, **({"media": True} if with_media else {})}
         except Exception as e:  # noqa: BLE001
             if "not modified" in str(e):
                 return {"message_id": self.id}

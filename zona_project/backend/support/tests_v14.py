@@ -19,7 +19,7 @@ class FakeTG:
 
     def call_multipart(self, method, fields, files, timeout=120):
         self.calls.append((method, fields))
-        return {"message_id": 77, "video": {"file_id": "VID123"}}
+        return {"message_id": 77, "document": {"file_id": "VID123"}}
 
     def call(self, method, params=None, **k):
         self.calls.append((method, params))
@@ -39,8 +39,8 @@ class VideoTests(Base):
         tg = FakeTG()
         self.assertEqual(mediaprep.warm(bot, tg), 1)
         m.refresh_from_db()
-        self.assertEqual(m.tg_file_ids[str(bot.id)], "VID123")
-        self.assertEqual(tg.calls[0][1]["supports_streaming"], True)
+        self.assertEqual(m.tg_file_ids[f"{bot.id}:doc"], "VID123")  # standart ko'rinish — fayl
+        self.assertEqual(tg.calls[0][0], "sendDocument")
         self.assertEqual(tg.calls[1][0], "deleteMessage")  # admin chatida iz qolmaydi
         self.assertEqual(mediaprep.warm(bot, tg), 0)  # ikkinchi marta yuklanmaydi
 

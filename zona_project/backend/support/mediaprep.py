@@ -39,29 +39,39 @@ def compress_video(data, name=""):
     return out if 0 < len(out) < len(data) * 0.9 else data
 
 
-def warm(bot, tg, limit=10):
+def warm(bot, tg, limit=40):
     """Bilim bazasidagi tasdiqlangan javoblar fayllarini oldindan Telegram'ga yuklash (file_id keshi)."""
-    from .models import Entry, Media
+    from . import answer_media
+    from .models import Entry, Media, Settings
     if not bot.admin_chat_id:
         return 0
-    ids = {i for a in Entry.objects.filter(status=Entry.APPROVED).exclude(attachments=[]).values_list("attachments", flat=True) for i in a}
-    key, done = str(bot.id), 0
-    for m in Media.objects.filter(id__in=ids).exclude(path=""):
+    s, need, done = Settings.load(), {}, 0
+    for e in Entry.objects.filter(status=Entry.APPROVED).exclude(attachments=[]):
+        how = answer_media.mode(e, s)
+        if how != "off":
+            for i in answer_media.active_ids(e):
+                need.setdefault(i, set()).add(how)
+    todo = [(m, how) for m in Media.objects.filter(id__in=list(need)).exclude(path="") for how in sorted(need[m.id])]
+    for m, how in todo:
+        key, kind = answer_media.cache_key(bot.id, m, how), answer_media.send_kind(m, how)
         if (m.tg_file_ids or {}).get(key) or done >= limit:
             continue
         try:
             data = open(m.path, "rb").read()
         except OSError:
             continue
-        method, field = tg.SEND.get(m.kind, tg.SEND["document"])
+        method, field = tg.SEND.get(kind, tg.SEND["document"])
         params = {"chat_id": bot.admin_chat_id, "disable_notification": True}
-        if m.kind == "video":
+        if kind == "video":
             params["supports_streaming"] = True
+        if kind == "document" and m.kind != "document":
+            params["disable_content_type_detection"] = "true"
         try:
-            r = tg.call_multipart(method, params, {field: (m.name or f"file{m.id}", data)})
-            fid = tg._file_id(r, m.kind)
+            r = tg.call_multipart(method, params, {field: (answer_media.nice_name(m), data)})
+            fid = tg._file_id(r, kind)
             if fid:
-                Media.objects.filter(pk=m.pk).update(tg_file_ids={**(m.tg_file_ids or {}), key: fid})
+                m.tg_file_ids = {**(m.tg_file_ids or {}), key: fid}
+                Media.objects.filter(pk=m.pk).update(tg_file_ids=m.tg_file_ids)
                 done += 1
             if r.get("message_id"):
                 tg.call("deleteMessage", {"chat_id": bot.admin_chat_id, "message_id": r["message_id"]})

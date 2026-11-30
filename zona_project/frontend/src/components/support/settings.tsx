@@ -490,6 +490,19 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
     return (
       <div className="grid gap-3">
       <Card className="gap-0 p-4">
+        <div className="mb-1 text-sm font-semibold">{t("amTitle")}</div>
+        <p className="mb-2 text-xs text-muted-foreground">{t("amHint")}</p>
+        <SettingRow label={t("amMode")} hint={t("amModeHint")}>
+          <Segmented size="sm" value={f.media_mode}
+            onChange={(v) => { setF({ ...f, media_mode: v }); toggle.mutate({ media_mode: v }); }}
+            options={(["file", "photo", "off"] as const).map((v) => ({ value: v, label: t(`am_${v}` as SKey) }))} />
+        </SettingRow>
+        {f.media_mode !== "off" && field(t("amMax"), t("amMaxHint"),
+          <Input type="number" min={1} max={10} value={f.media_max} onChange={num("media_max")} onBlur={blurSave("media_max")} />)}
+        {f.media_mode !== "off" && field(t("amRepeat"), t("amRepeatHint"),
+          <Input type="number" min={0} max={720} value={f.media_repeat_hours} onChange={num("media_repeat_hours")} onBlur={blurSave("media_repeat_hours")} />)}
+      </Card>
+      <Card className="gap-0 p-4">
         {sw("image_match", t("imgMatch"), t("imgMatchHint"))}
         {sw("image_autolabel", t("imgAuto"), t("imgAutoHint"))}
         {sw("ocr_enabled", t("ocrOn"), s.ocr_available ? t("ocrLangs", { l: s.ocr_languages }) : <span className="text-warning">{t("ocrMissing")}</span>)}

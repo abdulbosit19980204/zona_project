@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Javob mediasi bitta xabarda.** Matn va fayl endi bitta xabar (avval alohida ketardi); fayl tayyor bo'lmasa matn darhol, media shu
+  xabarga qo'shiladi. Standart ko'rinish — fayl. Sozlamalar → Rasmlar → «Javob mediasi»: fayl / rasm / yuborilmaydi, fayllar soni,
+  takror yubormaslik. Yozuvda (Media yorlig'i) — alohida ko'rinish va har faylga «Yuboriladi / Chernovik».
 - **Mustaqil holat aniqroq (AN11).** Vazifa ochilgan / 👎 holat — bot hal qilmagan; bir odamning 30 daqiqadagi bir toifali savollari,
   bir mijoz + bir toifa yoki bir xil standart 24 soatda — bitta holat; boshqa odamning savoli bitta holatga tushmaydi (30.11: 30 holat / bot 9).
   **AN15:** bazada yo'q xatoga AI xodim ismi yoki «1C hal qiladi» deb to'qisa — javob o'rniga aniqlovchi savol va mas'ulga.

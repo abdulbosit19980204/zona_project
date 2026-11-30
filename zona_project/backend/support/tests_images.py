@@ -104,9 +104,9 @@ class ImageAnswerTests(Media0):
         self.assertEqual((q.stage, q.status), ("image", Message.ANSWERED))
         self.assertEqual(seen["sent_before_ocr"], 1)          # javob OCR'dan oldin ketdi
         self.assertEqual(q.ocr_text, "Новая торговая точка")  # OCR keyin saqlandi
-        self.assertEqual(tg.media_sent[0]["items"][0]["kind"], "video")
+        self.assertEqual(tg.media_sent[0]["items"][0]["kind"], "document")
         att.refresh_from_db()
-        self.assertEqual(att.tg_file_ids, {str(self.bot.id): "fid0"})  # keyingi safar qayta yuklanmaydi
+        self.assertEqual(att.tg_file_ids, {f"{self.bot.id}:doc": "fid0"})  # keyingi safar qayta yuklanmaydi
         self.assertTrue(Media.objects.filter(message=q, kind=Media.PHOTO).exists())  # savol rasmi serverda
 
     def test_staff_answer_teaches_the_screen(self):

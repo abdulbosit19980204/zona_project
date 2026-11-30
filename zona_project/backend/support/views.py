@@ -53,7 +53,7 @@ SETTINGS_FIELDS = ["api_id", "ai_enabled", "ai_daily_limit", "ai_min_confidence"
                    "progress_messages", "answer_policy", "confirm_resolution", "confirm_after", "thanks_reaction",
                    "thread_window", "category_owners", "category_backups", "semantic_enabled", "semantic_threshold", "answer_keep_days", "answer_test_note", "review_button",
                    "react_accept", "ask_staff_after", "reask_after", "remind_max", "collapse_after",
-                   "media_full_days", "work_from", "work_to", "work_days", "hour_cost"]
+                   "media_full_days", "work_from", "work_to", "work_days", "hour_cost", "media_mode", "media_max", "media_repeat_hours"]
 
 
 def _settings_payload(s):
@@ -319,10 +319,15 @@ class EntrySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Fayl topilmadi.")
         return list(dict.fromkeys(ids))
 
+    def validate_media_drafts(self, v):
+        if v is not None and not isinstance(v, list):
+            raise serializers.ValidationError("Ro'yxat bo'lishi kerak.")
+        return list(dict.fromkeys(int(x) for x in v or [] if str(x).isdigit()))[:20]
+
     class Meta:
         model = Entry
         fields = ["id", "kind", "title", "questions", "triggers", "extract", "answer", "answer_ru", "ask_first",
-                  "attachments", "attachments_info", "image_examples_count", "sources_info", "zone", "zone_name", "creates_task", "task_assignee", "variants", "answer_mode",
+                  "attachments", "media_drafts", "media_mode", "attachments_info", "image_examples_count", "sources_info", "zone", "zone_name", "creates_task", "task_assignee", "variants", "answer_mode",
                   "responsible", "responsible_name", "responsible_tg", "status", "source", "priority", "pending", "author",
                   "claude_kind", "claude_note", "claude_target", "claude_target_title", "claude_covers_count", "auto_close",
                   "approved_by", "approved_at", "uses", "likes", "dislikes", "last_used_at", "created_at", "updated_at"]
@@ -353,7 +358,7 @@ class EntrySerializer(serializers.ModelSerializer):
 
 
 VERSIONED = ("title", "questions", "triggers", "extract", "answer", "answer_ru")
-EDITABLE = (*VERSIONED, "ask_first", "attachments")
+EDITABLE = (*VERSIONED, "ask_first", "attachments", "media_drafts")
 
 
 class EntryViewSet(ZonaViewSet):
@@ -484,6 +489,8 @@ class EntryViewSet(ZonaViewSet):
         return {"id": e.id, "kind": e.kind, "status": e.status, "title": e.title, "answer": (e.answer or "")[:320],
                 "pending": bool(e.pending), "answer_mode": e.answer_mode, "creates_task": e.creates_task,
                 "priority": e.priority, "attachments_count": len(e.attachments or []),
+                "media_off": (len(e.attachments or []) if e.media_mode == "off"
+                              else len(set(e.attachments or []) & set(e.media_drafts or []))),
                 "image_examples_count": getattr(e, "n_images", 0), "ask_first": bool((e.ask_first or "").strip()),
                 "variants_count": len(e.variants or []), "author": e.author, "updated_at": e.updated_at,
                 "uses": e.uses, "likes": e.likes, "dislikes": e.dislikes, "responsible": e.responsible_id,
