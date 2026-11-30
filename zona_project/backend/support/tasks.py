@@ -253,6 +253,19 @@ def _same_topic(q, d):
     return None
 
 
+def outlet_sig(q, entry=None):
+    """Savoldagi nuqta belgisi: mijoz kodlari yoki skrinshotdan olingan nom (yozuv `extract` qoidasi) — «boshqa nuqtami» solishtiruvi."""
+    from .engine import extract_fields
+    raw = f"{q.text or ''}\n{q.ocr_text or ''}"
+    codes = client_codes(raw)
+    if codes:
+        return "codes:" + ",".join(sorted(codes))
+    entry = entry if entry is not None else (q.entry if q.entry_id else None)
+    f = extract_fields(entry, raw) if entry is not None else {}
+    name = (f.get("nom") or f.get("name") or "").strip().lower()
+    return f"nom:{name}" if len(name) >= 3 else ""
+
+
 REPEAT_DAYS = 7  # shu mijoz kodi bo'yicha oldingi savol shu muddatda bo'lsa — vazifada «🔁 takroriy» (AN3)
 BARE_CODE_RE = re.compile(r"(?<![\d\w+])(000\d{5,6})(?!\d)")  # «00069341» — UZ- siz yozilgan mijoz kodi
 

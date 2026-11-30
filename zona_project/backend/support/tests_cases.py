@@ -131,3 +131,22 @@ class CasesTests(TestCase):
         for m in (0, 90, 200):
             self.q(m, "Yana shuqa bolyapti", stage="image", entry=e, category="client")
         self.assertEqual(cases.count(self.qs()), (1, 1))
+
+    def test_other_outlet_is_separate_and_handed_next_not_bot(self):
+        """AN11 (PM 21:40): bir standart, turli nuqta — alohida holat; 28727 → 28731 (30 daqiqada odamga ketgan) — bot emas."""
+        from .models import Entry
+        self.t0 = timezone.now() - timedelta(hours=10)
+        e = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="Moderatsiya", answer="Kuting",
+                                 extract=[r"Торговая точка\s+(?P<nom>.{3,60}?)\s+отправлена"])
+        ocr = "Новая торговая точка Торговая точка {} отправлена на модерацию!"
+        self.q(0, "", stage="image", entry=e, category="client", ocr_text=ocr.format("SULAYMONOV AZAMATALI"))
+        self.q(10, "", stage="image", entry=e, category="client", ocr_text=ocr.format("ABROROV SIROJ"))
+        self.assertEqual(cases.count(self.qs()), (2, 2))
+        self.q(100, "", stage="image", entry=e, category="client", ocr_text=ocr.format("ABROROV SIROJ"))  # xuddi shu nuqta
+        self.assertEqual(cases.count(self.qs())[0], 2)
+        self.q(200, "Yana shuqa bolyapti", stage="image", entry=e, category="client", ocr_text=ocr.format("Mubin Market"))
+        self.assertEqual(cases.count(self.qs())[0], 2)  # shikoyat — o'sha muammo
+        self.q(300, "Введённые данные некорректны", user=self.other, stage="ai")
+        self.q(328, "barbir ham bolmadi", user=self.other, stage="ask", status=Message.ESCALATED, category="visit")
+        total, bot = cases.count(self.qs())
+        self.assertEqual((total, bot), (4, 2))  # 300-daqiqadagi AI javobi bot hisobiga kirmaydi

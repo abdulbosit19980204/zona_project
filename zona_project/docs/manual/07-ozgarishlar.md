@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Mustaqil holat va AI zanjiri (PM 21:40).** Turli nuqtalarning bir xil ekrani — alohida holatlar (nuqta nomi solishtiriladi); 30 daqiqada
+  odamga ketgan keyingi savoldan oldingi javob bot hisobiga kirmaydi (AN11). AI'da vaqti tugagan modeldan keyin boshqa model sinaladi va
+  ketma-ket kechikish kalit bo'yicha emas, model bo'yicha sanaladi (AN10).
 - **Qayta ochilgan vazifa noto'g'ri yopilmaydi (AN9, PM 21:40).** Takror shikoyat bilan qayta ochilgan PRBC vazifasini asosiy savolning
   oldingi «hal bo'ldi»si yopib, yangi shikoyatni ham «bajarildi» qilardi — endi yo'q. Xodim @ bilan ko'rsatgan savol yopiq bo'lsa qayta
   ochiladi, vazifasi bor savol avto-yopilmaydi. «Ish boshlandi» — uzatish («@StargroupSaid …») va Pro-target xabari / reaksiyasi bilan

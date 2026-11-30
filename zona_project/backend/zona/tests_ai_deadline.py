@@ -51,9 +51,23 @@ class LiveDeadlineTests(TestCase):
                     service.run(AITaskConfig.SUPPORT, None, "t", "sys", "msg", None)
         service._cool.clear()
         chain = service._chain(AITaskConfig.objects.get(task=AITaskConfig.SUPPORT))
-        self.assertEqual([m for _p, m in chain][:2], ["fast"] + [m for _p, m in chain][1:2])
+        self.assertEqual(chain[0][1], "fast")
         self.assertEqual(chain[-1][1], "slow")  # 20 daqiqa zanjir oxirida
-        self.assertTrue(cache.get(f"ai:cool:{self.p.id}:slow"))
+        self.assertTrue(cache.get("ai:cool:gemini:slow"))
+
+    def test_after_timeout_next_attempt_is_another_model(self):
+        """28743: zanjir boshida bitta model ikki kalitda — 8,2 + 8,2 s; endi ikkinchi urinish boshqa model."""
+        p2 = AIProvider.objects.create(name="G2", kind="gemini", is_active=True, api_key_enc=encrypt("k2"))
+        AITaskConfig.objects.filter(task=AITaskConfig.SUPPORT).update(
+            fallback_provider=p2, fallback_model="slow", extra_fallbacks=[{"provider": self.p.pk, "model": "fast"}])
+        order = []
+
+        def call(provider, model, *a, **k):
+            order.append((provider.name, model))
+            return self.call(provider, model, *a, **k)
+        with mock.patch("zona.ai.providers.call", side_effect=call), providers.deadline(5, per_call=0.3):
+            _data, meta = service.run(AITaskConfig.SUPPORT, None, "t", "sys", "msg", None)
+        self.assertEqual((order, meta["model"]), ([("G", "slow"), ("G", "fast")], "fast"))
 
     def test_nested_deadline_keeps_shorter(self):
         with mock.patch("zona.conf.get", return_value=60):

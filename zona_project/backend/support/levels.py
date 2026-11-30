@@ -67,6 +67,10 @@ ASK_RX = re.compile(
     r"отправьте|пришлите|дайте|откройте|включите|обновите|сбросьте|очинг|очиб\s+бер(инг|инглар|ила)?\b|oching|ochib\s+ber(ing|inglar|ila)?\b|yangilang|янгиланг|"
     r"tiklang|тикланг|yoqib\s+ber(ing|inglar|ila)?\b|ёқиб\s+бер(инг|ила)?\b|(надо|нужно|kerak|керак)\s+(?!emas|эмас|не\b)\w+|"
     r"\b(nma|nima|нма|нима)\s+bo.?ldi|что\s+случилось|почему)")
+# bir xil standart javobdan keyin norozilik («yana», «nega ko'p», «опять») — M8 (runner) va AN11 (cases)
+REPEAT_COMPLAINT_RX = re.compile(
+    r"(?i)(?<!\w)(yana|yena|яна|ена|опять|снова|(ещё|еще)\s+раз|hali\s*ham|haliyam|xaliyam|ko.?p|кўп|куп|много|"
+    r"постоянно|doim|har\s+safar|каждый\s+раз|nimaga|nega|нимага|нега|почему)(?!\w)")
 # xodim / bot so'rovi (reply qilingan xabar): «yuboring», «скиньте», «фото», «видео», «yozing», «?»
 STAFF_ASK_RX = re.compile(r"(?i)(\?|yubor|юбор|скин|пришл|отправ|фото|foto|видео|video|rasm|yozing|ёзинг|напиши)")
 GREETING_RX = re.compile(r"(?i)\b(salom|assalom\w*|ассалом\w*|салом\w*|здравствуй\w*|добрый|привет)\b")

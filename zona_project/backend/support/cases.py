@@ -55,6 +55,15 @@ def _family(c):
     return bool(cats) and cats <= set(FAMILY)
 
 
+def _other_outlet(a, b):
+    """Ikkala holatda ham nuqta ma'lum va boshqa-boshqa, keyingisida shikoyat so'zi yo'q — alohida holat (28518 SULAYMONOV /
+    28519 ABROROV, 28073 / 28099, 28056 / 28137). «Yana shuqa bolyapti» (28628 → 28652) — bitta muammo."""
+    from .levels import REPEAT_COMPLAINT_RX
+    from .tasks import outlet_sig
+    sa, sb = {outlet_sig(q) for q in a} - {""}, {outlet_sig(q) for q in b} - {""}
+    return bool(sa and sb and not sa & sb and not any(REPEAT_COMPLAINT_RX.search(q.text or "") for q in b))
+
+
 def _mergeable(a, b):
     """a — oldingi holat, b — keyingi, bir odam va bir guruh: (1) ≤ MERGE_MIN va bir toifa oilasi (client / visit / route —
     bitta oila; boshqalari — o'z toifasi), identifikator to'qnashmaydi; yoki (2) ≤ SAME_KEY_HOURS, bir xil mijoz kodi va bir
@@ -65,6 +74,8 @@ def _mergeable(a, b):
     gap = head.created_at - last.created_at
     fa, fb = _families(a), _families(b)
     ka, kb = _keys(a), _keys(b)
+    if _other_outlet(a, b):
+        return False
     if gap <= timedelta(minutes=MERGE_MIN) and fa and fb and fa & fb:
         return not (kb - ka) or not ka  # yangi holatda boshqa identifikator — alohida (3 xil klient — 3 holat)
     if gap <= timedelta(hours=SAME_KEY_HOURS) and ka and kb and (ka & kb) and fa & fb:
@@ -106,6 +117,8 @@ def build(qs):
             root = staff_reply_root(q) or evaluate.root_of(q, window, memo)
             if root is not None and root.user_id != q.user_id:
                 root = None  # AN11 (4): boshqa odamning savoli — bitta holat emas ({28643 Нарина, 28705 Тима})
+            if root is not None and _other_outlet(groups.get(root.pk) or [root], [q]):
+                root = None  # suhbat oynasida bo'lsa ham boshqa nuqtaning ekrani — boshqa holat
             key = root.pk if root is not None else q.pk
             if key not in groups:
                 groups[key] = []
@@ -144,6 +157,23 @@ def _complained_after(c):
                                         created_at__gt=q.answered_at).values_list("text", flat=True)[:10]:
             if t and (NOT_YET.search(t) or levels.PROBLEM_RX.search(t)):
                 return True
+    return False
+
+
+def _handed_next(c, rows):
+    """AN11 (3): shu odamning shu guruhdagi MERGE_MIN ichidagi keyingi savoli odamga ketgan (toifa oilasi bir xil yoki
+    birida noma'lum, identifikator to'qnashmaydi) — oldingi javob ham yordam bermagan (28727 → 28731)."""
+    last, fam, keys, own = c[-1], _families(c), _keys(c), {q.pk for q in c}
+    for q in rows:
+        if q.pk in own or q.user_id != last.user_id or q.chat_id != last.chat_id or not last.user_id:
+            continue
+        if not timedelta(0) < q.created_at - last.created_at <= timedelta(minutes=MERGE_MIN):
+            continue
+        if not (q.status == Message.ESCALATED or q.stage == "staff"):
+            continue
+        f2, k2 = _families([q]), _keys([q])
+        if (not fam or not f2 or fam & f2) and not (keys and k2 and not keys & k2):
+            return True
     return False
 
 
@@ -193,7 +223,9 @@ def count(qs, ttl=0):
                                                  kind__in=[Message.STAFF, Message.CLARIFY]).values_list("question_id", "kind", "text"):
         staff.setdefault(qid, []).append((kind, txt))
     tasked = tasked_ids([q.pk for c in cs for q in c])
-    res = (len(cs), sum(1 for c in cs if solved(c, [t for q in c for t in staff.get(q.pk, [])], tasked)))
+    rows = [q for c in cs for q in c]
+    res = (len(cs), sum(1 for c in cs if solved(c, [t for q in c for t in staff.get(q.pk, [])], tasked)
+                        and not _handed_next(c, rows)))
     if ttl:
         cache.set(key, list(res), ttl)
     return res

@@ -19,6 +19,7 @@ from zona import conf
 from zona.crypto import decrypt
 
 from . import contacts, conversation, engine, ocr, resolution, review, slim, systems, translit, vision
+from .levels import REPEAT_COMPLAINT_RX
 from .models import (MODE_COLLECT, MODE_LIVE, MODE_OFF, MODE_SHADOW, Bot, Entry, EntryVersion, Group, HistoryJob,
                      Media, Message, Settings, TgUser)
 from .telegram import Client, TelegramError
@@ -63,9 +64,6 @@ class NullClient:
 # Bir odamga bir xil javob takrorlanmasin (M8, PM 30.11 16:48: 28628 → 28652 → 28675 — @kiyomov007 ga bir kunda 3 marta
 # moderatsiya matni): shu agent shu standartni 24 soatda 1 marta olgan bo'lsa — 2-marta qisqa holat (jonli karta bo'lsa —
 # karta), 2 va undan ko'p marta olgan bo'lsa — 3-marta standart takrorlanmaydi, savol mas'ulga uzatiladi
-REPEAT_COMPLAINT_RX = re.compile(
-    r"(?i)(?<!\w)(yana|yena|яна|ена|опять|снова|(ещё|еще)\s+раз|hali\s*ham|haliyam|xaliyam|ko.?p|кўп|куп|много|"
-    r"постоянно|doim|har\s+safar|каждый\s+раз|nimaga|nega|нимага|нега|почему)(?!\w)")
 REPEAT_COMPLAINT_HOURS = 24
 
 
@@ -103,18 +101,6 @@ REPEAT_SHORT = {"uz": "ℹ️ Bu — yuqoridagi holatning o'zi ({at} dagi javob)
                 "ru": "ℹ️ Это та же ситуация, что и выше (ответ в {at}): {line}\nЕсли повторится — передам ответственному."}
 
 
-def _outlet_sig(q, entry):
-    """Savoldagi nuqta belgisi: skrinshotdan olingan nom (standart extract) yoki mijoz kodlari — solishtirish uchun."""
-    from .tasks import client_codes
-    raw = f"{q.text or ''}\n{q.ocr_text or ''}"
-    codes = client_codes(raw)
-    if codes:
-        return "codes:" + ",".join(sorted(codes))
-    f = engine.extract_fields(entry, raw) if entry is not None else {}
-    name = (f.get("nom") or f.get("name") or "").strip().lower()
-    return f"nom:{name}" if len(name) >= 3 else ""
-
-
 def repeat_complaint(q, d):
     """M8: shu agentga shu standart 24 soatda necha marta berilgan: 1 — qisqa holat (jonli karta bo'lsa — o'zgarmaydi,
     karta yangi ma'lumot), ≥ 2 — mas'ulga (needs_human). Asl javob bilan bir xil matn uchinchi marta yuborilmaydi."""
@@ -127,11 +113,12 @@ def repeat_complaint(q, d):
                 .exclude(pk=q.pk).exclude(stage="dup").order_by("-created_at")[:5])
     if not prev:
         return d
+    from .tasks import outlet_sig
     complaint = bool(REPEAT_COMPLAINT_RX.search(q.text or ""))
-    mine = _outlet_sig(q, d.entry)
+    mine = outlet_sig(q, d.entry)
     if not complaint and mine:
         # PM 20:02: kuniga 3 nuqta qo'shgan agent — har biri o'z nuqtasi; boshqa nuqta (OCR nomi / UZ-kod) bo'lsa takror emas
-        prev = [x for x in prev if not (_outlet_sig(x, d.entry) and _outlet_sig(x, d.entry) != mine)]
+        prev = [x for x in prev if not (outlet_sig(x, d.entry) and outlet_sig(x, d.entry) != mine)]
         if not prev:
             return d
     last = prev[0]
