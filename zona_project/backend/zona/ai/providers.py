@@ -47,7 +47,7 @@ CLAUDE_FALLBACK_MODELS = {"claude-fable-5-2", "claude-fable-5-1", "claude-opus-5
 
 
 class AIError(Exception):
-    pass
+    deadline = False  # True — umumiy muddat (deadline) tugadi: model aybdor emas, xato deb yozilmaydi (AN10)
 
 
 @dataclass
@@ -70,25 +70,40 @@ _LOCAL = threading.local()
 
 
 @contextmanager
-def deadline(seconds):
-    """Shu blok ichidagi barcha AI so'rovlari (zanjirdagi zaxira modellar bilan birga) jami `seconds` dan oshmaydi."""
-    prev = getattr(_LOCAL, "until", None)
-    _LOCAL.until = time.monotonic() + seconds
+def deadline(seconds, per_call=None):
+    """Shu blok ichidagi barcha AI so'rovlari (zanjirdagi zaxira modellar bilan birga) jami `seconds` dan oshmaydi.
+    Ichma-ich bo'lsa — qisqasi amal qiladi (bitta savolga ikki marta to'liq muddat bo'lmasin, AN10). per_call — bitta
+    modelga urinish chegarasi (jonli rejim: osilgan model butun muddatni yemasin, keyingilari ham sinalsin)."""
+    prev, prev_pc = getattr(_LOCAL, "until", None), getattr(_LOCAL, "per_call", None)
+    until = time.monotonic() + seconds
+    _LOCAL.until = min(until, prev) if prev is not None else until
+    _LOCAL.per_call = per_call or prev_pc
     try:
         yield
     finally:
-        _LOCAL.until = prev
+        _LOCAL.until, _LOCAL.per_call = prev, prev_pc
+
+
+def time_left():
+    """Umumiy muddatdan qolgan soniya yoki None (muddat yo'q)."""
+    until = getattr(_LOCAL, "until", None)
+    return None if until is None else until - time.monotonic()
 
 
 def _timeout():
-    t = conf.get("AI_TIMEOUT")
+    t = float(conf.get("AI_TIMEOUT"))
+    pc = getattr(_LOCAL, "per_call", None)
+    if pc:
+        t = min(t, float(pc))
     until = getattr(_LOCAL, "until", None)
     if until is None:
         return t
     left = until - time.monotonic()
     if left <= 1:
-        raise AIError("Javob muddati tugadi (vaqt tugadi)")
-    return max(1.0, min(float(t), left))
+        e = AIError("Javob muddati tugadi (vaqt tugadi)")
+        e.deadline = True
+        raise e
+    return max(1.0, min(t, left))
 
 
 # ------------------------------------------------------------------ HTTP

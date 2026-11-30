@@ -915,6 +915,7 @@ def people_text():
 
 
 AI_LIVE_SECONDS = 25
+AI_QUESTION_SECONDS = 30  # bitta savolga barcha AI chaqiruvlari jami (runner; AN10)
 _SKILL = {"text": None}
 
 
@@ -1000,10 +1001,12 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
         message += f"\n\nEKRANDAGI QIZIL XATO XABARI (eng muhim — javob shu sababga):\n{alert[:500]}"
     if ocr:
         message += f"\n\nRASMDAGI MATN (OCR, xato o'qilgan bo'lishi mumkin):\n{ocr[:1500]}"
+    from zona import conf as zconf
     from zona.ai.providers import deadline
     try:
-        # guruhdagi odam kutyapti: AI (zaxira modellar bilan birga) ko'pi bilan AI_LIVE_SECONDS — keyin odamga uzatiladi
-        with deadline(AI_LIVE_SECONDS):
+        # guruhdagi odam kutyapti: AI (zaxira modellar bilan birga) ko'pi bilan AI_LIVE_SECONDS — keyin odamga uzatiladi;
+        # bitta modelga ko'pi bilan AI_LIVE_PER_CALL (AN10: bitta osilgan model butun muddatni yegan, qolgan 10 tasi sinalmagan)
+        with deadline(AI_LIVE_SECONDS, per_call=zconf.get("AI_LIVE_PER_CALL")):
             data, meta = ai.run(AITaskConfig.SUPPORT, None, raw[:200], system, message, AI_SCHEMA)
     except AIError:
         return None
@@ -1060,6 +1063,36 @@ ADDED_RX = re.compile(r"(добав|созда|подключ|qo.?sh|кўш|ку
                       r"(не (выход|появ|отобр|видн|показ)|нет в |(chiq|чик|чиқ|ko.?rin|kurin|кўрин|курин)\w*(ma|ма))", re.I)
 
 
+# Jonli kartada 1C tomonidagi kamchilik («Нет кода в СоответствиеТиповТРТ_Протаргет», «(сторона 1С)», «(1C tomoni)») —
+# ish Pro-target'niki emas (Guzel: «вопрос не к нам», 28697); ijrochi — Settings.category_owners["onec_side"], standart —
+# «price» toifasi egasi (Saidabror)
+ONEC_SIDE_RX = re.compile(r"СоответствиеТипов|сторона\s+1С|1C\s+tomoni|Нет\s+кода\s+в\s+Соответствие", re.I)
+PT_DUTY_RX = re.compile(r"(?i)(Проверит|Посмотрит|Подскажет)\s+\**(?:pro[-\s]?target|про[-\s]?таргет)\**"
+                        r"|\**(?:pro[-\s]?target|про[-\s]?таргет)\**(\s+(?:jamoasi\s+)?)(tushuntiradi|tekshiradi|ko.?radi|проверит|посмотрит)")
+
+
+def onec_side_owner(settings=None):
+    s = settings or Settings.load()
+    return owner_of((s.category_owners or {}).get("onec_side")) or category_owner("price", s)
+
+
+def _onec_side(dd, text, lang):
+    """1C tomoni kamchiligi: mas'ul — 1C tomoni egasi, matndagi «Проверит Pro-target» uning nomiga; agent «chiqmadi» desa —
+    odamga (vazifa shu egaga)."""
+    m = onec_side_owner()
+    if m is None or dd is None:
+        return dd
+    name = m.name or ""
+    dd.text = PT_DUTY_RX.sub(lambda x: (f"{x.group(1)} **{name}**" if x.group(1) else f"**{name}**{x.group(2)}{x.group(3)}"),
+                             dd.text or "")
+    dd.responsible, dd.owner = [_person(m)], True
+    from . import levels
+    if levels.PROBLEM_RX.search(text or ""):
+        dd.needs_human = True  # «В программе эта точка не появилась?» — ish 1C tomonida, mas'ulga vazifa
+    dd.note = ("1C tomoni (ProTarget jadvali / turi) — mas'ul: " + name + ". " + (dd.note or ""))[:300]
+    return dd
+
+
 def live_prbc(d, raw, text, ocr, lang):
     """Savolda/skrinshotda mijozning STIR, JShShIR yoki 1C kodi bo'lsa — arizaning PRBC'dagi haqiqiy holati (prbc.outlets).
 
@@ -1087,12 +1120,14 @@ def live_prbc(d, raw, text, ocr, lang):
     if not card:
         return d
     note = "PRBC jonli holat: " + ", ".join(ids)
+    onec = bool(ONEC_SIDE_RX.search(card))
     if d is not None and not d.needs_human and d.text and d.stage in ("template", "image", "faq") and not d.parts:
         d.text, d.live = f"{card}\n\n{d.text}", card
         d.note = (note + ". " + d.note)[:300]
-        return d
+        return _onec_side(d, text if text is not None else raw, lang) if onec else d
     resp = list(d.responsible) if d is not None else []
-    return Decision("prbc", None, 100, card, False, resp, live=card, note=note)
+    out = Decision("prbc", None, 100, card, False, resp, live=card, note=note)
+    return _onec_side(out, text if text is not None else raw, lang) if onec else out
 
 
 LEADER_ROLES = ("SVR", "RSM", "ASM", "ROP")

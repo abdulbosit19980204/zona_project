@@ -79,6 +79,26 @@ NUDGE_TEXT = {"uz": "⏰ {who} — agent javob kutyapti: savol {ago} oldin yozil
               "ru": "⏰ {who} — агент ждёт ответа: вопрос задан {ago} назад ({at})."}
 
 
+def not_solved_task(q, tg=None):
+    """AN9 (b): agent «hal bo'lmadi» dedi, vazifa yo'q — handler (ichki xodim) yoki toifa egasiga vazifa; EXT bo'lsa yo'q."""
+    try:
+        from . import tasks
+        if hasattr(q, "task"):
+            return None
+        member = None
+        h = q.handler if q.handler_id else None
+        if h is not None and h.is_staff:
+            member = h.member if h.member_id else (h.contact.member if h.contact_id else None)
+        if member is None and q.category:
+            member = engine.category_owner(q.category)
+        if member is None or getattr(member, "level", "") == "EXT" or getattr(member, "is_team", False) and not member.telegram:
+            return None
+        return tasks.owner_task(q, member, f"not-solved:{member.name}", tg)
+    except Exception:  # noqa: BLE001
+        log.exception("not solved task failed")
+        return None
+
+
 REPEAT_SHORT = {"uz": "ℹ️ Bu — yuqoridagi holatning o'zi ({at} dagi javob): {line}\nYana takrorlansa — mas'ulga uzataman.",
                 "ru": "ℹ️ Это та же ситуация, что и выше (ответ в {at}): {line}\nЕсли повторится — передам ответственному."}
 
@@ -588,6 +608,15 @@ class Handler:
         finally:
             close_old_connections()
 
+    def _mention_task(self, q, text):
+        try:
+            from . import tasks
+            m = tasks.mentioned_internal(text)
+            if m is not None:
+                tasks.owner_task(q, m, f"staff-mention:{m.name}", self.tg)
+        except Exception:  # noqa: BLE001 — vazifa xatosi xodim javobini to'xtatmasin
+            log.exception("mention task failed")
+
     def on_feedback(self, msg, group, user, text, q, fb, mode):
         """Savol egasi natijani aytdi: xabar zanjirga yoziladi, savol holati belgilanadi; "rahmat" — 👍 reaksiya."""
         s = self.settings
@@ -610,6 +639,7 @@ class Handler:
             return a
         resolution.mark(q, fb, "savol egasi")
         if fb == Message.NO and mode == MODE_LIVE:
+            not_solved_task(q, self.tg)  # vazifasiz savolda «hal bo'lmadi» — toifa egasi / handler'ga vazifa (AN9 b)
             try:  # moderatsiya hali tasdiqlanmadi — Pro-target'ga paket (N8-1, D1)
                 from . import protarget
                 protarget.on_unresolved(self, q)
@@ -969,9 +999,12 @@ class Handler:
                 d = engine.Decision("", None, 0, "", True, [])
             if d is None:
                 pg.phase("write")  # AI kutilayotganda matn almashib turadi
+                from zona.ai.providers import deadline as _ai_deadline
                 try:
-                    d = engine.decide(raw, q.lang, allow_unapproved=unapproved, text=q.text, ocr=q.ocr_text, images=images,
-                                      asker=_asker(q), alert=q.alert_text, leader=leader, live=not self.history)
+                    # bitta savolga AI jami AI_QUESTION_SECONDS (ichki chaqiruvlar ham shu muddat ichida; AN10: 28677 — 62 s)
+                    with _ai_deadline(engine.AI_QUESTION_SECONDS):
+                        d = engine.decide(raw, q.lang, allow_unapproved=unapproved, text=q.text, ocr=q.ocr_text, images=images,
+                                          asker=_asker(q), alert=q.alert_text, leader=leader, live=not self.history)
                 finally:
                     pg.stop()
             mark("decide")
@@ -1598,6 +1631,8 @@ class Handler:
         if self.history:
             a.created_at = when
             Message.objects.filter(pk=a.pk).update(created_at=when)
+        elif not loose:
+            self._mention_task(q, text)  # «@StargroupSaid ga yozing» — vazifasiz savol shu ichki xodimga (AN9 b, 28677)
         if clarify:
             return a
         target = engine.handoff_to(text)

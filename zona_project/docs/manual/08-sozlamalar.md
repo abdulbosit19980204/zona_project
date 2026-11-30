@@ -300,6 +300,12 @@ suriladi: band (503) — 2 daqiqa, limit yoki balans tugagan — 30 daqiqa, prov
 24 soat. Shunda har savolda ishlamaydigan modelni kutib javob kechikmaydi. AI holati va xatolar — bosh sahifa va har
 kungi 📊 AI hisoboti.
 
+**Jonli javob muddati (AN10).** Guruhdagi savolga AI jami **25 soniya** (bitta savolga barcha AI chaqiruvlari jami 30 s),
+**har bir modelga ko'pi bilan 8 soniya** — bitta osilgan model butun muddatni yemaydi, zanjirdagi keyingi modellar ham
+sinaladi (o'zgartirish: server muhitida `ZONA_AI_LIVE_PER_CALL`). Model **ketma-ket 2 marta** vaqtida javob bermasa — u
+**20 daqiqa** barcha jarayonlarda (bot, panel, worker) zanjir oxirida. Umumiy muddat tugagach sinalmagan modellar AI
+xatolari statistikasiga yozilmaydi (oldin soxta «Javob muddati tugadi» xatolari ko'payardi).
+
 ---
 
 ## Qo'llanmaning o'zi

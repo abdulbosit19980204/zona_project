@@ -1,0 +1,65 @@
+"""AN10 (PM 30.11 17:25): jonli rejimda bitta osilgan model butun muddatni yemasin — har urinish ≤ per_call, keyingi model
+javob beradi; umumiy muddat tugagach sinalmagan modellar xato deb yozilmaydi; ketma-ket 2 marta vaqt tugagan model hamma
+jarayonlarda 20 daqiqa zanjir oxirida; ichma-ich muddat — qisqasi amal qiladi."""
+import time
+from unittest import mock
+
+from django.core.cache import cache
+from django.test import TestCase
+
+from zona.ai import providers, service
+from zona.crypto import encrypt
+from zona.models import AIProvider, AITaskConfig, AIUsage
+
+
+class LiveDeadlineTests(TestCase):
+    def setUp(self):
+        service._cool.clear()
+        cache.clear()
+        self.p = AIProvider.objects.create(name="G", kind="gemini", is_active=True, api_key_enc=encrypt("k"))
+        AITaskConfig.objects.update_or_create(task=AITaskConfig.SUPPORT, defaults={
+            "enabled": True, "provider": self.p, "model": "slow", "fallback_provider": self.p, "fallback_model": "fast",
+            "extra_fallbacks": []})
+
+    @staticmethod
+    def call(provider, model, *a, **k):
+        t = providers._timeout()  # osilgan model — o'ziga berilgan butun vaqtni kutadi
+        if model == "slow":
+            time.sleep(min(t, 0.4))
+            raise providers.AIError("Provayder javob bermadi (vaqt tugadi)")
+        return providers.Result(text="ok", input_tokens=1, output_tokens=1)
+
+    def test_hanging_first_model_does_not_eat_whole_deadline(self):
+        t0 = time.monotonic()
+        with mock.patch("zona.ai.providers.call", side_effect=self.call), providers.deadline(3, per_call=0.3):
+            data, meta = service.run(AITaskConfig.SUPPORT, None, "t", "sys", "msg", None)
+        self.assertEqual(meta["model"], "fast")
+        self.assertLess(time.monotonic() - t0, 1.5)  # 1-model 0,3 s dan keyin tashlandi, 2-model javob berdi
+
+    def test_untried_models_not_logged_after_deadline(self):
+        with mock.patch("zona.ai.providers.call", side_effect=self.call), providers.deadline(1.35, per_call=0.4):
+            with self.assertRaises(providers.AIError):
+                service.run(AITaskConfig.SUPPORT, None, "t", "sys", "msg", None)
+        self.assertEqual(list(AIUsage.objects.values_list("model", flat=True)), ["slow"])  # «fast» soxta xato yozilmadi
+        self.assertNotIn((self.p.id, "fast"), service._cool)  # muddat tugagani uchun sovutilmadi
+
+    def test_two_timeouts_in_a_row_cool_model_for_all_processes(self):
+        with mock.patch("zona.ai.providers.call", side_effect=self.call):
+            for _ in range(2):
+                service._cool.clear()  # boshqa jarayon (lokal xotira yo'q) — faqat umumiy keshga tayanadi
+                with providers.deadline(3, per_call=0.2):
+                    service.run(AITaskConfig.SUPPORT, None, "t", "sys", "msg", None)
+        service._cool.clear()
+        chain = service._chain(AITaskConfig.objects.get(task=AITaskConfig.SUPPORT))
+        self.assertEqual([m for _p, m in chain][:2], ["fast"] + [m for _p, m in chain][1:2])
+        self.assertEqual(chain[-1][1], "slow")  # 20 daqiqa zanjir oxirida
+        self.assertTrue(cache.get(f"ai:cool:{self.p.id}:slow"))
+
+    def test_nested_deadline_keeps_shorter(self):
+        with mock.patch("zona.conf.get", return_value=60):
+            with providers.deadline(2):
+                with providers.deadline(25, per_call=8):
+                    self.assertLessEqual(providers._timeout(), 2)
+                    self.assertLessEqual(providers.time_left(), 2)
+            with providers.deadline(25, per_call=8):
+                self.assertLessEqual(providers._timeout(), 8)

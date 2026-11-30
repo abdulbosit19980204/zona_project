@@ -25,6 +25,8 @@ DEFAULTS = {
     "ENCRYPTION_KEY": os.environ.get("ZONA_ENCRYPTION_KEY", ""),
     "CORS_ORIGINS": [],
     "AI_TIMEOUT": 60,
+    # jonli support javobida bitta modelga urinish chegarasi (soniya): osilgan model butun 25 s ni yemasin (AN10)
+    "AI_LIVE_PER_CALL": float(os.environ.get("ZONA_AI_LIVE_PER_CALL", "8") or 8),
     "BOT_API_KEY": os.environ.get("ZONA_BOT_API_KEY", ""),  # Telegram bot uchun: X-Bot-Key sarlavhasi
 }
 

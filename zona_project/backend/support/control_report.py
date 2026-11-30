@@ -143,6 +143,7 @@ def build(now=None, day=None):
 
     lines += _protarget_lines(start, end)
     lines += _closed_reply_lines(start, end)
+    lines += _taskless_lines(start, end)  # AN9 (d)
 
     pr = _prbc_rows(now)
     if pr is not None:
@@ -151,6 +152,39 @@ def build(now=None, day=None):
         for name, n in open_n.most_common(8):
             lines.append(f"   – {esc(name)}: ochiq {n}, muddati o'tgan {late_n.get(name, 0)}")
     return "\n".join(lines)
+
+
+def taskless_inner(start, end):
+    """AN9 (d): vazifasiz ichki ish — odamga uzatilgan / «hal bo'lmadi», PRBC vazifasi yo'q, mas'uli ichki xodim (toifa
+    egasi, handler yoki xodim @ bilan ko'rsatgan), tashqi jamoa (EXT) emas. -> [(savol, mas'ul nomi)]."""
+    from .engine import category_owner
+    from .tasks import mentioned_internal
+    out = []
+    qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO))
+          .exclude(resolution=Message.YES).filter(task__isnull=True).select_related("group", "handler__member", "user"))
+    for q in qs.order_by("created_at")[:200]:
+        m = None
+        for t in Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10]:
+            m = mentioned_internal(t) or m
+        if m is None and q.handler_id and q.handler.member_id:
+            m = q.handler.member
+        if m is None and q.category:
+            m = category_owner(q.category)
+        if m is not None and getattr(m, "level", "") != "EXT":
+            out.append((q, m.name))
+    return out
+
+
+def _taskless_lines(start, end, limit=5):
+    rows = taskless_inner(start, end)
+    if not rows:
+        return []
+    lines = [f"\n<b>Vazifasiz ichki ish:</b> {len(rows)}"]
+    for q, who in rows[:limit]:
+        link = q.group.message_link(q.message_id) if q.group_id and q.group else ""
+        title = esc((q.text or q.ocr_text or "(rasm)").strip().replace("\n", " ")[:60])
+        lines.append(f'• <a href="{esc(link)}">#{q.pk}</a> {esc(who)} — {title}' if link else f"• #{q.pk} {esc(who)} — {title}")
+    return lines
 
 
 def _closed_reply_lines(start, end, limit=5):

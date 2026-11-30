@@ -4,6 +4,16 @@
 
 ## 2026-11-30
 
+- **«In Progress» faqat xodim ishlaganda (AN12).** Bot javobi yoki faqat @belgi PRBC vazifasini «Ish boshlandi» qilmaydi — ichki
+  xodimning mazmunli javobi, reaksiya bilan qabul qilish yoki «⏳ Jarayonda». Vazifa sarlavhasidan «Salom aleykum» to'liq olinadi.
+  **Avto-yopish shikoyatni yopmaydi (AN13):** ma'lumot xabariga 👎 / «noto'g'ri», xodim javobi yoki shu agentning 2 soat ichida shu
+  mavzudagi keyingi savoli bo'lsa — 30 daqiqadan keyin «hal bo'ldi» qo'yilmaydi.
+- **Vazifasiz ichki ish (AN9).** Bajarilgan vazifaga yangi shikoyat — vazifa qayta ochiladi; xodim ichki xodimni @ bilan ko'rsatsa
+  yoki agent «hal bo'lmadi» bossa va vazifa yo'q bo'lsa — ichki mas'ulga vazifa (Pro-target'ga yo'q); kartada 1C tomoni kamchiligi
+  bo'lsa mas'ul — Saidabror (sozlamada «onec_side»), «Проверит Pro-target» chiqmaydi; ertalabki hisobotda «Vazifasiz ichki ish».
+- **AI jonli javob muddati (AN10).** Har modelga ko'pi bilan 8 s (25 s ichida kamida 3 model sinaladi), ketma-ket 2 marta
+  javob bermagan model 20 daqiqa barcha jarayonlarda zanjir oxirida, muddat tugagach sinalmagan modellar xato deb yozilmaydi,
+  bitta savolga AI jami 30 s (13:03–16:03 da 1-model 25 s osilib, 8 ta savol AI'siz qolgan edi).
 - **PM 16:45 qaytarishlari.** Zakaz-status hodisasi faqat skrinshotdagi bildirishnomalar ekrani bilan ochilmaydi (ekranda kamida 2 ta
   «Статус заказа изменен… отменен / отклонен» va matnda zakaz / ommaviy belgi kerak; standart topilsa — karta qo'yilmaydi); davom xabari
   faqat status haqida bo'lsa hodisaga qo'shiladi (xato, boshqa toifa — oddiy yo'l), alohida savol emas; «hamma zakazlarni bekor qiling»,

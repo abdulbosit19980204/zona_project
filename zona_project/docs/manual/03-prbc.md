@@ -139,7 +139,7 @@ PRBC guruh loyihasiga ruxsat bermasa — vazifa standart loyihada ochiladi.
 
 | Guruhdagi voqea | PRBC vazifasi |
 |---|---|
-| Xodim savolga javob yozdi / reaksiya qo'ydi / "jarayonda" bosdi | **In Progress** (+ izoh) |
+| Ichki xodim savolga mazmunli javob yozdi / reaksiya bilan qabul qildi / "jarayonda" bosdi (bot javobi va faqat @belgi — hisoblanmaydi) | **In Progress** (+ izoh) |
 | Savol **hal bo'ldi** (savol egasi, xodim yoki panel) | **Done** (+ izoh "savol hal bo'ldi — kim, qachon") |
 | Vazifa yopilgandan keyin savol egasi "hal bo'lmadi" dedi | qayta **In Progress**, yangi muddat |
 | PRBC'da xodim **Done** qildi va guruhda mazmunli javob yozgan yoki PRBC'da izoh qoldirgan | savol "hal bo'ldi", guruhga hisobot (kim, qancha vaqtda, izohlar) va "hal bo'ldimi?" tugmalari yopiladi |
@@ -164,6 +164,21 @@ haqiqiy tuzatish keyin bo'lgan). Shuning uchun:
 
 Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasida (sync → await) so'rov vaqti va natijasi
 (yes / timeout / stop) ko'rinadi; prbc_worker ishlab turganini tekshiring (Vazifalar nazorati → worker).
+
+### Vazifasiz ichki ish bo'lmasin (AN9)
+- **Bajarilgan vazifaga yangi shikoyat** — shu agent shu mavzuda yana yozsa va savol vazifaga takror sifatida tushsa, vazifa
+  yopilganidan keyin kelgan (yoki takrorida «hal bo'lmadi» bosilgan) bo'lsa — PRBC vazifasi **qayta ochiladi** (In Progress,
+  yangi muddat, izoh «🔁 Yana: … — Vazifa qayta ochildi», keyin rasm va matn ham). PRBC'da **bekor qilingan** vazifaga takror
+  ulanmaydi — yangi vazifa ochiladi.
+- **Xodim ichki xodimni @ bilan ko'rsatsa** («Kilent ma'lumotlari bilan @StargroupSaid ga yozing») va savolda vazifa bo'lmasa —
+  o'sha xodimga vazifa ochiladi (tashqi jamoa — Pro-target, Guzel — ko'rsatilsa vazifa yo'q).
+- **Agent «❌ hal bo'lmadi» bossa**, savolda vazifa yo'q bo'lsa — savolni qabul qilgan ichki xodim yoki toifa egasiga vazifa
+  (toifa egasi tashqi jamoa bo'lsa — yo'q).
+- **Jonli kartada 1C tomoni kamchiligi** («Нет кода в СоответствиеТиповТРТ_Протаргет», «(сторона 1С)») — ish Pro-target'niki
+  emas: javobdagi «Проверит Pro-target» o'rniga 1C tomoni mas'uli (Sozlamalar → toifa egalari, «onec_side»; standart —
+  «Narx» toifasi egasi, Saidabror); agent «chiqmadi / не появилось» desa — unga vazifa.
+- Ertalabki hisobotda **«Vazifasiz ichki ish: N»** — odamga uzatilgan / «hal bo'lmadi», vazifa yo'q, mas'uli ichki xodim (havola bilan).
+  Hozirgi ochiq savollarga orqaga avtomatik vazifa ochilmaydi — faqat yangi voqealarda.
 
 ### Takroriy mijoz (🔁)
 Vazifa matniga, agar shu **mijoz kodi** (UZ-…, «Уз00034771», «00069341») bo'yicha oxirgi **7 kunda** oldin ham savol bo'lgan

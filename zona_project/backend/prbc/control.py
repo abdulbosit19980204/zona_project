@@ -128,11 +128,17 @@ def set_status(conn, client, t, category, note=""):
 
 # ------------------------------------------------------------------ savol -> vazifa holati
 def _staff_touched(q):
-    """Xodim savolga javob yozdimi / reaksiya qo'ydimi / "jarayonda" belgiladimi."""
+    """Ichki xodim savolga MAZMUNLI javob yozdimi / reaksiya bilan qabul qildimi / "jarayonda" belgiladimi. Bot javobi va
+    faqat @belgi («@StargroupSaid») — yo'q (AN12: TASK-3330, 3354 — 25 s da «Ish boshlandi: bot …», TASK-3331 — uzatish)."""
     from support.models import Message
+
+    from .tasks import meaningful
     if q.resolution == Message.WORK:
         return True
-    return Message.objects.filter(kind=Message.STAFF, question=q).exists() or bool(q.answered_by)
+    for txt in Message.objects.filter(kind=Message.STAFF, question=q).values_list("text", flat=True)[:20]:
+        if meaningful(txt, refusal_ok=True):
+            return True
+    return bool(q.accepted_at and q.handler_id and q.handler.is_staff)
 
 
 def _when(dt):
@@ -177,7 +183,8 @@ def push_status(conn=None, client=None, limit=40):
                     sync = {**sync, "reassigned": -1}
                     Task.objects.filter(pk=t.pk).update(sync=sync)
         if t.status_category == "new" and _staff_touched(q) and sync.get("pushed") != "in_progress":
-            who = q.answered_by or "xodim"
+            who = (q.answered_by if q.answered_by and q.answered_by != "bot" else "") or (
+                q.handler.staff_name() if q.handler_id and q.handler.is_staff else "xodim")
             if set_status(conn, client, t, "in_progress", f"⏳ Ish boshlandi: {who} savolga javob yozdi ({_when(timezone.now())})."):
                 Task.objects.filter(pk=t.pk).update(sync={**sync, "pushed": "in_progress"})
                 n += 1
@@ -187,6 +194,22 @@ def push_status(conn=None, client=None, limit=40):
         q = t.support_task.message
         sync = dict(t.sync or {})
         stamp = q.resolved_at.isoformat() if q.resolved_at else ""
+        again = _dup_again(t)  # AN9 (a): Done vazifaga yangi takroriy shikoyat / takrorida «hal bo'lmadi» (28691 → TASK-3318)
+        if again is not None and sync.get("reopened_for") != f"dup:{again.pk}":
+            who = (again.user.name if again.user_id else "") or "agent"
+            note = (f"🔁 Yana: {who} ({_when(again.created_at)}) — «{(again.text or again.ocr_text or '(rasm)')[:300]}». "
+                    f"Vazifa qayta ochildi.")
+            if set_status(conn, client, t, "in_progress", note):
+                start, due = sla_window(conn)
+                try:
+                    client.patch(f"/tasks/{t.prbc_id}/", {"due_at": due.isoformat()})
+                except PrbcError:
+                    pass
+                Task.objects.filter(pk=t.pk).update(due_at=due, report={}, completed_at=None,
+                                                    sync={**sync, "reopened_for": f"dup:{again.pk}", "pushed": "in_progress",
+                                                          "overdue_noted": False})
+                n += 1
+            continue
         if q.resolution == Message.NO and q.resolved_at and t.completed_at and q.resolved_at > t.completed_at \
                 and sync.get("reopened_for") != stamp:
             note = f"❌ Savol egasi: hal bo'lmadi ({_when(q.resolved_at)}). Vazifa qayta ochildi."
@@ -201,6 +224,22 @@ def push_status(conn=None, client=None, limit=40):
                                                           "overdue_noted": False})
                 n += 1
     return n
+
+
+def _dup_again(t):
+    """Done vazifaning takror savoli (dublikat) vazifa yopilgandan KEYIN kelgan va hal bo'lmagan, yoki takrorda Done'dan keyin
+    «hal bo'lmadi» bosilgan — o'sha xabar (eng oxirgisi) yoki None."""
+    from support.models import Message
+    st = t.support_task
+    if st is None or not st.duplicates or not t.completed_at:
+        return None
+    rows = list(Message.objects.filter(pk__in=st.duplicates).select_related("user").order_by("-created_at")[:10])
+    for m in rows:
+        if m.created_at > t.completed_at and m.resolution != Message.YES:
+            return m
+        if m.resolution == Message.NO and m.resolved_at and m.resolved_at > t.completed_at:
+            return m
+    return None
 
 
 def watch_overdue(conn=None, client=None, limit=20):

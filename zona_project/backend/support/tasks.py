@@ -226,6 +226,12 @@ def _same_topic(q, d):
     since = timezone.now() - timezone.timedelta(hours=DEDUPE_HOURS)
     qs = SupportTask.objects.filter(created_at__gte=since, message__user=q.user, message__chat_id=q.chat_id) \
         .exclude(status=SupportTask.FAILED).select_related("message").order_by("-created_at")
+    try:  # PRBC'da bekor qilingan vazifaga takror ulanmaydi — yangi vazifa (AN9 a)
+        from prbc.models import Task as PrbcTask
+        qs = qs.exclude(pk__in=PrbcTask.objects.filter(status_category="cancelled", support_task__isnull=False)
+                        .values("support_task_id"))
+    except Exception:  # noqa: BLE001
+        pass
     mine = _keys_of(q)
     many = len(case_clients(q)) >= 2
     text = CMD_RE.sub("", q.text or "").strip()
@@ -344,17 +350,43 @@ def build_text(q, title, assignee):
     return "\n".join(lines)[:3900], link
 
 
-def maybe_create(q, d, tg=None):
-    """Javobdan keyin chaqiriladi (jonli rejim). remind — darhol eslatadi (tg — bot klienti); account — navbatga qo'yadi."""
+def mentioned_internal(text):
+    """Xodim xabarida @ bilan ko'rsatilgan YAGONA ichki xodim (Member, EXT emas) yoki None («@StargroupSaid ga yozing»)."""
+    from .engine import _norm_username, _people_index
+    found = set()
+    for u in re.findall(r"@(\w+)", text or ""):
+        un = _norm_username(u)
+        found |= {m for m, _n, users in _people_index() if un in users}
+    inner = [m for m in found if getattr(m, "level", "") != "EXT"]
+    return inner[0] if len(inner) == 1 and len(found) == 1 else None
+
+
+def owner_task(q, member, reason, tg=None):
+    """AN9 (b): vazifasiz savol — ichki xodimga vazifa (xodim uni @ bilan ko'rsatgan yoki agent «hal bo'lmadi» bosgan).
+    Tashqi jamoa (EXT) — yo'q; vazifa allaqachon bor — yo'q; guruh vazifa ochmaydi (test / eski) — yo'q."""
+    from .engine import Decision
+    if member is None or getattr(member, "level", "") == "EXT" or hasattr(q, "task"):
+        return None
+    s = Settings.load()
+    if not s.tasks_enabled or q.kind != Message.QUESTION:
+        return None
+    if q.group_id and (not q.group.creates_tasks or q.group.redirect_to_id or not q.group.is_active or q.group.is_test):
+        return None
+    return maybe_create(q, Decision("", q.entry, 0, "", True, []), tg, force=(True, _tg_of(member, s), reason[:200]))
+
+
+def maybe_create(q, d, tg=None, force=None):
+    """Javobdan keyin chaqiriladi (jonli rejim). remind — darhol eslatadi (tg — bot klienti); account — navbatga qo'yadi.
+    force — (kerak, ijrochi, sabab): qaror allaqachon aniq (owner_task)."""
     try:
         from .engine import learnable_question
-        if q.user_id and not q.photo_file_id and not learnable_question(CMD_RE.sub("", q.text or "")):
+        if not force and q.user_id and not q.photo_file_id and not learnable_question(CMD_RE.sub("", q.text or "")):
             # «Тут тоже самое», «nma boldi» — yangi holat emas: shu odamning ochiq vazifasiga izoh bo'ladi
             prev = _same_topic(q, d)
             if prev:
                 SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*prev.duplicates, q.pk][-50:])
                 return prev
-        need, assignee, reason = decide_task(q, d)
+        need, assignee, reason = force or decide_task(q, d)
         if not need:
             return None
         assignee = operator_tg(assignee)  # umumiy akkaunt (@IT_StarGroup) — ijrochi uning asosiy operatori
@@ -396,7 +428,7 @@ TASK_OK = re.compile(r"(TASK-\d+|vazifa\w* yaratildi|задача .*создан
 
 
 GREET_RE = re.compile(
-    r"^\W*((assalomu?|assalom|asalom|ассало\w*|асало\w*|salom|салом)\W*(alay?kum|alekum|алей?кум|алайкум|алейкум)?|"
+    r"^\W*((assalomu?|assalom|asalom|ассало\w*|асало\w*|salom|салом)\W*(alay?kum|aley?kum|alekum|алей?кум|алайкум|алейкум)?|"
     r"(va\s*)?alay?kum\s*assalom|добр(ый|ое|ого)\s+(день|утро|вечер|дня)|здравствуй\w*|привет\w*|hayrli\s+(kun|tong)|"
     r"xayrli\s+(kun|tong)|хайрли\s+(кун|тонг))[\s,.!)]*(\w+\s*(aka|opa|ака|опа)[\s,.!]*)?", re.I)
 

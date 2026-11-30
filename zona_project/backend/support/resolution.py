@@ -209,6 +209,11 @@ STAFF_DONE = {"uz": "✅ Savol yopildi — javob berildi ({who}).", "ru": "✅ �
 WORK_TEXT = {"uz": "⏳ Jarayonda — {who} ko'rib chiqyapti.", "ru": "⏳ В работе — вопросом занимается {who}."}
 
 
+def _not_solved_hook(q, tg):
+    from .runner import not_solved_task
+    not_solved_task(q, tg)
+
+
 def press(tg, q, user, val, msg_id=None, admin_chat_id=None):
     """"Hal bo'ldimi?" tugmasi. Savol egasi: ✅ / ❌. Xodim: ✅ Javob berildi — savol ikkala tomonda ham yopiladi;
     ⏳ Jarayonda — keyinroq eslatiladi. Qaytaradi: (javob matni, ogohlantirish oynasimi)."""
@@ -244,6 +249,7 @@ def press(tg, q, user, val, msg_id=None, admin_chat_id=None):
             close_prompt(tg, q, value)
         if value == NO:
             notify_unresolved(tg, q, admin_chat_id)
+            _not_solved_hook(q, tg)  # vazifasiz savol — ichki mas'ulga vazifa (AN9 b)
         return "Rahmat!", False
     who = user.staff_name()
     Message.objects.filter(pk=q.pk).update(handler=user)
@@ -491,6 +497,29 @@ def drop_prompts(tg, q, keep=None):
 AUTO = "avto: ma'lumot xabari"
 
 
+COMPLAIN_HOURS = 2
+
+
+def complained(q):
+    """Ma'lumot xabariga (masalan, «moderatsiyaga yuborildi») shikoyat bormi: 👎 / «noto'g'ri» belgisi, xodim javob bergan
+    (stage staff yoki mazmunli xodim xabari), yoki shu agent COMPLAIN_HOURS ichida shu standart / toifada yana yozgan
+    (28719, 28628 → 28652 → 28675, 28687)."""
+    if q.review in ("wrong", "check") or getattr(q, "feedback", 0) == -1 or q.stage == "staff":
+        return True
+    from prbc.tasks import meaningful
+    if any(meaningful(t, refusal_ok=True) for t in Message.objects.filter(question=q, kind=Message.STAFF)
+           .values_list("text", flat=True)[:10]):
+        return True
+    if q.user_id:
+        later = Message.objects.filter(user_id=q.user_id, chat_id=q.chat_id, kind=Message.QUESTION,
+                                       created_at__gt=q.created_at,
+                                       created_at__lte=q.created_at + timezone.timedelta(hours=COMPLAIN_HOURS)).exclude(pk=q.pk)
+        same = Q(entry_id=q.entry_id) | (Q(category=q.category) if q.category else Q(pk__in=[]))
+        if later.filter(same).exists():
+            return True
+    return False
+
+
 def auto_close_due(tg, now=None, limit=20, bot_id=None):
     """Ma'lumot xabarlari (yozuvda auto_close > 0, masalan, nuqta moderatsiyaga yuborildi): ko'rsatilgan daqiqadan
     keyin savol "hal bo'ldi" deb yopiladi, guruhdagi so'rov xabari (bo'lsa) o'chiriladi. Qaytaradi: nechta yopildi."""
@@ -504,6 +533,8 @@ def auto_close_due(tg, now=None, limit=20, bot_id=None):
     for q in qs.order_by("created_at")[:200]:
         if q.created_at > now - timezone.timedelta(minutes=q.entry.auto_close) or is_final(q):
             continue
+        if complained(q):
+            continue  # AN13: shikoyat / xodim aralashgan / agent qaytgan — «hal bo'ldi» qo'yilmaydi (odam ko'radi)
         drop_prompts(tg, q)
         mark(q, YES, AUTO)
         Message.objects.filter(pk=q.pk).update(confirm_msg_id=None, staff_msg_id=None)

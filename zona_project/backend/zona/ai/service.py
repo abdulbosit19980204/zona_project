@@ -103,6 +103,40 @@ GONE_COOLDOWN = 24 * 3600  # model provayderda yo'q («no longer available», «
 GONE_RX = re.compile(r"no longer available|model yoki manzil topilmadi|model .{0,40}not found|does not exist", re.I)
 CREDIT_RX = re.compile(r"credit balance is too low|no credits|insufficient[_ ]quota|purchase credits", re.I)
 _cool = {}
+SLOW_STRIKES, SLOW_COOLDOWN = 2, 20 * 60  # ketma-ket 2 marta vaqt tugasa — model 20 daqiqa zanjir oxirida (AN10, jarayonlar orasida)
+
+
+def _shared_cool(keys):
+    """Redis (django cache) dagi sekin modellar — barcha jarayonlar uchun (bot, backend, worker)."""
+    try:
+        from django.core.cache import cache
+        got = cache.get_many([f"ai:cool:{pid}:{m}" for pid, m in keys])
+        return {k for k in keys if got.get(f"ai:cool:{k[0]}:{k[1]}")}
+    except Exception:  # noqa: BLE001 — kesh ishlamasa ham AI ishlasin
+        return set()
+
+
+def _slow(provider, model):
+    """Vaqt tugadi: ketma-ketlik hisoblanadi; SLOW_STRIKES ga yetsa — SLOW_COOLDOWN ga oxirga (hamma jarayonlar)."""
+    try:
+        from django.core.cache import cache
+        key = f"ai:slow:{provider.id}:{model}"
+        cache.add(key, 0, SLOW_COOLDOWN)
+        n = cache.incr(key)
+        if n >= SLOW_STRIKES:
+            cache.set(f"ai:cool:{provider.id}:{model}", 1, SLOW_COOLDOWN)
+            _cool[(provider.id, model)] = time.monotonic() + SLOW_COOLDOWN
+            cache.delete(key)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _fast(provider, model):
+    try:
+        from django.core.cache import cache
+        cache.delete(f"ai:slow:{provider.id}:{model}")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 _FREE = {}  # provider.id -> (vaqt, [model, ...]) — bepul modellar ro'yxati keshi (6 soat)
@@ -152,7 +186,11 @@ def _chain(cfg):
         for model in _free_models(p):
             add(p, model)
     now = time.monotonic()
-    return [x for x in chain if _cool.get((x[0].id, x[1]), 0) <= now] + [x for x in chain if _cool.get((x[0].id, x[1]), 0) > now]
+    shared = _shared_cool([(p.id, m) for p, m in chain])
+
+    def cooled(x):
+        return _cool.get((x[0].id, x[1]), 0) > now or (x[0].id, x[1]) in shared
+    return [x for x in chain if not cooled(x)] + [x for x in chain if cooled(x)]
 
 
 def run(task, user, label, system, message, schema):
@@ -170,6 +208,12 @@ def run(task, user, label, system, message, schema):
         system += "\n\nQO'SHIMCHA KO'RSATMA (administrator):\n" + cfg.instructions
     last, tried, skipped = None, [], []
     for provider, model in chain:
+        left = providers.time_left()
+        if left is not None and left <= 1:
+            # umumiy muddat tugadi — qolgan modellar sinalmaydi va xato deb yozilmaydi (AN10: 128 xatodan ~110 tasi soxta edi)
+            if last is None:
+                last = providers.AIError("Javob muddati tugadi (vaqt tugadi)")
+            break
         why = budget.blocked(provider, model)
         if why:  # haqiqiy limit tugagan — chaqirilmaydi (30.11: 30 kunda 17 577 urinishdan 16 000 dan ortig'i shunday edi)
             skipped.append(f"{provider.name}/{model}: {why}")
@@ -182,6 +226,8 @@ def run(task, user, label, system, message, schema):
             data = providers.parse_json(res.text) if schema else {"text": res.text}
         except AIError as e:
             last = e
+            if getattr(e, "deadline", False):
+                break  # umumiy muddat — model aybdor emas: yozilmaydi, sovutilmaydi
             tried.append(f"{provider.name}/{model}")
             if GONE_RX.search(str(e)):  # eskirgan model — har so'rovda qayta urinmaslik (javob kechikadi)
                 _cool[(provider.id, model)] = time.monotonic() + GONE_COOLDOWN
@@ -190,12 +236,15 @@ def run(task, user, label, system, message, schema):
             elif getattr(e, "status", None) in providers.RETRY_STATUS or "vaqt tugadi" in str(e) or "ulanib" in str(e):
                 quota = getattr(e, "status", None) == 429 or "quota" in str(e).lower() or "limit" in str(e).lower()
                 _cool[(provider.id, model)] = time.monotonic() + (QUOTA_COOLDOWN if quota else COOLDOWN)  # oxirga suriladi
+                if "vaqt tugadi" in str(e) and not quota:
+                    _slow(provider, model)  # 2 marta ketma-ket — 20 daqiqa oxirga, hamma jarayonlarda
                 if quota and DAILY_RX.search(str(e)):  # kunlik kvota — tiklanishgacha (hamma jarayonlar uchun)
                     budget.mark_exhausted(provider, model)
                     budget.learn(provider, model)  # shu kalitning haqiqiy kunlik sig'imi — limits.models[model].rpd_seen
             _log(task, provider, model, user, label, t0, error=str(e))
             continue
         ms = _log(task, provider, model, user, label, t0, res=res)
+        _fast(provider, model)
         _save(task, provider, model, user, label, message, data, res)
         return data, {"provider": provider.name, "kind": provider.kind, "model": model,
                       "input_tokens": res.input_tokens, "output_tokens": res.output_tokens,
