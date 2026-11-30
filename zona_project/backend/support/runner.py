@@ -287,20 +287,44 @@ class Handler:
                 q = resolution.target(self.bot, chat["id"], user, reply_to, fb)
                 if q is not None:
                     return self.on_feedback(msg, group, user, text, q, fb, mode)
+                if fb == resolution.YES:
+                    # AN2 (a): «Спасибо. Следующим заказом проверим» — ochiq savol yo'q (oxirgisi allaqachon hal bo'lgan):
+                    # yangi savol ham, vazifa ham emas — oxirgi sutkadagi savoliga qo'shiladi, AI'siz (👍 yuqorida)
+                    last = (Message.objects.filter(bot=self.bot, chat_id=chat["id"], user=user, kind=Message.QUESTION,
+                                                   created_at__gte=timezone.now() - timezone.timedelta(hours=24))
+                            .exclude(stage="dup").order_by("-created_at").first())
+                    if last is not None:
+                        info, _c = Message.objects.get_or_create(
+                            bot=self.bot, chat_id=chat["id"], message_id=msg["message_id"],
+                            defaults={"group": group, "user": user, "text": text[:4000], "kind": Message.INFO,
+                                      "question": last, "status": Message.CLOSED, "reply_to_id": reply_to,
+                                      "source": "history" if self.history else "live"})
+                        return info
 
         # savol egasining qo'shimcha ma'lumoti: xodimning aniqlashtiruvchi savoliga yoki botning so'roviga javob
         reply_other = False
+        fresh = False  # AN1: yopilgan / eski savolga reply qilingan YANGI muammo — yangi savol sifatida
         if reply_to:
             parent = Message.objects.filter(bot=self.bot, chat_id=chat["id"], message_id=reply_to).first()
             q = None
             if parent and parent.kind in (Message.CLARIFY, Message.INFO) and parent.question_id:
                 q = parent.question
+            elif parent and parent.kind == Message.STAFF and parent.question_id and parent.question.user_id == user.pk:
+                # AN2 (b): xodim javobiga reply («Уже заказ пробит, накладные вышли») — o'sha suhbat; savol belgisi, «hali
+                # bo'lmadi» yoki yangi identifikator bo'lsa — yangi savol / davom odatdagi yo'ldan
+                from .tasks import case_keys
+                root = parent.question
+                if ("?" not in (text or "") and not resolution.NOT_YET.search(text or "")
+                        and not (case_keys(text or "") - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))):
+                    return self.on_info(msg, group, user, text, photo, root, mode)
             elif not parent:
                 q = Message.objects.filter(bot=self.bot, chat_id=chat["id"], bot_reply_id=reply_to,
                                            kind=Message.QUESTION).first()
+            if q and self._reply_is_new_issue(q, text, photo):
+                q, fresh = None, True
             if q:
                 return self.on_info(msg, group, user, text, photo, q, mode)
-            if not parent and q is None:
+            if not parent and q is None and not fresh:
                 # bot saqlamagan xabarga reply (T8): muallifi o'zi / noma'lum bo'lsa va yangi identifikator yo'q — ochiq
                 # savolining davomi; boshqa agentning xabariga reply — alohida savol
                 author = self._reply_author(msg, sender)
@@ -562,6 +586,23 @@ class Handler:
         else:
             resolution.notify_unresolved(self.tg, q, self.bot.admin_chat_id, text)
         resolution.close_prompt(self.tg, q, fb)
+
+    def _reply_is_new_issue(self, q, text, photo):
+        """AN1: bot so'rovi (ask) emas, savol yopilgan («hal bo'ldi») yoki REPLY_OPEN_MIN dan eski — reply'da mazmunli matn,
+        yangi identifikator (UZ-kod, zakaz, STIR) yoki rasm bo'lsa bu YANGI muammo (28561: 23 soat oldin yopilgan moderatsiya
+        javobiga «рассрочка причисление» + skrinshot — jim yutilgan edi). «Ҳал қилдик, раҳмат!» — yangi savol emas."""
+        from .tasks import case_keys
+        if q.stage == "ask" or self.history:
+            return False
+        closed = q.resolution == Message.YES
+        old = timezone.now() - q.created_at > timezone.timedelta(minutes=conversation.REPLY_OPEN_MIN)
+        if not (closed or old):
+            return False
+        t = (text or "").strip()
+        if t and resolution.feedback_kind(t) == "yes":
+            return False  # «hal qildik, rahmat» — yopuvchi gap
+        new_ids = case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}")
+        return bool(engine.learnable_question(t) or new_ids or photo)
 
     def on_info(self, msg, group, user, text, photo, q, mode):  # noqa: C901
         """Savol egasi so'ralgan ma'lumotni yubordi: zanjirga qo'shiladi; bot o'zi so'ragan bo'lsa — qayta javob beradi."""

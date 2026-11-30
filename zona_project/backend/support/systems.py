@@ -34,7 +34,8 @@ ORIGIN_RX = [
 CAT_RX = [
     ("promo", r"aksiya|акци|skidka|скидк|bonus|бонус|promo"),
     # «chek» faqat alohida so'z: korxona nomidagi «MAS'ULIYATI CHEKLANGAN JAMIYAT» to'lov emas (28.11 xato)
-    ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),
+    ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|причисл|prichisl|рассроч|rassroch|rasroch|"
+                r"безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),
     # yetkazib berish (dostavka marshruti, dostavshik) va akt sverka — Saidabror (KB #2371, #356; 28.11 vazifasiz qolgan)
     ("delivery", r"dostav|достав|yetkazib ber|етказиб бер"),
     # narx o'zgardi / eski narx — 1C tomoni (Saidabror, KB #2436); «sinxron qiling» bo'lsa ham sync (Pro-target) emas (0m c)

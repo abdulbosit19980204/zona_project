@@ -151,6 +151,7 @@ def build(now=None, day=None):
         lines.append(f"• … yana {len(opened) - OPEN_LIST} ta (/support → Savollar → «Odamga uzatilgan»)")
 
     lines += _protarget_lines(start, end)
+    lines += _closed_reply_lines(start, end)
 
     pr = _prbc_rows(now)
     if pr is not None:
@@ -159,6 +160,31 @@ def build(now=None, day=None):
         for name, n in open_n.most_common(8):
             lines.append(f"   – {esc(name)}: ochiq {n}, muddati o'tgan {late_n.get(name, 0)}")
     return "\n".join(lines)
+
+
+def _closed_reply_lines(start, end, limit=5):
+    """AN1: yopilgan («hal bo'ldi») savolga keyin qo'shilgan va xodim javob bermagan xabarlar (agent yangi muammoni eski
+    javobga reply qilib yozgan bo'lishi mumkin) — soni va havolalar."""
+    from .workload import scoped
+    rows = []
+    infos = (Message.objects.filter(kind=Message.INFO, created_at__gte=start, created_at__lt=end,
+                                    question__resolution=Message.YES, question__resolved_at__isnull=False)
+             .select_related("question", "group").order_by("created_at"))
+    for m in infos:
+        q = m.question
+        if not scoped(Message.objects.filter(pk=q.pk)).exists() or (q.resolved_at and m.created_at < q.resolved_at):
+            continue
+        if Message.objects.filter(kind=Message.STAFF, question=q, created_at__gt=m.created_at).exists():
+            continue
+        rows.append(m)
+    if not rows:
+        return []
+    out = [f"\n<b>Yopiq savolga qo'shilgan, javobsiz xabarlar:</b> {len(rows)}"]
+    for m in rows[:limit]:
+        link = m.group.message_link(m.message_id) if m.group_id and m.group else ""
+        what = esc(((m.text or "(rasm)").strip().splitlines() or ["(rasm)"])[0][:60])
+        out.append(f'• <a href="{esc(link)}">{what}</a>' if link else f"• {what}")
+    return out
 
 
 def _protarget_lines(start, end):

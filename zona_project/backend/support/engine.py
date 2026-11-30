@@ -1148,6 +1148,33 @@ def named_staff(text):
     return next(iter(hits.values())) if len(hits) == 1 else None
 
 
+EXT_TEAM_RX = re.compile(r"(?i)pro[-\s]?target|про[-\s]?таргет|протаргет")
+ACT_AFTER = r"\W{0,3}(?:\w+\W+){0,2}?(tekshir|bajar|ko.?rib\s*chiq|hal\s*qil|ochib|qo.?sh|провер|посмотр|реш|сдела|выполн|займ)"
+
+
+def text_owner(text):
+    """AN2 (c): AI / standart matnidagi ichki xodim — faqat ish uniki deb aytilgan bo'lsa («Saidabror tekshiradi»,
+    «Xusniddin проверит»). Matnda tashqi jamoa (Pro-target yoki uning a'zolari) ham bo'lsa — None: «через Saidabror или
+    команду Pro-target» — ish Pro-target'niki bo'lib qoladi, Saidabror'ga vazifa ochilmaydi."""
+    t = text or ""
+    if not t or EXT_TEAM_RX.search(t):
+        return None
+    from zona.models import Member, TeamContact
+    ext = [m.name for m in Member.objects.filter(level="EXT")] + list(
+        TeamContact.objects.filter(member__level="EXT").values_list("name", flat=True))
+    for name in ext:
+        first = (toks(name) or [""])[0]
+        if len(first) >= 4 and first in set(toks(t)):
+            return None
+    m = named_staff(t)
+    if m is None:
+        return None
+    first = re.escape((m.name or "").split()[0]) if m.name else ""
+    if not first or not re.search(rf"(?i)\b{first}\w*{ACT_AFTER}", t):
+        return None
+    return m
+
+
 def inner_owner(d):
     """Toifa egasi tashqi jamoa (Pro-target) bo'lganda ichki mas'ul: yozuv mas'uli (EXT emas) yoki javob matnida aytilgan
     ichki xodim. KOORDINATSIYA 0q: «client» toifasi -> Pro-target, lekin PRBC «Данные контрагента не получены» yozuvi
@@ -1155,7 +1182,7 @@ def inner_owner(d):
     e = d.entry
     if e is not None and e.responsible_id and e.responsible.level != "EXT":
         return e.responsible
-    return named_staff(d.text)
+    return text_owner(d.text)
 
 
 def apply_owner(d, text, ocr=""):

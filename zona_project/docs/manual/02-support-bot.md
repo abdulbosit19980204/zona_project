@@ -143,6 +143,14 @@ faollashadi.
   va xodim eslatiladi (ko'pi bilan 3 marta), keyin admin chatiga.
 - Xodim savolga istalgan reaksiya qo'ysa — savol qabul qilingan hisoblanadi.
 - Savol holati PRBC vazifasiga avtomatik o'tadi (hal bo'ldi → Done) — [PRBC](/docs/prbc#holat-sinxroni).
+- **Ochiq savol yo'q bo'lsa «rahmat»** («Спасибо. Следующим заказом проверим») — yangi savol ham, vazifa ham emas: shu odamning
+  oxirgi sutkadagi savoliga qo'shiladi, bot AI javob yozmaydi.
+- **Yopilgan savolga reply qilingan yangi muammo** — savol «hal bo'ldi» bo'lgan yoki 30 daqiqadan eski bo'lsa va reply'da mazmunli
+  matn, yangi kod (UZ-…, zakaz, STIR) yoki rasm bo'lsa — bu **yangi savol** (avval jim qo'shilib ketardi). Botning o'zi so'ragan
+  ma'lumotga javob va «Ҳал қилдик, раҳмат!» kabi yopuvchi gap — avvalgidek eski savolga qo'shiladi.
+- **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
+  yangi savol yoki odatdagi davom.
+- Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).
 
 ## O'z-o'zini o'qitish
 

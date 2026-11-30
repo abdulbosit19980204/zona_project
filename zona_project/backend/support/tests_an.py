@@ -1,0 +1,98 @@
+"""PM avto-nazorat (KOORDINATSIYA AN1–AN8, 30.11) — regressiya testlari."""
+from django.utils import timezone
+
+from . import systems
+from .models import Message
+from .tests import group_msg
+from .tests_v21 import ThreadBase
+
+
+class ClosedReplyNewIssueTests(ThreadBase):
+    """AN1: yopilgan / eski savolga (bot javobiga) reply qilingan yangi muammo — yangi savol, jim yutilmaydi."""
+
+    def closed(self, mid=10, hours=23):
+        q = self.escalated(mid)
+        Message.objects.filter(pk=q.pk).update(bot_reply_id=5000 + mid, resolution=Message.YES,
+                                               resolved_at=timezone.now() - timezone.timedelta(hours=hours - 1),
+                                               created_at=timezone.now() - timezone.timedelta(hours=hours))
+        q.refresh_from_db()
+        return q
+
+    def test_reply_to_closed_answer_with_new_problem_is_a_new_question(self):
+        q = self.closed()
+        self.h().handle(group_msg(20, 1, "Надо поменять этому клиенту рассрочка причисление UZ-00064898", reply_to=q.bot_reply_id,
+                                  photo=True))
+        new = Message.objects.filter(kind=Message.QUESTION, message_id=20).first()
+        self.assertIsNotNone(new)  # 28561: avval kind=info bo'lib yutilardi
+        self.assertFalse(Message.objects.filter(kind=Message.INFO, message_id=20).exists())
+        self.assertEqual(systems.detect(new.text)["category"], "payment")
+
+    def test_thanks_to_closed_answer_is_not_a_new_question(self):
+        q = self.closed(11)
+        self.h().handle(group_msg(21, 1, "Ҳал қилдик, раҳмат!", reply_to=q.bot_reply_id))
+        self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=21).exists())
+
+    def test_answer_to_bot_ask_stays_info(self):
+        q = self.escalated(12)
+        Message.objects.filter(pk=q.pk).update(bot_reply_id=6012, stage="ask", status=Message.NEW,
+                                               created_at=timezone.now() - timezone.timedelta(hours=2))
+        self.h().handle(group_msg(22, 1, "UZ-00012345 klient, vizit ochilmayapti", reply_to=6012))
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=22, question=q).exists())
+        self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=22).exists())
+
+    def test_fresh_open_question_reply_stays_info(self):
+        q = self.escalated(13)
+        Message.objects.filter(pk=q.pk).update(bot_reply_id=6013)  # ochiq, yangi — odatdagidek davom
+        self.h().handle(group_msg(23, 1, "yana shu xato chiqyapti, nima qilay", reply_to=6013))
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=23, question=q).exists())
+
+    def test_payment_category_words(self):
+        for t in ("Надо поменять этому клиенту рассрочка причисление", "rassrochka qilib bering klientga",
+                  "клиенту нужно перечисление"):
+            self.assertEqual(systems.detect(t)["category"], "payment", t)
+
+    def test_control_report_lists_unanswered_info_after_close(self):
+        from . import control_report
+        q = self.closed(14, hours=5)
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=24, user=q.user, kind=Message.INFO,
+                               question=q, text="yana chiqmayapti", status=Message.CLOSED)
+        start = timezone.now() - timezone.timedelta(hours=1)
+        lines = control_report._closed_reply_lines(start, timezone.now() + timezone.timedelta(minutes=1))
+        self.assertTrue(lines and "javobsiz xabarlar:</b> 1" in lines[0], lines)
+
+
+class ThanksAndStaffReplyTests(ThreadBase):
+    """AN2 (a, b): rahmat / yopuvchi gap va xodim javobiga reply — yangi savol ham, vazifa ham emas."""
+
+    def test_thanks_without_open_question_is_attached_not_new(self):
+        q = self.escalated(30)
+        Message.objects.filter(pk=q.pk).update(resolution=Message.YES, resolved_at=timezone.now())
+        self.h().handle(group_msg(31, 1, "Спасибо. Следующим заказом проверим"))
+        self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=31).exists())
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=31, question=q).exists())
+
+    def test_reply_to_staff_answer_joins_the_conversation(self):
+        q = self.escalated(32)
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=33, user=self.staff_user(),
+                               kind=Message.STAFF, question=q, text="Qayta yuboring, endi ishlaydi", status=Message.CLOSED)
+        self.h().handle(group_msg(34, 1, "Уже заказ пробит, накладные вышли", reply_to=33))
+        self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=34).exists())
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=34, question=q).exists())
+
+    def test_reply_to_staff_with_question_mark_is_not_swallowed(self):
+        q = self.escalated(35)
+        Message.objects.filter(pk=q.pk).update(resolution=Message.YES, resolved_at=timezone.now(),
+                                               created_at=timezone.now() - timezone.timedelta(hours=3))
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=36, user=self.staff_user(),
+                               kind=Message.STAFF, question=q, text="Qayta yuboring", status=Message.CLOSED)
+        self.h().handle(group_msg(37, 1, "Boshqa nuqtada ham shunday, UZ-00099999 nima qilay?", reply_to=36))
+        self.assertFalse(Message.objects.filter(kind=Message.INFO, message_id=37, question=q).exists())
+        self.assertTrue(Message.objects.filter(kind=Message.QUESTION, message_id=37).exists())  # yangi muammo — savol
+
+    def staff_user(self):
+        from zona.models import Department, Member
+
+        from .models import TgUser
+        dep = Department.objects.first() or Department.objects.create(name="IT")
+        m = Member.objects.create(name="Eldar", role="r", department=dep)
+        return TgUser.objects.get_or_create(tg_id=777, defaults={"name": "Eldar", "member": m})[0]

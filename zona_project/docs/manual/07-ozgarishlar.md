@@ -4,6 +4,12 @@
 
 ## 2026-11-30
 
+- **Yopilgan savolga reply — yangi muammo yutilmaydi (AN1).** «Hal bo'ldi» yoki 30 daqiqadan eski savolning bot javobiga reply
+  qilingan mazmunli matn / yangi kod / rasm — yangi savol (28561 «рассрочка причисление» 40 soat javobsiz qolgan edi). «Рассрочка»,
+  «причисление» — to'lov toifasi. Ertalabki hisobotda «Yopiq savolga qo'shilgan, javobsiz xabarlar».
+- **Rahmat va xodimga javob — savol ham, vazifa ham emas (AN2).** Ochiq savol yo'q bo'lsa «rahmat» oxirgi savolga qo'shiladi (AI'siz);
+  xodim javobiga reply — o'sha suhbat. Javob matnida «через Saidabror или команду Pro-target» kabi ikkala tomon aytilsa yoki ism
+  «X tekshiradi» shaklida bo'lmasa — ichki xodimga vazifa ochilmaydi (Pro-target'da qoladi).
 - **Yetishmayotgan mavzular (M5).** Ommaviy «zakazlar отменен» — bitta hodisa: bot raqam so'ramaydi, 3-xabarda admin chatiga
   bitta ogohlantirish, keyingilariga «ma'lum, tekshirilyapti». Bilim bazasiga (PM tasdig'idan keyin ishlaydi): beznal, nuqtalar
   yo'qolishi, sekinlik / internet, yakshanba vizit, kirim bo'lgan tovar ko'rinmasligi, geoteg so'rovi — 20 ta yangi ibora mavjud

@@ -98,3 +98,20 @@ class InnerOwnerTests(Base):
     def test_two_names_in_answer_is_ambiguous(self):
         self.assertIsNone(engine.named_staff("Saidabror yoki Xusniddin tekshiradi"))
         self.assertEqual(engine.named_staff("Bu savolni Xusniddin hal qiladi"), self.xus)
+
+
+class TextOwnerAN2Tests(InnerOwnerTests):
+    """AN2 (c): javob matnida tashqi jamoa ham aytilsa yoki ism «X tekshiradi» shaklida bo'lmasa — ichki xodim tanlanmaydi."""
+
+    def test_pro_target_mentioned_keeps_ext(self):
+        self.assertIsNone(engine.text_owner("Статус заказа можно уточнить через Saidabror или команду Pro-target."))
+        d = engine.Decision("ai", None, 90, "Статус заказа можно уточнить через Saidabror или команду Pro-target.", False, [])
+        engine.apply_owner(d, "klient ma'lumoti chiqmayapti")  # client -> Pro-target (EXT)
+        self.assertEqual(d.responsible[0]["name"], "Pro-target")
+
+    def test_name_without_action_is_not_owner(self):
+        self.assertIsNone(engine.text_owner("Saidabror bilan gaplashib ko'ring"))
+
+    def test_action_form_still_selects_internal(self):  # 28633: «Saidabror tekshiradi» — o'zgarmaydi
+        self.assertEqual(engine.text_owner("UZ-kod va zakaz raqamini yozing — Saidabror tekshiradi."), self.said)
+        self.assertEqual(engine.text_owner("Bu savolni Xusniddin hal qiladi"), self.xus)
