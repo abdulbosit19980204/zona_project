@@ -118,7 +118,7 @@ function L1Strip({ t, lv }: { t: ST; lv: NonNullable<NonNullable<SupportStats["p
         <span className={cn("tabular-nums font-semibold", pct >= lv.target ? "text-success" : "text-foreground")}>
           {t("l1Bot", { pct, bot: lv.l1_bot, total: lv.l1 })}
         </span>
-        <span className="text-muted-foreground">{t("l1Target", { n: lv.target })} · {t("l1Staff", { n: lv.l1_staff })}{reasons ? ` — ${reasons}` : ""} · L2 {lv.l2}</span>
+        <span className="text-muted-foreground">{t("l1Target", { n: lv.target })} · {t("l1Staff", { n: lv.l1_staff })}{reasons ? ` — ${reasons}` : ""} · L2 {lv.l2}{lv.not_q ? ` · ${t("l1NotQ", { n: lv.not_q })}` : ""}</span>
       </summary>
       <p className="mt-1.5 text-[11px] text-muted-foreground">{t("l1Hint")}</p>
       {lv.items.length > 0 && (

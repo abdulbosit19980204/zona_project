@@ -28,14 +28,28 @@ class ClarifyTests(ThreadBase):
         self.assertEqual((q.stage, q.status), ("ask", Message.NEW))
         self.assertIsNotNone(q.next_ask_at)
         p = self.prompt()
-        self.assertIn("nima ishlamayapti", p["text"])
+        # M4: faqat yetishmagani so'raladi — matnda rasm va nuqta / zakaz yo'q: uchala band
+        self.assertIn("nima bo&#x27;lyapti", p["text"])
+        self.assertIn("ekran rasmi", p["text"])
+        self.assertIn("zakaz raqami", p["text"])
+        self.assertLessEqual(abs((q.next_ask_at - timezone.now()).total_seconds() - 600), 30)  # 10 daqiqa
         keys = [b["callback_data"].split(":")[2] for row in p["buttons"] for b in row]
         self.assertEqual(keys, ["visit", "order", "promo", "outlet", "other"])
 
     def test_unknown_screenshot_without_caption_asks(self):
         q = self.ask("@Guzel_Taipova ko'rib bering", photo=True)
         self.assertEqual(q.stage, "ask")
-        self.prompt()
+        p = self.prompt()
+        self.assertNotIn("ekran rasmi", p["text"])  # rasm bor — qayta so'ralmaydi (M4)
+        self.assertIn("zakaz raqami", p["text"])
+
+    def test_known_case_id_not_asked_again(self):
+        """M4: xabarda UZ-kod bor — nuqta / zakaz raqami qayta so'ralmaydi."""
+        from .clarify import prompt
+        q = type("Q", (), {"lang": "uz", "photo_file_id": "", "text": "UZ-00012345 ko'rib bering", "ocr_text": ""})()
+        t = prompt(q)
+        self.assertNotIn("zakaz raqami", t)
+        self.assertIn("ekran rasmi", t)
 
     def test_button_adds_topic_and_continues_without_second_ask(self):
         q = self.ask()

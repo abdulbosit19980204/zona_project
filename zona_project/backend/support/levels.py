@@ -42,6 +42,37 @@ _MENTION = re.compile(r"@\w+")
 CHECK_CATEGORIES = ("order", "stock", "promo", "prbc_outlet", "client", "delivery", "payment", "route")
 
 
+# --- savol emas (NAVBAT 11, M3): L1 / L2 hisobidan chiqariladi, soni alohida («savol emas: N») ---
+THANKS_RX = re.compile(
+    r"(?i)\b(rahmat|raxmat|раҳмат|рахмат|рахмет|спасибо|спс|благодарю|ishladi|ишлади|заработало|получилось|"
+    r"tushunarli|тушунарли|понятно|bo'?ldi|болди|хоп|xop|ok|ок|окей)\b")
+PROBLEM_RX = re.compile(
+    r"(?i)(ishlamay|chiqmay|bo'?lmay|qilolmay|ochilmay|kirolmay|qo'?sholmay|ko'?rinmay|xato|oshibk|error|ошибк|"
+    r"не\s+(работ|выход|могу|получ|откры|видн|отображ|прох|загруж|добав)|нет\b|ишламай|чикмай|чиқмай|булмай|бўлмай|"
+    r"очилмай|кўринмай|куринмай|xatolik|muammo|проблем)")
+CASE_RX = re.compile(r"(?i)\b(sr|ср|tp|тп|k)[-\s.]?\d+|\b(uz|уз)[-\s]?\d{4,}|\d{5,}")
+
+
+def not_question(q):
+    """Savol emas -> sabab: «rahmat» (minnatdorchilik / «ishladi»), «xodimga» (@xodimga shaxsiy gap, so'rovsiz),
+    «javob» (xodim / bot so'roviga javob: qisqa izohli rasm-reply); aks holda «». Savolda haqiqiy so'rov (muammo so'zi,
+    amal so'rovi, nuqta / agent kodi) bo'lsa — CHIQARILMAYDI (soxta o'sish bo'lmasin). Salomdan keyin matn bo'lsa —
+    matn bo'yicha («Salom aleykum, magazin dabavit qilolmayapmiz» — savol)."""
+    t = (q.text or "").strip()
+    body = _MENTION.sub("", t).strip()
+    words = re.findall(r"\w+", body)
+    real = PROBLEM_RX.search(t) or ASK_ACTION_RX.search(t) or CASE_RX.search(body)
+    if real:
+        return ""
+    if t and THANKS_RX.search(t) and len(words) <= 6 and "?" not in t:
+        return "rahmat"
+    if t.startswith("@") and words and not getattr(q, "photo_file_id", ""):
+        return "xodimga"  # «@StargroupSaid в какое время тебе будет удобно?» — xodim bilan kelishuv, muammo yo'q
+    if getattr(q, "reply_to_id", None) and getattr(q, "photo_file_id", "") and 0 < len(words) <= 3 and "?" not in t:
+        return "javob"  # «Фасад магазина» + rasm — so'ralgan ma'lumotni yubordi
+    return ""
+
+
 def _staff_text(q, replies=None):
     rows = replies if replies is not None else list(q.staff_replies.filter(kind=Message.STAFF).values_list("text", flat=True)[:5])
     return " ".join(r if isinstance(r, str) else (r.text or "") for r in rows)
@@ -84,7 +115,7 @@ def reason(q):
 
 
 def summary(qs, limit=20, link=None):
-    """L1/L2 o'lchovi: {"l1", "l2", "l1_bot", "l1_bot_pct", "target", "l1_staff", "reasons": {sabab: n},
+    """L1/L2 o'lchovi: {"l1", "l2", "l1_bot", "l1_bot_pct", "target", "l1_staff", "reasons": {sabab: n}, "not_q" (savol emas),
     "items": [{"id", "text", "reason", "group", "link"}]} (xodimga ketgan L1, yangisi tepada)."""
     from collections import Counter
 
@@ -92,6 +123,15 @@ def summary(qs, limit=20, link=None):
     rows = list(qs.select_related("entry", "group").prefetch_related(
         Prefetch("staff_replies", queryset=Message.objects.filter(kind=Message.STAFF).only("id", "text", "question_id"),
                  to_attr="_staff")))
+    nq = Counter()
+    keep = []
+    for q in rows:
+        why_not = not_question(q)
+        if why_not:
+            nq[why_not] += 1
+        else:
+            keep.append(q)
+    rows = keep  # M3: savol emaslar L1 / L2 ga kirmaydi — soni alohida
     l1 = [q for q in rows if level(q, q._staff) == "L1"]
     staff = [q for q in l1 if not bot_solved(q)]
     reasons = Counter()
@@ -107,4 +147,5 @@ def summary(qs, limit=20, link=None):
     bot = len(l1) - len(staff)
     return {"l1": len(l1), "l2": len(rows) - len(l1), "l1_bot": bot,
             "l1_bot_pct": round(100 * bot / len(l1)) if l1 else None, "target": TARGET, "l1_staff": len(staff),
-            "reasons": {r: reasons.get(r, 0) for r in REASONS}, "items": items}
+            "reasons": {r: reasons.get(r, 0) for r in REASONS}, "items": items,
+            "not_q": sum(nq.values()), "not_q_by": dict(nq)}

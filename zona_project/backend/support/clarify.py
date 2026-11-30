@@ -3,7 +3,9 @@
 Bot javob topa olmagan (odamga uzatiladigan) va xabarda mazmun yo'q — izohsiz yoki «ko'rib bering» izohli rasm, ekran
 tanilmagan; «@kimdir», «Sr-7», «Nma qlshm kere» — darhol xodimga emas: bot bir marta «Nima ishlamayapti?» deb so'raydi,
 variantlar tugmada (vizit / zakaz / aksiya / nuqta qo'shish / boshqa). Tugma bosilsa yoki agent qisqa yozsa — savol shu
-mazmun bilan odatdagi yo'ldan qayta ishlanadi. 15 daqiqada javob bo'lmasa — xodimga (odatdagi uzatish).
+mazmun bilan odatdagi yo'ldan qayta ishlanadi. 10 daqiqada javob bo'lmasa — xodimga (odatdagi uzatish).
+Savolda faqat YETISHMAGANI so'raladi (NAVBAT 11, M4): nima bo'lyapti — doim; ekran rasmi — rasm yuborilmagan bo'lsa;
+nuqta (UZ-kod) yoki zakaz raqami — xabarda yo'q bo'lsa. Rasm tanilsa — avval rasm standarti (bu savol berilmaydi).
 Sozlama: «Kerakli ma'lumot yo'q bo'lsa avval so'rash» (ask_first_prompt) — o'chirilsa, aniqlovchi savol ham yo'q."""
 import html
 import logging
@@ -13,7 +15,7 @@ from django.utils import timezone
 from .models import Message
 
 log = logging.getLogger("support")
-TIMEOUT_MIN = 15
+TIMEOUT_MIN = 10
 # (kalit, tugma uz, tugma ru, savolga qo'shiladigan mazmun uz, ru)
 TOPICS = (
     ("visit", "🚶 Vizit", "🚶 Визит", "Vizitni boshlab bo'lmayapti", "Не могу начать визит"),
@@ -24,6 +26,25 @@ TOPICS = (
 )
 PROMPT = {"uz": "Aniqlashtiring, iltimos: nima ishlamayapti? Tugmani bosing yoki qisqa yozing.",
           "ru": "Уточните, пожалуйста: что не работает? Нажмите кнопку или напишите коротко."}
+# yetishmagan bandlar (M4): xabarda bori qayta so'ralmaydi
+NEED = {"what": {"uz": "nima bo'lyapti (qaysi bo'lim, qanday xato)", "ru": "что происходит (какой раздел, какая ошибка)"},
+        "screen": {"uz": "ekran rasmi", "ru": "скриншот экрана"},
+        "case": {"uz": "nuqta (UZ-kod) yoki zakaz raqami", "ru": "точка (UZ-код) или номер заказа"}}
+
+
+def prompt(q):
+    """Aniqlovchi savol matni — faqat yetishmagan bandlar bilan."""
+    from .tasks import case_keys
+    lang = _lang(q)
+    need = ["what"]
+    if not q.photo_file_id:
+        need.append("screen")
+    if not case_keys(f"{q.text or ''} {q.ocr_text or ''}"):
+        need.append("case")
+    items = ", ".join(NEED[k][lang] for k in need)
+    if lang == "ru":
+        return f"Уточните, пожалуйста: {items}. Нажмите кнопку или напишите коротко."
+    return f"Aniqlashtiring, iltimos: {items}. Tugmani bosing yoki qisqa yozing."
 OTHER = {"uz": "Qisqa yozing: nima ishlamayapti (qaysi ilova, qaysi bo'lim, qanday xato)?",
          "ru": "Напишите коротко: что не работает (какое приложение, раздел, какая ошибка)?"}
 
@@ -61,14 +82,15 @@ def buttons(q):
 
 
 def ask(handler, q):
-    """Aniqlovchi savolni yuborish; savol «ask» bosqichida, muddat — next_ask_at (15 daqiqa). -> q."""
+    """Aniqlovchi savolni yuborish; savol «ask» bosqichida, muddat — next_ask_at (TIMEOUT_MIN = 10 daqiqa). -> q."""
     from . import engine
     lang = _lang(q)
     head = engine.mention_html(q.user) + ", " if handler.settings.mention_asker and q.user else ""
-    body = head + html.escape(PROMPT[lang])
+    text = prompt(q)
+    body = head + html.escape(text)
     kb = buttons(q)
     sent = handler._pg().finish(body, kb) or handler._safe_send(q.chat_id, body, reply_to=q.message_id, buttons=kb)
-    q.stage, q.status, q.answer_text = "ask", Message.NEW, PROMPT[lang]
+    q.stage, q.status, q.answer_text = "ask", Message.NEW, text
     q.next_ask_at = timezone.now() + timezone.timedelta(minutes=TIMEOUT_MIN)
     if sent:
         q.bot_reply_id = sent.get("message_id")
@@ -97,7 +119,7 @@ def on_button(handler, cb, q, key, user):
     label = topic[1] if lang == "uz" else topic[2]
     try:
         tg.edit_text(msg.get("chat", {}).get("id"), msg.get("message_id"),
-                     html.escape(PROMPT[lang]) + f"\n→ <b>{html.escape(label)}</b>"
+                     html.escape(q.answer_text or PROMPT[lang]) + f"\n→ <b>{html.escape(label)}</b>"
                      + ("\n" + html.escape(OTHER[lang]) if key == "other" else ""), buttons=None, quiet=True)
     except Exception as e:  # noqa: BLE001
         log.info("clarify edit failed: %s", e)
@@ -120,7 +142,7 @@ def due(now=None, bot_id=None):
 
 
 def timeouts(handler, now=None, limit=20):
-    """15 daqiqada javob bo'lmadi — savol odatdagi yo'l bilan xodimga uzatiladi. -> soni."""
+    """TIMEOUT_MIN (10) daqiqada javob bo'lmadi — savol odatdagi yo'l bilan xodimga uzatiladi. -> soni."""
     n = 0
     for q in due(now, handler.bot.pk)[:limit]:
         if not Message.objects.filter(pk=q.pk, next_ask_at=q.next_ask_at).update(next_ask_at=None):

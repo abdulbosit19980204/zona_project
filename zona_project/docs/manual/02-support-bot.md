@@ -388,13 +388,18 @@ kelmaydi.
 Bot javob topmagan va xabarda muammo mazmuni yo'q bo'lsa — izohsiz yoki «ko'rib bering» izohli rasm (ekran tanilmagan),
 «Sr-7 ko'rib bering?», «@kimdir» — savol darhol xodimga ketmaydi. Bot **bir marta** so'raydi:
 
-> Aniqlashtiring, iltimos: nima ishlamayapti? Tugmani bosing yoki qisqa yozing.
+> Aniqlashtiring, iltimos: nima bo'lyapti (qaysi bo'lim, qanday xato), ekran rasmi, nuqta (UZ-kod) yoki zakaz raqami.
+> Tugmani bosing yoki qisqa yozing.
 > [🚶 Vizit] [🛒 Zakaz] [🏷 Aksiya / skidka] [📍 Nuqta qo'shish] [✍️ Boshqa]
+
+Faqat **yetishmagani** so'raladi: rasm yuborilgan bo'lsa — «ekran rasmi» so'ralmaydi; xabarda UZ-kod, zakaz raqami yoki
+STIR bo'lsa — «nuqta / zakaz raqami» so'ralmaydi. Rasm tanilsa (ekran turi bazada bor) — avval o'sha standart javob,
+aniqlovchi savol berilmaydi.
 
 - Tugma bosilsa — mavzu savolga qo'shiladi («Vizitni boshlab bo'lmayapti») va savol odatdagi yo'ldan qayta ishlanadi:
   standart bo'lsa — javob, bo'lmasa — xodimga. Tugmani faqat savol egasi (yoki xodim) bosa oladi.
 - «✍️ Boshqa» — bot qisqa yozishni so'raydi; agent yozsa (reply yoki ketma-ket xabar) — odatdagi yo'l.
-- **15 daqiqada** javob bo'lmasa — savol odatdagidek xodimga uzatiladi.
+- **10 daqiqada** javob bo'lmasa — savol odatdagidek xodimga uzatiladi.
 - Matnli, mazmunli savolga (masalan, «Klient qo'shishda STIR xato chiqyapti») aniqlovchi savol berilmaydi.
 - O'chirish: Sozlamalar → «Kerakli ma'lumot yo'q bo'lsa avval so'rash».
 
@@ -451,6 +456,12 @@ Har savolga daraja beriladi (toifa, tanilgan yozuv va xodim javobi bo'yicha):
 **Maqsad: L1 ning ≥90% i xodimsiz** (bot o'zi javob bergan va odamga uzatilmagan). /support bosh sahifasida, holat
 panelidan pastda — «L1 (7 kun): bot o'zi X% (a/b) · maqsad 90% · xodimga ketgan L1: N — sabablar»; bosilsa ro'yxat
 (har biri savolga havola). Ertalabki nazorat hisobotida ham (kecha bo'yicha).
+
+**Savol emas — hisobga kirmaydi:** minnatdorchilik («Ishladi katta raxmat», «спасибо», «ok»), xodimga @ bilan shaxsiy gap
+(«@Said в какое время тебе удобно?») va xodim so'roviga javob (reply qilingan rasm + 1–3 so'z, masalan «Фасад магазина»).
+Xabarda haqiqiy so'rov bo'lsa (muammo so'zi — «chiqmayapti», «не работает»; amal so'rovi; nuqta yoki agent kodi —
+«Sr 1», «UZ-…») — u savol bo'lib qoladi. Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
+alohida: «savol emas: N».
 
 Xodimga ketgan L1 sababi:
 

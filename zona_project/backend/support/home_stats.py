@@ -84,7 +84,8 @@ def _rows(start, end):
         out.append({"q": q, "at": q.created_at, "bot": levels.bot_solved(q), "stage": q.stage,
                     "open": q.status == Message.ESCALATED and q.resolution != Message.YES,
                     "bad": q.stage in levels.BOT_STAGES and (q.feedback < 0 or q.resolution == Message.NO),
-                    "l1": levels.level(q, q._staff) == "L1"})
+                    # savol emaslar (rahmat, xodimga shaxsiy gap, so'rovga javob) L1 ga kirmaydi — levels.summary bilan bir xil (M3)
+                    "l1": levels.level(q, q._staff) == "L1" and not levels.not_question(q)})
     return out
 
 

@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **«Savol emas» L1 hisobidan chiqdi (M3).** Rahmat / «ishladi», xodimga @ bilan shaxsiy gap, xodim so'roviga javob
+  (reply qilingan rasm + qisqa izoh) — L1 / L2 ga kirmaydi; L1 qatorida «savol emas: N». Haqiqiy so'rov bo'lsa chiqarilmaydi.
+- **Aniqlovchi savol aniqroq (M4).** Bot faqat yetishmaganini so'raydi: nima bo'lyapti; rasm yo'q bo'lsa — ekran rasmi;
+  kod yo'q bo'lsa — nuqta yoki zakaz raqami. Javob kutish 15 → **10 daqiqa**, keyin xodimga.
 - **Haftalik L1 o'lchovi — «hozir ham javobsiz» (NAVBAT 11, M1).** Xodimga ketgan har L1 savol hozirgi bot bilan AI'siz
   qayta tekshiriladi: xabarda «77 tadan hozir javob beradi N, qoldi M»; «yangi standart kerak» faqat hozir ham javobsizlarga.
   30.11 haftasi (79 ta): hozir standart 29, jonli karta 7, aniqlovchi savol 14, mas'ulga uzatish 3 — **javobsiz 26**.

@@ -54,6 +54,22 @@ class LevelsTests(TestCase):
                                               error="AI: Gemini 429 limit")), "AI yo'q")
         self.assertEqual(levels.reason(self.q("Ilovada yangi bo'lim ko'rinmayapti nima qilish kerak")), "standart yo'q")
 
+    def test_not_question_excluded_from_l1(self):
+        """M3: rahmat / xodimga shaxsiy gap / so'rovga javob — savol emas; haqiqiy so'rov bo'lsa chiqarilmaydi."""
+        self.assertEqual(levels.not_question(self.q("Ishladi katta raxmat")), "rahmat")
+        self.assertEqual(levels.not_question(self.q("@StargroupSaid в какое время тебе будет удобно? желательно до обеда")), "xodimga")
+        self.assertEqual(levels.not_question(self.q("Фасад магазина", photo_file_id="f1", reply_to_id=31)), "javob")
+        for real in ("Rahmat, lekin hali ham chiqmayapti", "Спасибо, а почему нет скидки?", "@StargroupSaid Namangan Sr 1 johnson",
+                     "Salom aleykum Samarqand SR 4 magazin dabavit qilolmayapmiz", "@Said_Abror skidka yoqib bering"):
+            self.assertEqual(levels.not_question(self.q(real)), "", real)
+        Message.objects.all().delete()
+        self.q("Ilovada yangi bo'lim ko'rinmayapti nima qilish kerak", "Sozlamalardan keshni tozalab qayta kiring")
+        self.q("Ishladi katta raxmat", "👍")
+        self.q("Фасад магазина", photo_file_id="f2", reply_to_id=40)
+        s = levels.summary(Message.objects.filter(kind=Message.QUESTION))
+        self.assertEqual((s["l1"], s["l1_staff"], s["not_q"]), (1, 1, 2))
+        self.assertEqual(s["not_q_by"], {"rahmat": 1, "javob": 1})
+
     def test_summary_and_report(self):
         self.q("Vizit boshlanmayapti nima qilay", stage="faq", status=Message.ANSWERED)
         self.q("Zakaz ketmayapti, nima qilish kerak", stage="template", status=Message.ANSWERED)
