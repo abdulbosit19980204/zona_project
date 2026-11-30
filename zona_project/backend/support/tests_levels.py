@@ -117,3 +117,14 @@ class LevelsPanelTests(ControlsBase):
         lv = self.call("get", "support/stats/?days=7").json()["panel"]["levels"]
         self.assertEqual((lv["l1"], lv["l1_bot"], lv["l1_bot_pct"], lv["l1_staff"], lv["target"]), (2, 1, 50, 1, 90))
         self.assertEqual(lv["items"][0]["reason"], "standart yo'q")
+
+
+class M3SmallTests(TestCase):
+    """PM 16:45 (M3 mayda): rahmat + so'rov va @xodim + so'rov — savol emas emas."""
+
+    def test_thanks_or_mention_with_request_stays_question(self):
+        from . import levels
+        from .models import Message
+        for t in ("Спасибо, дайте доступ", "Рахмат, безнал очинг", "@Said parolni yangilang"):
+            self.assertEqual(levels.not_question(Message(kind=Message.QUESTION, text=t)), "", t)
+        self.assertEqual(levels.not_question(Message(kind=Message.QUESTION, text="Katta rahmat")), "rahmat")

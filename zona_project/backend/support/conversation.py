@@ -214,8 +214,10 @@ def action(root, text, photo, use_ai=True, force=False):
     if root.status in (Message.ESCALATED, Message.DRAFTED):
         return ATTACH  # mutaxassis kutilmoqda — xabar suhbatga qo'shiladi, bot qayta "qabul qilindi" yozmaydi
     if root.status == Message.ANSWERED:
+        from .levels import PROBLEM_RX
         from .resolution import NOT_YET
-        unhappy = engine.substantive(text) or bool(NOT_YET.search(text or ""))
+        # «Чикмаяпти», «Точка коринмади», «не выходит», «не поменялось» — qisqa bo'lsa ham norozilik (PM 16:45, AN2 b)
+        unhappy = engine.substantive(text) or bool(NOT_YET.search(text or "") or PROBLEM_RX.search(text or ""))
         if root.answered_by == "bot":
             if photo:
                 return ""  # bot javobidan keyin yangi ekran — o'z mantig'i (boshqa ekran — alohida javob)

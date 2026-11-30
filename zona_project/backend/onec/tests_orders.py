@@ -67,6 +67,52 @@ class OrdersTests(TestCase):
         for cmd in ("Отмените все заказы по этой точке, у меня тоже", "Все заказы отменил клиент, у меня тоже"):
             self.assertFalse(orders.is_mass(cmd), cmd)  # buyruq / klient bekor qildi — hodisa emas
 
+    FALSE_OCR = {
+        "28630": [
+                "Rad etildi bolduku nima sababdan",
+                "09:20 4 =, ® + 9 Bul 64\n< Уведомления 57\nПоиск\n= Заявка на регистрацию ТТ\nотклонена\nТорговая точка отклонена.\n30.11.2026 09:14\nЗаявка на регистрацию ТТ одобрена\nТорговая точка «Doston Market» успешно\nактивирована.\n30.11.2026 09:01\nТорговая точка привязана\nТТ «Begzod Chuqur Bozor» привязана к\n«KAMOLJONOV BEGZODJON RAXMONBERDI\nO'G'LI».\n30.11.2026 09:01\nСтатус заказа изменен\nИзменился статус заказа на отклонен,\nномер заказа 381748\n25.11.2026 13:01\nШ О <"
+        ],
+        "28595": [
+                "",
+                "15:58 4 -** sal GD!\n< Уведомления 52\nПоиск\nЗаявка на регистрацию ТТ отклонена\nТорговая точка отклонена.\n27.11.2026 14:47\nЗаявка на регистрацию ТТ отклонена\nТорговая точка отклонена.\n7.11.2026 13:33\nСтатус заказа изменен\nИзменился статус заказа на отклонен,\nномер заказа 364350\n26.11.2026 15:1\nСтатус заказа изменен\nИзменился статус заказа на отклонен,\nномер заказа 364799\nОткрыть\nоо\n9 60 v 2\nВизиты Каталог Задачи Корзина Профиль\nа © 4"
+        ],
+        "26585": [
+                "Добрый день. \nПроблема не добавляет тт в протаргет\nТретий раз уже отклоняет\n@StargroupSaid можете помочь почему идет отклонение в протаргете",
+                "\n---\n10:54 И\n< Уведомления 52\nПоиск\n© Заявка на регистрацию ТТ\nотклонена\nТорговая точка отклонена.\nЗаявка на регистрацию ТТ\nотклонена\nТорговая точка отклонена.\nЗаявка на регистрацию ТТ\nотклонена\nТорговая точка отклонена.\nТорговая точка привязана\nТТ «QODIROV NUSRAT PO'LATOVICH»\nпривязана к «\"NODIR SANJAR BUSINESS\"\nMAS'ULIYATI CHEKLANGAN JAMIYAT»\nЗаявка на регистрацию-РТ одобрена\n---\n10:55 a\nПодключения\nПоиск Отменить\n10 15.10 16.10 17.10 18.10 19,10\nJ Чт Пт сб Вс Пн\nKADIROVA NODIRA\nBAXTIYOROVNA\nИнформация\nUZ-00067767 | Узбекистан, город\nТашкент, Шайхантахурский район,\nShayxontoxur tumani Beltepa MFY,\nTXAY yoqasi ko'chasi, 2-uy.,\nУзбекистан, город Ташкент,\nШайхантахурский район,\nShayxontoxur tumani Beltepa MFY,\nTXAY yoqasi ko'chasi, 2-uy.\nB 80 |= 2\nВизиты Каталог Задачи Корзина Профиль\n---\nТорговая точка создана в 1С: )\nKADIROVA NODIRA BAXTIYOROVNA м\n«KADIROVA NODIRA с\nBAXTIYOROVNA» (1с DMS nonfoodd) —\nсоздана в DMS. Код: UZ-00067767. —\n10:30 №\n424) — о |\nги Открыть заявку\n‘GWE\n© kas. © ©"
+        ],
+        "24207": [
+                "Д18 ман\nЗаказ урдим ошибка довоти\nКуриб берила",
+                "Заказ: №337506 | ошибка |\n\"IDEAL VKUSA\" MCHJ\nЯккасарайский, \"IDEAL VKUSA\" ^\nMAS'ULIYATI CHEKLANGAN JAMIYAT\nДата доставки 31.10.2026\nДата создания 30.10.2026\nСпособ оплаты Наличными\nОбщая сумма 1585 408,92 UZS\n9 о ia) EX\nВизиты Каталог Задачи Корзина Профиль\n---\n= Protarget PRO Protarget PRO 10:59 A\nЗаказ не оформлен\nЗаказ №337506 не оформлен: на\nскладе «MDLZ Ханабад» недостаточно\nостатка для 1 товарной позиции:\n2000001441. Откройте заказ, чтобы\nпосмотреть список.\n= Protarget PRO Protarget PRO 10:59 ^\nСтатус заказа изменен\nИзменился статус заказа на не\nобработан, номер заказа 337492\n$ Настройки уведомлений Очистить"
+        ],
+        "26908": [
+                "У меня тоже также",
+                "PRBC\n< Назад Ai ©\n€ с I аро ® Отклонена 1С\n\"XALQ RETAIL\"\nMAS'ULIYATI\nCHEKLANGAN JAMIYAT\nXORIJIY KORXONA\n1C DMS отклонила заявку. Исправьте и отправьте\nснова.\nDMS refused: sales_rep.subdivision_guid: REF_MISMATCH\nПодразделение не относится к сотруднику\nREF_MISMATCH - sales_rep.subdivision_guid — Подразделение не\nотносится к сотруднику\nо 08.10.2026, 13:38\no 1\n@ Редактировать Отменить заявку\nТорговая точка\nФак ческ здре Узбекистан, Ташкент, Мирзо-\nУлугбекский район\nKr Ad ja аст ГОРОД ТАШКЕНТ (26)\nK G т МИРЗО УЛУГБЕКСКИЙ РАЙОН\n(2602)\nл Карасу 6\nJon pc 198\nссифик о Полное совпадение\nМесто о A 41.319354, 69.356347\nF эн / территория Мирзо-Улугбекский район\nип точки С-Гипермаркет\nт 001\nчал продаж Ногеса\nD осещени UT\n1 499899150895:"
+        ]
+    }
+
+    def test_pm_16_45_false_incidents_follow_and_commands(self):
+        """M5a (PM 16:45): «Уведомления» ekrani (moderatsiya rad etilgan) — hodisa emas; davom xabari faqat status haqida;
+        buyruq / klientning o'z bekor qilishi — hodisa emas."""
+        for pk, (text, ocr) in self.FALSE_OCR.items():
+            self.assertFalse(orders.is_mass(text, ocr), pk)
+        self.assertTrue(orders.is_mass("Ср 25 ман шунака увидемления келиб тинмайопти", self.INCIDENT_26[-1][3]))
+        for t in ("Заказ не отправляется, ошибка 500", "Безнал тоже не выходит", "Почему на заказ скидка не применяется"):
+            self.assertFalse(orders.is_follow(t), t)
+        for t in ("Вот такая же история", "Здравствуйте, на скрине есть заказы", "у меня тоже статусы поменялись"):
+            self.assertTrue(orders.is_follow(t), t)
+        for cmd in ("Bekor qilish kerak hamma zakaz", "hamma zakazlarni bekor qilib qo'ying",
+                    "Клиент отказался, отменил все заказы", "Все заказы клиента отменены по его просьбе"):
+            self.assertFalse(orders.is_mass(cmd), cmd)
+        ready_base()
+        orders._incident.update(users={}, notified=0.0)
+        t = "у меня один за одним приходят сообщения что статус заказа изменен на отменен"
+        orders.handle(t, lang="ru", user_id=9, live=True)  # «single» — hodisa hali yo'q
+        r = orders.handle("Заказ не отправляется, ошибка 500", lang="ru", user_id=9, live=True)
+        self.assertFalse(r is not None and r.incident == "follow")  # xato — oddiy yo'l, yutilmaydi
+        self.assertIsNone(orders.handle("Rad etildi bolduku nima sababdan", self.FALSE_OCR["28630"][1], user_id=10, live=True))
+        r = orders.handle(t, lang="ru", user_id=11, live=True, standard=True)
+        self.assertFalse(r is not None and r.kind == "card" and r.incident)  # standart topilgan — hodisa kartasi qo'yilmaydi
+
     def test_numbers_and_detect(self):
         self.assertEqual(orders.numbers("статус изменен на отклонен, №254966"), ["254966"])
         self.assertEqual(orders.numbers("подзаказы 359649/1 отклонены"), ["359649/1"])

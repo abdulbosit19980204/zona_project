@@ -357,24 +357,32 @@ class Handler:
         # savol egasining qo'shimcha ma'lumoti: xodimning aniqlashtiruvchi savoliga yoki botning so'roviga javob
         reply_other = False
         fresh = False  # AN1: yopilgan / eski savolga reply qilingan YANGI muammo — yangi savol sifatida
+        orig = None  # yangi savol bo'lmay qolsa (savol emas) — xabar yo'qolmasin: shu savolga qo'shimcha (PM 16:45)
         if reply_to:
             parent = Message.objects.filter(bot=self.bot, chat_id=chat["id"], message_id=reply_to).first()
             q = None
-            if parent and parent.kind in (Message.CLARIFY, Message.INFO) and parent.question_id:
+            if parent and parent.kind == Message.CLARIFY and parent.question_id and parent.question.user_id != user.pk:
+                reply_other = True  # boshqa agentning savoliga xodim aniqlashtirishi — bu odamning o'z savoli (28467)
+            elif parent and parent.kind in (Message.CLARIFY, Message.INFO) and parent.question_id:
                 q = parent.question
             elif parent and parent.kind == Message.STAFF and parent.question_id and parent.question.user_id == user.pk:
-                # AN2 (b): xodim javobiga reply («Уже заказ пробит, накладные вышли») — o'sha suhbat; savol belgisi, «hali
-                # bo'lmadi» yoki yangi identifikator bo'lsa — yangi savol / davom odatdagi yo'ldan
-                from .tasks import case_keys
+                # AN2 (b): xodim javobiga reply. Muammo / so'rov belgisi yo'q («Уже заказ пробит, накладные вышли») — o'sha
+                # savolga qo'shimcha; belgi bor: yopilgan / eski savol — AN1 (yangi savol), ochiq — suhbat qoidasi (REOPEN …)
                 root = parent.question
-                if ("?" not in (text or "") and not resolution.NOT_YET.search(text or "")
-                        and not (case_keys(text or "") - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))):
+                if not self._has_issue_mark(root, text):
                     return self.on_info(msg, group, user, text, photo, root, mode)
+                if self._reply_is_new_issue(root, text, photo):
+                    fresh, orig = True, root
+                else:
+                    act = conversation.action(root, text, photo, use_ai=not self.history, force=True)  # o'sha suhbat
+                    if act:
+                        return self.on_followup(msg, group, user, text, photo, root, act, mode)
             elif not parent:
                 q = Message.objects.filter(bot=self.bot, chat_id=chat["id"], bot_reply_id=reply_to,
                                            kind=Message.QUESTION).first()
-            if q and self._reply_is_new_issue(q, text, photo):
-                q, fresh = None, True
+            via_clarify = bool(parent and parent.kind == Message.CLARIFY)
+            if q and self._reply_is_new_issue(q, text, photo, via_clarify=via_clarify):
+                q, fresh, orig = None, True, q
             if q:
                 return self.on_info(msg, group, user, text, photo, q, mode)
             if not parent and q is None and not fresh:
@@ -425,6 +433,8 @@ class Handler:
                     return self.on_followup(msg, group, user, text, photo, root, act, mode)
         if loc:
             return None  # suhbatsiz yolg'iz lokatsiya — savol emas
+        if fresh and orig is not None and not engine.is_question(text, bool(photo)):
+            return self.on_info(msg, group, user, text, photo, orig, mode)  # yangi savol emas — yo'qolmasin (PM 16:45)
         if not engine.is_question(text, bool(photo)):
             if text and not photo and not self.history:
                 Handler._recent_text[(chat["id"], user.pk)] = (time.time(), text)  # keyingi rasmga izoh bo'lishi mumkin
@@ -640,13 +650,33 @@ class Handler:
             resolution.notify_unresolved(self.tg, q, self.bot.admin_chat_id, text)
         resolution.close_prompt(self.tg, q, fb)
 
-    def _reply_is_new_issue(self, q, text, photo):
+    # birinchi shaxs («В следующий раз проверю», «ko'raman») — so'rov emas
+    _SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)\b|tekshiraman|ko.?raman|qilaman")
+
+    def _has_issue_mark(self, root, text):
+        """Xabarda muammo / so'rov / savol belgisi yoki yangi identifikator bormi (AN2 b)."""
+        from . import levels
+        from .tasks import case_keys
+        t = self._SELF_RX.sub(" ", text or "")
+        if "?" in t or resolution.NOT_YET.search(t) or levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t):
+            return True
+        return bool(case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))
+
+    def _reply_is_new_issue(self, q, text, photo, via_clarify=False):
         """AN1: bot so'rovi (ask) emas, savol yopilgan («hal bo'ldi») yoki REPLY_OPEN_MIN dan eski — reply'da mazmunli matn,
         yangi identifikator (UZ-kod, zakaz, STIR) yoki rasm bo'lsa bu YANGI muammo (28561: 23 soat oldin yopilgan moderatsiya
-        javobiga «рассрочка причисление» + skrinshot — jim yutilgan edi). «Ҳал қилдик, раҳмат!» — yangi savol emas."""
+        javobiga «рассрочка причисление» + skrinshot — jim yutilgan edi). «Ҳал қилдик, раҳмат!» — yangi savol emas.
+        via_clarify — xodimning aniqlashtiruvchi savoliga javob (PM 16:45, 28731): savol ochiq bo'lsa — doim qo'shimcha; yopilgan
+        bo'lsa yangi savol faqat matnda muammo / so'rov belgisi bo'lsa (kod, rasm, «Sr-N», «минуту» — javob)."""
         from .tasks import case_keys
         if q.stage == "ask" or self.history:
             return False
+        if via_clarify:
+            if q.resolution != Message.YES:
+                return False
+            from . import levels
+            t = text or ""
+            return bool(levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t))
         closed = q.resolution == Message.YES
         old = timezone.now() - q.created_at > timezone.timedelta(minutes=conversation.REPLY_OPEN_MIN)
         if not (closed or old):
@@ -1110,8 +1140,9 @@ class Handler:
         bir marta so'raladi; bekor/rad yoki «ilovada отменен, 1C'da joyida» — mas'ul belgilanadi. None — 1C ulanmagan."""
         try:
             from onec import orders
+            standard = d is not None and d.entry is not None and not d.needs_human
             r = orders.handle(q.text or "", q.ocr_text or "", q.lang, asked=skip_ask or q.stage == "ask",
-                              user_id=q.user_id, live=not self.history)
+                              user_id=q.user_id, live=not self.history, standard=standard)
         except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
             log.exception("1C zakaz holati")
             return None
@@ -1121,6 +1152,15 @@ class Handler:
             if not d.needs_human and d.entry is not None:
                 return None  # bot aniq standart topgan («Заказ не оформлен: остаток» va h.k.) — raqam so'ralmaydi
             return self._ask_once(q, d, r.text)
+        if r.incident == "follow" and not self.history:
+            # hodisaga yozgan odamning davom xabari — alohida savol emas: o'sha hodisa savoliga qo'shimcha (PM 16:45)
+            root = (Message.objects.filter(bot=self.bot, chat_id=q.chat_id, user_id=q.user_id, kind=Message.QUESTION, stage="onec",
+                                           created_at__gte=timezone.now() - timezone.timedelta(seconds=orders.INCIDENT_WINDOW))
+                    .exclude(pk=q.pk).order_by("-created_at").first())
+            if root is not None:
+                Message.objects.filter(pk=q.pk).update(kind=Message.INFO, question=root, status=Message.CLOSED, stage="thread")
+                self._safe_send(q.chat_id, engine.html.escape(r.text), reply_to=q.message_id)
+                return "asked"
         if r.incident == "first" and self.bot.admin_chat_id:
             # M5a: bir soatda 3+ agent raqamsiz «zakazlar отменен» deb yozdi — BITTA hodisa, mas'ulga bitta xabar
             self._safe_send(self.bot.admin_chat_id, engine.html.escape(

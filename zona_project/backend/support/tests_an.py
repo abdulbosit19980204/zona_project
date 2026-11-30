@@ -232,3 +232,74 @@ class M9Tests(ThreadBase):
         self.assertEqual(len(self.tg.sent), n + 1)  # 30 daqiqada bir marta
         self.assertEqual(Message.objects.filter(kind=Message.QUESTION).count(), 1)
         Message.objects.filter(pk=q.pk).update(resolution=Message.YES)
+
+
+class PM1645Tests(ThreadBase):
+    """PM 30.11 16:45 qaytarishlari: AN1 (xodim aniqlashtirishiga javob), AN2 (a) rahmat + so'rov, AN2 (b) xodim javobiga reply."""
+
+    staff_user = ThanksAndStaffReplyTests.staff_user
+
+    def clarify(self, q, mid, text="Qaysi biri ?"):
+        return Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=mid, user=self.staff_user(),
+                                      kind=Message.CLARIFY, question=q, text=text, status=Message.CLOSED)
+
+    def old(self, q, closed=False):
+        upd = {"created_at": timezone.now() - timezone.timedelta(hours=3)}
+        if closed:
+            upd.update(resolution=Message.YES, resolved_at=timezone.now() - timezone.timedelta(hours=2))
+        Message.objects.filter(pk=q.pk).update(**upd)
+
+    def test_answers_to_staff_clarify_stay_info(self):
+        """28252 «Qaysi biri ?» → kod, 28410 «Qaysi agentsz ?» → «Sr navoi 2», 28434 «TT kodini bering» → rasm,
+        28731 «2marta tekshirib qayta kiritim barbir ham bolmadi» (savol ochiq) — qo'shimcha, yangi savol emas."""
+        cases = [("UZ-00048318", False, False), ("Sr navoi 2", False, True), ("", True, True),
+                 ("2marta yekshirib qayta kiritim barbir ham bolmadi", False, False), ("минуту", False, True)]
+        for i, (text, photo, closed) in enumerate(cases):
+            q = self.escalated(100 + i * 10, uid=50 + i)
+            self.old(q, closed=closed)
+            self.clarify(q, 101 + i * 10)
+            self.h().handle(group_msg(102 + i * 10, 50 + i, text, reply_to=101 + i * 10, photo=photo))
+            self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=102 + i * 10, question=q).exists(), text)
+            self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=102 + i * 10).exists(), text)
+
+    def test_new_problem_to_closed_clarify_and_other_agent_is_new_question(self):
+        q = self.escalated(200, uid=60)
+        self.old(q, closed=True)
+        self.clarify(q, 201, "Inn ni tekshirib qayta kiriting")
+        self.h().handle(group_msg(202, 60, "Теперь скидка не применяется у другого клиента", reply_to=201))
+        self.assertTrue(Message.objects.filter(kind=Message.QUESTION, message_id=202).exists())
+        # 28467: boshqa agentning savolidagi xodim aniqlashtirishiga reply — o'z savoli
+        q2 = self.escalated(210, uid=61)
+        self.clarify(q2, 211, "оба кода в подключениях, не перепутайте)")
+        self.h().handle(group_msg(212, 62, "Здравствуйте А у Sr 3 выходит адрес шейх как это изменить?", reply_to=211))
+        self.assertTrue(Message.objects.filter(kind=Message.QUESTION, message_id=212).exists())
+
+    def test_reply_to_staff_answer_with_problem_reopens_or_new(self):
+        """AN2 (b): «Нет все равно локация…», «Точка коринмади», «Нету. Не добавился», «Чикмаяпти» — ochiq savol qayta ochiladi
+        (jim qo'shimcha emas); yopilgan savolda yangi muammo — yangi savol; «Уже заказ пробит… проверю» — qo'shimcha."""
+        for i, text in enumerate(["Нет все равно локация отправляет на другой район", "Точка коринмади", "Нету. Не добавился",
+                                  "Чикмаяпти", "не выходит", "iwlamadi", "не поменялось"]):
+            q = self.escalated(300 + i * 10, uid=70 + i)
+            Message.objects.filter(pk=q.pk).update(status=Message.ANSWERED, answered_by="staff")
+            Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=301 + i * 10, user=self.staff_user(),
+                                   kind=Message.STAFF, question=q, text="Qayta ulang, endi chiqadi", status=Message.CLOSED)
+            self.h().handle(group_msg(302 + i * 10, 70 + i, text, reply_to=301 + i * 10))
+            q.refresh_from_db()
+            self.assertEqual(q.status, Message.ESCALATED, text)  # qayta ochildi (REOPEN)
+        q = self.escalated(400, uid=90)
+        self.old(q, closed=True)
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=401, user=self.staff_user(),
+                               kind=Message.STAFF, question=q, text="Добрый день! Исправил, пробейте заказ заново", status=Message.CLOSED)
+        self.h().handle(group_msg(402, 90, "Уже заказ пробит накладные вышли. В следующий раз проверю.", reply_to=401))
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=402, question=q).exists())  # 28642
+        self.h().handle(group_msg(403, 90, "Теперь скидка не применяется у другого клиента", reply_to=401))
+        self.assertTrue(Message.objects.filter(kind=Message.QUESTION, message_id=403).exists())  # yopilgan — yangi muammo
+
+    def test_thanks_with_request_or_problem_is_not_yes(self):
+        from . import resolution
+        for t in ("Рахмат, текшириб беринг", "Спасибо, проверьте ещё раз", "Rahmat endi login ishlamay qoldi",
+                  "Вчера работает сегодня нет визита", "Nma boldi", "Программа медленно работает",
+                  "Можете подтвердить точку Спасибо"):
+            self.assertNotEqual(resolution.feedback_kind(t), "yes", t)
+        for t in ("Рахмат", "Спасибо, всё работает", "Ishladi rahmat", "Ҳал қилдик, раҳмат!"):
+            self.assertEqual(resolution.feedback_kind(t), "yes", t)

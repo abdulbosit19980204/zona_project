@@ -33,10 +33,18 @@ INCIDENT_N, INCIDENT_WINDOW = 3, 3600   # bir soatda 3 xil odam — bitta hodisa
 # «статус заказа изменен», «о смене статуса» (bildirishnoma ekrani OCR'da ham)
 STATUS_CHANGE_RX = re.compile(r"(смен\w*\s+статус|статус\w*\s+(заказ\w*\s+)?(изменен|измене|поменял)|"
                               r"izmen|status\w*\s+o.?zgar)", re.I)
-# buyruq yoki klientning o'z bekor qilishi — hodisa emas («Отмените все заказы по этой точке», «Все заказы отменил клиент»)
-NOT_INCIDENT_RX = re.compile(r"(отмените|отменить|bekor\s+qiling|bekor\s+qilib\s+ber|отменил\w*\s+клиент|клиент\w*\s+отменил)", re.I)
-# hodisaga qo'shilgan odamning davom xabari («Вот такая же история», «на скрине есть заказы», «эти статусы …»)
-FOLLOW_RX = re.compile(r"(такая\s+же|тоже|скрин|статус|zakaz|заказ|увидемлени|уведомлени|xuddi\s+shu|men\s+ham)", re.I)
+# buyruq yoki klientning o'z bekor qilishi — hodisa emas («Отмените все заказы по этой точке», «Все заказы отменил клиент»,
+# «Bekor qilish kerak hamma zakaz», «hamma zakazlarni bekor qilib qo'ying», «Клиент отказался…», «…по его просьбе»; PM 16:45)
+NOT_INCIDENT_RX = re.compile(r"(отмените|отменить|bekor\s+qiling|bekor\s+qilib\s+(ber|qo.?y)|bekor\s+qilish\s+kerak|"
+                             r"отменил\w*\s+клиент|клиент\w*\s+отмен|клиента\s+отмен|отказал\w*|по\s+(его|её|ее|их)\s+просьб)", re.I)
+# hodisaga qo'shilgan odamning davom xabari — faqat status haqida («Вот такая же история», «на скрине тоже», «эти статусы …»);
+# yangi muammo / xato / boshqa toifa bo'lsa — oddiy yo'l («Заказ не отправляется, ошибка 500», «Безнал тоже не выходит»)
+FOLLOW_RX = re.compile(r"(такая\s+же|то\s*же\s+самое|тоже|скрин|статус|status|отмен|otmen|увидемлени|уведомлени|"
+                       r"xuddi\s+shu|men\s+ham)", re.I)
+FOLLOW_STOP_RX = re.compile(r"(ошибк|oshibk|xato|error|(?<!\d)\d{3}(?!\d)|почему|nega|nimaga|не\s+(отправл|проход|выход|примен))", re.I)
+ORDER_WORD_RX = re.compile(r"(zakaz|заказ|закас|статус|status)", re.I)
+# skrinshotdagi bildirishnoma: «Статус заказа изменен / Изменился статус заказа на отклонен» (qator bo'linsa ham)
+OCR_STATUS_RX = re.compile(r"(статус\w*\s+заказ\w*|заказ\w*\s+статус\w*)[\s\S]{0,60}?(отмен|отклон|изменен)", re.I)
 NUM_RX = re.compile(r"(?:№|N[o°]?\s?|zakaz\w*\s*|заказ\w*[:\s]*№?\s*|подзаказ\w*\s*)(\d{5,7}(?:\s*/\s*\d{1,2})?)", re.I)
 SUB_RX = re.compile(r"(?<![\d/])(\d{5,7}\s*/\s*\d{1,2})(?![\d])")
 DAYS = 14
@@ -154,8 +162,24 @@ def is_mass(text, ocr=""):
     t = text or ""
     if NOT_INCIDENT_RX.search(t):
         return False
-    blob = f"{t}\n{ocr or ''}"
-    return bool((APP_CANCEL_RX.search(blob) or STATUS_CHANGE_RX.search(blob)) and MASS_TEXT_RX.search(blob))
+    if MASS_TEXT_RX.search(t) and (APP_CANCEL_RX.search(t) or STATUS_CHANGE_RX.search(t) or ORDER_WORD_RX.search(t)):
+        return True  # matnning o'zida: ommaviy belgi + zakaz / status / «отменен»
+    # faqat skrinshot bo'yicha (PM 16:45: «Уведомления» ekrani yetarli bo'lib, 60 kunda 12 ta soxta hodisa): ekranda kamida
+    # 2 ta «Статус заказа изменен … отменен / отклонен» va matnda ommaviy yoki zakaz belgisi
+    return len(OCR_STATUS_RX.findall(ocr or "")) >= 2 and bool(MASS_TEXT_RX.search(t) or ORDER_WORD_RX.search(t))
+
+
+def is_follow(text, ocr=""):
+    """Hodisaga yozgan odamning davom xabari faqat status haqida bo'lsa — yangi muammo, xato yoki boshqa toifa emas."""
+    t = text or ""
+    if not FOLLOW_RX.search(f"{t} {ocr or ''}") or FOLLOW_STOP_RX.search(t):
+        return False
+    try:
+        from support import systems
+        cat = systems.detect(t)["category"]
+    except Exception:  # noqa: BLE001
+        cat = ""
+    return cat in ("", "order")
 
 
 def incident(user_id=None, live=False):
@@ -198,10 +222,11 @@ def mass_event():
     return False
 
 
-def handle(text, ocr="", lang="uz", asked=False, user_id=None, live=False):
+def handle(text, ocr="", lang="uz", asked=False, user_id=None, live=False, standard=False):
     """Result yoki None (1C ulanmagan / bu savol emas / 1C javob bermadi). live=True — jonli bot (hodisa hisoblagichi
-    yuradi); haftalik qayta tekshiruv / baholash — live=False."""
-    if is_mass(text, ocr) and not numbers(text or ""):
+    yuradi); haftalik qayta tekshiruv / baholash — live=False. standard=True — bot aniq standart topgan: hodisa kartasi
+    uning ustiga qo'yilmaydi (PM 16:45: 28630 «Rad etildi» + bildirishnomalar ekrani)."""
+    if not standard and is_mass(text, ocr) and not numbers(text or ""):
         # bitta hodisa — ko'p agent bir xil yozadi: zakaz raqami so'ralmaydi, skrinshotdagi raqamlar misol (M5a)
         st = incident(user_id, live)
         if st == "known":
@@ -212,7 +237,7 @@ def handle(text, ocr="", lang="uz", asked=False, user_id=None, live=False):
         return Result("card", _t(lang, "Zakazlar statusi «отменен» ga o'zgargani bo'yicha mas'ulga uzatildi — zakaz raqami shart emas.",
                                  "Передал ответственному: статусы заказов меняются на «отменен» — номер заказа не нужен."),
                       escalate=True, incident=st)
-    if in_incident(user_id) and FOLLOW_RX.search(f"{text or ''} {ocr or ''}") and not numbers(text or ""):
+    if not standard and in_incident(user_id) and is_follow(text, ocr) and not numbers(text or ""):
         # hodisaga yozgan odamning davom xabari — o'sha hodisa, alohida savol / raqam so'rovi emas
         return Result("card", _t(lang, "Qabul qilindi — shu holat (zakaz statuslari) bo'yicha mas'ul tekshirmoqda.",
                                  "Принято — по этой ситуации (статусы заказов) ответственный проверяет."), incident="follow")

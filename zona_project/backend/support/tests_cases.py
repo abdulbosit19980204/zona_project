@@ -14,6 +14,8 @@ from .models import Bot, Group, Message, Settings, TgUser
 
 class CasesTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # holatlar soni keshda (AN14) — boshqa testning qiymati qolmasin
         Settings.load()
         self.bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"))
         self.g = Group.objects.create(bot=self.bot, chat_id=-100500, title="E-Navoi")

@@ -163,7 +163,7 @@ def _blocks(q, text, ocr, lang, d):  # noqa: C901 — runner._process_question h
         if r is not None:
             return ("ask" if r.kind == "ask" else "card", r.text, name)
     from onec import orders, stock
-    r = safe(lambda: orders.handle(text, ocr, lang))
+    r = safe(lambda: orders.handle(text, ocr, lang, standard=standard))
     if r is not None and not (r.kind == "ask" and standard):
         kind = "ask" if r.kind == "ask" else ("card_handoff" if r.escalate else "card")
         return (kind, r.text, "1c.orders")

@@ -162,3 +162,37 @@ def count(qs, ttl=0):
     if ttl:
         cache.set(key, list(res), ttl)
     return res
+
+
+def cached(qs, key, fresh=120, keep=6 * 3600):
+    """AN14: (holatlar, bot) keshdan — so'rov kutmaydi. Kesh eskirgan / yo'q bo'lsa hisob FONDA (bitta oqim, qulf bilan)
+    yangilanadi va eski qiymat qaytadi; birinchi marta — None (panel keyingi yangilanishda ko'rsatadi). Test tranzaksiyasida
+    (fon oqimi ma'lumotni ko'rmaydi) — darhol hisoblanadi."""
+    import logging
+    import threading
+    import time
+
+    from django.db import close_old_connections, connection
+    k = f"support:cases:v2:{key}"
+    hit = cache.get(k)
+    if hit and time.time() - hit["at"] < fresh:
+        return tuple(hit["val"])
+    if connection.in_atomic_block:
+        val = count(qs)
+        cache.set(k, {"at": time.time(), "val": list(val)}, keep)
+        return val
+    if cache.add(k + ":lock", 1, 300):
+        ids = list(qs.values_list("pk", flat=True))
+
+        def run():
+            close_old_connections()
+            try:
+                val = count(Message.objects.filter(pk__in=ids))
+                cache.set(k, {"at": time.time(), "val": list(val)}, keep)
+            except Exception:  # noqa: BLE001 — hisob xatosi panelni to'xtatmasin
+                logging.getLogger("support").exception("cases cached")
+            finally:
+                cache.delete(k + ":lock")
+                close_old_connections()
+        threading.Thread(target=run, daemon=True, name="cases-count").start()
+    return tuple(hit["val"]) if hit else None

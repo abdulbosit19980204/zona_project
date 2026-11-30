@@ -4,6 +4,15 @@
 
 ## 2026-11-30
 
+- **PM 16:45 qaytarishlari.** Zakaz-status hodisasi faqat skrinshotdagi bildirishnomalar ekrani bilan ochilmaydi (ekranda kamida 2 ta
+  «Статус заказа изменен… отменен / отклонен» va matnda zakaz / ommaviy belgi kerak; standart topilsa — karta qo'yilmaydi); davom xabari
+  faqat status haqida bo'lsa hodisaga qo'shiladi (xato, boshqa toifa — oddiy yo'l), alohida savol emas; «hamma zakazlarni bekor qiling»,
+  «клиент отказался» — hodisa emas. Xodim aniqlashtirishiga javob (kod, rasm, «Sr-N») — savol ochiq bo'lsa doim qo'shimcha, yangi savol
+  bo'lmasa ham yo'qolmaydi; boshqa agentning savolidagi aniqlashtirishga reply — o'z savoli. Xodim javobiga reply: muammo belgisi bo'lsa
+  savol qayta ochiladi («Чикмаяпти», «не выходит»), yopilgan savolda — yangi savol; «Рахмат, текшириб беринг» kabi — «hal bo'ldi» emas.
+  «ProTarget ilovasida … Saidabror tekshiradi» — ilova nomi jamoa emas; «Напишите … (Хусниддин)» — Xusniddin. nginx kirish jurnalida token yashiriladi.
+  «Спасибо, дайте доступ», «Рахмат, безнал очинг», «@Said parolni yangilang» — «savol emas» deb chiqarilmaydi (so'rov bor).
+  **Tezlik (AN14):** «Holatlar» soni panel va bosh sahifada fonda hisoblanib keshdan beriladi — /api/support/stats/ kutmaydi (son ~2 daqiqada yangilanadi).
 - **Kunlik jonli audit (M7).** Har kuni 18:00 da kunning hamma bot javobi faylga (shubhalilari tepada) va admin chatiga
   «bugun N javob, shubhali M». **Takror javob (M8):** bir odamga shu standart 2-marta — qisqa holat, 3-marta — mas'ulga.
   **M9:** «тадбиркорлиги ўзгарибди» — Saidabror toifasi; javob kutayotgan agentning «Ответьте… до сих пор» xabari — mas'ulga

@@ -36,7 +36,9 @@ def questions_block(start, end):
     pbot = prev.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
     ev = evaluate.latest() or {}
     from . import cases
-    ct, cb = cases.count(qs, ttl=120) if total else (0, 0)  # mustaqil holatlar (AN6) — panel va ertalabki hisobot bilan bir xil
+    # mustaqil holatlar (AN6) — panel va ertalabki hisobot bilan bir xil; fonda hisoblanib keshdan (AN14)
+    got = cases.cached(qs, f"home:{start.isoformat()}:{end.isoformat()}") if total else (0, 0)
+    ct, cb = got if got else (None, None)
     return {"total": total, "bot": bot, "bot_pct": round(100 * bot / total) if total else None,
             "cases_total": ct, "cases_bot": cb,
             "prev_total": ptotal, "prev_bot_pct": round(100 * pbot / ptotal) if ptotal else None,

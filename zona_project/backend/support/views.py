@@ -951,8 +951,9 @@ def stats(request):
         cache.set(ck, lv, 60)
     panel["levels"] = lv
     from . import cases as _cases
-    ct, cb = _cases.count(qs, ttl=120)  # mustaqil holatlar — ertalabki hisobot va bosh sahifa bilan bir qoida (AN6)
-    panel["cases"] = {"total": ct, "bot": cb}
+    # mustaqil holatlar — ertalabki hisobot va bosh sahifa bilan bir qoida (AN6); fonda hisoblanib keshdan (AN14: 7 kun ~7 s)
+    got = _cases.cached(qs, f"stats:{since.isoformat()}:{end.isoformat()}")
+    panel["cases"] = {"total": got[0], "bot": got[1]} if got else None
     # «Javob kutmoqda» (AN8): ro'yxat bilan bir xil doira — davr, jonli, testsiz, «hal bo'ldi» siz
     waiting = dict(qs.filter(status__in=WAITING_STATUSES).exclude(resolution=Message.YES)
                    .values_list("status").annotate(c=Count("id")))

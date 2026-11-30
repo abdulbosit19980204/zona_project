@@ -492,7 +492,8 @@ panelidan pastda — «L1 (7 kun): bot o'zi X% (a/b) · maqsad 90% · xodimga ke
 **Savol emas — hisobga kirmaydi:** minnatdorchilik («Ishladi katta raxmat», «спасибо», «ok»), xodimga @ bilan shaxsiy gap
 («@Said в какое время тебе удобно?») va xodim so'roviga javob (reply qilingan rasm + 1–3 so'z, masalan «Фасад магазина»).
 Xabarda haqiqiy so'rov bo'lsa (muammo so'zi — «chiqmayapti», «не работает»; amal so'rovi; nuqta yoki agent kodi —
-«Sr 1», «UZ-…») — u savol bo'lib qoladi. Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
+«Sr 1», «UZ-…»; «дайте доступ», «безнал очинг», «parolni yangilang», «проверьте») — u savol bo'lib qoladi, rahmat
+yoki @belgi bilan boshlansa ham. «Следующим заказом проверим» (birinchi shaxs) — so'rov emas. Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
 alohida: «savol emas: N».
 
 Xodimga ketgan L1 sababi:
@@ -514,7 +515,7 @@ Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da
 | Bo'lim | Nima ko'rsatadi |
 |---|---|
 | **Savollar** | kecha (Toshkent kuni) kelgan savollar soni |
-| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil holatlar** — bitta agentning bitta muammosi: davom xabari (reply, suhbat oynasi) ildiz savoli bilan bitta; **bir odam, bir guruh, 30 daqiqa ichida, klient / vizit / marshrut** mavzusidagi savollar (boshqa UZ-kod / zakaz / STIR bo'lmasa) — bitta holat; «savol emas» (rahmat, xodimga gap) sanalmaydi. Holat bot hal qilgan — bot javob bergan, hech bir xabari odamga uzatilmagan va **xodim holatga mazmunli javob yozmagan**. Bu son ertalabki hisobotda, /support holat panelida («Holatlar: bot K / N») va bosh sahifada («holatlar: bot K / N») **bir xil** |
+| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil holatlar** — bitta agentning bitta muammosi: davom xabari (reply, suhbat oynasi) ildiz savoli bilan bitta; **bir odam, bir guruh, 30 daqiqa ichida, klient / vizit / marshrut** mavzusidagi savollar (boshqa UZ-kod / zakaz / STIR bo'lmasa) — bitta holat; «savol emas» (rahmat, xodimga gap) sanalmaydi. Holat bot hal qilgan — bot javob bergan, hech bir xabari odamga uzatilmagan va **xodim holatga mazmunli javob yozmagan**. Bu son ertalabki hisobotda, /support holat panelida («Holatlar: bot K / N») va bosh sahifada («holatlar: bot K / N») **bir xil**; panel va bosh sahifada son fonda hisoblanadi (sahifa kutmaydi, ~2 daqiqada yangilanadi; birinchi ochilishda ko'rinmasligi mumkin) |
 | **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli |
 | **L1** | L1 savollarning bot o'zi yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni sabab bo'yicha va 5 tasi havola bilan (pastdagi «L1 va L2» bo'limi) |
 | **24 soatdan ortiq ochiq** | odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hali hal bo'lmagan savollar (oxirgi 14 kun): necha soat, guruh, mas'ul, mavzu; soat — Telegram'dagi xabarga havola. 10 tadan ko'p bo'lsa — qolgani soni |

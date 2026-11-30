@@ -28,7 +28,7 @@ TZ = ZoneInfo("Asia/Tashkent")
 YES, NO, ASKED, WORK = Message.YES, Message.NO, Message.ASKED, Message.WORK
 
 THANKS = re.compile(
-    r"(?<!\w)(rahmat\w*|raxmat\w*|rahmet\w*|raxmet\w*|tashakkur\w*|рахмат\w*|рахмет\w*|ташаккур\w*|спасибо|спс|пасиб\w*|"
+    r"(?<!\w)(rahmat\w*|raxmat\w*|rahmet\w*|raxmet\w*|tashakkur\w*|рахмат\w*|рахмет\w*|раҳмат\w*|ташаккур\w*|спасибо|спс|пасиб\w*|"
     r"благодар\w*|thanks?|thank you|thx|готово|получилось|заработал\w*|работает|решено|решилось|"
     r"bo'ldi|boldi|bo‘ldi|bo’ldi|ishladi|ishlayapti|hal bo'ldi|zo'r|zor|супер|отлично|класс)(?!\w)", re.IGNORECASE)
 NOT_YET = re.compile(
@@ -75,8 +75,21 @@ def feedback_kind(text):
         # "ishlamadi", "не помогло" — qisqa javob; uzunroq matn yangi muammo tavsifi bo'lishi mumkin
         return NO if len(re.findall(r"\w+", t)) <= 5 else ""
     if THANKS.search(t):
+        if _asks_more(t):
+            return ""  # «Рахмат, текшириб беринг», «Rahmat endi login ishlamay qoldi», «Nma boldi» — so'rov / muammo (AN2 a)
         return YES
     return ""
+
+
+SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)(?!\w)|tekshiraman|ko.?raman|qilaman")
+SLOW_RX = re.compile(r"(?i)(медленн|тормоз|глюч|завис|висит|sekin|секин|qotib|қотиб|котиб)")
+
+
+def _asks_more(t):
+    """«rahmat» so'zi bor, lekin so'rov / muammo belgisi ham (M3 dagi tartib: so'rov birinchi; PM 30.11 16:45)."""
+    from .levels import PROBLEM_RX, REQUEST_RX
+    t = SELF_RX.sub(" ", t)  # «Следующим заказом проверим» — o'zi qiladi, so'rov emas (28640)
+    return bool(REQUEST_RX.search(t) or PROBLEM_RX.search(t) or SLOW_RX.search(t))
 
 
 def target(bot, chat_id, user, reply_to, kind):

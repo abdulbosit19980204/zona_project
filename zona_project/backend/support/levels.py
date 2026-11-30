@@ -55,7 +55,8 @@ PROBLEM_RX = re.compile(
 # «nima / нима / nma / что / почему / как / когда»
 REQUEST_RX = re.compile(
     r"(?i)(ber(ing|ila|asiz|ib)|бер(инг|ила|асиз|иб)|кушип|кушиб|qo'?sh|қўш|tekshir|текшир|провер|o[ʻ'’`]?tkaz|утказ|"
-    r"посмотр|подскаж|реш(и|ит|ать)|можете|сделайт|отправьт|пришлит|"
+    r"посмотр|подскаж|реш(и|ит|ать)|можете|сделайт|отправьт|пришлит|дайте|откройт|включит|обновит|сбросьт|"
+    r"очинг|очиб|oching|ochib|yangila|янгила|tikla|тикла|доступ|dostup|безнал|beznal|parol|парол|"
     r"акци|aksiya|скидк|skidka|маршрут|marshrut|точк|tochk|nuqta|ёқ|ёк|yoq(ib|ish)|kerak|нужн|"
     r"\b(nima|nma|нима|нма|что|почему|как|qanday|қандай|qachon|қачон|когда)\b)")
 # xodim / bot so'rovi (reply qilingan xabar): «yuboring», «скиньте», «фото», «видео», «yozing», «?»

@@ -1216,7 +1216,13 @@ def named_staff(text):
     return next(iter(hits.values())) if len(hits) == 1 else None
 
 
-EXT_TEAM_RX = re.compile(r"(?i)pro[-\s]?target|про[-\s]?таргет|протаргет")
+# tashqi jamoa — faqat JAMOA ma'nosida (PM 16:45): «команда / команду Pro-target», «Pro-target jamoasi», «Pro-target ko'radi /
+# tekshiradi / проверит», «Pro-target'ga yozing». Ilova nomi («ProTarget ilovasida», «в ProTarget») — jamoa emas
+_PT = r"(?:pro[-\s]?target|про[-\s]?таргет|протаргет)"
+EXT_TEAM_RX = re.compile(
+    rf"(?i)(команд\w*\s+{_PT}|{_PT}\W{{0,3}}(jamoa\w*|команд\w*|xodim\w*|сотрудник\w*|модератор\w*|moderator\w*)|"
+    rf"{_PT}\W{{0,3}}(ko.?rad|ko.?rib|tekshir|провер|посмотр|реша|решит|займ|bajar|hal\s*qil)|"
+    rf"{_PT}\W{{0,2}}(ga|га|у|ке)?\s+(yoz|напиш|обрат|murojaat))")
 ACT_AFTER = r"\W{0,3}(?:\w+\W+){0,2}?(tekshir|bajar|ko.?rib\s*chiq|hal\s*qil|ochib|qo.?sh|провер|посмотр|реш|сдела|выполн|займ)"
 
 
@@ -1237,10 +1243,16 @@ def text_owner(text):
     m = named_staff(t)
     if m is None:
         return None
-    first = re.escape((m.name or "").split()[0]) if m.name else ""
+    from .translit import lat2cyr
+    name0 = (m.name or "").split()[0] if m.name else ""
+    # ism lotin yoki kirill yozilgan bo'lishi mumkin («Напишите … (Хусниддин)»)
+    first = f"(?:{re.escape(name0)}|{re.escape(lat2cyr(name0))})" if name0 else ""
     act_before = r"(tekshir|bajar|hal\s*qil|провер|посмотр|реша|решит|займ|выполн)\w*\W{1,4}\**"
-    if not first or not (re.search(rf"(?i)\b{first}\w*{ACT_AFTER}", t) or re.search(rf"(?i){act_before}{first}", t)):
-        return None  # ism «X tekshiradi» yoki «решает X» shaklida bo'lishi kerak
+    # «Напишите IT-специалисту (Хусниддин) ФИО…» (28657, yangi agent) — yozish kerak bo'lgan odam ham ish egasi (PM 16:45)
+    write_to = r"(напиш|yoz(ing|ib)|ёзинг)\w*\W+(?:[\w-]+\W+){0,3}?\(?"  # «обратитесь к X» — yo'q (AI taxmini, 28471)
+    if not first or not (re.search(rf"(?i)\b{first}\w*{ACT_AFTER}", t) or re.search(rf"(?i){act_before}{first}", t)
+                         or re.search(rf"(?i){write_to}{first}", t)):
+        return None  # ism «X tekshiradi», «решает X» yoki «напишите … X» shaklida bo'lishi kerak
     return m
 
 
