@@ -28,6 +28,23 @@ class OrdersTests(TestCase):
         cache.clear()
         orders._mass.update(at=[], alerted=0.0)
 
+    def test_mass_cancel_incident_no_number_asked(self):
+        """M5a: raqamsiz ommaviy «отменен» — raqam so'ralmaydi; 3-xabarda bitta hodisa (first), keyingilari «known»."""
+        ready_base()
+        orders._incident.update(at=[], notified=0.0)
+        texts = ["Здравствуйте, у меня один за одним приходят сообщения что статус заказа изменен на отменен",
+                 "Добрый день! У меня тоже все заказы отменены стоит",
+                 "Очень много заказов вышло сейчас в статусе отменен, хотя давно отгружено",
+                 "Ср 25 уведомления о смене статуса заказа на отменен приходят"]
+        res = [orders.handle(t, lang="ru") for t in texts]
+        self.assertTrue(all(r is not None and r.kind == "card" for r in res))
+        self.assertEqual([r.incident for r in res], ["single", "single", "first", "known"])
+        self.assertEqual([r.escalate for r in res], [True, True, True, False])
+        self.assertIn("Номер заказа присылать не нужно", res[3].text)
+        self.assertNotIn("напишите номер", " ".join(r.text for r in res))
+        # bitta agentning oddiy savoli (raqamsiz, ommaviy emas) — avvalgidek raqam so'raladi
+        self.assertEqual(orders.handle("Zakaz otmen bo'ldi, nega?", lang="uz").kind, "ask")
+
     def test_numbers_and_detect(self):
         self.assertEqual(orders.numbers("статус изменен на отклонен, №254966"), ["254966"])
         self.assertEqual(orders.numbers("подзаказы 359649/1 отклонены"), ["359649/1"])

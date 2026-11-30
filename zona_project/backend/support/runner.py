@@ -1001,6 +1001,11 @@ class Handler:
             if not d.needs_human and d.entry is not None:
                 return None  # bot aniq standart topgan («Заказ не оформлен: остаток» va h.k.) — raqam so'ralmaydi
             return self._ask_once(q, d, r.text)
+        if r.incident == "first" and self.bot.admin_chat_id:
+            # M5a: bir soatda 3+ agent raqamsiz «zakazlar отменен» deb yozdi — BITTA hodisa, mas'ulga bitta xabar
+            self._safe_send(self.bot.admin_chat_id, engine.html.escape(
+                f"⚠️ Hodisa: bir soatda {orders.INCIDENT_N}+ ta «zakazlar statusi отменен» xabari (turli agentlar). "
+                f"Keyingilariga bot «ma'lum, tekshirilyapti» deb javob beradi. Oxirgisi: {(q.text or '')[:120]}"))
         if r.app_cancel_ok and orders.mass_event() and self.bot.admin_chat_id:
             # 26.11 kabi: bir soatda ≥3 agent «отменен» deb yozdi, 1C'da zakazlar joyida — ProTarget tomonidagi holat
             self._safe_send(self.bot.admin_chat_id, engine.html.escape(

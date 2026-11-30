@@ -4,6 +4,11 @@
 
 ## 2026-11-30
 
+- **Yetishmayotgan mavzular (M5).** Ommaviy «zakazlar отменен» — bitta hodisa: bot raqam so'ramaydi, 3-xabarda admin chatiga
+  bitta ogohlantirish, keyingilariga «ma'lum, tekshirilyapti». Bilim bazasiga (PM tasdig'idan keyin ishlaydi): beznal, nuqtalar
+  yo'qolishi, sekinlik / internet, yakshanba vizit, kirim bo'lgan tovar ko'rinmasligi, geoteg so'rovi — 20 ta yangi ibora mavjud
+  standartlarga (tasdiq kutmoqda); 3 ta yangi qoralama — «Zakazlar ommaviy «отменен»», «ProTarget'ga login va parol bilan kira
+  olmayapman», «Supervayzer: marshrutni tuzatishni o'rgatish (video)» (Tasdiqlash navbatida).
 - **«Savol emas» L1 hisobidan chiqdi (M3).** Rahmat / «ishladi», xodimga @ bilan shaxsiy gap, xodim so'roviga javob
   (reply qilingan rasm + qisqa izoh) — L1 / L2 ga kirmaydi; L1 qatorida «savol emas: N». Haqiqiy so'rov bo'lsa chiqarilmaydi.
 - **Aniqlovchi savol aniqroq (M4).** Bot faqat yetishmaganini so'raydi: nima bo'lyapti; rasm yo'q bo'lsa — ekran rasmi;

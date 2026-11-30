@@ -25,6 +25,11 @@ ORDER_RX = re.compile(r"zakaz|заказ|buyurtma|подзаказ|order", re.I)
 STATUS_RX = re.compile(r"otmen|отмен|отклон|bekor|status|статус|не\s+обработ|qabul|yetkaz|доставл|o.?tmay|rad\s+et|"
                        r"не\s+приня|reject|cancel|qayer|где|holat|ketmay|ketdimi|ушел|ушёл|отгруж", re.I)
 APP_CANCEL_RX = re.compile(r"otmen|отмен|bekor\s+qil|cancel", re.I)
+# ommaviy xabar (NAVBAT 11, M5a): «один за одним», «все / много заказов», «у меня тоже», «ketma-ket», «hamma zakaz», «уведомления»
+MASS_TEXT_RX = re.compile(
+    r"(один\s+за\s+(одним|другим)|вс[её]\s+заказ|много\s+заказ|у\s+меня\s+тоже|тоже\s+вс|ketma[-\s]?ket|"
+    r"hamma\s+zakaz|barcha\s+zakaz|ko'?p\s+zakaz|uvedomleni|уведомлени|увидемлени|сообщения\s+что)", re.I)
+INCIDENT_N, INCIDENT_WINDOW = 3, 3600
 NUM_RX = re.compile(r"(?:№|N[o°]?\s?|zakaz\w*\s*|заказ\w*[:\s]*№?\s*|подзаказ\w*\s*)(\d{5,7}(?:\s*/\s*\d{1,2})?)", re.I)
 SUB_RX = re.compile(r"(?<![\d/])(\d{5,7}\s*/\s*\d{1,2})(?![\d])")
 DAYS = 14
@@ -56,6 +61,7 @@ class Result:
     text: str = ""
     escalate: bool = False    # mas'ul belgilansin (bekor / rad / ilova «отменен» lekin 1C'da joyida)
     app_cancel_ok: bool = False
+    incident: str = ""        # ommaviy «отменен» (raqamsiz): "" | "single" (hali hodisa emas) | "first" (bitta xabar) | "known"
     found: list = field(default_factory=list)
 
 
@@ -132,6 +138,23 @@ def _date(s):
         return s or "—"
 
 
+_incident = {"at": [], "notified": 0.0}
+
+
+def incident():
+    """Ommaviy «отменен» xabari (raqamsiz) — bir soatda INCIDENT_N chi: «first» (mas'ulga BITTA xabar), keyingilari
+    «known» (javob: ma'lum, tekshirilyapti); undan oldingilari — «single» (odatdagidek mas'ulga)."""
+    now = time.time()
+    with _lock:
+        _incident["at"] = [x for x in _incident["at"] if now - x < INCIDENT_WINDOW] + [now]
+        if len(_incident["at"]) < INCIDENT_N:
+            return "single"
+        if now - _incident["notified"] > INCIDENT_WINDOW:
+            _incident["notified"] = now
+            return "first"
+        return "known"
+
+
 def mass_event():
     """Bir soatda ≥3 «ilovada отменен, 1C'da joyida» — True bir marta (soatiga) admin chatiga yozish uchun."""
     now = time.time()
@@ -151,6 +174,17 @@ def handle(text, ocr="", lang="uz", asked=False):
     if not conns:
         return None
     nums = numbers(f"{text or ''}\n{ocr or ''}")
+    if not nums and APP_CANCEL_RX.search(text or "") and MASS_TEXT_RX.search(text or ""):
+        # bitta hodisa — ko'p agent bir xil yozadi: zakaz raqami so'ralmaydi (M5a)
+        st = incident()
+        if st == "known":
+            return Result("card", _t(lang, "Ma'lum holat: zakazlar statusi ommaviy «отменен» ga o'zgarmoqda — mas'ul xabardor, "
+                                           "tekshirilyapti. Zakaz raqamini yuborish shart emas.",
+                                     "Известная ситуация: статусы заказов массово меняются на «отменен» — ответственный в курсе, "
+                                     "проверяется. Номер заказа присылать не нужно."), incident=st)
+        return Result("card", _t(lang, "Zakazlar statusi «отменен» ga o'zgargani bo'yicha mas'ulga uzatildi — zakaz raqami shart emas.",
+                                 "Передал ответственному: статусы заказов меняются на «отменен» — номер заказа не нужен."),
+                      escalate=True, incident=st)
     if not nums:
         if asked:
             return None
