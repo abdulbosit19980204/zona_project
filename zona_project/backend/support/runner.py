@@ -382,6 +382,11 @@ class Handler:
             parent = Message.objects.filter(bot=self.bot, chat_id=chat["id"], message_id=reply_to).first()
             q = None
             if parent and parent.kind == Message.CLARIFY and parent.question_id and parent.question.user_id != user.pk:
+                from . import levels
+                if (text and levels.THANKS_RX.search(text) and not photo
+                        and not (levels.PROBLEM_RX.search(text) or levels.ASK_RX.search(text))):
+                    # 28472: boshqa agentning minnatdorchiligi («…вышло правильно, Спасибо большое») — savol emas, qo'shimcha
+                    return self.on_info(msg, group, user, text, photo, parent.question, mode)
                 reply_other = True  # boshqa agentning savoliga xodim aniqlashtirishi — bu odamning o'z savoli (28467)
             elif parent and parent.kind in (Message.CLARIFY, Message.INFO) and parent.question_id:
                 q = parent.question
@@ -681,7 +686,7 @@ class Handler:
         resolution.close_prompt(self.tg, q, fb)
 
     # birinchi shaxs («В следующий раз проверю», «ko'raman») — so'rov emas
-    _SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)\b|tekshiraman|ko.?raman|qilaman")
+    _SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)\b|tekshiraman|текшираман|ko.?raman|кўраман|qilaman|қиламан")
 
     def _has_issue_mark(self, root, text):
         """Xabarda muammo / so'rov / savol belgisi yoki yangi identifikator bormi (AN2 b)."""
@@ -715,7 +720,7 @@ class Handler:
         if t and resolution.feedback_kind(t) == "yes":
             return False  # «hal qildik, rahmat» — yopuvchi gap
         from . import levels
-        if t and levels.THANKS_RX.search(t) and not (levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t)):
+        if t and levels.THANKS_RX.search(t) and not (levels.PROBLEM_RX.search(t) or levels.ASK_RX.search(t)):
             return False  # «Видимо вы отвязали, вышло правильно. Спасибо большое» — minnatdorchilik (28472)
         new_ids = case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}")
         return bool(engine.learnable_question(t) or new_ids or photo)

@@ -55,10 +55,18 @@ PROBLEM_RX = re.compile(
 # «nima / нима / nma / что / почему / как / когда»
 REQUEST_RX = re.compile(
     r"(?i)(ber(ing|ila|asiz|ib)|бер(инг|ила|асиз|иб)|кушип|кушиб|qo'?sh|қўш|tekshir|текшир|провер|o[ʻ'’`]?tkaz|утказ|"
-    r"посмотр|подскаж|реш(и|ит|ать)|можете|сделайт|отправьт|пришлит|дайте|откройт|включит|обновит|сбросьт|"
-    r"очинг|очиб|oching|ochib|yangila|янгила|tikla|тикла|доступ|dostup|безнал|beznal|parol|парол|"
+    r"посмотр|подскаж|реш(ите|ить|ать)\b|решит\b|можете|сделайт|отправьт|пришлит|дайте|откройт|включит|обновит|сбросьт|"
+    r"очинг|очиб\s+бер|oching|ochib\s+ber|yangilang|янгиланг|tiklang|тикланг|"
     r"акци|aksiya|скидк|skidka|маршрут|marshrut|точк|tochk|nuqta|ёқ|ёк|yoq(ib|ish)|kerak|нужн|"
     r"\b(nima|nma|нима|нма|что|почему|как|qanday|қандай|qachon|қачон|когда)\b)")
+# FAQAT so'rov (buyruq fe'li) va holat savoli — «rahmat» bilan birga kelsa ham so'rov (AN2 a, PM 20:02). Ot (parol, доступ, безнал,
+# aksiya, точка, маршрут) va o'tgan zamon (открыли, очилди, keldi, qo'shildi, решилось, ochib berdilar) — minnatdorchilik
+ASK_RX = re.compile(
+    r"(?i)(ber(ing|inglar|ila|asiz)\b|бер(инг|инглар|ила|асиз)\b|qo.?shib\s+ber(ing|inglar|ila)?\b|кушиб\s+бер(инг|инглар|ила)?\b|қўшиб\s+бер(инг|ила)?\b|tekshirib\s+ber(ing|inglar|ila)?\b|"
+    r"текшириб\s+бер(инг|инглар|ила)?\b|текширинг|tekshiring|проверьте|провер(ь|ить)\b|посмотрите|подскажите|реш(ите|ить)\b|можете|сделайте|"
+    r"отправьте|пришлите|дайте|откройте|включите|обновите|сбросьте|очинг|очиб\s+бер(инг|инглар|ила)?\b|oching|ochib\s+ber(ing|inglar|ila)?\b|yangilang|янгиланг|"
+    r"tiklang|тикланг|yoqib\s+ber(ing|inglar|ila)?\b|ёқиб\s+бер(инг|ила)?\b|(надо|нужно|kerak|керак)\s+(?!emas|эмас|не\b)\w+|"
+    r"\b(nma|nima|нма|нима)\s+bo.?ldi|что\s+случилось|почему)")
 # xodim / bot so'rovi (reply qilingan xabar): «yuboring», «скиньте», «фото», «видео», «yozing», «?»
 STAFF_ASK_RX = re.compile(r"(?i)(\?|yubor|юбор|скин|пришл|отправ|фото|foto|видео|video|rasm|yozing|ёзинг|напиши)")
 GREETING_RX = re.compile(r"(?i)\b(salom|assalom\w*|ассалом\w*|салом\w*|здравствуй\w*|добрый|привет)\b")

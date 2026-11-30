@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Rahmat aniqroq (AN2 a, PM 20:02).** «Rahmat parol keldi», «Спасибо, доступ открыли», «Маршрут очилди рахмат», «Все решилось спасибо» —
+  «hal bo'ldi» (ot va o'tgan zamon); «Рахмат, текшириб беринг», «Спасибо, дайте доступ», «Nma boldi» — so'rov (buyruq fe'li / muammo).
+  Boshqa agentning xodim aniqlashtirishiga minnatdorchiligi — qo'shimcha, yangi savol emas. **YaTT (M9):** «тадбиркорлиги ўзгарибди», «сменил ЯТТ»
+  — to'lov toifasi (Saidabror); nuqta nomidagi yalang'och «ЯТТ / YaTT» — toifa emas.
 - **Javob mediasi bitta xabarda.** Matn va fayl endi bitta xabar (avval alohida ketardi); fayl tayyor bo'lmasa matn darhol, media shu
   xabarga qo'shiladi. Standart ko'rinish — fayl. Sozlamalar → Rasmlar → «Javob mediasi»: fayl / rasm / yuborilmaydi, fayllar soni,
   takror yubormaslik. Yozuvda (Media yorlig'i) — alohida ko'rinish va har faylga «Yuboriladi / Chernovik».

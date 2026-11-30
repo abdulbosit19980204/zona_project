@@ -497,7 +497,8 @@ panelidan pastda — «L1 (7 kun): bot o'zi X% (a/b) · maqsad 90% · xodimga ke
 («@Said в какое время тебе удобно?») va xodim so'roviga javob (reply qilingan rasm + 1–3 so'z, masalan «Фасад магазина»).
 Xabarda haqiqiy so'rov bo'lsa (muammo so'zi — «chiqmayapti», «не работает»; amal so'rovi; nuqta yoki agent kodi —
 «Sr 1», «UZ-…»; «дайте доступ», «безнал очинг», «parolni yangilang», «проверьте») — u savol bo'lib qoladi, rahmat
-yoki @belgi bilan boshlansa ham. «Следующим заказом проверим» (birinchi shaxs) — so'rov emas. Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
+yoki @belgi bilan boshlansa ham. «Следующим заказом проверим» (birinchi shaxs) — so'rov emas. Savol egasining «rahmat»i: ot yoki o'tgan
+zamon bilan («parol keldi», «доступ открыли», «очилди», «решилось») — «hal bo'ldi»; buyruq fe'li bilan («текшириб беринг», «дайте») — so'rov. Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
 alohida: «savol emas: N».
 
 Xodimga ketgan L1 sababi:

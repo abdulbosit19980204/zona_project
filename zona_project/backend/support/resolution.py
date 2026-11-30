@@ -81,15 +81,16 @@ def feedback_kind(text):
     return ""
 
 
-SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)(?!\w)|tekshiraman|ko.?raman|qilaman")
+SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)(?!\w)|tekshiraman|текшираман|ko.?raman|кўраман|qilaman|қиламан")
 SLOW_RX = re.compile(r"(?i)(медленн|тормоз|глюч|завис|висит|sekin|секин|qotib|қотиб|котиб)")
 
 
 def _asks_more(t):
     """«rahmat» so'zi bor, lekin so'rov / muammo belgisi ham (M3 dagi tartib: so'rov birinchi; PM 30.11 16:45)."""
-    from .levels import PROBLEM_RX, REQUEST_RX
+    from .levels import ASK_RX, PROBLEM_RX
     t = SELF_RX.sub(" ", t)  # «Следующим заказом проверим» — o'zi qiladi, so'rov emas (28640)
-    return bool(REQUEST_RX.search(t) or PROBLEM_RX.search(t) or SLOW_RX.search(t))
+    # faqat buyruq fe'li / muammo: «Rahmat parol keldi», «Спасибо, доступ открыли», «Все решилось спасибо» — rahmat (PM 20:02)
+    return bool(ASK_RX.search(t) or PROBLEM_RX.search(t) or SLOW_RX.search(t))
 
 
 def target(bot, chat_id, user, reply_to, kind):

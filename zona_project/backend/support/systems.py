@@ -34,9 +34,7 @@ ORIGIN_RX = [
 CAT_RX = [
     ("promo", r"aksiya|акци|skidka|скидк|bonus|бонус|promo"),
     # «chek» faqat alohida so'z: korxona nomidagi «MAS'ULIYATI CHEKLANGAN JAMIYAT» to'lov emas (28.11 xato)
-    # «тадбиркорлиги ўзгарибди» — mijozning 1C rekvizitlari (tadbirkorlik / YaTT holati) — Saidabror (M9, 28677)
     ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|причисл|prichisl|рассроч|rassroch|rasroch|"
-                r"тадбиркор|tadbirkor|(?<!\w)(ЯТТ|YaTT|YATT)(?!\w)|"
                 r"безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),
     # yetkazib berish (dostavka marshruti, dostavshik) va akt sverka — Saidabror (KB #2371, #356; 28.11 vazifasiz qolgan)
     ("delivery", r"dostav|достав|yetkazib ber|етказиб бер"),
@@ -105,6 +103,15 @@ def _from_title(title):
     return sys_[0], sys_[-1]
 
 
+# «тадбиркорлиги ўзгарибди», «сменил ЯТТ на МЧЖ», «YaTT'dan MCHJ'ga» — mijozning 1C rekvizitlari o'zgarishi — Saidabror (M9).
+# FAQAT o'zgarish so'zi bilan va faqat savol matnidan: yalang'och «ЯТТ / YaTT» — nuqta nomining o'zi (PM 20:02: 25012, 24482, 23886)
+YATT_CHANGE_RX = re.compile(
+    r"(?i)(тадбиркор\w*\W+(\w+\W+)?(ўзгар|узгар|o.?zgar|смен|помен)|tadbirkor\w*\W+(\w+\W+)?o.?zgar|"
+    r"(смен\w*|помен\w*|o.?zgar\w*|ўзгар\w*|узгар\w*)\W+(\w+\W+)?(ЯТТ|YaTT|YATT|ИП)(?!\w)|"
+    r"(?<!\w)(ЯТТ|YaTT|YATT|ИП)\W*(дан|dan|с|из|на|ga|га)\W*(МЧЖ|MCHJ|ООО|OOO)|"
+    r"(?<!\w)(ЯТТ|YaTT|YATT)\w*\W+(\w+\W+)?(ўзгар|узгар|o.?zgar|смен|помен))")
+
+
 def detect(text="", ocr="", entry_title=""):
     """-> {"app", "origin", "category", "conf"} (bo'sh — aniqlanmadi)."""
     blob = " ".join(x for x in (text, ocr) if x)
@@ -123,6 +130,8 @@ def detect(text="", ocr="", entry_title=""):
     if not origin and app:
         origin = app
     cat = "prbc_outlet" if prbc_outlet(" ".join(x for x in (entry_title, text, ocr) if x)) else ""
+    if not cat and YATT_CHANGE_RX.search(text or ""):
+        cat = "payment"  # mijoz rekvizitlari (tadbirkorlik) o'zgardi — 1C, Saidabror (M9)
     if not cat:
         src = " ".join(x for x in (entry_title, text) if x)
         # skrinshotdagi «Цена» (savatcha, tovar kartasi) narx savoli emas — narx toifasi faqat savol matnidan

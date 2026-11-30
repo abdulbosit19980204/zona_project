@@ -327,3 +327,39 @@ class AN15Tests(TestCase):
         self.assertTrue(engine.ungrounded_owner("Обратитесь в Pro-target, они проверят", "Ошибка при входе"))
         self.assertFalse(engine.ungrounded_owner("Перезапустите приложение и повторите попытку", "Ошибка при входе"))
         self.assertFalse(engine.ungrounded_owner("Saidabror tekshiradi", "aksiya chiqmayapti"))  # toifa bor (promo)
+
+
+class PM2002Tests(ThreadBase):
+    """PM 30.11 20:02: AN2 (a) — rahmat + ot / o'tgan zamon — «hal bo'ldi»; buyruq fe'li / muammo — yo'q. 28472 — boshqa agentning
+    minnatdorchiligi qo'shimcha. M9 — yalang'och «ЯТТ / YaTT» (nuqta nomi) payment emas, faqat o'zgarish so'zi bilan."""
+
+    staff_user = ThanksAndStaffReplyTests.staff_user
+
+    def test_thanks_with_nouns_and_past_tense_are_yes(self):
+        from . import resolution
+        for t in ("Rahmat parol keldi", "Спасибо, доступ открыли", "Рахмат безнал очилди", "Безнал чиқди рахмат", "Доступ есть, спасибо",
+                  "Спасибо, пароль получила", "Спасибо что открыли точку", "Маршрут очилди рахмат", "Rahmat ochib berdilar",
+                  "Rahmat parolni oldim", "Aksiya qushildi raxmat", "Все решилось спасибо", "Спасибо. Следующим заказом проверим"):
+            self.assertEqual(resolution.feedback_kind(t), "yes", t)
+        for t in ("Рахмат, текшириб беринг", "Спасибо, проверьте ещё раз", "Rahmat endi login ishlamay qoldi",
+                  "Вчера работает сегодня нет визита", "Nma boldi", "Программа медленно работает", "Можете подтвердить точку Спасибо",
+                  "Рахмат, безнал очинг", "Спасибо, дайте доступ"):
+            self.assertNotEqual(resolution.feedback_kind(t), "yes", t)
+
+    def test_other_agent_thanks_to_clarify_is_info(self):
+        q = self.escalated(500, uid=80)
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=501, user=self.staff_user(),
+                               kind=Message.CLARIFY, question=q, text="оба кода в подключениях, не перепутайте)", status=Message.CLOSED)
+        self.h().handle(group_msg(502, 81, "Видимо вы отвязали у агента вышло правильно  Спасибо большое", reply_to=501))
+        self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=502).exists())
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=502, question=q).exists())
+
+    def test_yatt_only_with_change_word(self):
+        for t in ("Ассалому алайкум, менда 1 трт тадбиркорлиги узгарибди шуни узгартириб берилар илтимос", "Клиент сменил ЯТТ на МЧЖ",
+                  "YaTT'dan MCHJ'ga o'tdi"):
+            self.assertEqual(systems.detect(t)["category"], "payment", t)
+        self.assertNotEqual(systems.detect("откройте магазин пожалуйста Ятт Мамараимов")["category"], "payment")
+        self.assertEqual(systems.detect("YATT skitka bermayapdi skidka")["category"], "promo")
+        self.assertNotEqual(systems.detect("", "Визиты ЯТТ Каримов ЯТТ Алиев ЯТТ Тошматов")["category"], "payment")  # 25012 OCR
+        from . import engine
+        self.assertNotEqual(engine.other_intent("YaTT Karimov tochkasini qo'shdim, vizitda chiqmayapti"), "payment")
