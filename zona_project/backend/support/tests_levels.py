@@ -60,8 +60,13 @@ class LevelsTests(TestCase):
         self.assertEqual(levels.not_question(self.q("@StargroupSaid в какое время тебе будет удобно? желательно до обеда")), "xodimga")
         self.assertEqual(levels.not_question(self.q("Фасад магазина", photo_file_id="f1", reply_to_id=31)), "javob")
         for real in ("Rahmat, lekin hali ham chiqmayapti", "Спасибо, а почему нет скидки?", "@StargroupSaid Namangan Sr 1 johnson",
-                     "Salom aleykum Samarqand SR 4 magazin dabavit qilolmayapmiz", "@Said_Abror skidka yoqib bering"):
+                     "Salom aleykum Samarqand SR 4 magazin dabavit qilolmayapmiz", "@Said_Abror skidka yoqib bering", "Nma boldi"):
             self.assertEqual(levels.not_question(self.q(real)), "", real)
+        # rasm-reply + qisqa matn, lekin so'rov / muammo / salom / savol so'zi bor — savol (prod 30.11 dagi xatolar)
+        for real in ("Шунихам кушип беринг", "Oʻtkazib bering", "Beznal qoyomayaman", "Tekshirberilar", "Vizit yopilmayabdi",
+                     "Ассалому алейкум", "@StargroupSaid нима бовоти"):
+            self.assertEqual(levels.not_question(self.q(real, photo_file_id="p", reply_to_id=7)), "", real)
+        self.assertEqual(levels.not_question(self.q("Кошилди рахмат", photo_file_id="p", reply_to_id=7)), "rahmat")
         Message.objects.all().delete()
         self.q("Ilovada yangi bo'lim ko'rinmayapti nima qilish kerak", "Sozlamalardan keshni tozalab qayta kiring")
         self.q("Ishladi katta raxmat", "👍")

@@ -43,13 +43,18 @@ CHECK_CATEGORIES = ("order", "stock", "promo", "prbc_outlet", "client", "deliver
 
 
 # --- savol emas (NAVBAT 11, M3): L1 / L2 hisobidan chiqariladi, soni alohida («savol emas: N») ---
+# «bo'ldi / болди» — yo'q: «Nma boldi» («nima bo'ldi?») savol
 THANKS_RX = re.compile(
     r"(?i)\b(rahmat|raxmat|раҳмат|рахмат|рахмет|спасибо|спс|благодарю|ishladi|ишлади|заработало|получилось|"
-    r"tushunarli|тушунарли|понятно|bo'?ldi|болди|хоп|xop|ok|ок|окей)\b")
+    r"tushunarli|тушунарли|понятно|хоп|xop|ok|ок|окей)\b")
+# muammo: o'zbekcha inkor fe'l (-ma-: «yopilmayabdi», «qoyomayaman», «chiqmayapti»), ruscha «не …», xato so'zlari
 PROBLEM_RX = re.compile(
-    r"(?i)(ishlamay|chiqmay|bo'?lmay|qilolmay|ochilmay|kirolmay|qo'?sholmay|ko'?rinmay|xato|oshibk|error|ошибк|"
-    r"не\s+(работ|выход|могу|получ|откры|видн|отображ|прох|загруж|добав)|нет\b|ишламай|чикмай|чиқмай|булмай|бўлмай|"
-    r"очилмай|кўринмай|куринмай|xatolik|muammo|проблем)")
+    r"(?i)(\w(ma(ya|y|di|gan)|ма(я|й|ди|ган))\w*|xato|oshibk|error|ошибк|не\s+\w+|нет\b|xatolik|muammo|проблем)")
+# so'rov va savol belgilari: «… bering / беринг», «кушип», «tekshir…», «o'tkaz…»; «nima / нима / nma / что / почему / как»
+REQUEST_RX = re.compile(
+    r"(?i)(ber(ing|ila|asiz|ib)|бер(инг|ила|асиз|иб)|кушип|кушиб|qo'?sh|қўш|tekshir|текшир|проверь|o[ʻ'’`]?tkaz|утказ|"
+    r"\b(nima|nma|нима|нма|что|почему|как|qanday|қандай|qachon|қачон|когда)\b)")
+GREETING_RX = re.compile(r"(?i)\b(salom|assalom\w*|ассалом\w*|салом\w*|здравствуй\w*|добрый|привет)\b")
 CASE_RX = re.compile(r"(?i)\b(sr|ср|tp|тп|k)[-\s.]?\d+|\b(uz|уз)[-\s]?\d{4,}|\d{5,}")
 
 
@@ -61,15 +66,18 @@ def not_question(q):
     t = (q.text or "").strip()
     body = _MENTION.sub("", t).strip()
     words = re.findall(r"\w+", body)
-    real = PROBLEM_RX.search(t) or ASK_ACTION_RX.search(t) or CASE_RX.search(body)
+    real = PROBLEM_RX.search(body) or ASK_ACTION_RX.search(t) or CASE_RX.search(body)
     if real:
         return ""
     if t and THANKS_RX.search(t) and len(words) <= 6 and "?" not in t:
         return "rahmat"
+    if REQUEST_RX.search(body):
+        return ""  # so'rov / savol so'zi bor — savol
     if t.startswith("@") and words and not getattr(q, "photo_file_id", ""):
         return "xodimga"  # «@StargroupSaid в какое время тебе будет удобно?» — xodim bilan kelishuv, muammo yo'q
-    if getattr(q, "reply_to_id", None) and getattr(q, "photo_file_id", "") and 0 < len(words) <= 3 and "?" not in t:
-        return "javob"  # «Фасад магазина» + rasm — so'ralgan ma'lumotni yubordi
+    if (getattr(q, "reply_to_id", None) and getattr(q, "photo_file_id", "") and 0 < len(words) <= 3 and "?" not in t
+            and not GREETING_RX.search(body)):
+        return "javob"  # «Фасад магазина» + rasm — so'ralgan ma'lumotni yubordi (salom + rasm — savol)
     return ""
 
 
