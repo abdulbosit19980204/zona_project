@@ -97,3 +97,19 @@ class HomeAnalyticsTests(ControlsBase):
         self.login("viewer")
         d = self.call("get", "home/").json()
         self.assertEqual(d["business"]["saved"]["hour_cost"], 50000)
+
+
+class SwrTests(ControlsBase):
+    def test_stale_value_returned_and_refreshed(self):
+        import time
+
+        from django.core.cache import cache
+
+        from . import swr
+        cache.clear()
+        calls = []
+        self.assertEqual(swr.get("t:k", lambda: calls.append(1) or "v1", fresh=60), "v1")
+        self.assertEqual(swr.get("t:k", lambda: calls.append(1) or "v2", fresh=60), "v1")  # yangi — qayta hisoblanmaydi
+        cache.set("t:k", {"at": time.time() - 120, "val": "old"}, 600)
+        self.assertEqual(swr.get("t:k", lambda: "v3", fresh=60), "v3")  # test tranzaksiyasida — darhol
+        self.assertEqual(len(calls), 1)

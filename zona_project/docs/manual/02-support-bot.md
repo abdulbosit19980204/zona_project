@@ -442,7 +442,8 @@ aniqlovchi savol berilmaydi.
 
 Panelning bosh sahifasi (`/`) — butun tizim bir joyda: bot qancha savolni o'zi hal qildi, xodim vaqtini qancha tejadi,
 qayerda kamchilik bor va qaysi tomonga ketyapti. Raqamlar holat paneli, Tahlil va PRBC nazorati bilan bir xil ta'rifda
-(test guruh va tarix importi chiqarilgan). Har daqiqada yangilanadi; telefonda (375 px) bitta ustun, grafiklar to'liq kenglikda.
+(test guruh va tarix importi chiqarilgan). Har daqiqada yangilanadi (sahifa kutmaydi: oxirgi hisob darhol ko'rsatiladi, yangisi
+fonda tayyorlanadi); telefonda (375 px) bitta ustun, grafiklar to'liq kenglikda.
 
 **Davr.** Yuqori o'ngda: Bugun (standart) · Kecha · 7 kun · 30 kun · Bu oy · O'tgan oy · Ixtiyoriy (dan — gacha). Tanlov
 manzilda saqlanadi (`/?from=YYYY-MM-DD&to=YYYY-MM-DD`) — sahifa yangilanganda ham, havolani yuborsangiz ham o'sha davr

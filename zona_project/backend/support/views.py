@@ -1414,23 +1414,13 @@ def home_view(request):
     if qp.get("from") or qp.get("to") or qp.get("v") == "2" or request.path.startswith("/api/home"):
         # H: GET /api/home/?from=YYYY-MM-DD&to=YYYY-MM-DD (standart — bugun); oldingi teng davr bilan farq.
         # Butun javob 60 s keshda (bir nechta ochiq brauzer — bitta hisob); kalit — davr.
-        from django.core.cache import cache
-
         from .workload import period
         params = {k: qp.get(k) for k in ("from", "to", "days") if qp.get(k)}
         _s, _e, info = period(params, default_days=1)
-        key = f"home:resp:{info['from']}:{info['to']}"
-        try:
-            hit = cache.get(key)
-        except Exception:  # noqa: BLE001
-            hit = None
-        if hit is None:
-            hit = home(params=params)
-            try:
-                cache.set(key, hit, 60)
-            except Exception:  # noqa: BLE001
-                pass
-        return Response(hit)
+        key = f"home:resp:v2:{info['from']}:{info['to']}"
+        # 60 s yangi; eskirgani darhol qaytadi va fonda yangilanadi — so'rov og'ir hisobni kutmaydi (AN14: 4,2 s edi)
+        from . import swr
+        return Response(swr.get(key, lambda: home(params=params), fresh=60, keep=1800))
     try:
         days = int(qp.get("days") or 7)
     except ValueError:
