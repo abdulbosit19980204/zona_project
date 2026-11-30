@@ -76,6 +76,11 @@ class WeeklyDraftsTests(TestCase):
         self.assertIn("2 ta qoralama — tasdiqlang", text)
         W.run(use_ai=False)  # qayta — takror qoralama ochilmaydi
         self.assertEqual(Entry.objects.filter(status=Entry.REVIEW, author=W.AUTHOR).count(), 2)
+        # mavjud qoralamaga qo'shilgan mavzu — «yangi qoralama» deb sanalmaydi (PM 14:15)
+        more = {"candidates": 3, "clusters": 1, "drafts": 0, "draft_plus": 1, "phrases": 0, "items": [("draft+", 7, "Savat", 3, 1)]}
+        text = W.message(more)
+        self.assertIn("yangi qoralama 0, mavjud qoralamaga ibora 1", text)
+        self.assertIn("#7 Savat — 3 savol, qoralamaga +1", text)
 
     def test_single_question_topic_is_not_a_draft(self):
         q = self.q("Sr4 UZ-00012345 hisobotda rejadagi summa noto'g'ri chiqyapti", PROMO_ANS)

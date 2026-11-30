@@ -49,3 +49,13 @@ class RequestScreenTests(TestCase):
         t = "309035202 shu klientga aksiya chiqmayapti"
         d = engine.decide(t, "ru", text=t, ocr=ocr, live=True)
         self.assertNotEqual(getattr(d, "stage", ""), "prbc")
+
+
+class PinflMaskTests(TestCase):
+    def test_pinfl_masked_in_group_card(self):
+        row = {**SENT, "inn": "620894697", "pinfl": "41302764160035"}
+        lines, _todo = outlets.describe_request(row, "uz")
+        text = "\n".join(lines)
+        self.assertIn("JShShIR 4130…0035", text)
+        self.assertNotIn("41302764160035", text)
+        self.assertIn("STIR 620894697", text)

@@ -152,6 +152,15 @@ faollashadi.
   yangi savol yoki odatdagi davom.
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).
 
+## Kunlik jonli audit (M7)
+
+Har kuni **18:00** dan keyin bot kunning **hamma bot javobini** bitta faylga yozadi — `/var/lib/foydali/eval/javoblar_YYYYMMDD.md`
+(savol matni, rasm matni, bot javobi, xodimning keyingi gapi, guruh havolasi). **Shubhalilari tepada:** xodim bot javobidan
+keyin mazmunli boshqa gap yozgan; agent o'sha savolni qaytargan (shu standart bilan 24 soatda yana savol, «hal bo'lmadi» yoki
+javobdan keyin yana muammo); 👎 / «tekshirish»; AI javobi bazadagi yozuvga mos emas (so'zlarning 40% dan kami mos yoki
+yozuvsiz AI javobi). Admin chatiga: «🔎 Kunlik audit — bugun N bot javobi, shubhali M (sabablar)», eng shubhali 3 tasi
+havolasi va fayl yo'li. Qo'lda: `manage.py support_daily_audit [--day 2026-11-30] [--send]`. Faqat o'qiydi, AI chaqirmaydi.
+
 ## O'z-o'zini o'qitish
 
 - Bot xodimlarning javoblaridan o'rganadi: e'tirozsiz javoblardagi savol ko'rinishlari bazaga qo'shiladi, xodim
@@ -161,6 +170,16 @@ faollashadi.
   «код у каждого филиала должен быть разный», «оба кода в подключениях, не перепутайте», «нельзя внутри магазина
   фотографировать», «Supervayzerizga yozing! Tushuntiradi…» — «код» / «фото» so'zi bo'lsa ham **xodim javobi** (o'rganiladi,
   savol xodim yopgan deb sanaladi). Ko'rsatma bilan birga ma'lumot so'ralsa («Переподключите и скиньте скрин») — aniqlashtirish.
+- **Shaxsiy ma'lumot yozuvi o'rganilmaydi:** xodim so'ragan F.I.Sh. / telefon («Lapasova Oygul Xayrullo qizi Д4 агент
+  +998…») — savol ham, bilim nomzodi ham emas (muammo / so'rov so'zi bo'lmasa). Ochiq vazifasi bo'lsa — unga qo'shimcha.
+- **Bir odamga bir xil javob takrorlanmaydi (M8).** Agent 24 soat ichida xuddi shu standart javobni (masalan, «moderatsiyaga
+  yuborildi») bir marta olgan bo'lsa — ikkinchi marta bot to'liq matn o'rniga **qisqa holat** yozadi («ℹ️ Bu — yuqoridagi
+  holatning o'zi (09:12 dagi javob): … Yana takrorlansa — mas'ulga uzataman»; jonli karta bo'lsa — karta); **uchinchi marta**
+  standart takrorlanmaydi — savol mas'ulga uzatiladi (28628 → 28652 → 28675).
+- **Javob kutayotgan agent eslatmasi (M9).** Odamga uzatilgan, hal bo'lmagan savolga agent «Ответьте пожалуйста … до сих пор»,
+  «жду», «kutyapman», «javob bering» deb yozsa — bot guruhda mas'ulni belgilab eslatadi («⏰ @… — agent javob kutyapti: savol
+  45 daqiqa oldin yozilgan»), bir savolga 30 daqiqada bir marta. Test guruhda — yo'q.
+- **Javob tili:** «Ассалому алайкум» kabi o'zbekcha kirill salom — o'zbekcha (agentning oldingi savollari ruscha bo'lsa ham).
 - **Qaysi ibora o'rganilmaydi:** faqat salom («Ассалому алейкум»), 3 so'zdan kam («Нукус к3», «Можете проверить»),
   @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib berasizmi») yoki faqat umumiy iltimos
   («Можете проверить пожалуйста срочно»). Bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni berardi.
@@ -495,7 +514,7 @@ Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da
 | Bo'lim | Nima ko'rsatadi |
 |---|---|
 | **Savollar** | kecha (Toshkent kuni) kelgan savollar soni |
-| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil** — davom xabari (shu odamning keyingi xabari, reply) ildiz savoli bilan bitta holat hisoblanadi; holat bot hal qilgan — hech bir xabari odamga uzatilmagan va bot javob bergan |
+| **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil holatlar** — bitta agentning bitta muammosi: davom xabari (reply, suhbat oynasi) ildiz savoli bilan bitta; **bir odam, bir guruh, 30 daqiqa ichida, klient / vizit / marshrut** mavzusidagi savollar (boshqa UZ-kod / zakaz / STIR bo'lmasa) — bitta holat; «savol emas» (rahmat, xodimga gap) sanalmaydi. Holat bot hal qilgan — bot javob bergan, hech bir xabari odamga uzatilmagan va **xodim holatga mazmunli javob yozmagan**. Bu son ertalabki hisobotda, /support holat panelida («Holatlar: bot K / N») va bosh sahifada («holatlar: bot K / N») **bir xil** |
 | **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli |
 | **L1** | L1 savollarning bot o'zi yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni sabab bo'yicha va 5 tasi havola bilan (pastdagi «L1 va L2» bo'limi) |
 | **24 soatdan ortiq ochiq** | odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hali hal bo'lmagan savollar (oxirgi 14 kun): necha soat, guruh, mas'ul, mavzu; soat — Telegram'dagi xabarga havola. 10 tadan ko'p bo'lsa — qolgani soni |

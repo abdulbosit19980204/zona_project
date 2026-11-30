@@ -144,3 +144,91 @@ class WaitingListTests(TestCase):
         old = self.api.get("/api/support/messages/", {"status": "escalated,drafted,new"}).json()
         old = old["results"] if isinstance(old, dict) else old
         self.assertEqual(len(old), 6)
+
+
+class PmSmallFixesTests(TestCase):
+    """PM 30.11 14:15 mayda bandlar: OCR axlati nuqta nomida (28673), «Ассалому алайкум» — o'zbekcha (28069, 28046)."""
+
+    def test_outlet_name_junk_removed(self):
+        from . import engine
+        self.assertEqual(engine.clean_field("| © Торговая точка Optovik Qorasuv"), "Optovik Qorasuv")
+        self.assertEqual(engine.clean_field('"TEST SAVDO" MCHJ'), '"TEST SAVDO" MCHJ')
+        self.assertEqual(engine.clean_field("Mubin Market"), "Mubin Market")
+
+    def test_uzbek_cyrillic_greeting_is_uzbek_even_if_previous_questions_russian(self):
+        from . import engine
+        from .models import Bot, TgUser
+        bot = Bot.objects.create(name="S")
+        u = TgUser.objects.create(tg_id=4401, name="Agent")
+        Message.objects.create(bot=bot, chat_id=-1, message_id=1, user=u, kind=Message.QUESTION,
+                               text="Здравствуйте, не проходит заказ по точке, что делать?")
+        for i, t in enumerate(("Ассалому алайкум", "Ассалому алейкум")):
+            q = Message.objects.create(bot=bot, chat_id=-1, message_id=10 + i, user=u, kind=Message.QUESTION, text=t)
+            self.assertEqual(engine.lang_for(q), "uz", t)
+        q = Message.objects.create(bot=bot, chat_id=-1, message_id=3, user=u, kind=Message.QUESTION, text="Добрый день")
+        self.assertEqual(engine.lang_for(q), "ru")
+
+    def test_name_phone_note_not_learnable(self):
+        from . import engine
+        self.assertFalse(engine.learnable_question("Lapasova Oygul Xayrullo qizi Д4 агент  +998501075740"))
+        self.assertTrue(engine.personal_note("Karimov Anvar Aliyevich +998 90 123 45 67"))
+        self.assertFalse(engine.personal_note("+998901234567 raqamga sms kelmayapti"))  # muammo bor — savol
+        self.assertTrue(engine.learnable_question("Klientga aksiya chiqmayapti nima qilish kerak"))
+
+    def test_repeat_same_standard_short_then_staff(self):
+        """M8: 28628 → 28652 → 28675 — bir kunda 3 marta moderatsiya matni: 2-marta qisqa holat, 3-marta mas'ulga."""
+        from . import engine
+        from .models import Bot, Entry, TgUser
+        from .runner import repeat_complaint
+        bot = Bot.objects.create(name="S")
+        u = TgUser.objects.create(tg_id=4402, name="Agent")
+        e = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="Moderatsiya", answer="Moderatsiyada")
+        full = "Nuqta moderatsiyaga yuborildi — bu odatiy holat." + chr(10) + "Muddat: 5-10 daqiqa."
+
+        def ask(mid, text, user=u):
+            return Message.objects.create(bot=bot, chat_id=-1, message_id=mid, user=user, kind=Message.QUESTION, text=text)
+
+        def dec():
+            return engine.Decision("image", e, 95, full, False, [])
+        first = ask(1, "Yana shuqa bolib qolyaptiku")
+        self.assertEqual(repeat_complaint(first, dec()).text, full)  # birinchi marta — to'liq
+        Message.objects.filter(pk=first.pk).update(entry=e, stage="image", status=Message.ANSWERED, answered_by="bot")
+        second = ask(2, "Yana shuqa bolyapti")
+        d = repeat_complaint(second, dec())
+        self.assertFalse(d.needs_human)
+        self.assertIn("yuqoridagi holatning o'zi", d.text)
+        self.assertIn("Nuqta moderatsiyaga yuborildi", d.text)
+        self.assertNotIn("Muddat", d.text)
+        self.assertEqual(engine.vary(d, "uz", type("S", (), {"answer_variety": True})()), d.text)
+        Message.objects.filter(pk=second.pk).update(entry=e, stage="image", status=Message.ANSWERED, answered_by="bot")
+        third = ask(3, "Nimaga shuqa kop bolyapti")
+        d = repeat_complaint(third, dec())
+        self.assertTrue(d.needs_human)
+        self.assertIn("2 marta", d.note)
+        other = TgUser.objects.create(tg_id=4403, name="Boshqa")
+        self.assertEqual(repeat_complaint(ask(4, "Yana chiqdi", other), dec()).text, full)  # boshqa odam — to'liq
+
+
+class M9Tests(ThreadBase):
+    """M9: «тадбиркорлиги ўзгарибди» — Saidabror toifasi (payment); kutayotgan agentning «Ответьте … до сих пор» — eslatma."""
+
+    def setUp(self):
+        super().setUp()
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_tadbirkor_is_payment(self):
+        t = "Ассалому алайкум, менда 1 трт тадбиркорлиги узгарибди шуни узгартириб берилар илтимос"
+        self.assertEqual(systems.detect(t)["category"], "payment")
+
+    def test_waiting_agent_nudge_reminds_staff_once(self):
+        q = self.escalated(30)
+        n = len(self.tg.sent)
+        h = self.h()
+        h.handle(group_msg(31, 1, "Ответьте пожалуйста я тут стою до сих пор"))
+        self.assertEqual(len(self.tg.sent), n + 1)
+        self.assertIn("javob kutyapti", self.tg.sent[-1][1] if isinstance(self.tg.sent[-1], tuple) else str(self.tg.sent[-1]))
+        h.handle(group_msg(32, 1, "Ответьте пожалуйста"))
+        self.assertEqual(len(self.tg.sent), n + 1)  # 30 daqiqada bir marta
+        self.assertEqual(Message.objects.filter(kind=Message.QUESTION).count(), 1)
+        Message.objects.filter(pk=q.pk).update(resolution=Message.YES)

@@ -1719,6 +1719,7 @@
     "formula": "Formula and source",
     "bSolved": "Solved by the bot",
     "bSolvedSub": "{pct}% of {total} questions",
+    "bCases": "cases: bot {bot} / {total}",
     "bInd": "eval: {all}% / independent {ind}%",
     "bSaved": "Staff time saved",
     "hours": "{n} h",

@@ -262,7 +262,8 @@ def run(now=None, days=DAYS, use_ai=None, dry=False, recheck_fn=None):
     answered = {pk for pk, (k, _x) in now_res.items() if k in ("standart", "karta")}
     items = [it for it in items if it[0].pk not in answered]
     groups = clusters(items)
-    res = {"candidates": len(items), "clusters": len(groups), "drafts": 0, "phrases": 0, "items": [], "ai": use_ai,
+    res = {"candidates": len(items), "clusters": len(groups), "drafts": 0, "draft_plus": 0, "phrases": 0, "items": [],
+           "ai": use_ai,
            "by_q": {}, "singles": [], "answered_now": len(answered)}
     for g in groups:
         kind, e, n = propose(g, use_ai=use_ai, dry=dry)
@@ -273,7 +274,8 @@ def run(now=None, days=DAYS, use_ai=None, dry=False, recheck_fn=None):
                                        "group": q.group.title[:40] if q.group_id and q.group else "",
                                        "link": q.group.message_link(q.message_id) if q.group_id and q.group else ""})
             continue
-        res["drafts" if kind.startswith("draft") else "phrases"] += 1
+        # «draft+» — mavjud qoralamaga ibora qo'shildi (yangi qoralama emas; PM 14:15: xabarda «yangi qoralama 1» chiqardi)
+        res["drafts" if kind == "draft" else ("draft_plus" if kind == "draft+" else "phrases")] += 1
         res["items"].append((kind, e.pk if e else None, (e.title if e else g["key"])[:80], len(g["items"]), n))
         for q, *_x in g["items"]:
             res["by_q"][q.pk] = (kind, e.pk if e else None)
@@ -397,12 +399,14 @@ def message(res):
     import html
 
     from .runner import panel_url
-    n = res["drafts"] + res["phrases"]
+    n = res["drafts"] + res.get("draft_plus", 0) + res["phrases"]
     url = panel_url("/support/review")
     head = f"📝 <b>Haftalik standart taklifi</b>: {n} ta qoralama — tasdiqlang"
     head += f' (<a href="{html.escape(url)}">havola</a>)' if url else " (/support/review)"
     lines = [head, f"{res['candidates']} savol ({DRAFT_DAYS} kun; odamga uzatilgan, xodim javob bergan, bot hozir o'zi javob "
-                   f"bermaydi) → {res['clusters']} mavzu: yangi qoralama {res['drafts']}, mavjud standartga ibora {res['phrases']}."]
+                   f"bermaydi) → {res['clusters']} mavzu: yangi qoralama {res['drafts']}"
+                   + (f", mavjud qoralamaga ibora {res['draft_plus']}" if res.get("draft_plus") else "")
+                   + f", mavjud standartga ibora {res['phrases']}."]
     singles = res.get("singles") or []
     if singles:
         lines.append(f"Yakka mavzular ({len(singles)} — qoralama emas): "

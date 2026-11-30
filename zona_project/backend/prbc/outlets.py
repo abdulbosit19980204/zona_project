@@ -279,13 +279,19 @@ def _notes(row):
     return n if isinstance(n, dict) else {}
 
 
+def mask_pinfl(v):
+    """Guruhga JShShIR to'liq chiqmaydi (shaxsiy identifikator; PM 30.11 14:15): «4130…0035» — tanish uchun yetarli."""
+    v = str(v or "")
+    return f"{v[:4]}…{v[-4:]}" if len(v) >= 12 else v
+
+
 def describe_request(row, lang="uz"):
     st = row.get("status") or ""
     icon, uz, ru = STATUS.get(st, ("⚪", st, st))
     name = row.get("outlet_name") or row.get("counterparty_name") or row.get("dms_counterparty_name") or "—"
     ids = [x for x in (
         f"{_t(lang, 'STIR', 'ИНН')} {row['inn']}" if row.get("inn") else "",
-        f"{_t(lang, 'JShShIR', 'ПИНФЛ')} {row['pinfl']}" if row.get("pinfl") else "",
+        f"{_t(lang, 'JShShIR', 'ПИНФЛ')} {mask_pinfl(row['pinfl'])}" if row.get("pinfl") else "",
         f"{_t(lang, '1C kodi', 'код 1С')} {row['dms_outlet_code']}" if row.get("dms_outlet_code") else "",
         (row.get("connection_code") or "").upper(),
     ) if x]

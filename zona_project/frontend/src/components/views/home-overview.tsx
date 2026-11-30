@@ -259,6 +259,7 @@ function Business({ d }: { d: HomeH }) {
         value={nf(b.bot_solved.value)} tone={(b.bot_solved.pct ?? 0) >= d.gaps.target ? "success" : undefined}
         delta={<Delta cur={b.bot_solved.value} prev={b.bot_solved.prev} good="up" />}
         sub={<>{t("bSolvedSub", { pct: b.bot_solved.pct ?? "—", total: nf(b.bot_solved.total) })}
+          {d.questions?.cases_total ? <> · {t("bCases", { bot: nf(d.questions.cases_bot ?? 0), total: nf(d.questions.cases_total) })}</> : null}
           {d.questions?.eval_ind != null && <> · {t("bInd", { all: d.questions.eval_all ?? "—", ind: d.questions.eval_ind })}</>}</>} />
       <BigCard icon={Clock3} label={t("bSaved")} why={f.saved} href="/support/analytics"
         value={b.saved.hours != null ? t("hours", { n: nf(b.saved.hours, 1) }) : "—"}

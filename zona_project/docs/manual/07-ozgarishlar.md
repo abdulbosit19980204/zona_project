@@ -4,6 +4,16 @@
 
 ## 2026-11-30
 
+- **Kunlik jonli audit (M7).** Har kuni 18:00 da kunning hamma bot javobi faylga (shubhalilari tepada) va admin chatiga
+  «bugun N javob, shubhali M». **Takror javob (M8):** bir odamga shu standart 2-marta — qisqa holat, 3-marta — mas'ulga.
+  **M9:** «тадбиркорлиги ўзгарибди» — Saidabror toifasi; javob kutayotgan agentning «Ответьте… до сих пор» xabari — mas'ulga
+  eslatma (30 daqiqada bir). PRBC kartasida JShShIR qisqartirilgan («4130…0035»).
+- **PM kuzatuvlari (30.11 14:15).** Ism / telefon yozuvi o'rganilmaydi (#2448 rad etildi); skrinshotdan olingan nuqta nomida OCR axlati
+  («| © Торговая точка …») tozalanadi; «Ассалому алайкум» ga aniqlovchi so'rov o'zbekcha; haftalik taklif xabarida mavjud
+  qoralamaga qo'shilgan mavzu «yangi qoralama» deb sanalmaydi.
+- **Mustaqil holatlar — bitta qoida (AN6).** Bir agentning 30 daqiqadagi klient / vizit / marshrut savollari (boshqa kod bo'lmasa)
+  — bitta holat; xodim mazmunli javob yozgan holat «bot hal qildi» emas; «savol emas» sanalmaydi. Ertalabki hisobot, /support
+  holat paneli («Holatlar: bot K / N») va bosh sahifa — bir xil son.
 - **Noto'g'ri javoblar tuzatildi (egasi 16:10).** (1) «Supervayzer PRBC orqali qo'shadi» — AI bilim paketidan (bot_skill.md) olib
   tashlandi, AI javobidagi bunday qator kod bilan to'g'ri qoidaga almashtiriladi: agent o'zi PRBC'da, bo'lmasa supervayzer 1C orqali.
   (2) ProTarget yuklanish ekrani («PRO TARGET», matnsiz) endi «ilova yuklanmayapti» javobini oladi — moderatorlar ta'rifini emas.

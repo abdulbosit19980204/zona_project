@@ -672,16 +672,16 @@ TIMEOUT_TEXT = {"uz": "⌛ Javob bo'lmadi — vazifa bajarilgan deb yopildi. Hal
 ASK_PREFIX = {"uz": "✅ {code} bajarildi deb belgilandi. ", "ru": "✅ {code} отмечена выполненной. "}
 
 
-def meaningful(text):
+def meaningful(text, refusal_ok=False):
     """Xodimning mazmunli javobi: savol emas («?» — aniqlashtirish), faqat @belgi / havola / «+» / «ok» emas,
-    rad / yo'naltirish emas («iloji yo'q», «manga emas»)."""
+    rad / yo'naltirish emas («iloji yo'q», «manga emas»). refusal_ok=True — rad / izoh ham xodim ishi (holat hisobi, AN6)."""
     t = (text or "").strip()
     if not t or "?" in t:
         return False
     body = re.sub(r"(@\w+|https?://\S+|t\.me/\S+)", " ", t)
     if len(re.findall(r"[^\W\d_]", body)) < 4:
         return False
-    return not NOT_DONE_RX.search(body)
+    return refusal_ok or not NOT_DONE_RX.search(body)
 
 
 def done_proof(t, ids):

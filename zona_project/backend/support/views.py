@@ -950,6 +950,9 @@ def stats(request):
         lv = levels.summary(qs, limit=10)
         cache.set(ck, lv, 60)
     panel["levels"] = lv
+    from . import cases as _cases
+    ct, cb = _cases.count(qs, ttl=120)  # mustaqil holatlar — ertalabki hisobot va bosh sahifa bilan bir qoida (AN6)
+    panel["cases"] = {"total": ct, "bot": cb}
     # «Javob kutmoqda» (AN8): ro'yxat bilan bir xil doira — davr, jonli, testsiz, «hal bo'ldi» siz
     waiting = dict(qs.filter(status__in=WAITING_STATUSES).exclude(resolution=Message.YES)
                    .values_list("status").annotate(c=Count("id")))

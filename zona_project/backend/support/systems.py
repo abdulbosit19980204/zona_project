@@ -34,7 +34,9 @@ ORIGIN_RX = [
 CAT_RX = [
     ("promo", r"aksiya|акци|skidka|скидк|bonus|бонус|promo"),
     # «chek» faqat alohida so'z: korxona nomidagi «MAS'ULIYATI CHEKLANGAN JAMIYAT» to'lov emas (28.11 xato)
+    # «тадбиркорлиги ўзгарибди» — mijozning 1C rekvizitlari (tadbirkorlik / YaTT holati) — Saidabror (M9, 28677)
     ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|причисл|prichisl|рассроч|rassroch|rasroch|"
+                r"тадбиркор|tadbirkor|(?<!\w)(ЯТТ|YaTT|YATT)(?!\w)|"
                 r"безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),
     # yetkazib berish (dostavka marshruti, dostavshik) va akt sverka — Saidabror (KB #2371, #356; 28.11 vazifasiz qolgan)
     ("delivery", r"dostav|достав|yetkazib ber|етказиб бер"),

@@ -81,6 +81,8 @@ def lang_for(q):
     t = (q.text or "").strip()
     if len(meaningful(t)) >= 3 or len(t) >= 25:
         return detect_lang(t)
+    if t and UZ_CYR_WORDS.search(t.lower()) and detect_lang(t) == "uz":
+        return "uz"  # «Ассалому алайкум» — o'zbekcha kirill (PM 30.11 14:15: 28069, 28046 ga so'rov ruscha chiqqan)
     if q.user_id:
         prev = (Message.objects.filter(user_id=q.user_id, kind=Message.QUESTION).exclude(pk=q.pk)
                 .exclude(text="").order_by("-pk").values_list("text", flat=True)[:8])
@@ -574,6 +576,17 @@ def _trigger_hit(trigger, folded, raw, folded_norm=None):
     return all(hit(part) for part in trigger.split("&&") if part.strip())
 
 
+# skrinshotdan olingan qiymat boshidagi OCR axlati va ekran yorlig'i: «| © Торговая точка Optovik Qorasuv» → «Optovik Qorasuv»
+# (28673 / 28674, PM 30.11 14:15)
+FIELD_JUNK = re.compile(r"^(?:[|©®•·*#>~=_]{1,3}\s*)*(?:(?:новая\s+)?торговая\s+точка|savdo\s+nuqtasi)?\s*[:\-–—]?\s*", re.I)
+
+
+def clean_field(v):
+    v = " ".join((v or "").split())
+    cleaned = FIELD_JUNK.sub("", v).strip(" |©®•·")
+    return cleaned if len(cleaned) >= 2 else v
+
+
 def extract_fields(entry, raw):
     out = {}
     for pattern in entry.extract or []:
@@ -582,7 +595,7 @@ def extract_fields(entry, raw):
         except re.error:
             continue
         if m:
-            out.update({k: " ".join(v.split()) for k, v in m.groupdict().items() if v and v.strip() and k not in out})
+            out.update({k: clean_field(v) for k, v in m.groupdict().items() if v and v.strip() and k not in out})
     return out
 
 
@@ -1632,10 +1645,27 @@ _BOT_HANDOFF_RX = re.compile(r"bu so.rovni .{1,80} bajaradi|этот запро�
                              r"запрос передан|so.rov unga yuborildi", re.I)
 
 
+# shaxsiy ma'lumot yozuvi (xodim so'ragan F.I.Sh. / telefon): «Lapasova Oygul Xayrullo qizi Д4 агент +998501075740» —
+# savol emas, bilim ham emas (28661 → #2448 qoralama sarlavhasi agent ismi bo'lib qolgan, PM 30.11 14:15)
+PERSONAL_RX = re.compile(r"(?i)(\+?998[\s\-]?\(?\d{2}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}|(?<!\w)(qizi|o.?g.?li|ugli|"
+                         r"кизи|қизи|угли|ўғли)(?!\w))")
+
+
+def personal_note(text):
+    """Matn shaxsiy ma'lumot yozuvimi (ism-familiya / telefon) va unda muammo / so'rov belgisi yo'qmi."""
+    t = text or ""
+    if not PERSONAL_RX.search(t):
+        return False
+    from . import levels
+    return not (levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t) or "?" in t)
+
+
 def learnable_question(text):
     """Savoldan o'rganish mumkinmi: mijoz nomi, kod, hudud ("Нукус к3"), @murojaat va havola olib tashlangach
-    salomlashuv/«тоже самое»/«почему так» dan tashqari kamida 2 ta mazmunli so'z qolishi kerak."""
+    salomlashuv/«тоже самое»/«почему так» dan tashqari kamida 2 ta mazmunli so'z qolishi kerak; ism / telefon yozuvi — yo'q."""
     from .dedupe import generic_phrase
+    if personal_note(text):
+        return False
     g = generic_phrase(text or "")
     if not g or greeting_only(g):
         return False
@@ -1735,6 +1765,8 @@ def _vary(d, lang, settings, rnd=None):
     rnd = rnd or random
     if not getattr(settings, "answer_variety", False) or d.stage not in ("image", "template", "faq") or d.entry is None:
         return d.text
+    if getattr(d, "repeat", 0):
+        return d.text  # takroriy savolga qisqa holat (runner.repeat_complaint, M8) — variant bilan almashtirilmaydi
     if d.entry.kind == Entry.TEMPLATE:
         return d.text  # standart holat — bazadagi javob aynan o'zi: AI qayta yozmaydi, kirish so'zi qo'shilmaydi
     text = d.text

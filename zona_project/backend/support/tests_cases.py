@@ -1,0 +1,106 @@
+"""AN6: «Mustaqil holat» va bot ulushi soxta o'smasin — bir odam, bir guruh, ≤30 daqiqa, client / visit / route oilasi,
+boshqa identifikator yo'q — bitta holat; xodimning mazmunli javobi bo'lgan holat bot hal qilgani emas; «savol emas» sanalmaydi.
+Ertalabki hisobot, /support holat paneli va bosh sahifa — bitta funksiya (support.cases)."""
+from datetime import timedelta
+
+from django.test import TestCase
+from django.utils import timezone
+
+from zona.crypto import encrypt
+
+from . import cases, control_report
+from .models import Bot, Group, Message, Settings, TgUser
+
+
+class CasesTests(TestCase):
+    def setUp(self):
+        Settings.load()
+        self.bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"))
+        self.g = Group.objects.create(bot=self.bot, chat_id=-100500, title="E-Navoi")
+        self.agent = TgUser.objects.create(tg_id=501, name="E-Navoi SR1")
+        self.other = TgUser.objects.create(tg_id=502, name="Samarqand K1")
+        self.staff_user = TgUser.objects.create(tg_id=503, name="Guzel")
+        self.t0 = timezone.now() - timedelta(hours=4)
+        self.n = 0
+
+    def q(self, minutes, text, user=None, stage="ai", status=Message.ANSWERED, category="", **kw):
+        self.n += 1
+        m = Message.objects.create(bot=self.bot, group=self.g, chat_id=self.g.chat_id, message_id=1000 + self.n * 10,
+                                   user=user or self.agent, kind=Message.QUESTION, text=text, stage=stage, status=status,
+                                   category=category, **kw)
+        Message.objects.filter(pk=m.pk).update(created_at=self.t0 + timedelta(minutes=minutes))
+        m.refresh_from_db()
+        return m
+
+    def staff(self, q, text):
+        self.n += 1
+        return Message.objects.create(bot=self.bot, group=self.g, chat_id=self.g.chat_id, message_id=1000 + self.n * 10,
+                                      user=self.staff_user, kind=Message.STAFF, question=q, text=text)
+
+    def qs(self):
+        return control_report.questions(self.t0 - timedelta(hours=1), timezone.now())
+
+    def test_one_outlet_problem_in_four_messages_is_one_case_staff_solved(self):
+        # 30.11: 28625, 28628, 28630, 28632 — bir agent, bir nuqta muammosi (klient / vizit), 30 daqiqa ichida
+        a = self.q(0, "Klient podklyucheniyada chiqmayapti", category="client")
+        self.q(6, "Vizitda ham ko'rinmayapti", category="visit")
+        self.q(12, "Marshrutda bormi tekshirib bering", category="route")
+        self.q(20, "Vizitga otmayaptu", category="visit")
+        self.staff(a, "Переподключите точку, старый код отвяжите")
+        self.assertEqual(cases.count(self.qs()), (1, 0))  # 4 savol — 1 holat; xodim tushuntirgan — bot emas
+        self.assertEqual(control_report.independent(self.qs()), (1, 0))
+
+    def test_other_identifier_or_other_person_or_gap_is_separate(self):
+        self.q(0, "UZ-00011111 klient chiqmayapti", category="client")
+        self.q(5, "UZ-00022222 klient ham chiqmayapti", category="client")  # boshqa klient — alohida
+        self.q(8, "Klient chiqmayapti", user=self.other, category="client")  # boshqa odam
+        self.q(80, "Vizit ochilmayapti", category="visit")  # 30 daqiqadan keyin
+        self.q(160, "Aksiya chiqmayapti", category="promo")  # boshqa oila
+        total, bot = cases.count(self.qs())
+        self.assertEqual(total, 5)
+        self.assertEqual(bot, 5)  # bot javob bergan, uzatilmagan, xodim yozmagan
+
+    def test_thanks_not_counted_and_escalated_not_bot(self):
+        self.q(0, "Aksiya chiqmayapti", category="promo", status=Message.ESCALATED, stage="staff")
+        self.q(3, "Rahmat", category="")  # savol emas
+        self.q(40, "Zakaz o'tmayapti", category="order")
+        self.assertEqual(cases.count(self.qs()), (2, 1))
+
+    def test_30_11_morning_shape(self):
+        """30.11 ertalab (prod): Guzel'ning izohi eski «clarify» turida; xodim javobiga reply; javobdan keyin yana muammo."""
+        a = self.q(0, "Tochka qoshdim podklyucheniyada sariq bolib qoldi", category="client")
+        self.q(10, "Vizitga otmayaptu", category="visit")
+        self.n += 1
+        Message.objects.create(bot=self.bot, group=self.g, chat_id=self.g.chat_id, message_id=1000 + self.n * 10,
+                               user=self.staff_user, kind=Message.CLARIFY, question=a,
+                               text="переподключите, нельзя внутри магазина фотографировать")
+        b = self.q(40, "Здравствуйте. В пятницу переподключила Muxayyo, заказ не проходит", user=self.other, category="client",
+                   stage="staff")
+        eldar = self.staff(b, "Добрый день! Исправил, пробейте пожалуйста заказ заново")
+        self.q(55, "Уже заказ пробит накладные вышли. В следующий раз проверю.", user=self.other, category="order",
+               reply_to_id=eldar.message_id)
+        c = self.q(100, "Что нужно для подтверждения", category="")
+        d = self.q(140, "E-NAVOI SR1 добавила клиента,но не выходит в визиты", user=self.other, category="client")
+        Message.objects.filter(pk__in=[c.pk, d.pk]).update(answered_at=self.t0 + timedelta(minutes=145))
+        self.n += 1
+        Message.objects.create(bot=self.bot, group=self.g, chat_id=self.g.chat_id, message_id=1000 + self.n * 10,
+                               user=self.other, kind=Message.INFO, question=d,
+                               text="мои клиенты исчезли, добавляю заново они не появились")
+        Message.objects.filter(kind=Message.INFO).update(created_at=self.t0 + timedelta(minutes=150))
+        # 4 holat (PM qo'lda ham 4); bot javobidan keyin agent yana muammo yozgan holat — bot hal qilmagan
+        self.assertEqual(cases.count(self.qs()), (4, 1))
+
+    def test_panel_and_home_use_same_numbers(self):
+        from django.contrib.auth.models import User
+        from rest_framework.test import APIClient
+        self.q(0, "Klient chiqmayapti", category="client")
+        self.q(10, "Vizit ham yo'q", category="visit")
+        self.q(100, "Aksiya chiqmayapti", category="promo", status=Message.ESCALATED, stage="staff")
+        api = APIClient()
+        api.force_authenticate(User.objects.create_superuser("adm", "a@x.uz", "x"))
+        panel = api.get("/api/support/stats/", {"days": 7}).json()["panel"]["cases"]
+        self.assertEqual(panel, {"total": 2, "bot": 1})
+        from . import home
+        start = timezone.now() - timedelta(days=7)
+        b = home.questions_block(start, timezone.now() + timedelta(minutes=1))
+        self.assertEqual((b["cases_total"], b["cases_bot"]), (2, 1))

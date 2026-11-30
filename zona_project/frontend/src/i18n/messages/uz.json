@@ -1719,6 +1719,7 @@
     "formula": "Formula va manba",
     "bSolved": "Bot o'zi hal qildi",
     "bSolvedSub": "{pct}% — jami {total} savoldan",
+    "bCases": "holatlar: bot {bot} / {total}",
     "bInd": "baholash: {all}% / mustaqil {ind}%",
     "bSaved": "Tejalgan xodim vaqti",
     "hours": "{n} soat",

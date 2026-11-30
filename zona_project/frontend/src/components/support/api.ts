@@ -250,6 +250,8 @@ export interface SupportStats {
   /** Holat paneli: bot hal qilgan, o'tgan davr, kimga uzatilgan, xato javoblar. */
   panel?: {
     bot: number; prev_total: number; prev_bot: number; escalated_by_owner: { name: string; count: number }[]; wrong: number;
+    /** mustaqil holatlar (bir agentning bitta muammosi; davom va 30 daqiqadagi bir oila xabarlari bitta) — ertalabki hisobot bilan bir xil */
+    cases?: { total: number; bot: number };
     /** oxirgi support_eval (AI'siz): «hammasi» va «mustaqil savollar» (davom xabarlari ildiz bilan bitta holat) */
     eval?: { at: string; questions: number; covered: number; coverage_pct: number;
              independent: { cases: number; covered: number; coverage_pct: number; merged: number } | null } | null;

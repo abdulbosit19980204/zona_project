@@ -1,0 +1,164 @@
+"""Mustaqil holatlar (AN6, 30.11) — ertalabki hisobot, /support holat paneli va bosh sahifa uchun BITTA qoida.
+
+Holat = bitta agentning bitta muammosi. Savollar holatga shunday yig'iladi:
+1) suhbat qoidasi (evaluate.root_of, AI'siz): davom xabari / aniqlashtirish javobi — ildiz savol bilan bitta holat;
+2) birlashtirish: bir odam, bir guruh, oraliq ≤ MERGE_MIN daqiqa, ikkalasi ham client / visit / route oilasida va
+   boshqa identifikator (UZ-kod, zakaz, STIR) yo'q — bitta holat (28625, 28628, 28630, 28632: bitta nuqta muammosi);
+3) «savol emas» (rahmat, xodimga gap, so'rovga javob — levels.not_question) sanalmaydi; xodim javobiga reply
+   («Уже заказ пробит, накладные вышли» — AN2 b) o'sha savolning holatiga qo'shiladi.
+
+Bot hal qildi — holatda bot javob bergan savol bor, birortasi odamga uzatilmagan, «hal bo'lmadi» yo'q, xodim holatga
+mazmunli javob yozmagan (ko'rsatma / izoh — eski «clarify» yozuvlari ham, AN4) va bot javobidan keyin agent yana muammo
+yozmagan (28643 → 28644)."""
+from datetime import timedelta
+
+from django.core.cache import cache
+
+from .models import Message, Settings
+
+BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")  # holat paneli bilan bir xil
+MERGE_MIN = 30
+FAMILY = ("client", "visit", "route")
+
+
+def _cat(q):
+    if q.category:
+        return q.category
+    from . import systems
+    try:
+        return systems.detect(q.text or "", q.ocr_text or "")["category"] or ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _keys(c):
+    from .tasks import case_keys
+    out = set()
+    for q in c:
+        out |= case_keys(f"{q.text or ''} {q.ocr_text or ''}")
+    return out
+
+
+def _family(c):
+    cats = {_cat(q) for q in c} - {""}
+    return bool(cats) and cats <= set(FAMILY)
+
+
+def _mergeable(a, b):
+    """a — oldingi holat, b — keyingi: bir odam, bir guruh, ≤ MERGE_MIN, client/visit/route, identifikator to'qnashmaydi."""
+    last, head = a[-1], b[0]
+    if not last.user_id or last.user_id != head.user_id or last.chat_id != head.chat_id:
+        return False
+    if head.created_at - last.created_at > timedelta(minutes=MERGE_MIN):
+        return False
+    if not (_family(a) and _family(b)):
+        return False
+    ka, kb = _keys(a), _keys(b)
+    return not (kb - ka) or not ka  # yangi holatda boshqa identifikator — alohida (3 xil klient — 3 holat)
+
+
+def staff_reply_root(q):
+    """AN2 (b): xodim javobiga reply («Уже заказ пробит, накладные вышли» → Eldar'ning «Исправил…») — o'sha savolning
+    suhbati (jonli bot endi qo'shimcha qiladi); «?», «hali bo'lmadi» yoki yangi identifikator bo'lsa — None."""
+    rid = getattr(q, "reply_to_id", None)
+    if not rid or not q.user_id:
+        return None
+    parent = (Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, message_id=rid, kind=Message.STAFF)
+              .select_related("question").first())
+    root = parent.question if parent is not None and parent.question_id else None
+    if root is None or root.user_id != q.user_id or root.pk == q.pk:
+        return None
+    from .resolution import NOT_YET
+    from .tasks import case_keys
+    t = q.text or ""
+    if "?" in t or NOT_YET.search(t) or (case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}")):
+        return None
+    return root
+
+
+def build(qs):
+    """Holatlar: [[Message, ...], ...] (yaratilish tartibida)."""
+    from . import engine, evaluate, levels
+    window = Settings.load().thread_window or 0
+    memo, groups, order = {}, {}, []
+    with engine.no_ai():
+        for q in qs.select_related("bot", "user", "group").order_by("created_at"):
+            if levels.not_question(q):
+                continue
+            root = staff_reply_root(q) or evaluate.root_of(q, window, memo)
+            key = root.pk if root is not None else q.pk
+            if key not in groups:
+                groups[key] = []
+                order.append(key)
+            groups[key].append(q)
+    merged = []
+    for key in order:
+        c = groups[key]
+        tgt = next((m for m in reversed(merged[-30:]) if _mergeable(m, c)), None)
+        if tgt is not None:
+            tgt.extend(c)
+        else:
+            merged.append(list(c))
+    return merged
+
+
+def staff_answer(kind, text):
+    """Xodim xabari holatga mazmunli javobmi: STAFF — mazmunli matn; CLARIFY (eski yozuvlar) — AN4 qoidasi bo'yicha
+    aslida ko'rsatma / izoh bo'lsa («переподключите, нельзя внутри магазина фотографировать»)."""
+    from prbc.tasks import meaningful
+
+    from . import engine
+    if not meaningful(text, refusal_ok=True):  # «нельзя …», «iloji yo'q» ham — xodimning javobi
+        return False
+    return kind == Message.STAFF or not engine.is_clarifying(text)
+
+
+def _complained_after(c):
+    """Bot javobidan keyin agent shu holatga yana muammo yozgan (28643 → 28644 «клиенты исчезли… не появились»)."""
+    from . import levels
+    from .resolution import NOT_YET
+    for q in c:
+        if not q.answered_at:
+            continue
+        for t in Message.objects.filter(question=q, kind=Message.INFO, user_id=q.user_id,
+                                        created_at__gt=q.answered_at).values_list("text", flat=True)[:10]:
+            if t and (NOT_YET.search(t) or levels.PROBLEM_RX.search(t)):
+                return True
+    return False
+
+
+def solved(c, staff=None):
+    """Holatni bot hal qildimi: bot javob bergan savol bor, odamga uzatilmagan, «hal bo'lmadi» yo'q, xodimning mazmunli
+    javobi yo'q va bot javobidan keyin agent yana muammo yozmagan."""
+    if not any(q.stage in BOT_STAGES for q in c) or any(q.status == Message.ESCALATED for q in c):
+        return False
+    if any(q.resolution == Message.NO for q in c):
+        return False
+    rows = staff if staff is not None else list(Message.objects.filter(
+        question_id__in=[q.pk for q in c], kind__in=[Message.STAFF, Message.CLARIFY]).values_list("kind", "text"))
+    if any(staff_answer(k, t) for k, t in rows):
+        return False
+    return not _complained_after(c)
+
+
+def count(qs, ttl=0):
+    """(holatlar soni, bot hal qilgani). ttl > 0 — natija keshlanadi (savollar o'zgarsa kalit ham o'zgaradi)."""
+    from django.db.models import Count, Max
+    key = ""
+    if ttl:
+        fp = qs.aggregate(n=Count("id"), m=Max("id"), s=Count("staff_replies"))
+        import hashlib
+        sig = hashlib.md5(str(qs.query).encode()).hexdigest()[:16]  # barcha worker'larda bir xil kalit
+        key = f"support:cases:{sig}:{fp['n']}:{fp['m']}:{fp['s']}"
+        hit = cache.get(key)
+        if hit is not None:
+            return tuple(hit)
+    cs = build(qs)
+    staff = {}
+    for qid, kind, txt in Message.objects.filter(question_id__in=[q.pk for c in cs for q in c],
+                                                 kind__in=[Message.STAFF, Message.CLARIFY]).values_list("question_id", "kind", "text"):
+        staff.setdefault(qid, []).append((kind, txt))
+    res = (len(cs), sum(1 for c in cs if solved(c, [t for q in c for t in staff.get(q.pk, [])])))
+    if ttl:
+        cache.set(key, list(res), ttl)
+    return res

@@ -5,6 +5,7 @@ Xabar avval bazaga yoziladi, keyin qayta ishlanadi: jarayon qayta ishga tushsa h
 """
 import logging
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -57,6 +58,58 @@ class NullClient:
 
     def download(self, *a, **k):
         raise TelegramError("tarix rejimida yuklab bo'lmaydi")
+
+
+# Bir odamga bir xil javob takrorlanmasin (M8, PM 30.11 16:48: 28628 → 28652 → 28675 — @kiyomov007 ga bir kunda 3 marta
+# moderatsiya matni): shu agent shu standartni 24 soatda 1 marta olgan bo'lsa — 2-marta qisqa holat (jonli karta bo'lsa —
+# karta), 2 va undan ko'p marta olgan bo'lsa — 3-marta standart takrorlanmaydi, savol mas'ulga uzatiladi
+REPEAT_COMPLAINT_RX = re.compile(
+    r"(?i)(?<!\w)(yana|yena|яна|ена|опять|снова|(ещё|еще)\s+раз|hali\s*ham|haliyam|xaliyam|ko.?p|кўп|куп|много|"
+    r"постоянно|doim|har\s+safar|каждый\s+раз|nimaga|nega|нимага|нега|почему)(?!\w)")
+REPEAT_COMPLAINT_HOURS = 24
+
+
+# Javob kutayotgan agentning takror xabari (M9: 28698 «Ответьте пожалуйста я тут стою до сих пор» — jim qo'shimcha bo'lib
+# yopilib qolgan): odamga uzatilgan, hal bo'lmagan savolga shunday xabar — guruhda mas'ulga eslatma (savolga 30 daqiqada bir)
+NUDGE_RX = re.compile(
+    r"(?i)(ответьте|отвечайте|ответа\s+нет|до\s+сих\s+пор|(?<!\w)жду(?!\w)|ждём|ждем|сколько\s+ждать|когда\s+ответ|"
+    r"стою|kutyapman|kutib\s+turibman|kutvoman|javob\s+(bering|yo.?q)|turibman|qachon\s+javob|кутяпман|жавоб\s+беринг)")
+NUDGE_EVERY_MIN = 30
+NUDGE_TEXT = {"uz": "⏰ {who} — agent javob kutyapti: savol {ago} oldin yozilgan ({at}).",
+              "ru": "⏰ {who} — агент ждёт ответа: вопрос задан {ago} назад ({at})."}
+
+
+REPEAT_SHORT = {"uz": "ℹ️ Bu — yuqoridagi holatning o'zi ({at} dagi javob): {line}\nYana takrorlansa — mas'ulga uzataman.",
+                "ru": "ℹ️ Это та же ситуация, что и выше (ответ в {at}): {line}\nЕсли повторится — передам ответственному."}
+
+
+def repeat_complaint(q, d):
+    """M8: shu agentga shu standart 24 soatda necha marta berilgan: 1 — qisqa holat (jonli karta bo'lsa — o'zgarmaydi,
+    karta yangi ma'lumot), ≥ 2 — mas'ulga (needs_human). Asl javob bilan bir xil matn uchinchi marta yuborilmaydi."""
+    if d is None or d.needs_human or d.entry is None or not q.user_id or q.stage == "ask":
+        return d
+    at = q.created_at or timezone.now()
+    prev = list(Message.objects.filter(user_id=q.user_id, chat_id=q.chat_id, kind=Message.QUESTION, entry_id=d.entry.pk,
+                                       status=Message.ANSWERED, answered_by="bot",
+                                       created_at__gte=at - timezone.timedelta(hours=REPEAT_COMPLAINT_HOURS), created_at__lt=at)
+                .exclude(pk=q.pk).exclude(stage="dup").order_by("-created_at")[:5])
+    if not prev:
+        return d
+    last = prev[0]
+    when = timezone.localtime(last.created_at).strftime("%H:%M")
+    if len(prev) >= 2:
+        d.needs_human = True
+        d.note = (f"takroriy: shu standart 24 soatda {len(prev)} marta berilgan (oxirgisi #{last.pk}, {when}) — mas'ulga. "
+                  + (d.note or ""))[:300]
+        return d
+    if d.live:
+        return d  # jonli karta — yangi ma'lumot, o'zi qisqa holat
+    lines = [x.strip() for x in (d.text or "").split("\n") if x.strip()]
+    line = (lines[0] if lines else d.entry.title or "")[:200]
+    d.text = REPEAT_SHORT["ru" if q.lang == "ru" else "uz"].format(at=when, line=line)
+    d.repeat = 1  # engine.vary qayta to'liq variantga almashtirmasin
+    d.note = (f"takroriy: shu standart #{last.pk} ({when}) da berilgan — qisqa holat. " + (d.note or ""))[:300]
+    return d
 
 
 class Handler:
@@ -626,9 +679,27 @@ class Handler:
         if self.history:
             info.created_at = self.when(msg)
             Message.objects.filter(pk=info.pk).update(created_at=info.created_at)
+        elif mode == MODE_LIVE:
+            self._nudge(q, text)  # «Ответьте … до сих пор» — mas'ulga eslatma (M9)
         # rasm yuklash, OCR va qayta javob — fon oqimida (yangi xabarlarni qabul qilish kutib qolmaydi)
         self._bg("_info_work", info.pk, q.pk, mode, bool(photo))
         return info
+
+    def _nudge(self, q, text):
+        """Odamga uzatilgan, hal bo'lmagan savolga agentning «javob kutyapman» xabari — guruhda mas'ulni eslatadi."""
+        from django.core.cache import cache
+        if not NUDGE_RX.search(text or "") or q.status != Message.ESCALATED or q.resolution == Message.YES:
+            return False
+        if q.group_id and q.group.is_test:
+            return False
+        key = f"support:nudge:{q.pk}"
+        if not cache.add(key, 1, NUDGE_EVERY_MIN * 60):
+            return False  # yaqinda eslatilgan
+        who = ", ".join(resolution.staff_mentions(q)) or ("Мутахассис" if q.lang == "ru" else "Mutaxassis")
+        lang = "ru" if q.lang == "ru" else "uz"
+        body = NUDGE_TEXT[lang].format(who=who, ago=resolution.elapsed(q), at=timezone.localtime(q.created_at).strftime("%H:%M"))
+        self._safe_send(q.chat_id, body, reply_to=q.message_id)
+        return True
 
     def _info_work(self, info_id, qid, mode, photo):
         info = Message.objects.get(pk=info_id)
@@ -690,6 +761,8 @@ class Handler:
         if not created:
             return info
         self._stamp(info, msg)
+        if not self.history and mode == MODE_LIVE:
+            self._nudge(root, text)  # mutaxassis kutilayotganda «Ответьте … до сих пор» — mas'ulga eslatma (M9)
         if self.history:
             # tarix: har bir xabar suhbatda saqlanadi (Telegram vaqti bilan); mazmunli matn savolga ham qo'shiladi —
             # xodim javobi butun suhbat bo'yicha o'rganiladi
@@ -898,6 +971,8 @@ class Handler:
                     return q
                 if acc is not None:
                     d = acc
+            if mode == MODE_LIVE and not self.history:
+                d = repeat_complaint(q, d)  # «Yana shuqa bo'lyapti» — bir xil standart qayta: mas'ulga (28652 → 28675)
             res = self._respond(q, d, mode, skip_ask)
             if getattr(self, "_t_reply", None):
                 marks["reply"] = int((self._t_reply - t_start) * 1000)  # qayta ishlash boshidan guruhga javob ketguncha
@@ -2449,6 +2524,11 @@ class BotWorker(threading.Thread):
             weekly_drafts.tick(lambda text: client.send(bot.admin_chat_id, text))
         except Exception:  # noqa: BLE001
             log.exception("weekly drafts failed")
+        try:  # kunlik jonli audit (M7) — 18:00 dan keyin, kuniga bir marta: bot javoblari fayli va xulosa
+            from . import daily_audit
+            daily_audit.tick(lambda text: client.send(bot.admin_chat_id, text))
+        except Exception:  # noqa: BLE001
+            log.exception("daily audit failed")
 
     @staticmethod
     def _warm(bot, client):

@@ -8,7 +8,7 @@ Egasi xodimlar ishini nazorat qiladi — qisqa, raqamli, havolali:
 Doira — statistika bilan bir xil (`workload.scoped`): jonli savollar, test guruhlarsiz, takror / «savol emas»siz.
 Qo'lda: `python manage.py support_control_report [--send] [--date YYYY-MM-DD]`."""
 import html
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import datetime, time as dtime, timedelta
 
 from django.db.models import Q
@@ -76,18 +76,9 @@ class _Owners:
 
 
 def independent(qs):
-    """Mustaqil holatlar: (holatlar soni, bot hal qilgani). Holat bot hal qilgan — a'zolaridan hech biri odamga
-    uzatilmagan va kamida bittasiga bot javob bergan."""
-    from . import engine, evaluate
-    window = Settings.load().thread_window or 0
-    memo, cases = {}, defaultdict(list)
-    with engine.no_ai():
-        for q in qs.select_related("bot", "user").order_by("created_at"):
-            root = evaluate.root_of(q, window, memo)
-            cases[root.pk if root is not None else q.pk].append(q)
-    solved = sum(1 for ms in cases.values()
-                 if any(m.stage in BOT_STAGES for m in ms) and not any(m.status == Message.ESCALATED for m in ms))
-    return len(cases), solved
+    """Mustaqil holatlar: (holatlar soni, bot hal qilgani) — support.cases (panel va bosh sahifa bilan bitta qoida, AN6)."""
+    from . import cases
+    return cases.count(qs)
 
 
 def _pct(a, b):

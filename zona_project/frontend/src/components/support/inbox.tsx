@@ -80,6 +80,11 @@ function StatusPanel({ t, total, bot, panel, escalated, queue, onEscalated }: {
           <div className="absolute inset-y-0 w-0.5 bg-foreground/60" style={{ left: `${BOT_TARGET}%` }} title={t("kpiTarget", { n: BOT_TARGET })} />
         </div>
         <span className="text-[11px] text-muted-foreground">{t("kpiBotOf", { bot, total: total ?? 0, n: BOT_TARGET })}</span>
+        {panel?.cases && panel.cases.total > 0 && (
+          <span className="truncate text-[11px] text-muted-foreground" title={t("kpiCasesHint")}>
+            {t("kpiCases", { bot: panel.cases.bot, total: panel.cases.total, pct: Math.round((100 * panel.cases.bot) / panel.cases.total) })}
+          </span>
+        )}
         {panel?.eval && (
           <span className="truncate text-[11px] text-muted-foreground" title={t("kpiEvalHint")}>
             {t("kpiEval", { all: panel.eval.coverage_pct, ind: panel.eval.independent?.coverage_pct ?? "—" })}
