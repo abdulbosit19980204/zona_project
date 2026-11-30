@@ -157,7 +157,7 @@ def build(now=None, day=None):
 def taskless_inner(start, end):
     """AN9 (d): vazifasiz ichki ish — odamga uzatilgan / «hal bo'lmadi», PRBC vazifasi yo'q, mas'uli ichki xodim (toifa
     egasi, handler yoki xodim @ bilan ko'rsatgan), tashqi jamoa (EXT) emas. -> [(savol, mas'ul nomi)]."""
-    from .engine import category_owner
+    from .engine import ONEC_SIDE_RX, category_owner, onec_side_owner
     from .tasks import mentioned_internal
     out = []
     qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO))
@@ -170,6 +170,8 @@ def taskless_inner(start, end):
             m = q.handler.member
         if m is None and q.category:
             m = category_owner(q.category)
+        if (m is None or getattr(m, "level", "") == "EXT") and ONEC_SIDE_RX.search(q.answer_text or ""):
+            m = onec_side_owner()  # kartada 1C tomoni kamchiligi (28697) — toifa client (EXT) bo'lsa ham ichki ish
         if m is not None and getattr(m, "level", "") != "EXT":
             out.append((q, m.name))
     return out

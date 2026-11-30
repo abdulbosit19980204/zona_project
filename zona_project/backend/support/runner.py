@@ -635,8 +635,10 @@ class Handler:
     def _mention_task(self, q, text):
         try:
             from . import tasks
+            from . import levels
             m = tasks.mentioned_internal(text)
-            if m is not None:
+            thanks = levels.THANKS_RX.search(text or "") and not (levels.ASK_RX.search(text or "") or levels.PROBLEM_RX.search(text or ""))
+            if m is not None and not thanks:  # «@StargroupSaid rahmat» — uzatish emas
                 tasks.owner_task(q, m, f"staff-mention:{m.name}", self.tg)
         except Exception:  # noqa: BLE001 — vazifa xatosi xodim javobini to'xtatmasin
             log.exception("mention task failed")

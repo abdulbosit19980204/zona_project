@@ -129,16 +129,27 @@ def set_status(conn, client, t, category, note=""):
 # ------------------------------------------------------------------ savol -> vazifa holati
 def _staff_touched(q):
     """Ichki xodim savolga MAZMUNLI javob yozdimi / reaksiya bilan qabul qildimi / "jarayonda" belgiladimi. Bot javobi va
-    faqat @belgi («@StargroupSaid») — yo'q (AN12: TASK-3330, 3354 — 25 s da «Ish boshlandi: bot …», TASK-3331 — uzatish)."""
+    faqat @belgi («@StargroupSaid») — yo'q (AN12: TASK-3330, 3354 — 25 s da «Ish boshlandi: bot …»). Ichki xodimni @ bilan
+    ko'rsatgan xabar — uzatish, ish boshlanmagan («@StargroupSaid Bir korib berasizmi», 28475). Tashqi jamoa (EXT: Eldar,
+    Guzel) xabari ham, reaksiyasi ham — yo'q (28695: Said 94 daqiqadan keyin boshlagan)."""
     from support.models import Message
+    from support.tasks import mentions_internal
 
     from .tasks import meaningful
     if q.resolution == Message.WORK:
         return True
-    for txt in Message.objects.filter(kind=Message.STAFF, question=q).values_list("text", flat=True)[:20]:
-        if meaningful(txt, refusal_ok=True):
+    for m in Message.objects.filter(kind=Message.STAFF, question=q).select_related("user__member", "user__contact__member")[:20]:
+        if meaningful(m.text, refusal_ok=True) and not _external(m.user) and not mentions_internal(m.text):
             return True
-    return bool(q.accepted_at and q.handler_id and q.handler.is_staff)
+    return bool(q.accepted_at and q.handler_id and q.handler.is_staff and not _external(q.handler))
+
+
+def _external(user):
+    """Telegram foydalanuvchisi tashqi jamoa (EXT) a'zosimi."""
+    if user is None:
+        return False
+    m = user.member if user.member_id else (user.contact.member if user.contact_id else None)
+    return getattr(m, "level", "") == "EXT"
 
 
 def _when(dt):
@@ -158,9 +169,10 @@ def push_status(conn=None, client=None, limit=40):
     for t in qs.filter(status_category__in=OPEN)[:limit]:
         q = t.support_task.message
         sync = dict(t.sync or {})
-        if q.resolution == Message.YES and not (q.resolved_by or "").startswith("prbc:"):
-            who = q.resolved_by or "savol egasi"
-            note = (f"✅ Savol hal bo'ldi ({who}, {_when(q.resolved_at)}). Vazifa avtomatik yopildi — "
+        solved_q = _solved_question(t, q, sync)
+        if solved_q is not None:
+            who = solved_q.resolved_by or "savol egasi"
+            note = (f"✅ Savol hal bo'ldi ({who}, {_when(solved_q.resolved_at)}). Vazifa avtomatik yopildi — "
                     f"guruhdagi savol holatidan.")
             done = set_status(conn, client, t, "done", note)
             if done:
@@ -195,6 +207,8 @@ def push_status(conn=None, client=None, limit=40):
         sync = dict(t.sync or {})
         stamp = q.resolved_at.isoformat() if q.resolved_at else ""
         again = _dup_again(t)  # AN9 (a): Done vazifaga yangi takroriy shikoyat / takrorida «hal bo'lmadi» (28691 → TASK-3318)
+        if again is not None and again.group_id and again.group.is_test:
+            continue  # test guruh (VAZIFALAR) vazifasi qayta ochilmaydi
         if again is not None and sync.get("reopened_for") != f"dup:{again.pk}":
             who = (again.user.name if again.user_id else "") or "agent"
             note = (f"🔁 Yana: {who} ({_when(again.created_at)}) — «{(again.text or again.ocr_text or '(rasm)')[:300]}». "
@@ -206,8 +220,7 @@ def push_status(conn=None, client=None, limit=40):
                 except PrbcError:
                     pass
                 Task.objects.filter(pk=t.pk).update(due_at=due, report={}, completed_at=None,
-                                                    sync={**sync, "reopened_for": f"dup:{again.pk}", "pushed": "in_progress",
-                                                          "overdue_noted": False})
+                                                    sync=_reopened(sync, f"dup:{again.pk}", t.completed_at))
                 n += 1
             continue
         if q.resolution == Message.NO and q.resolved_at and t.completed_at and q.resolved_at > t.completed_at \
@@ -220,10 +233,35 @@ def push_status(conn=None, client=None, limit=40):
                 except PrbcError:
                     pass
                 Task.objects.filter(pk=t.pk).update(due_at=due, report={}, completed_at=None,
-                                                    sync={**sync, "reopened_for": stamp, "pushed": "in_progress",
-                                                          "overdue_noted": False})
+                                                    sync=_reopened(sync, stamp, t.completed_at))
                 n += 1
     return n
+
+
+def _reopened(sync, stamp, completed_at):
+    """Qayta ochilgan vazifaning sync'i: eski yopilish dalillari («panel_done», savol egasini kutish) tozalanadi — keyingi Done
+    eskisi bilan «isbotlanmaydi»; reopened_at — yangi dalillar shu vaqtdan; reopened_since — oldingi Done vaqti."""
+    out = {k: v for k, v in sync.items() if k not in ("panel_done", "await")}
+    out.update(reopened_for=stamp, pushed="in_progress", overdue_noted=False, reopened_at=timezone.now().isoformat(),
+               reopened_since=completed_at.isoformat() if completed_at else "")
+    return out
+
+
+def _solved_question(t, q, sync):
+    """Vazifani yopadigan «hal bo'ldi» savoli yoki None. Takroriy shikoyat bilan qayta ochilgan vazifani (reopened_for = dup:…)
+    asosiy savolning oldingi «hal bo'ldi»si YOPMAYDI — faqat oldingi Done'dan keyin kelgan takror savollarning HAMMASI hal bo'lsa
+    (yoki PRBC'da odam Done qilsa — poll). Prod dalili: TASK-3292 / 28604 (PM 30.11 21:40)."""
+    from django.utils.dateparse import parse_datetime
+    from support.models import Message
+    if not str(sync.get("reopened_for") or "").startswith("dup:"):
+        return q if q.resolution == Message.YES and not (q.resolved_by or "").startswith("prbc:") else None
+    since = parse_datetime(sync.get("reopened_since") or "") if sync.get("reopened_since") else None
+    ids = [*(t.support_task.duplicates or []), int(sync["reopened_for"][4:] or 0)]
+    rows = [m for m in Message.objects.filter(pk__in=ids)
+            if m.pk == int(sync["reopened_for"][4:] or 0) or since is None or m.created_at > since]
+    if not rows or any(m.resolution != Message.YES or (m.resolved_by or "").startswith("prbc:") for m in rows):
+        return None
+    return max(rows, key=lambda m: m.resolved_at or m.created_at)
 
 
 def _dup_again(t):
@@ -233,7 +271,8 @@ def _dup_again(t):
     st = t.support_task
     if st is None or not st.duplicates or not t.completed_at:
         return None
-    rows = list(Message.objects.filter(pk__in=st.duplicates).select_related("user").order_by("-created_at")[:10])
+    rows = list(Message.objects.filter(pk__in=st.duplicates).exclude(status=Message.IGNORED)
+                .select_related("user", "group").order_by("-created_at")[:10])
     for m in rows:
         if m.created_at > t.completed_at and m.resolution != Message.YES:
             return m

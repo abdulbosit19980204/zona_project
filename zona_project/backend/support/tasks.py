@@ -361,6 +361,16 @@ def mentioned_internal(text):
     return inner[0] if len(inner) == 1 and len(found) == 1 else None
 
 
+def mentions_internal(text):
+    """Matnda kamida bitta ichki xodim @ bilan ko'rsatilganmi (uzatish: «@StargroupSaid Bir korib berasizmi»)."""
+    from .engine import _norm_username, _people_index
+    for u in re.findall(r"@(\w+)", text or ""):
+        un = _norm_username(u)
+        if any(un in users and getattr(m, "level", "") != "EXT" for m, _n, users in _people_index()):
+            return True
+    return False
+
+
 def owner_task(q, member, reason, tg=None):
     """AN9 (b): vazifasiz savol — ichki xodimga vazifa (xodim uni @ bilan ko'rsatgan yoki agent «hal bo'lmadi» bosgan).
     Tashqi jamoa (EXT) — yo'q; vazifa allaqachon bor — yo'q; guruh vazifa ochmaydi (test / eski) — yo'q."""
@@ -368,10 +378,21 @@ def owner_task(q, member, reason, tg=None):
     if member is None or getattr(member, "level", "") == "EXT" or hasattr(q, "task"):
         return None
     s = Settings.load()
-    if not s.tasks_enabled or q.kind != Message.QUESTION:
+    if not s.tasks_enabled or q.kind != Message.QUESTION or q.status == Message.IGNORED:
         return None
     if q.group_id and (not q.group.creates_tasks or q.group.redirect_to_id or not q.group.is_active or q.group.is_test):
         return None
+    from . import resolution
+    if resolution.is_final(q):
+        return None  # admin paneldan yopgan — yakuniy qaror
+    tg_name = operator_tg(_tg_of(member, s))
+    if not tg_name:
+        return None
+    if q.resolution == Message.YES:
+        # yopilgan savolga xodim ichki xodimni ko'rsatdi (28627 → 28530): savol qayta ochiladi, aks holda vazifa keyingi siklda
+        # eski «hal bo'ldi» bilan yopilardi (PM 30.11 21:40)
+        Message.objects.filter(pk=q.pk).update(resolution="", resolved_at=None, resolved_by="", status=Message.ESCALATED)
+        q.refresh_from_db()
     return maybe_create(q, Decision("", q.entry, 0, "", True, []), tg, force=(True, _tg_of(member, s), reason[:200]))
 
 

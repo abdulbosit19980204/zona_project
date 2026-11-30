@@ -692,11 +692,16 @@ def done_proof(t, ids):
     if sync.get("pushed") == "done" or sync.get("panel_done"):
         return "panel"
     upto = t.completed_at or timezone.now()
-    for txt in Message.objects.filter(question_id__in=ids, kind=Message.STAFF, created_at__lte=upto).values_list("text", flat=True):
+    since = parse_datetime(sync.get("reopened_at") or "") if sync.get("reopened_at") else None  # qayta ochilgan: faqat yangi dalil
+    staff = Message.objects.filter(question_id__in=ids, kind=Message.STAFF, created_at__lte=upto)
+    for txt in (staff.filter(created_at__gte=since) if since else staff).values_list("text", flat=True):
         if meaningful(txt):
             return "guruh"
     for c in (t.report or {}).get("comments") or []:
         txt = c.get("text") or ""
+        at = parse_datetime(c.get("at") or "") if since and c.get("at") else None
+        if since and (at is None or at < since):
+            continue
         if not SYS_NOTE_RX.match(txt) and not txt.startswith(INFO_MARK) and meaningful(txt):
             return "izoh"
     return ""

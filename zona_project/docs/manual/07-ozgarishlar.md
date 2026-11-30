@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **Qayta ochilgan vazifa noto'g'ri yopilmaydi (AN9, PM 21:40).** Takror shikoyat bilan qayta ochilgan PRBC vazifasini asosiy savolning
+  oldingi «hal bo'ldi»si yopib, yangi shikoyatni ham «bajarildi» qilardi — endi yo'q. Xodim @ bilan ko'rsatgan savol yopiq bo'lsa qayta
+  ochiladi, vazifasi bor savol avto-yopilmaydi. «Ish boshlandi» — uzatish («@StargroupSaid …») va Pro-target xabari / reaksiyasi bilan
+  qo'yilmaydi (AN12). Avto-yopish: xodimning har qanday xabari yoki shu oiladagi (klient / vizit / marshrut) keyingi savol bo'lsa — yo'q (AN13).
 - **PM 20:02 qaytarishlari (2-qism).** Yopilgan savolga xodim javobiga reply qilingan shikoyat («Чикмаяпти») — savol qayta ochiladi va
   «hal bo'lmadi» bo'ladi (eslatma, «Javob kutmoqda»); «Надо поменять …» + rasm — yangi savol; «Хозир текшираман» — qo'shimcha.
   **M8:** takror javob qoidasi faqat xuddi shu nuqta yoki shikoyatda (boshqa nuqtaning moderatsiyasi — oddiy standart).

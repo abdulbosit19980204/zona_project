@@ -502,20 +502,20 @@ COMPLAIN_HOURS = 2
 
 
 def complained(q):
-    """Ma'lumot xabariga (masalan, «moderatsiyaga yuborildi») shikoyat bormi: 👎 / «noto'g'ri» belgisi, xodim javob bergan
-    (stage staff yoki mazmunli xodim xabari), yoki shu agent COMPLAIN_HOURS ichida shu standart / toifada yana yozgan
-    (28719, 28628 → 28652 → 28675, 28687)."""
+    """Ma'lumot xabariga (masalan, «moderatsiyaga yuborildi») shikoyat bormi: 👎 / «noto'g'ri» belgisi, xodim aralashgan
+    (har qanday xabari — «@StargroupSaid» ham, 28738), yoki shu agent COMPLAIN_HOURS ichida shu standart / toifa oilasida
+    (client / visit / route — bitta oila) yana yozgan (28719, 28628 → 28652 → 28675, 28687 → 28688, 28701)."""
     if q.review in ("wrong", "check") or getattr(q, "feedback", 0) == -1 or q.stage == "staff":
         return True
-    from prbc.tasks import meaningful
-    if any(meaningful(t, refusal_ok=True) for t in Message.objects.filter(question=q, kind=Message.STAFF)
-           .values_list("text", flat=True)[:10]):
+    if Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).exists():
         return True
     if q.user_id:
         later = Message.objects.filter(user_id=q.user_id, chat_id=q.chat_id, kind=Message.QUESTION,
                                        created_at__gt=q.created_at,
                                        created_at__lte=q.created_at + timezone.timedelta(hours=COMPLAIN_HOURS)).exclude(pk=q.pk)
-        same = Q(entry_id=q.entry_id) | (Q(category=q.category) if q.category else Q(pk__in=[]))
+        from .cases import FAMILY
+        fam = FAMILY if q.category in FAMILY else ((q.category,) if q.category else ())
+        same = Q(entry_id=q.entry_id) | (Q(category__in=fam) if fam else Q(pk__in=[]))
         if later.filter(same).exists():
             return True
     return False
@@ -531,9 +531,14 @@ def auto_close_due(tg, now=None, limit=20, bot_id=None):
     if bot_id:
         qs = qs.filter(bot_id=bot_id)
     n = 0
-    for q in qs.order_by("created_at")[:200]:
+    rows = list(qs.order_by("created_at")[:200])
+    from .cases import tasked_ids
+    tasked = tasked_ids([q.pk for q in rows])
+    for q in rows:
         if q.created_at > now - timezone.timedelta(minutes=q.entry.auto_close) or is_final(q):
             continue
+        if q.pk in tasked:
+            continue  # PRBC vazifasi bor — odam ishlayapti, avto-yopish vazifani ham yopib qo'yardi (28738, PM 21:40)
         if complained(q):
             continue  # AN13: shikoyat / xodim aralashgan / agent qaytgan — «hal bo'ldi» qo'yilmaydi (odam ko'radi)
         drop_prompts(tg, q)
