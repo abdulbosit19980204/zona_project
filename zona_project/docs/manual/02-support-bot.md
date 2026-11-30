@@ -154,7 +154,8 @@ faollashadi.
 
 ## Kunlik jonli audit (M7)
 
-Har kuni **18:00** dan keyin bot kunning **hamma bot javobini** bitta faylga yozadi — `/var/lib/foydali/eval/javoblar_YYYYMMDD.md`
+Har kuni **18:00** dan keyin bot **kechagi 18:00 dan bugungi 18:00 gacha** bo'lgan **hamma bot javobini** (keyin xodim javob bergan
+bo'lsa ham; faqat uzatish matni bo'lsa — «faqat uzatildi» belgisi bilan) bitta faylga yozadi — `/var/lib/foydali/eval/javoblar_YYYYMMDD.md`
 (savol matni, rasm matni, bot javobi, xodimning keyingi gapi, guruh havolasi). **Shubhalilari tepada:** xodim bot javobidan
 keyin mazmunli boshqa gap yozgan; agent o'sha savolni qaytargan (shu standart bilan 24 soatda yana savol, «hal bo'lmadi» yoki
 javobdan keyin yana muammo); 👎 / «tekshirish»; AI javobi bazadagi yozuvga mos emas (so'zlarning 40% dan kami mos yoki
@@ -175,7 +176,9 @@ havolasi va fayl yo'li. Qo'lda: `manage.py support_daily_audit [--day 2026-11-30
 - **Bir odamga bir xil javob takrorlanmaydi (M8).** Agent 24 soat ichida xuddi shu standart javobni (masalan, «moderatsiyaga
   yuborildi») bir marta olgan bo'lsa — ikkinchi marta bot to'liq matn o'rniga **qisqa holat** yozadi («ℹ️ Bu — yuqoridagi
   holatning o'zi (09:12 dagi javob): … Yana takrorlansa — mas'ulga uzataman»; jonli karta bo'lsa — karta); **uchinchi marta**
-  standart takrorlanmaydi — savol mas'ulga uzatiladi (28628 → 28652 → 28675).
+  standart takrorlanmaydi — savol mas'ulga uzatiladi (28628 → 28652 → 28675). Faqat **xuddi shu nuqta** (skrinshotdagi nom /
+  UZ-kod) yoki shikoyat so'zi («yana», «nega ko'p», «опять») bo'lsa: kuniga 3 ta nuqta qo'shgan agentning har bir yangi nuqtasi
+  oddiy standart javob oladi.
 - **Javob kutayotgan agent eslatmasi (M9).** Odamga uzatilgan, hal bo'lmagan savolga agent «Ответьте пожалуйста … до сих пор»,
   «жду», «kutyapman», «javob bering» deb yozsa — bot guruhda mas'ulni belgilab eslatadi («⏰ @… — agent javob kutyapti: savol
   45 daqiqa oldin yozilgan»), bir savolga 30 daqiqada bir marta. Test guruhda — yo'q.

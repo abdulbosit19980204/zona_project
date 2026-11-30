@@ -103,6 +103,18 @@ REPEAT_SHORT = {"uz": "ℹ️ Bu — yuqoridagi holatning o'zi ({at} dagi javob)
                 "ru": "ℹ️ Это та же ситуация, что и выше (ответ в {at}): {line}\nЕсли повторится — передам ответственному."}
 
 
+def _outlet_sig(q, entry):
+    """Savoldagi nuqta belgisi: skrinshotdan olingan nom (standart extract) yoki mijoz kodlari — solishtirish uchun."""
+    from .tasks import client_codes
+    raw = f"{q.text or ''}\n{q.ocr_text or ''}"
+    codes = client_codes(raw)
+    if codes:
+        return "codes:" + ",".join(sorted(codes))
+    f = engine.extract_fields(entry, raw) if entry is not None else {}
+    name = (f.get("nom") or f.get("name") or "").strip().lower()
+    return f"nom:{name}" if len(name) >= 3 else ""
+
+
 def repeat_complaint(q, d):
     """M8: shu agentga shu standart 24 soatda necha marta berilgan: 1 — qisqa holat (jonli karta bo'lsa — o'zgarmaydi,
     karta yangi ma'lumot), ≥ 2 — mas'ulga (needs_human). Asl javob bilan bir xil matn uchinchi marta yuborilmaydi."""
@@ -115,6 +127,13 @@ def repeat_complaint(q, d):
                 .exclude(pk=q.pk).exclude(stage="dup").order_by("-created_at")[:5])
     if not prev:
         return d
+    complaint = bool(REPEAT_COMPLAINT_RX.search(q.text or ""))
+    mine = _outlet_sig(q, d.entry)
+    if not complaint and mine:
+        # PM 20:02: kuniga 3 nuqta qo'shgan agent — har biri o'z nuqtasi; boshqa nuqta (OCR nomi / UZ-kod) bo'lsa takror emas
+        prev = [x for x in prev if not (_outlet_sig(x, d.entry) and _outlet_sig(x, d.entry) != mine)]
+        if not prev:
+            return d
     last = prev[0]
     when = timezone.localtime(last.created_at).strftime("%H:%M")
     if len(prev) >= 2:
@@ -394,7 +413,7 @@ class Handler:
                 # AN2 (b): xodim javobiga reply. Muammo / so'rov belgisi yo'q («Уже заказ пробит, накладные вышли») — o'sha
                 # savolga qo'shimcha; belgi bor: yopilgan / eski savol — AN1 (yangi savol), ochiq — suhbat qoidasi (REOPEN …)
                 root = parent.question
-                if not self._has_issue_mark(root, text):
+                if not self._has_issue_mark(root, text) and not (photo and engine.learnable_question(text or "")):
                     return self.on_info(msg, group, user, text, photo, root, mode)
                 if self._reply_is_new_issue(root, text, photo):
                     fresh, orig = True, root
@@ -688,12 +707,13 @@ class Handler:
     # birinchi shaxs («В следующий раз проверю», «ko'raman») — so'rov emas
     _SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)\b|tekshiraman|текшираман|ko.?raman|кўраман|qilaman|қиламан")
 
-    def _has_issue_mark(self, root, text):
+    def _has_issue_mark(self, root, text, photo=None):
         """Xabarda muammo / so'rov / savol belgisi yoki yangi identifikator bormi (AN2 b)."""
         from . import levels
         from .tasks import case_keys
         t = self._SELF_RX.sub(" ", text or "")
-        if "?" in t or resolution.NOT_YET.search(t) or levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t):
+        if ("?" in t or resolution.NOT_YET.search(t) or levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t)
+                or levels.ASK_RX.search(t)):
             return True
         return bool(case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))
 
@@ -710,8 +730,8 @@ class Handler:
             if q.resolution != Message.YES:
                 return False
             from . import levels
-            t = text or ""
-            return bool(levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t))
+            t = self._SELF_RX.sub(" ", text or "")
+            return bool(levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t) or levels.ASK_RX.search(t))
         closed = q.resolution == Message.YES
         old = timezone.now() - q.created_at > timezone.timedelta(minutes=conversation.REPLY_OPEN_MIN)
         if not (closed or old):
@@ -837,6 +857,8 @@ class Handler:
         if photo:
             self._album_part(root, msg, "")  # fayl savolga biriktiriladi (panelda, tasdiqlashda va vazifada ko'rinadi)
         if act == conversation.REOPEN:
+            if root.resolution == Message.YES and not self.history and not resolution.is_final(root):
+                resolution.mark(root, Message.NO, "savol egasi")  # yopilgan edi — shikoyat yo'qolmasin: eslatma, «Javob kutmoqda» (AN2 b)
             if Message.objects.filter(pk=root.pk, status=Message.ANSWERED).update(status=Message.ESCALATED) and mode == MODE_LIVE:
                 self._reopen_task(root.pk)  # bot javobi yetmadi — mas'ulga PRBC vazifasi (avval ochilmagan bo'lsa)
         elif act == conversation.REANSWER and mode == MODE_LIVE:

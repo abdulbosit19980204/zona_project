@@ -75,3 +75,12 @@ class DailyAuditTests(TestCase):
             self.assertFalse(daily_audit.tick(sent.append, now=late + timedelta(minutes=30), get=get, put=put, path=d))
         self.assertEqual(len(sent), 1)
         self.assertIn("Kunlik audit", sent[0])
+
+    def test_staff_stage_bot_answer_included_and_evening_goes_next_day(self):
+        staff = self.q(10, "Skidka yoq", stage="staff", entry=self.e, bot_reply_id=7001, review="wrong")
+        late = self.q(19, "Kech savol", entry=self.e)  # 18:00 dan keyin — ertasi kun auditida
+        text, summ = daily_audit.build(self.day)
+        self.assertIn(f"### #{staff.pk} ", text)
+        self.assertNotIn(f"### #{late.pk} ", text)
+        text2, _ = daily_audit.build(self.day + timedelta(days=1))
+        self.assertIn(f"### #{late.pk} ", text2)

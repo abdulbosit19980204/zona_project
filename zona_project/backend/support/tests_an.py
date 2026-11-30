@@ -363,3 +363,58 @@ class PM2002Tests(ThreadBase):
         self.assertNotEqual(systems.detect("", "Визиты ЯТТ Каримов ЯТТ Алиев ЯТТ Тошматов")["category"], "payment")  # 25012 OCR
         from . import engine
         self.assertNotEqual(engine.other_intent("YaTT Karimov tochkasini qo'shdim, vizitda chiqmayapti"), "payment")
+
+
+class PM2002NextTests(ThreadBase):
+    """PM 20:02: AN2 (b) qolgani — yopilgan savolda REOPEN → «hal bo'lmadi»; «Надо поменять …» + rasm xodim javobiga — yangi savol;
+    «Хозир текшираман» — qo'shimcha. M8 — boshqa nuqta (OCR nomi) va shikoyatsiz — oddiy standart."""
+
+    staff_user = ThanksAndStaffReplyTests.staff_user
+
+    def closed_with(self, mid, uid, kind=Message.STAFF):
+        q = self.escalated(mid, uid=uid)
+        Message.objects.filter(pk=q.pk).update(status=Message.ANSWERED, answered_by="staff", resolution=Message.YES,
+                                               resolved_at=timezone.now() - timezone.timedelta(minutes=50),
+                                               created_at=timezone.now() - timezone.timedelta(hours=1))
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=mid + 1, user=self.staff_user(),
+                               kind=kind, question=q, text="Qayta ulang", status=Message.CLOSED)
+        return q
+
+    def test_reopen_closed_sets_not_solved(self):
+        q = self.closed_with(600, 91)
+        self.h().handle(group_msg(602, 91, "Чикмаяпти", reply_to=601))
+        q.refresh_from_db()
+        self.assertEqual((q.status, q.resolution), (Message.ESCALATED, Message.NO))
+
+    def test_change_request_with_photo_and_self_check(self):
+        for i, kind in enumerate((Message.STAFF, Message.CLARIFY)):
+            self.closed_with(700 + i * 10, 92 + i, kind=kind)
+            self.h().handle(group_msg(702 + i * 10, 92 + i, "Надо поменять этому клиенту рассрочка причисление",
+                                      reply_to=701 + i * 10, photo=True))
+            self.assertTrue(Message.objects.filter(kind=Message.QUESTION, message_id=702 + i * 10).exists(), kind)
+        q = self.closed_with(800, 95)
+        self.h().handle(group_msg(802, 95, "Хозир текшираман", reply_to=801))
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=802, question=q).exists())
+
+    def test_m8_other_outlet_not_repeat(self):
+        from . import engine
+        from .models import Bot, Entry, TgUser
+        from .runner import repeat_complaint
+        bot = Bot.objects.create(name="S2")
+        u = TgUser.objects.create(tg_id=4602, name="Agent")
+        e = Entry.objects.create(kind=Entry.TEMPLATE, status=Entry.APPROVED, title="Moderatsiya", answer="Kuting",
+                                 extract=[r"Торговая точка\s+(?P<nom>[^\n]{3,60})\n"])
+        full = "Nuqta moderatsiyaga yuborildi."
+
+        def ask(mid, text, ocr, answered=False):
+            m = Message.objects.create(bot=bot, chat_id=-9, message_id=mid, user=u, kind=Message.QUESTION, text=text, ocr_text=ocr)
+            if answered:
+                Message.objects.filter(pk=m.pk).update(entry=e, stage="image", status=Message.ANSWERED, answered_by="bot")
+            return m
+        ask(1, "", "Торговая точка Mubin Market\nотправлена на модерацию", answered=True)
+        d = repeat_complaint(ask(2, "", "Торговая точка ILHOM MARKET\nотправлена на модерацию"),
+                             engine.Decision("image", e, 95, full, False, []))
+        self.assertEqual((d.text, d.needs_human), (full, False))  # boshqa nuqta — oddiy standart, «та же ситуация» yo'q
+        d = repeat_complaint(ask(3, "", "Торговая точка Mubin Market\nотправлена на модерацию"),
+                             engine.Decision("image", e, 95, full, False, []))
+        self.assertIn("yuqoridagi holatning o'zi", d.text)  # xuddi shu nuqta — qisqa holat

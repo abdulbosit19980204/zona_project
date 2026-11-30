@@ -20,7 +20,7 @@ AUDIT_HOUR = 18            # Toshkent vaqti
 AI_OVERLAP_MIN = 40        # AI javobi so'zlarining shuncha foizi yozuv javobida bo'lmasa — «bazaga mos emas»
 BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")
 FLAG_LABEL = {"staff": "xodim keyin boshqa gap yozgan", "back": "agent qaytgan", "bad": "👎 / tekshirish",
-              "ai": "AI javobi bazaga mos emas"}
+              "ai": "AI javobi bazaga mos emas", "handoff": "faqat uzatildi"}
 
 
 def _day_bounds(day):
@@ -28,11 +28,24 @@ def _day_bounds(day):
     return day_bounds(day)
 
 
+def window(day):
+    """Audit oynasi: kechagi AUDIT_HOUR dan bugungi AUDIT_HOUR gacha (18:00 dan keyingi javoblar ertasi kunga, PM 20:02)."""
+    from datetime import datetime, time as dtime
+
+    from .control_report import _tz
+    tz = _tz()
+    end = datetime.combine(day, dtime(AUDIT_HOUR, 0), tzinfo=tz)
+    return end - timedelta(days=1), end
+
+
 def answers(day):
-    """Kunning bot javoblari (jonli, test guruhsiz, takrorsiz)."""
+    """Oynadagi HAMMA bot javobi (jonli, test guruhsiz, takrorsiz): bot guruhga yozgan (bot_reply_id) va javob matni bor —
+    keyin xodim javob bergan bo'lsa ham (stage staff / react; PM 20:02: 28719 kabi bot xatolari tushib qolardi)."""
+    from django.db.models import Q
+
     from .control_report import questions
-    start, end = _day_bounds(day)
-    return (questions(start, end).filter(stage__in=BOT_STAGES).exclude(answer_text="")
+    start, end = window(day)
+    return (questions(start, end).exclude(answer_text="").filter(Q(bot_reply_id__isnull=False) | Q(stage__in=BOT_STAGES))
             .select_related("group", "user", "entry").order_by("created_at"))
 
 
@@ -66,6 +79,8 @@ def flags(q):
         out["back"] = "; ".join(back)
     if q.review in ("wrong", "check"):
         out["bad"] = q.review
+    if engine._BOT_HANDOFF_RX.search(q.answer_text or ""):
+        out["handoff"] = "bot faqat mas'ulga uzatdi"
     if q.stage == "ai":
         if q.entry is None:
             who = engine.named_staff(q.answer_text or "")

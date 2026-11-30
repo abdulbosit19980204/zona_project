@@ -4,6 +4,10 @@
 
 ## 2026-11-30
 
+- **PM 20:02 qaytarishlari (2-qism).** Yopilgan savolga xodim javobiga reply qilingan shikoyat («Чикмаяпти») — savol qayta ochiladi va
+  «hal bo'lmadi» bo'ladi (eslatma, «Javob kutmoqda»); «Надо поменять …» + rasm — yangi savol; «Хозир текшираман» — qo'shimcha.
+  **M8:** takror javob qoidasi faqat xuddi shu nuqta yoki shikoyatda (boshqa nuqtaning moderatsiyasi — oddiy standart).
+  **M7:** auditga xodim keyin javob bergan bot javoblari ham kiradi; oyna — kechagi 18:00 dan bugungi 18:00 gacha.
 - **Rahmat aniqroq (AN2 a, PM 20:02).** «Rahmat parol keldi», «Спасибо, доступ открыли», «Маршрут очилди рахмат», «Все решилось спасибо» —
   «hal bo'ldi» (ot va o'tgan zamon); «Рахмат, текшириб беринг», «Спасибо, дайте доступ», «Nma boldi» — so'rov (buyruq fe'li / muammo).
   Boshqa agentning xodim aniqlashtirishiga minnatdorchiligi — qo'shimcha, yangi savol emas. **YaTT (M9):** «тадбиркорлиги ўзгарибди», «сменил ЯТТ»
