@@ -4,6 +4,18 @@
 
 ## 2026-11-30
 
+- **PRBC «Done» ≠ hal bo'ldi (AN3).** Ijrochi guruhda mazmunli javob yozmagan va PRBC'da izoh qoldirmagan bo'lsa, Done'dan keyin
+  savol darhol yopilmaydi — bot savol egasidan «hal bo'ldimi?» deb so'raydi; javob bo'lmasa 4 soatdan keyin yopiladi. Paneldan
+  admin yopsa — darhol. Vazifa matnida **«🔁 takroriy, oldingisi: …»** — shu mijoz kodi bo'yicha 7 kunda oldin ham savol bo'lgan bo'lsa.
+- **Xodim ko'rsatmasi — javob (AN4).** «переподключите», «нельзя», «должен», «не перепутайте» kabi «?» siz ko'rsatma / izoh
+  «код» yoki «фото» so'zi bo'lsa ham aniqlashtirish deb olinmaydi — xodim javobi sifatida o'rganiladi (7 kunda 7 ta shunday xabar).
+  «Код тт дайте», «Фото магазина скиньте» — aniqlashtirish bo'lib qoladi.
+- **PRBC ariza skrinshoti — jonli karta (AN7).** «1c DMS · #3862 · Создана в 1С» ekrani bo'lsa, matn boshqa mavzuda bo'lsa ham
+  bot ariza raqami bo'yicha PRBC holatini beradi. AI javobida tizim nomi (PRBC / 1C / ProTarget) bazadagidan o'zgartirilmaydi.
+- **«Javob kutmoqda» soni va ro'yxati bir xil (AN8).** /support ro'yxati endi kartadagi doirada: 7 kun, test guruhsiz, «hal bo'ldi»
+  savollarsiz (oldin kartada 32, ro'yxatda 100 — test va yopilgan savollar ham chiqardi).
+- **Ijrochisiz vazifa API rejimida ham ochilmaydi (AN5).** Mas'ulning Telegram'i bo'lmasa (Supervayzerlar) — savol odam navbatida
+  qoladi, PRBC zaxira ijrochisiga tushmaydi.
 - **Zakaz-status hodisasi aniqroq (M5a qayta).** 26.11 dagi asl 8 xabar bo'yicha: 3 xil odam yozsa hodisa (xabar emas, odam
   sanaladi), «уведомления о смене статуса» va skrinshotdagi «Статус заказа изменен» ham hodisa, davom xabarlari unga ulanadi,
   buyruq va klient bekor qilgani — hodisa emas. **«Savol emas» (M3 qayta):** so'rov belgisi («посмотрите», «подскажите»,

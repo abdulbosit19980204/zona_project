@@ -9,6 +9,7 @@
 Hammasi prbc_worker jarayonida ishlaydi — bot faqat navbatga yozadi, PRBC'ni kutmaydi.
 """
 import logging
+import re
 from datetime import datetime, time as dtime, timedelta
 
 from django.db.models import F
@@ -302,7 +303,14 @@ def sync_question(conn, client, t, st=None):
                 if e.status in (401, 403, 404, 405):
                     sent_media.discard(m.pk)
                     break
-    for info in _info(q):
+    infos = _info(q)
+    checked = set(sync.get("repeat_codes") or [])
+    if not sync.get("created_info_done"):  # vazifa matnida (build_text) tekshirilgan kodlar qayta izoh bo'lmaydi
+        from support.tasks import client_codes
+        made = st.created_at or timezone.now()
+        checked |= set(client_codes(" ".join([q.text or "", q.ocr_text or "", *(f"{i.text or ''} {i.ocr_text or ''}"
+                                                                                for i in infos if i.created_at <= made)])))
+    for info in infos:
         if info.pk in sent_info:
             continue
         sent_info.add(info.pk)
@@ -313,7 +321,19 @@ def sync_question(conn, client, t, st=None):
                 comments += 1
             except PrbcError as e:
                 log.info("info comment %s: %s", t.prbc_id, e)
+    from support.tasks import client_codes, repeat_line
+    fresh = [c for c in client_codes(" ".join(f"{i.text or ''} {i.ocr_text or ''}" for i in infos)) if c not in checked]
+    if fresh:  # agent keyin yozgan mijoz kodi bo'yicha 7 kunda oldin ham savol bo'lgan — «🔁 takroriy» izohi (AN3)
+        checked |= set(fresh)
+        rep = repeat_line(q, fresh)
+        if rep:
+            try:
+                client.comment(t.prbc_id, rep[:1500])
+                comments += 1
+            except PrbcError as e:
+                log.info("repeat comment %s: %s", t.prbc_id, e)
     sync.update(media=sorted(sent_media), info=sorted(sent_info), dups=sorted(sent_dups), created_info_done=True,
+                repeat_codes=sorted(checked),
                 files=int(sync.get("files") or 0) + files, comments=int(sync.get("comments") or 0) + comments)
     Task.objects.filter(pk=t.pk).update(sync=sync)
     t.sync = sync
@@ -368,7 +388,7 @@ def done_text(t, lang):
     if took is not None and took >= 1:
         lines.append(("⏱ За " if ru else "⏱ ") + _human_minutes(took, lang) + ("" if ru else " ichida"))
     notes = [c for c in r.get("comments") or [] if c.get("text")
-             and not c["text"].startswith((INFO_MARK, "🔁 Shu mavzuda", "Inventarizatsiya bo'yicha"))][-3:]
+             and not c["text"].startswith((INFO_MARK, "🔁", "Inventarizatsiya bo'yicha"))][-3:]
     if notes:
         lines.append("💬 " + ("Комментарий:" if ru else "Izoh:"))
         lines += [f"<blockquote>{_esc((c.get('by') + ': ') if c.get('by') else '')}{_esc(c['text'][:600])}</blockquote>"
@@ -617,14 +637,151 @@ def _close_support(conn, t):
         return
     by = f"prbc: {t.code} bajarildi" + (f" ({t.completed_by})" if t.completed_by else "")
     ids = [i for i in [st.message_id, *(st.duplicates or [])] if i]
-    tg = None
-    for q in Message.objects.filter(pk__in=ids).select_related("bot"):
-        if q.resolution != YES and not is_final(q):
-            mark(q, YES, by)
-            if q.confirm_msg_id or q.staff_msg_id:  # "hal bo'ldimi?" tugmalari yopiladi
-                from support.resolution import DONE_TEXT, close_prompts
-                tg = tg or _bot_client(q)
-                close_prompts(tg, q, DONE_TEXT["ru" if q.lang == "ru" else "uz"])
+    proof = done_proof(t, ids)
+    tg, wait = None, []
+    for q in Message.objects.filter(pk__in=ids).select_related("bot", "group").order_by("pk"):
+        if q.resolution == YES or is_final(q):
+            continue
+        if not proof and _askable(q):
+            wait.append(q.pk)  # AN3: ijrochi guruhda javob / PRBC'da izoh qoldirmagan — savol egasidan so'raladi
+            continue
+        mark(q, YES, by)
+        if q.confirm_msg_id or q.staff_msg_id:  # "hal bo'ldimi?" tugmalari yopiladi
+            from support.resolution import DONE_TEXT, close_prompts
+            tg = tg or _bot_client(q)
+            close_prompts(tg, q, DONE_TEXT["ru" if q.lang == "ru" else "uz"])
+    if wait:
+        main = st.message_id if st.message_id in wait else wait[0]
+        sync = dict(Task.objects.filter(pk=t.pk).values_list("sync", flat=True).first() or {})
+        sync["await"] = {"at": timezone.now().isoformat(), "q": [main, *[i for i in wait if i != main]], "asked": "",
+                         "by": by}
+        Task.objects.filter(pk=t.pk).update(sync=sync)
+        t.sync = sync
+        await_agent(conn, rows=[t])  # ish vaqti bo'lsa — darhol so'raladi
+
+
+# ------------------------------------------------------------------ AN3: PRBC «Done» ≠ hal bo'ldi
+SYS_NOTE_RX = re.compile(r"^\s*(⏳|📎|⏰|🔄|🤖|👤|🔁|✅|❌|⚠️|📌)")  # bizning avtomatik izohlarimiz — dalil emas
+# «Uni iloji yoq», «manga emas bu», «нельзя» — javob bor, lekin muammo hal bo'lmagan / boshqaga yo'naltirilgan
+NOT_DONE_RX = re.compile(r"(?i)(iloji\s*yo|илож\w*\s*й[ўу]|mumkin\s*emas|мумкин\s*эмас|нельзя|невозможно|не\s+получ\w*|"
+                         r"не\s+можем|manga\s+emas|менга\s+эмас|не\s+ко\s+мне|не\s+по\s+мне|bo.?lmaydi|бўлмайди|болмайди)")
+DONE_WAIT_HOURS = 4    # savol egasi «hal bo'ldimi?» ga shuncha soatda javob bermasa — hal bo'ldi (muddat o'tdi)
+DONE_ASK_HOURS = 24    # shuncha vaqtda so'rash imkoni chiqmasa (kechasi, dam kuni, guruh jonli emas) — hal bo'ldi
+TIMEOUT_TEXT = {"uz": "⌛ Javob bo'lmadi — vazifa bajarilgan deb yopildi. Hal bo'lmagan bo'lsa — shu yerda yozing.",
+                "ru": "⌛ Ответа не было — задача закрыта как выполненная. Если не решено — напишите здесь."}
+ASK_PREFIX = {"uz": "✅ {code} bajarildi deb belgilandi. ", "ru": "✅ {code} отмечена выполненной. "}
+
+
+def meaningful(text):
+    """Xodimning mazmunli javobi: savol emas («?» — aniqlashtirish), faqat @belgi / havola / «+» / «ok» emas,
+    rad / yo'naltirish emas («iloji yo'q», «manga emas»)."""
+    t = (text or "").strip()
+    if not t or "?" in t:
+        return False
+    body = re.sub(r"(@\w+|https?://\S+|t\.me/\S+)", " ", t)
+    if len(re.findall(r"[^\W\d_]", body)) < 4:
+        return False
+    return not NOT_DONE_RX.search(body)
+
+
+def done_proof(t, ids):
+    """Done'ni tasdiqlovchi dalil: «panel» (admin paneldan yopdi / savol guruhda hal bo'lgani uchun biz yopdik),
+    «guruh» (xodimning Done gacha guruhdagi mazmunli javobi), «izoh» (PRBC'dagi inson izohi) yoki ""."""
+    from support.models import Message
+    sync = t.sync or {}
+    if sync.get("pushed") == "done" or sync.get("panel_done"):
+        return "panel"
+    upto = t.completed_at or timezone.now()
+    for txt in Message.objects.filter(question_id__in=ids, kind=Message.STAFF, created_at__lte=upto).values_list("text", flat=True):
+        if meaningful(txt):
+            return "guruh"
+    for c in (t.report or {}).get("comments") or []:
+        txt = c.get("text") or ""
+        if not SYS_NOTE_RX.match(txt) and not txt.startswith(INFO_MARK) and meaningful(txt):
+            return "izoh"
+    return ""
+
+
+def _askable(q):
+    """Savol egasidan «hal bo'ldimi?» so'rasa bo'ladimi: jonli savol, guruh test emas, egasi xodim emas."""
+    from support.models import Message
+    if not q.group_id or q.group.is_test or q.source != "live" or q.user_id is None:
+        return False
+    return Message.objects.filter(pk=q.pk, user__member__isnull=True, user__contact__isnull=True).exists()
+
+
+def await_agent(conn=None, now=None, rows=None):
+    """AN3: «Done», lekin ijrochi javob / izoh qoldirmagan — savol egasidan «hal bo'ldimi?» (ish vaqtida, jonli guruhda);
+    javobi (tugma / «rahmat» / «ishlamadi») holatni belgilaydi. DONE_WAIT_HOURS da javob bo'lmasa (so'rash imkoni
+    DONE_ASK_HOURS da chiqmasa) — hal bo'ldi (muddat). Asosiy savol hal bo'lsa — takrorlari ham. Qaytaradi: o'zgarishlar."""
+    from support.models import MODE_LIVE, Message
+    from support.resolution import NO, TZ, WORK, WORK_HOURS, YES, close_prompts, drop_prompts, is_final, mark, \
+        prompt_buttons, prompt_text
+    from support.workload import is_day_off
+    now = now or timezone.now()
+    if rows is None:
+        rows = Task.objects.filter(kind=Task.OURS, status_category="done", sync__has_key="await",
+                                   completed_at__gte=now - timedelta(days=3))
+    work = WORK_HOURS[0] <= now.astimezone(TZ).hour < WORK_HOURS[1] and not is_day_off(now)
+    n = 0
+    for t in rows:
+        sync = dict(t.sync or {})
+        aw = dict(sync.get("await") or {})
+        if not aw.get("q") or aw.get("closed"):
+            continue
+        start = parse_datetime(aw.get("at") or "") or now
+        qs = {q.pk: q for q in Message.objects.filter(pk__in=aw["q"]).select_related("bot", "group", "user")}
+        main = qs.get(aw["q"][0])
+        rest = [qs[i] for i in aw["q"][1:] if i in qs]
+        by = aw.get("by") or f"prbc: {t.code} bajarildi"
+        outcome = ""
+        if main is None or is_final(main):
+            outcome = "stop"
+        elif main.resolution == YES:
+            outcome = "yes"  # savol egasi tasdiqladi (tugma / «rahmat»)
+        elif main.resolution in (NO, WORK) and main.resolved_at and main.resolved_at >= start:
+            outcome = "stop"  # hal bo'lmadi — ish davom etadi (push_status vazifani qayta ochadi)
+        elif aw.get("asked"):
+            asked = parse_datetime(aw["asked"]) or start
+            if now - asked >= timedelta(hours=DONE_WAIT_HOURS):
+                outcome = "timeout"
+        elif work and main.group_id and main.group.effective_mode() == MODE_LIVE:
+            tg = _bot_client(main)
+            lang = "ru" if main.lang == "ru" else "uz"
+            try:
+                sent = tg.send(main.chat_id, ASK_PREFIX[lang].format(code=t.code) + prompt_text(main),
+                               reply_to=main.message_id, buttons=prompt_buttons(main)) if tg else None
+            except Exception as e:  # noqa: BLE001
+                log.info("done ask %s: %s", t.code, e)
+                sent = None
+            if sent is not None:
+                mid = (sent or {}).get("message_id")
+                drop_prompts(tg, main, keep=mid)  # oldingi «hal bo'ldimi?» xabari qolmasin
+                Message.objects.filter(pk=main.pk).update(resolution=Message.ASKED, confirm_msg_id=mid, staff_msg_id=None,
+                                                         next_ask_at=None, remind_count=0)  # xodim eslatilmaydi — Done
+                aw["asked"] = now.isoformat()
+                n += 1
+            elif now - start >= timedelta(hours=DONE_ASK_HOURS):
+                outcome = "timeout"
+        elif now - start >= timedelta(hours=DONE_ASK_HOURS):
+            outcome = "timeout"
+        if outcome in ("yes", "timeout"):
+            note = by + ("" if outcome == "yes" else f"; savol egasi {DONE_WAIT_HOURS} soatda javob bermadi")
+            tg = None
+            for q in ([main] if outcome == "timeout" else []) + rest:
+                if q is None or q.resolution == YES or is_final(q):
+                    continue
+                mark(q, YES, note)
+                if outcome == "timeout" and (q.confirm_msg_id or q.staff_msg_id):
+                    tg = tg or _bot_client(q)
+                    close_prompts(tg, q, TIMEOUT_TEXT["ru" if q.lang == "ru" else "uz"])
+            n += 1
+        if outcome:
+            aw["closed"], aw["outcome"] = True, outcome
+        sync["await"] = aw
+        Task.objects.filter(pk=t.pk).update(sync=sync)
+        t.sync = sync
+    return n
 
 
 def poll(conn=None, client=None, limit=30):

@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCan } from "@/hooks/use-org";
+import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { supportApi, SYS_APPS, SYS_CATEGORIES, SYS_ORIGINS, type MsgStatus, type Resolution, type SupportMessage, type SupportStats } from "./api";
@@ -168,6 +169,8 @@ function InboxInner() {
   const [showAdv, setShowAdv] = useState(false);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const status = filter === "open" ? "escalated,drafted,new" : filter;
+  // «Javob kutmoqda» / «Xodim kutmoqda» / «Qoralama» — paneldagi son bilan bir xil doira (7 kun, testsiz, «hal bo'ldi» siz; AN8)
+  const waiting = filter === "open" || filter === "escalated" || filter === "drafted";
   const advCount = Object.entries(adv).filter(([k, v]) => v && k !== "scope").length;
   const exParams = useMemo(() => {
     if (!advCount) return null;
@@ -189,7 +192,7 @@ function InboxInner() {
   const list = useQuery({
     queryKey: ["support", "messages", status, res, drill, exParams, limit],
     queryFn: () => supportApi.messages(drill ? { ...drill, limit: 500 } : exParams
-      ?? { status, limit, ...(res === "any" ? {} : { resolution: res }) }),
+      ?? { status, limit, ...(waiting ? { waiting: 1, days: 7 } : {}), ...(res === "any" ? {} : { resolution: res }) }),
     refetchInterval: 15_000,
     placeholderData: keepPreviousData,
   });
@@ -198,6 +201,7 @@ function InboxInner() {
     (m) => `${m.user_name} ${m.user_username} ${m.group_title} ${m.problem} ${m.text} ${m.ocr_text} ${m.entry_title}`) : undefined), [list.data, q]);
   const s = stats.data;
   const bs = s?.by_status ?? {};
+  const ws = s?.waiting ?? bs;
   const botClosed = ["template", "faq", "rule", "ai", "image", "prbc"].reduce((n, k) => n + (s?.by_stage[k] ?? 0), 0);
   const inList = useMemo(() => shown?.find((m) => m.id === selected) ?? null, [shown, selected]);
   // havola (?q=) bilan ochilgan savol ro'yxatda bo'lmasa (eskiroq yoki boshqa holatda) — alohida yuklanadi
@@ -245,9 +249,9 @@ function InboxInner() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <select className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" value={filter} aria-label={t("dStatus")}
                   onChange={(e) => { setFilter(e.target.value as Filter); setSelected(null); }}>
-                  <option value="open">{t("needsAnswer")} ({(bs.escalated ?? 0) + (bs.drafted ?? 0) + (bs.new ?? 0)})</option>
-                  <option value="escalated">{t("m_escalated")} ({bs.escalated ?? 0})</option>
-                  <option value="drafted">{t("m_drafted")} ({bs.drafted ?? 0})</option>
+                  <option value="open">{t("needsAnswer")} ({fmtNum((ws.escalated ?? 0) + (ws.drafted ?? 0) + (ws.new ?? 0))})</option>
+                  <option value="escalated">{t("m_escalated")} ({fmtNum(ws.escalated ?? 0)})</option>
+                  <option value="drafted">{t("m_drafted")} ({fmtNum(ws.drafted ?? 0)})</option>
                   <option value="answered">{t("m_answered")}</option>
                   <option value="closed">{t("m_closed")}</option>
                   <option value="all">{t("all")}</option>

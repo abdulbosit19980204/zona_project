@@ -247,6 +247,74 @@ def _same_topic(q, d):
     return None
 
 
+REPEAT_DAYS = 7  # shu mijoz kodi bo'yicha oldingi savol shu muddatda bo'lsa — vazifada «🔁 takroriy» (AN3)
+BARE_CODE_RE = re.compile(r"(?<![\d\w+])(000\d{5,6})(?!\d)")  # «00069341» — UZ- siz yozilgan mijoz kodi
+
+
+def client_codes(text):
+    """Matndagi mijoz / nuqta kodlari UZ-00000000 ko'rinishida: «UZ-00062753», «Уз00034771», «00069341»."""
+    from prbc.outlets import find_ids
+    t = text or ""
+    out = [x for x in find_ids(t) if x.startswith("UZ-")]
+    for m in BARE_CODE_RE.finditer(t):
+        c = "UZ-" + m.group(1).zfill(8)
+        if c not in out:
+            out.append(c)
+    return out
+
+
+def repeat_of(q, codes=None, days=REPEAT_DAYS):
+    """AN3: shu mijoz kodi bo'yicha oxirgi `days` kunda (savoldan oldin) boshqa savol bo'lganmi — [(kod, oldingi savol)].
+    Kod savol matni / skrinshoti / keyingi qo'shimchalaridan olinadi; oldingi savol — o'sha kod yozilgan savol yoki
+    qo'shimchasining savoli (shu savol va uning takrorlari emas). Har kod uchun eng oxirgisi."""
+    from django.db.models import Q
+    if codes is None:
+        blob = " ".join(x or "" for x in (q.text, q.ocr_text))
+        blob += " " + " ".join(" ".join(x or "" for x in r) for r in
+                               Message.objects.filter(question=q, kind=Message.INFO).values_list("text", "ocr_text")[:10]) if q.pk else ""
+        codes = client_codes(blob)
+    if not codes:
+        return []
+    at = q.created_at or timezone.now()
+    skip = {q.pk}
+    st = getattr(q, "task", None) if q.pk else None
+    skip |= set(getattr(st, "duplicates", None) or [])
+    out = []
+    for code in codes[:5]:
+        num = code[3:].lstrip("0")
+        cond = Q(text__contains=num) | Q(ocr_text__contains=num)
+        rows = (Message.objects.filter(cond, kind__in=[Message.QUESTION, Message.INFO], created_at__lt=at,
+                                       created_at__gte=at - timezone.timedelta(days=days))
+                .exclude(pk__in=skip).exclude(question_id__in=skip).order_by("-created_at")[:20])
+        for m in rows:
+            if code not in client_codes(f"{m.text or ''} {m.ocr_text or ''}"):
+                continue
+            root = m if m.kind == Message.QUESTION else m.question
+            if root is None or root.pk in skip or root.stage == "dup":
+                continue
+            out.append((code, root))
+            break
+    return out
+
+
+def repeat_line(q, codes=None):
+    """«🔁 takroriy, oldingisi: UZ-… — 27.11 10:22 «…» (TASK-3255)» yoki ""."""
+    bits = []
+    for code, r in repeat_of(q, codes):
+        task = ""
+        prbc_t = None
+        try:
+            from prbc.models import Task as PrbcTask
+            prbc_t = PrbcTask.objects.filter(support_task__message=r).only("code").first()
+        except Exception:  # noqa: BLE001 — prbc ilovasi bo'lmasa ham matn tuziladi
+            prbc_t = None
+        if prbc_t is not None:
+            task = f", {prbc_t.code}"
+        text = (r.text or r.ocr_text or "").strip().replace("\n", " ")[:80]
+        bits.append(f"{code} — {timezone.localtime(r.created_at):%d.%m %H:%M} «{text}»{task}")
+    return ("🔁 takroriy, oldingisi: " + "; ".join(bits)) if bits else ""
+
+
 def build_text(q, title, assignee):
     """PRBC botiga yuboriladigan matn: /vazifa @ijrochi sarlavha + tafsilot + havola."""
     who = q.user.name if q.user else ""
@@ -256,6 +324,9 @@ def build_text(q, title, assignee):
     body = (q.text or "").strip() or (q.ocr_text or "").strip()[:300]
     if body:
         lines.append(f"Savol: {body[:1500]}")
+    rep = repeat_line(q)
+    if rep:  # shu mijoz bo'yicha 7 kunda oldin ham murojaat bo'lgan — ijrochi oldingi yechimni ko'rsin (AN3)
+        lines.append(rep[:600])
     ids = case_clients(q)
     if ids:  # bitta xabarda bir nechta mijoz — har biri alohida holat: ijrochi har birini bajarib belgilaydi (T4)
         lines += ["", f"Mijozlar ({len(ids)} ta — har biri alohida holat, bajarilganini belgilang):",
@@ -287,7 +358,9 @@ def maybe_create(q, d, tg=None):
         if not need:
             return None
         assignee = operator_tg(assignee)  # umumiy akkaunt (@IT_StarGroup) — ijrochi uning asosiy operatori
-        if not assignee and Settings.load().task_mode != "api":
+        if not assignee:
+            # ijrochi (Telegram) topilmadi — API rejimida ham vazifa ochilmaydi: PRBC zaxira ijrochisiga tushib qolmasin
+            # (AN5: «Supervayzerlar» → TASK-3293 Xusniddin'ga); savol odam navbatida qoladi (0c, no-owner)
             return None
         if hasattr(q, "task"):
             return q.task

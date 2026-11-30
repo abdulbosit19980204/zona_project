@@ -763,6 +763,13 @@ class MessageViewSet(ZonaViewSet):
             qs = qs.filter(group_id=p["group"])
         if p.get("stage"):
             qs = qs.filter(stage=p["stage"])
+        if p.get("waiting"):
+            # «Javob kutmoqda» (AN8): paneldagi son bilan bir xil doira — davr (standart 7 kun), jonli, tahlil guruhlari
+            # (test guruh — VAZIFALAR — yo'q), takror / e'tiborsiz va «hal bo'ldi» savollarsiz
+            from .workload import period, scoped
+            since, end, _info = period(p, default_days=7)
+            qs = (scoped(qs.filter(created_at__gte=since, created_at__lt=end)).exclude(status=Message.IGNORED)
+                  .exclude(resolution=Message.YES))
         if p.get("id"):  # admin chatidagi "Panelda" havolasi: aynan shu savol
             return qs.filter(pk__in=[int(x) for x in str(p["id"]).split(",") if x.strip().isdigit()][:50])
         if p.get("ex"):
@@ -888,6 +895,9 @@ class MessageViewSet(ZonaViewSet):
 
 
 # ====================================================================== statistika va xodimlar
+WAITING_STATUSES = (Message.ESCALATED, Message.DRAFTED, Message.NEW)  # «Javob kutmoqda»
+
+
 @zona_api(["GET"], [CanView])
 def stats(request):
     from .workload import period, scoped
@@ -940,7 +950,11 @@ def stats(request):
         lv = levels.summary(qs, limit=10)
         cache.set(ck, lv, 60)
     panel["levels"] = lv
+    # «Javob kutmoqda» (AN8): ro'yxat bilan bir xil doira — davr, jonli, testsiz, «hal bo'ldi» siz
+    waiting = dict(qs.filter(status__in=WAITING_STATUSES).exclude(resolution=Message.YES)
+                   .values_list("status").annotate(c=Count("id")))
     return Response({"total": qs.count(), "by_status": by_status, "by_stage": by_stage, "entries": entries,
+                     "waiting": waiting,
                      "pending_edits": Entry.objects.filter(pending__isnull=False).count(),
                      "top": top, "bots": bots, "modes": dict(MODES), "panel": panel})
 

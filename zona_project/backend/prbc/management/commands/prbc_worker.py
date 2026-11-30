@@ -113,6 +113,7 @@ class Command(BaseCommand):
                     if time.time() - last_task >= TASK_EVERY or conn.sync_requested:
                         last_task = time.time()
                         tasks.poll(client=Client(Connection.get()))  # holat va "bajarildi" hisoboti
+                        tasks.await_agent()  # Done, dalilsiz — savol egasidan «hal bo'ldimi?» / muddat (AN3)
                 elif conn.sync_requested:  # ulanish yoqilmagan — so'rov bajarilmaydi, aniq sababi yoziladi
                     from prbc.views import not_ready
                     Connection.objects.filter(pk=1).update(sync_requested=False, last_error=not_ready(conn))

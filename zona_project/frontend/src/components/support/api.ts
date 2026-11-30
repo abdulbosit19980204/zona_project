@@ -242,6 +242,8 @@ export interface Analytics extends Period {
 }
 export interface SupportStats {
   total: number; by_status: Partial<Record<MsgStatus, number>>; by_stage: Record<string, number>;
+  /** «Javob kutmoqda» — ro'yxat bilan bir xil doira (7 kun, jonli, testsiz, «hal bo'ldi» siz). */
+  waiting?: Partial<Record<MsgStatus, number>>;
   entries: Partial<Record<EntryStatus, number>>; pending_edits: number;
   top: { id: number; title: string; uses: number; likes: number; dislikes: number }[];
   bots: { id: number; name: string; username: string; enabled: boolean; mode: Mode; last_ok_at: string | null; last_error: string; admin_chat: boolean }[];

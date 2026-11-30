@@ -33,7 +33,9 @@ asl nom — masalan «In Progress» — belgi ustida sichqoncha turganda ko'rina
    mavjud vazifaga izoh bo'ladi; **boshqa obyekt** (masalan, 3 xil klientga aksiya) — har biri alohida vazifa.
    Mazmunsiz davom xabari («Тут тоже самое», «nma boldi») — oxirgi ochiq vazifaga izoh. Obyekt yozilmagan bo'lsa —
    shu standart holat yoki o'xshash matn bo'yicha (avvalgidek). Bitta xabarda bir nechta klient — hozircha bitta vazifa.
-5. **Mas'ul topilmasa vazifa ochilmaydi** (ijrochisiz vazifa yo'q) — savol guruhda odam navbatida qoladi.
+5. **Mas'ul topilmasa vazifa ochilmaydi** (ijrochisiz vazifa yo'q) — savol guruhda odam navbatida qoladi. Mas'ul topilgan,
+   lekin uning Telegram'i yo'q (masalan, «Supervayzerlar» jamoasi) va standart ijrochi kiritilmagan bo'lsa ham — **API
+   rejimida ham** vazifa ochilmaydi (PRBC «Standart ijrochilar» zaxirasiga tushib qolmaydi).
 6. **Sarlavha** — savolning birinchi mazmunli matni: «Добрый день», «Кушиб беринг» bo'lsa savol egasining keyingi
    mazmunli xabari yoki skrinshotdagi asosiy xato; bo'lmasa tanilgan holat nomi.
 
@@ -140,9 +142,33 @@ PRBC guruh loyihasiga ruxsat bermasa — vazifa standart loyihada ochiladi.
 | Xodim savolga javob yozdi / reaksiya qo'ydi / "jarayonda" bosdi | **In Progress** (+ izoh) |
 | Savol **hal bo'ldi** (savol egasi, xodim yoki panel) | **Done** (+ izoh "savol hal bo'ldi — kim, qachon") |
 | Vazifa yopilgandan keyin savol egasi "hal bo'lmadi" dedi | qayta **In Progress**, yangi muddat |
-| PRBC'da xodim **Done** qildi | savol "hal bo'ldi", guruhga hisobot (kim, qancha vaqtda, izohlar) va "hal bo'ldimi?" tugmalari yopiladi |
+| PRBC'da xodim **Done** qildi va guruhda mazmunli javob yozgan yoki PRBC'da izoh qoldirgan | savol "hal bo'ldi", guruhga hisobot (kim, qancha vaqtda, izohlar) va "hal bo'ldimi?" tugmalari yopiladi |
+| PRBC'da **Done**, lekin ijrochi faqat «?», @belgi, «+» yozgan yoki umuman yozmagan | savol egasidan **«✅ TASK-… bajarildi deb belgilandi. … hal bo'ldimi?»** (tugmalar bilan) |
+| Paneldan admin vazifani «bajarildi» qildi | savol "hal bo'ldi" (admin qarori — so'ralmaydi) |
 
 PRBC "Done"ni rad etsa (masalan, Definition of Done bajarilmagan) — sababi Vazifalar nazoratida ⚠ bilan ko'rinadi.
+
+### «Done» ≠ hal bo'ldi (2026-11-30)
+Ijrochi vazifani PRBC'da yopgani hali muammo hal bo'lganini anglatmaydi (28633: guruhga faqat «?» yozib Done qilingan,
+haqiqiy tuzatish keyin bo'lgan). Shuning uchun:
+- **Dalil bor** — savol darhol "hal bo'ldi": xodimning Done'gacha guruhdagi **mazmunli javobi** (savol emas, kamida bir-ikki
+  so'z; «Uni iloji yo'q», «manga emas», «нельзя» kabi rad / yo'naltirish — dalil emas) yoki PRBC'dagi **inson izohi**
+  (bizning avtomatik izohlarimiz — ⏳ 📎 ⏰ 🔄 🤖 👤 🔁 — hisoblanmaydi); paneldan admin «bajarildi» qilsa — ham.
+- **Dalil yo'q** — bot savol egasidan guruhda «hal bo'ldimi?» deb so'raydi (ish vaqtida, 09:00–20:00, dam kuni emas;
+  xodimga «bajarildimi?» eslatmasi yuborilmaydi). Javob: **✅ Ha / «rahmat»** — hal bo'ldi (takror savollar ham);
+  **❌ Yo'q / «ishlamadi»** — vazifa qayta ochiladi.
+- **Javob bo'lmasa** — **4 soatdan** keyin "hal bo'ldi" (*«savol egasi 4 soatda javob bermadi»*), so'rov xabari «⌛ Javob
+  bo'lmadi — vazifa bajarilgan deb yopildi» ga aylanadi. So'rashning imkoni 24 soatda chiqmasa (guruh jonli emas va h.k.) —
+  ham yopiladi.
+- Xodimning o'z savoli, **test guruh** savollari — avvalgidek darhol "hal bo'ldi".
+
+Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasida (sync → await) so'rov vaqti va natijasi
+(yes / timeout / stop) ko'rinadi; prbc_worker ishlab turganini tekshiring (Vazifalar nazorati → worker).
+
+### Takroriy mijoz (🔁)
+Vazifa matniga, agar shu **mijoz kodi** (UZ-…, «Уз00034771», «00069341») bo'yicha oxirgi **7 kunda** oldin ham savol bo'lgan
+bo'lsa, qator qo'shiladi: **«🔁 takroriy, oldingisi: UZ-… — 27.11 11:14 «…», TASK-…»** — ijrochi oldingi yechimni ko'rsin.
+Agent kodni keyinroq (qo'shimcha xabarda) yozsa — PRBC vazifasiga xuddi shunday izoh qo'shiladi (bir kod — bir marta).
 
 ## Vazifalar nazorati (sahifa)
 
@@ -203,6 +229,10 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
   o'zgartiring») — kod skrinshotda bo'lsa ham karta berilmaydi va PRBC so'ralmaydi: savol shu mavzuning standart javobi
   yoki mas'uliga ketadi. Faqat savol matni hisoblanadi (TT kartasi skrinshotida «Активный визит» doim bor). Matnsiz
   skrinshotda karta avvalgidek beriladi.
+- **PRBC ariza ekrani skrinshoti — karta har doim birinchi.** Skrinshotda PRBC «Заявка на точку» ekrani bo'lsa
+  («1c DMS nonfood · #3862 · Создана в 1С», «Отправлена в 1С», «Отклонена», «На проверке») — ekranda UZ-kod / STIR
+  ko'rinmasa ham bot ariza **raqami (#3862)** bo'yicha jonli holatni o'qiydi va matn boshqa mavzuda bo'lsa ham
+  («добавила клиента, но не выходит в визиты») javob shu karta bo'ladi (28643 da AI umumiy javob bergan edi).
 - Holatlar ma'nosi (PRBC qo'llanmasi 12-bob):
 
 | Ustun | Qiymat | Ma'nosi |

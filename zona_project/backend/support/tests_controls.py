@@ -44,6 +44,20 @@ class ClarifyTests(ControlsBase):
                   "1C'da Marshrutlar → agentni tanlab → Saqlash"]:
             self.assertFalse(engine.is_clarifying(t), t)
 
+    def test_staff_instruction_with_code_or_photo_word_is_answer(self):
+        """AN4: «код» / «фото» so'zi bor, lekin «?» siz ko'rsatma / izoh — xodim javobi (28466, 28632 kabi)."""
+        for t in ["оба кода в подключениях, не перепутайте)", "код у каждого филиала должен быть разный",
+                  "Агенту нужно внутри магазина фотографировать", "Переподключите точку, код старый отвяжите",
+                  "Нельзя по одному коду две точки", "TT kodini qayta ulang, eski kodni o'chirib",
+                  "другой магазин под этим кодом", "Supervayzerizga yozing! Tushuntiradi nima qilishni!",
+                  "фото неподошло, прошел уже час с момента отклонения"]:
+            self.assertFalse(engine.is_clarifying(t), t)
+        for t in ["Код тт дайте", "TT kodini bering", "Фото магазина скиньте", "Какой код точки?",
+                  "Переподключите и скиньте скрин", "Должен быть код — пришлите ИНН",
+                  "@kiyomov007  savolizni toliq tushuntiring shularga", "ism familya ochestva tel nomer va pozivnoyizi yozvorin",
+                  "Toliq malumotni yuboring! Ism familya, telefon nomer"]:
+            self.assertTrue(engine.is_clarifying(t), t)
+
     def test_thread_learns_answer_and_what_to_ask_first(self):
         h = self.handler()
         h.handle(group_msg(1, 10, "Klientim agentda ko'rinmayapti, nima qilay?"))

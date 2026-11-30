@@ -7,7 +7,7 @@
 
 | Bo'lim | Nima uchun |
 |---|---|
-| **Guruh savollari** | Barcha savollar: bot javobi, kim javob berdi, holati (javob berildi / odamga uzatildi / hal bo'ldi). Raqam — javob kutayotgan savollar. Tepada **holat paneli** (7 kun; «Tahlil» bilan bir xil doira — faqat jonli savollar, tahlilga qo'shilgan guruhlar, takror va «savol emas» siz): bot hal qilgan ulush — maqsad 80% chizig'i va o'tgan haftaga nisbatan o'zgarish; odamga uzatilganlar va kimga (toifa egasi bo'yicha; bosilsa ro'yxat shu filtrga o'tadi); xato / 👎 javoblar (→ Bot javoblari); tasdiq kutayotgan nomzodlar (→ Tasdiqlash navbati). Ro'yxat **100 tadan** yuklanadi (har 15 s yangilanadi); pastdagi **«Yana yuklash (+100)»** — keyingi 100 ta. Qidiruv qatori yuklangan savollar ichidan qidiradi; eskiroq savol uchun — kengaytirilgan filtr (server bo'yicha qidiradi). Havola bilan ochilgan savol (`/support?q=…`) ro'yxatda bo'lmasa ham ochiladi |
+| **Guruh savollari** | Barcha savollar: bot javobi, kim javob berdi, holati (javob berildi / odamga uzatildi / hal bo'ldi). Raqam — javob kutayotgan savollar. Tepada **holat paneli** (7 kun; «Tahlil» bilan bir xil doira — faqat jonli savollar, tahlilga qo'shilgan guruhlar, takror va «savol emas» siz): bot hal qilgan ulush — maqsad 80% chizig'i va o'tgan haftaga nisbatan o'zgarish; odamga uzatilganlar va kimga (toifa egasi bo'yicha; bosilsa ro'yxat shu filtrga o'tadi); xato / 👎 javoblar (→ Bot javoblari); tasdiq kutayotgan nomzodlar (→ Tasdiqlash navbati). Filtr **«Javob kutmoqda»** (shuningdek «Xodim kutmoqda», «Qoralama») — holat paneli bilan **bir xil doira**: oxirgi 7 kun, jonli savollar, test guruh (VAZIFALAR) va «hal bo'ldi» savollarsiz; ro'yxatdagi son va qavsdagi son bir xil. Eski / test savollarni ko'rish — «Hammasi» yoki kengaytirilgan filtr. Ro'yxat **100 tadan** yuklanadi (har 15 s yangilanadi); pastdagi **«Yana yuklash (+100)»** — keyingi 100 ta. Qidiruv qatori yuklangan savollar ichidan qidiradi; eskiroq savol uchun — kengaytirilgan filtr (server bo'yicha qidiradi). Havola bilan ochilgan savol (`/support?q=…`) ro'yxatda bo'lmasa ham ochiladi |
 | **Tasdiqlash navbati** | Bilim bazasiga yangi javob nomzodlari va tahrirlar — tasdiqlanmaguncha bot ularni ishlatmaydi. Filtrlar bitta qatorda (qidiruv, Claude belgisi, sahifalar). Mas'ul — matn, «o'zgartirish» bosilsa ro'yxat. **Klaviatura:** ↓/↑ (J/K) — keyingi/oldingi karta, A — tasdiqlash, R — rad etish, S — standartga qo'shish, E — tahrirlash |
 | **Bilim bazasi** | Barcha javoblar (oddiy savol-javob va standart holatlar/shablonlar) |
 | **Rasm turlari** | Skrinshot turlarini o'rgatish (masalan, ProTarget xato oynalari) |
@@ -156,6 +156,11 @@ faollashadi.
 
 - Bot xodimlarning javoblaridan o'rganadi: e'tirozsiz javoblardagi savol ko'rinishlari bazaga qo'shiladi, xodim
   tuzatishi AI orqali javobga kiritiladi (daraja sozlamada). Hammasi versiyada qoladi.
+- **Xodim javobimi yoki aniqlashtirishmi.** «Код тт дайте», «TT kodini bering», «Фото магазина скиньте», «?» bilan tugagan
+  matn — aniqlashtirish (javob sifatida o'rganilmaydi). «?» siz **ko'rsatma yoki izoh** — «переподключите этот код»,
+  «код у каждого филиала должен быть разный», «оба кода в подключениях, не перепутайте», «нельзя внутри магазина
+  фотографировать», «Supervayzerizga yozing! Tushuntiradi…» — «код» / «фото» so'zi bo'lsa ham **xodim javobi** (o'rganiladi,
+  savol xodim yopgan deb sanaladi). Ko'rsatma bilan birga ma'lumot so'ralsa («Переподключите и скиньте скрин») — aniqlashtirish.
 - **Qaysi ibora o'rganilmaydi:** faqat salom («Ассалому алейкум»), 3 so'zdan kam («Нукус к3», «Можете проверить»),
   @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib berasizmi») yoki faqat umumiy iltimos
   («Можете проверить пожалуйста срочно»). Bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni berardi.

@@ -153,7 +153,7 @@ HANDOFF_WORDS = re.compile(
 REWRITE_ASK = re.compile(
     r"(правильно|нормально|подробн\w*|четко|чётко|понятно|точнее)\s+(напиш|опиш)\w*|(напиш|опиш)\w*\s+(правильно|"
     r"нормально|подробн\w*|понятн\w*|точнее)|подробнее|aniq(roq)?\s+yoz\w*|to'g'ri\s+yoz\w*|togri\s+yoz\w*|"
-    r"tushunarli\s+yoz\w*|tushuntir\w*", re.IGNORECASE)
+    r"tushunarli\s+yoz\w*|tushuntiring\w*|tushuntirib\s+(bering|yozing)", re.IGNORECASE)  # «Tushuntiradi» — javob (AN4)
 
 
 def not_an_answer(text):
@@ -319,10 +319,27 @@ def is_handoff(text):
     return bool(HANDOFF_WORDS.search(t)) and len(words) <= 1
 
 
+# xodimning ko'rsatmasi / izohi (AN4): «переподключите», «отвяжите», «нельзя», «должен», «не перепутайте»,
+# «…внутри магазина фотографировать», «код у каждого филиала должен быть разный» — «код» / «фото» so'zi bor, lekin
+# ma'lumot so'ramaydi; bunday javob o'rganiladi (clarify emas)
+INSTRUCT_RX = re.compile(
+    r"(?i)(переподключ\w*|отвяж\w*|отвяза\w*|привяж\w*|подключени\w*|нельзя|должн\w*|не\s+перепута\w*|не\s+путай\w*|"
+    r"перезайд\w*|перезагруз\w*|обнови\w*|синхрониз\w*|фотографир\w*|у\s+каждого|разн\w+|друг(ой|ая|ое|ие|ого)|"
+    r"не\s?подо?ш\w*|отклон\w*|"
+    r"mumkin\s+emas|bo.?lishi\s+kerak|kerak\s+emas|qayta\s+(ulang|kiring|ulab)|o.?chirib|sinxron\w*|yangila\w*)")
+# ma'lumot so'rovi: «Код тт дайте», «TT kodini bering», «Фото магазина скиньте» — aniqlashtirish bo'lib qoladi
+ASK_INFO_RX = re.compile(
+    r"(?i)(дайте|скиньте|скинь|пришлите|отправьте|напишите|покажите|уточните|bering|beringchi|yuboring|yuboringchi|"
+    r"tashlang|tashlab\s+bering|ko.?rsating|yozing|yozib\s+bering)")
+
+
 def is_clarifying(text):
-    """Xodim javobi aslida aniqlashtiruvchi savolmi ("STIR yuboring", "skrin tashlang?") — bunday matn javob emas."""
+    """Xodim javobi aslida aniqlashtiruvchi savolmi ("STIR yuboring", "skrin tashlang?") — bunday matn javob emas.
+    «?» siz ko'rsatma / izoh (переподключите, нельзя, должен, не перепутайте…) ma'lumot so'ramasa — javob (AN4)."""
     t = (text or "").strip()
     if not t or len(t) > 260 or ANSWER_HINT.search(t):
+        return False
+    if "?" not in t and INSTRUCT_RX.search(t) and not ASK_INFO_RX.search(t):
         return False
     return t.endswith("?") or bool(CLARIFY_WORDS.search(t)) or bool(REWRITE_ASK.search(t))
 
@@ -1003,7 +1020,9 @@ def live_prbc(d, raw, text, ocr, lang):
     topilmagan yoki faqat AI/qoida bo'lsa — javob shu karta (aniq ma'lumot taxmindan ustun). PRBC o'chiq, javob bermadi
     yoki ariza topilmadi — avvalgi qaror o'zgarmaydi."""
     import logging
-    asked = other_intent(text if text is not None else raw)
+    from prbc.outlets import request_ids
+    screen = request_ids(ocr or "")  # PRBC ariza ekrani skrinshoti (#3862 · Создана в 1С) — matn nima bo'lsa ham karta (AN7)
+    asked = "" if screen else other_intent(text if text is not None else raw)
     if asked:
         # «Можете этому клиенту изменить локацию?» + TT kartasi skrinshoti: savol lokatsiya haqida, ariza holati emas —
         # PRBC kartasi javob o'rnini egallamaydi (28.11: UZ-00034372 ga faqat «Статус в PRBC» berilgan edi)

@@ -57,7 +57,29 @@ def find_ids(text):
     return out[:MAX_IDS]
 
 
+# PRBC «Заявка на точку» ekrani (skrinshot OCR): «1c DMS nonfood · #3862 версия 1 · Создана в1С», «Отправлена в 1С»,
+# «Отклонена», «На проверке» — ariza raqami bo'yicha jonli holat (AN7: 28643 da UZ-kod ekranda ko'rinmagan)
+REQ_SCREEN_RX = re.compile(r"(?i)([1il]\s*[сc]\s*dms|создана\s*в\s*[1il]\s*[сc]|отправлена\s*в\s*[1il]\s*[сc]|"
+                           r"заявк\w*\s+на\s+(торгов\w*\s+)?точк|на\s+проверке|отклонена|торговая\s+точка\s+создана)")
+REQ_NO_RX = re.compile(r"#\s?(\d{3,6})(?!\d)")
+
+
+def request_ids(text):
+    """PRBC ariza ekranidagi raqam(lar): ["#3862"] — faqat ekran belgisi bo'lsa (oddiy «#12» emas)."""
+    t = text or ""
+    if not REQ_SCREEN_RX.search(t):
+        return []
+    out = []
+    for m in REQ_NO_RX.finditer(t):
+        v = "#" + m.group(1)
+        if v not in out:
+            out.append(v)
+    return out[:2]
+
+
 def _match(row, ident):
+    if ident.startswith("#"):
+        return str(row.get("id")) == ident[1:]
     vals = {str(row.get(k) or "").strip().upper() for k in ("inn", "pinfl", "dms_outlet_code", "dms_client_code",
                                                               "dms_counterparty_code")}
     return ident.upper() in vals
@@ -94,7 +116,7 @@ def lookup(ids, client=None):
     for i in todo:
         res = {"requests": [], "attachments": []}
         try:
-            data = client.get("/integrations/outlet-requests/", {"q": i, "page_size": 10, "ordering": "-updated_at"})
+            data = client.get("/integrations/outlet-requests/", {"q": i.lstrip("#"), "page_size": 10, "ordering": "-updated_at"})
             res["requests"] = [r for r in items_of(data) if _match(r, i)]
             if i.isdigit():
                 key = "pinfl" if len(i) == 14 else "inn"
@@ -465,8 +487,10 @@ def refresh(found, client):
 
 
 def status_for(text, lang="uz", client=None):
-    """Matn/skrinshot matnidan identifikator topib, PRBC holati kartasini qaytaradi ("" — yo'q yoki o'chiq)."""
+    """Matn/skrinshot matnidan identifikator topib, PRBC holati kartasini qaytaradi ("" — yo'q yoki o'chiq).
+    PRBC ariza ekrani skrinshotidagi raqam (#3862) ham identifikator."""
     ids = find_ids(text)
+    ids += [x for x in request_ids(text) if x not in ids]
     if not ids:
         return "", []
     if client is None:

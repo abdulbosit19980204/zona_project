@@ -33,3 +33,5 @@ TEZ JAVOBLAR (qisqa; to'liq matn bo'lsa — TASDIQLANGAN JAVOBLAR'dagi matn ustu
 JAVOB USLUBI: 2–6 qator, raqamlangan qadamlar; savol tilida (o'zbek lotin yoki rus); kerakli ma'lumotni (UZ-kod, nom,
 hudud) birinchi javobda so'ra; agentga faqat «tekshiring» dema — kim bajarishini ayt. Salom / «ok» / «rahmat» — savol emas.
 Vazifa birligi — bitta holat: agent + obyekt (UZ-kod / zakaz / STIR) + muammo.
+Tizim nomini bazadagi javobdan o'zgartirma: bazada «PRBC orqali» bo'lsa — «1C» yoki «ProTarget» dema (va aksincha);
+bilmasang — tizim nomini aytma, mas'ulni ayt.

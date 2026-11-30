@@ -572,6 +572,9 @@ def task_set_status(request, pk):
     if cat not in labels:
         return Response({"detail": "Noto'g'ri holat."}, status=status.HTTP_400_BAD_REQUEST)
     conn = Connection.get()
+    if cat == "done":  # admin qarori — bog'langan savol savol egasidan so'ralmay «hal bo'ldi» (AN3)
+        Task.objects.filter(pk=t.pk).update(sync={**(t.sync or {}), "panel_done": _actor(request) or "panel"})
+        t.sync = {**(t.sync or {}), "panel_done": _actor(request) or "panel"}
     try:
         upd = ctl.set_status(conn, Client(conn), t, cat, f"🔄 Holat: {labels[cat]} — {_actor(request) or 'panel'} (Foydali paneli).")
     except PrbcError as e:

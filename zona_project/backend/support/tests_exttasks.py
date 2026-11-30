@@ -131,6 +131,21 @@ class CaseDedupeTests(Base):
         t = self.ask("Тут тоже самое")
         self.assertEqual(t.pk if t else None, a.pk)
 
+    def test_api_mode_owner_without_telegram_opens_no_task(self):
+        """AN5: «Supervayzerlar» (Telegram'siz jamoa, standart ijrochi yo'q) — API rejimida ham vazifa ochilmaydi
+        (ST 70 / 28594 → TASK-3293 zaxira yo'li bilan Xusniddin'ga tushgan edi)."""
+        from .models import SupportTask
+        sv = Member.objects.create(name="Supervayzerlar", role="Supervayzer", is_team=True, level="L1")
+        Settings.objects.update(task_default_assignee="", category_owners={"promo": sv.pk})
+        q = Message.objects.create(bot=self.bot, chat_id=-1, message_id=98, kind=Message.QUESTION, user=self.agent,
+                                   text="Klientga limit tugadi, oshirib bering", status=Message.ESCALATED)
+        d = engine.Decision("", None, 0, "", True, [{"id": sv.pk}])
+        need, assignee, reason = tasks.decide_task(q, d)
+        self.assertEqual((need, assignee), (True, ""))
+        self.assertIn("Supervayzerlar", reason)
+        self.assertIsNone(tasks.maybe_create(q, d))
+        self.assertFalse(SupportTask.objects.filter(message=q).exists())
+
     def test_no_owner_no_task(self):
         Settings.objects.update(category_owners=None)
         q = Message.objects.create(bot=self.bot, chat_id=-1, message_id=99, kind=Message.QUESTION,

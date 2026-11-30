@@ -1,4 +1,5 @@
 """PM avto-nazorat (KOORDINATSIYA AN1–AN8, 30.11) — regressiya testlari."""
+from django.test import TestCase
 from django.utils import timezone
 
 from . import systems
@@ -101,3 +102,45 @@ class ThanksAndStaffReplyTests(ThreadBase):
         dep = Department.objects.first() or Department.objects.create(name="IT")
         m = Member.objects.create(name="Eldar", role="r", department=dep)
         return TgUser.objects.get_or_create(tg_id=777, defaults={"name": "Eldar", "member": m})[0]
+
+
+class WaitingListTests(TestCase):
+    """AN8: /support «Javob kutmoqda» — kartadagi son va ro'yxat bir xil doirada (7 kun, jonli, testsiz, «hal bo'ldi» siz)."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from rest_framework.test import APIClient
+
+        from zona.crypto import encrypt
+
+        from .models import Bot, Group
+        bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"))
+        self.rop = Group.objects.create(bot=bot, chat_id=-1, title="ROP")
+        self.test = Group.objects.create(bot=bot, chat_id=-2, title="VAZIFALAR", is_test=True)
+        self.bot, self.n = bot, 0
+        self.api = APIClient()
+        self.api.force_authenticate(User.objects.create_superuser("adm", "a@x.uz", "x"))
+
+    def q(self, group, status=Message.ESCALATED, resolution="", days=0):
+        self.n += 1
+        m = Message.objects.create(bot=self.bot, group=group, chat_id=group.chat_id, message_id=self.n, kind=Message.QUESTION,
+                                   text=f"savol {self.n}", status=status, resolution=resolution)
+        if days:
+            Message.objects.filter(pk=m.pk).update(created_at=timezone.now() - timezone.timedelta(days=days))
+        return m
+
+    def test_card_count_equals_list(self):
+        keep = [self.q(self.rop), self.q(self.rop, Message.DRAFTED), self.q(self.rop, Message.NEW, Message.ASKED)]
+        self.q(self.test)  # test guruh
+        self.q(self.rop, resolution=Message.YES)  # hal bo'lgan
+        self.q(self.rop, days=20)  # davrdan tashqari
+        self.q(self.rop, Message.ANSWERED)
+        w = self.api.get("/api/support/stats/", {"days": 7}).json()["waiting"]
+        self.assertEqual(sum(w.values()), 3)
+        rows = self.api.get("/api/support/messages/", {"status": "escalated,drafted,new", "waiting": 1, "days": 7}).json()
+        rows = rows["results"] if isinstance(rows, dict) else rows
+        self.assertEqual(sorted(r["id"] for r in rows), sorted(m.pk for m in keep))
+        # filtrsiz (eski) so'rov o'zgarmagan
+        old = self.api.get("/api/support/messages/", {"status": "escalated,drafted,new"}).json()
+        old = old["results"] if isinstance(old, dict) else old
+        self.assertEqual(len(old), 6)
