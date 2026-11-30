@@ -332,7 +332,7 @@ function Shots({ items, total, max = 4 }: { items: MediaInfo[]; total: number; m
         <div key={m.id} className="relative">
           <MediaThumb m={m} className="aspect-[9/16] size-auto w-full rounded-md bg-background" />
           {i === shown.length - 1 && rest > 0 && (
-            <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md bg-black/55 text-sm font-semibold text-white">+{rest}</span>
+            <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-md bg-black/55 text-sm font-semibold text-white">+{fmtNum(rest)}</span>
           )}
         </div>
       ))}

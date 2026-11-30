@@ -324,7 +324,7 @@ function Overview({ a, t, range }: { a: Analytics; t: ST; range: Range }) {
               ))}
             </div>
             <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-muted-foreground">
-              <span>{a.daily[0]?.date}</span><span>{a.daily[a.daily.length - 1]?.date}</span>
+              <span>{fmtDay(a.daily[0]?.date)}</span><span>{fmtDay(a.daily[a.daily.length - 1]?.date)}</span>
             </div>
           </>
         )}

@@ -23,14 +23,15 @@ from .models import Entry, Message
 
 log = logging.getLogger("support")
 RUN_WEEKDAY, RUN_HOUR = 0, 8   # dushanba 08:00, Toshkent
-DAYS = 7
+DAYS = 7                       # L1 o'lchovi — hafta
+DRAFT_DAYS = 28                # qoralama nomzodlari — 4 hafta (NAVBAT 11 M2: 7 / 14 kunda har mavzu yakka)
 MIN_ANSWER = 25                # xodim javobi shundan qisqa bo'lsa — mazmunli emas («Готово», «ko'raman»)
 CLUSTER_SIM = 50               # bir klaster: umumiy iboralar o'xshashligi (0..100)
 STANDARD_SIM = 60              # mavjud tasdiqlangan standartga «yaqin»
 DRAFT_SIM = 85                 # mavjud qoralama — o'sha holat
 MAX_CLUSTERS = 15
 MAX_PHRASES = 5
-MIN_NEW = 2                    # yangi qoralama faqat kamida shuncha savolli mavzudan (bittalik — tasodif / shovqin)
+MIN_NEW = 2                    # yangi qoralama faqat kamida shuncha (har xil odam) savolli mavzudan (bittalik — shovqin)
 MIN_CONTENT = 3                # iborada kamida shuncha mazmunli so'z («шуни тезлаштириб куриб беринг» — yo'q)
 BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")
 AUTHOR = "haftalik taklif"
@@ -176,6 +177,11 @@ def _merge_questions(base, new, cap=60):
     return out
 
 
+def distinct(g):
+    """Mavzudagi har xil savol beruvchilar soni: bir odamning (bir suhbatning) takrori 1 ta sanaladi (M2)."""
+    return len({(q.user_id and ("u", q.user_id)) or ("q", q.pk) for q, *_x in g["items"]})
+
+
 def propose(g, use_ai=False, dry=False):
     """Bitta klaster -> («phrases» | «draft» | «draft+» | «skip», yozuv yoki None, qo'shilgan ko'rinishlar soni)."""
     from . import engine
@@ -198,7 +204,7 @@ def propose(g, use_ai=False, dry=False):
             return "skip", best, 0
         if not dry:
             best.pending = {**(best.pending or {}), "questions": merged, "by": AUTHOR, "at": now,
-                            "note": f"{len(ids)} ta savol (7 kun): {', '.join(map(str, ids[:10]))}"}
+                            "note": f"{len(ids)} ta savol ({DRAFT_DAYS} kun): {', '.join(map(str, ids[:10]))}"}
             best.save(update_fields=["pending", "updated_at"])
         return "phrases", best, added
     draft = _plain_draft(g)
@@ -221,8 +227,8 @@ def propose(g, use_ai=False, dry=False):
                 prev.status = Entry.REVIEW
             prev.save(update_fields=["questions", "sources", "status", "updated_at"])
         return "draft+", prev, added
-    if len(g["items"]) < MIN_NEW:
-        return "skip", None, 0  # bittalik mavzu — yangi qoralama ochilmaydi
+    if distinct(g) < MIN_NEW:
+        return "skip", None, 0  # bittalik mavzu (bir odamning takrori ham) — yangi qoralama ochilmaydi
     if use_ai and not dry:
         try:
             ai_draft = _ai_draft(g)
@@ -238,28 +244,41 @@ def propose(g, use_ai=False, dry=False):
                              title=draft["title"] or draft["questions"][0][:190], questions=draft["questions"],
                              answer=draft["answer"], answer_ru=draft["answer_ru"], sources=ids[-20:],
                              responsible=learn_owner(texts[0]),
-                             claude_note=(f"Haftalik taklif: {len(ids)} ta savol (7 kun)"
+                             claude_note=(f"Haftalik taklif: {len(ids)} ta savol ({DRAFT_DAYS} kun)"
                                           + ("" if draft["answer"] and draft["answer_ru"] else
                                              " — ikkinchi til tarjimasini to'ldiring"))[:300])
     return "draft", e, len(draft["questions"])
 
 
-def run(now=None, days=DAYS, use_ai=None, dry=False):
-    """Haftalik taklif: -> {"candidates", "clusters", "drafts", "phrases", "items": [(tur, yozuv id, sarlavha, savollar)]}."""
+def run(now=None, days=DAYS, use_ai=None, dry=False, recheck_fn=None):
+    """Haftalik taklif: -> {"candidates", "clusters", "drafts", "phrases", "items": [(tur, yozuv id, sarlavha, savollar)],
+    "singles": yakka mavzular, "l1": L1 o'lchovi (hozirgi dvigatelda qayta tekshiruv bilan)}. Nomzodlar — DRAFT_DAYS kun;
+    hozir standart yoki jonli karta bilan javob oladiganlari chiqariladi (M2)."""
+    from . import recheck
+    recheck_fn = recheck_fn or recheck.recheck
     use_ai = ai_ready() if use_ai is None else use_ai
-    items = candidates(now, days)
+    items = candidates(now, DRAFT_DAYS)
+    now_res = recheck_fn([it[0] for it in items]) if items else {}
+    answered = {pk for pk, (k, _x) in now_res.items() if k in ("standart", "karta")}
+    items = [it for it in items if it[0].pk not in answered]
     groups = clusters(items)
     res = {"candidates": len(items), "clusters": len(groups), "drafts": 0, "phrases": 0, "items": [], "ai": use_ai,
-           "by_q": {}}
+           "by_q": {}, "singles": [], "answered_now": len(answered)}
     for g in groups:
         kind, e, n = propose(g, use_ai=use_ai, dry=dry)
         if kind == "skip":
+            if e is None and distinct(g) < MIN_NEW:  # yakka mavzu — qoralama emas, PM ro'yxatda ko'radi
+                q = g["items"][0][0]
+                res["singles"].append({"id": q.pk, "key": g["key"][:90], "cat": g["cat"] or "",
+                                       "group": q.group.title[:40] if q.group_id and q.group else "",
+                                       "link": q.group.message_link(q.message_id) if q.group_id and q.group else ""})
             continue
         res["drafts" if kind.startswith("draft") else "phrases"] += 1
         res["items"].append((kind, e.pk if e else None, (e.title if e else g["key"])[:80], len(g["items"]), n))
         for q, *_x in g["items"]:
             res["by_q"][q.pk] = (kind, e.pk if e else None)
-    res["l1"] = l1_review(now, days, res["by_q"])
+    res["l1"] = l1_review(now, days, res["by_q"], recheck_fn=recheck_fn)
+    res["l1"]["singles"] = res["singles"]
     if not dry:
         res["l1_file"] = write_l1_report(res["l1"], now)
     return res
@@ -269,7 +288,12 @@ PROPOSAL = {"standart yo'q": "yangi standart kerak", "tekshiruv yo'q": "tekshiru
             "kontekst": "aniqlovchi savol / ma'lumot so'rash", "AI yo'q": "AI sozlamasi / limit"}
 
 
-def l1_review(now=None, days=DAYS, by_q=None):
+NOW_LABEL = {"standart": "hozir standart bilan javob beradi", "karta": "hozir jonli karta (PRBC / 1C)",
+             "aniqlovchi": "hozir aniqlovchi savol beradi", "uzatish": "hozir mas'ulga yig'ib uzatadi",
+             "?": "qayta tekshirilmadi (vaqt)"}
+
+
+def l1_review(now=None, days=DAYS, by_q=None, recheck_fn=None):
     """Xodimga ketgan L1 ning haftalik tahlili (KOORDINATSIYA L1-3): har biri uchun taklif — shu hafta ochilgan qoralama /
     ibora (bo'lsa) yoki sababiga ko'ra «yangi standart / tekshiruv / aniqlovchi savol kerak»; o'tgan hafta bilan solishtirish.
     -> {"cur": levels.summary, "prev": levels.summary, "rows": [{id, text, reason, group, link, proposal}]}."""
@@ -285,17 +309,24 @@ def l1_review(now=None, days=DAYS, by_q=None):
     link = (lambda q: q.group.message_link(q.message_id) if q.group_id and q.group else "")
     cur = levels.summary(qs(now - week, now), limit=500, link=link)
     prev = levels.summary(qs(now - 2 * week, now - week), limit=0)
+    # M1: shu savollar HOZIRGI dvigatelda (AI'siz) nima oladi — «yangi standart kerak» faqat hozir ham javobsizlarga
+    from . import recheck
+    msgs = {m.pk: m for m in Message.objects.filter(pk__in=[it["id"] for it in cur["items"]]).select_related("group", "user")}
+    now_res = (recheck_fn or recheck.recheck)([msgs[i] for i in (it["id"] for it in cur["items"]) if i in msgs])
     rows = []
     for it in cur["items"]:
         kind, eid = by_q.get(it["id"], (None, None))
+        now_kind, now_why = now_res.get(it["id"], ("?", ""))
         if kind == "phrases":
             prop = f"ibora taklif qilindi → #{eid}"
         elif kind and eid:
             prop = f"qoralama #{eid}"
+        elif now_kind in NOW_LABEL:
+            prop = NOW_LABEL[now_kind]
         else:
             prop = PROPOSAL.get(it["reason"], "")
-        rows.append({**it, "proposal": prop})
-    return {"cur": cur, "prev": prev, "rows": rows}
+        rows.append({**it, "proposal": prop, "now": now_kind, "now_why": now_why})
+    return {"cur": cur, "prev": prev, "rows": rows, "recheck": recheck.tally(now_res)}
 
 
 def _staff_pct(s):
@@ -317,6 +348,15 @@ def l1_trend(cur, prev):
     return ", o'zgarmadi" if d == 0 else f", {'▼' if d < 0 else '▲'} {abs(d)} p.p."
 
 
+def recheck_line(rc, total):
+    """«77 tadan hozir javob beradi 40 (standart 27, karta 7, aniqlovchi 3, uzatish 3), qoldi 37»."""
+    by = rc.get("by", {})
+    parts = ", ".join(f"{k} {by[k]}" for k in ("standart", "karta", "aniqlovchi", "uzatish") if by.get(k))
+    tail = f"; tekshirilmadi {rc['unknown']}" if rc.get("unknown") else ""
+    return f"Hozirgi dvigatelda (AI'siz): {total} tadan hozir javob beradi **{rc['answered']}**" + (f" ({parts})" if parts else "") \
+        + f", qoldi **{rc['left']}**{tail}"
+
+
 def write_l1_report(l1, now=None):
     """PM uchun fayl: EVAL_DIR/l1_hafta_YYYYMMDD.md (har xodimga ketgan L1 — sabab, taklif, havola). -> yo'l yoki «»."""
     import os
@@ -327,12 +367,20 @@ def write_l1_report(l1, now=None):
     lines = [f"# L1 — xodimga ketganlar, hafta ({timezone.localtime(now):%d.%m.%Y})", "",
              f"L1: {cur['l1']}, bot o'zi {cur['l1_bot']} ({cur['l1_bot_pct']}%), maqsad {cur['target']}% · "
              f"xodimga ketgan L1: **{l1_share(cur)}** (o'tgan hafta {l1_share(prev)}{l1_trend(cur, prev)}) · L2: {cur['l2']}", "",
-             "Sabablar: " + ", ".join(f"{r} {n}" for r, n in cur["reasons"].items()), "",
-             "| # | Guruh | Savol | Sabab | Taklif |", "|---|---|---|---|---|"]
+             "Sabablar: " + ", ".join(f"{r} {n}" for r, n in cur["reasons"].items()), ""]
+    rc = l1.get("recheck")
+    if rc:
+        lines += [recheck_line(rc, cur["l1_staff"]), ""]
+    lines += ["| # | Guruh | Savol | Sabab | Hozir | Taklif |", "|---|---|---|---|---|---|"]
     for r in l1["rows"]:
         ref = f"[{r['id']}]({r['link']})" if r["link"] else str(r["id"])
         text = r["text"].replace("|", "/")[:90]
-        lines.append(f"| {ref} | {r['group']} | {text} | {r['reason']} | {r['proposal']} |")
+        lines.append(f"| {ref} | {r['group']} | {text} | {r['reason']} | {r.get('now', '')} | {r['proposal']} |")
+    singles = l1.get("singles") or []
+    if singles:
+        lines += ["", f"## Yakka mavzular ({len(singles)}) — qoralama emas, PM ko'radi", ""]
+        lines += [f"- [{x['id']}]({x['link']}) {x['group']}: {x['key']}" if x["link"] else f"- {x['id']} {x['group']}: {x['key']}"
+                  for x in singles]
     path = os.path.join(EVAL_DIR, f"l1_hafta_{timezone.localtime(now):%Y%m%d}.md")
     try:
         os.makedirs(EVAL_DIR, exist_ok=True)
@@ -353,8 +401,12 @@ def message(res):
     url = panel_url("/support/review")
     head = f"📝 <b>Haftalik standart taklifi</b>: {n} ta qoralama — tasdiqlang"
     head += f' (<a href="{html.escape(url)}">havola</a>)' if url else " (/support/review)"
-    lines = [head, f"{res['candidates']} savol (odamga uzatilgan, xodim javob bergan, bot hozir o'zi javob bermaydi) → "
-                   f"{res['clusters']} mavzu: yangi qoralama {res['drafts']}, mavjud standartga ibora {res['phrases']}."]
+    lines = [head, f"{res['candidates']} savol ({DRAFT_DAYS} kun; odamga uzatilgan, xodim javob bergan, bot hozir o'zi javob "
+                   f"bermaydi) → {res['clusters']} mavzu: yangi qoralama {res['drafts']}, mavjud standartga ibora {res['phrases']}."]
+    singles = res.get("singles") or []
+    if singles:
+        lines.append(f"Yakka mavzular ({len(singles)} — qoralama emas): "
+                     + html.escape("; ".join(x["key"][:50] for x in singles[:8])) + (" …" if len(singles) > 8 else ""))
     for kind, eid, title, nq, added in res["items"][:12]:
         what = "ibora +" + str(added) if kind == "phrases" else ("qoralama" if kind == "draft" else "qoralamaga +" + str(added))
         lines.append(f"• #{eid} {html.escape(title)} — {nq} savol, {what}")
@@ -364,6 +416,8 @@ def message(res):
         why = ", ".join(f"{r} {n}" for r, n in cur["reasons"].items() if n)
         lines.append(f"\n<b>L1 xodimga ketgan:</b> {l1_share(cur)} — o'tgan hafta {l1_share(prev)}{l1_trend(cur, prev)} · "
                      f"maqsad: xodimga ≤{100 - cur['target']}%" + (f"\n• sabab: {html.escape(why)}" if why else ""))
+        if l1.get("recheck"):
+            lines.append("• " + html.escape(recheck_line(l1["recheck"], cur["l1_staff"]).replace("**", "")))
         todo = Counter(r["proposal"] for r in l1["rows"] if r["proposal"])
         if todo:
             lines.append("• taklif: " + html.escape(", ".join(f"{p} — {n}" for p, n in todo.most_common(5)))

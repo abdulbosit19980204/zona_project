@@ -922,3 +922,19 @@ class TranslationMemoryTests(Base):
         mem = translation.memory()
         self.assertGreater(len(mem), 500)
         self.assertIn("Parolni tiklash", mem)
+
+
+class AccessLogTokenTests(TestCase):
+    """Kirish jurnalida WebSocket tokeni yashiriladi (PM 30.11: «/ws/events/?token=…» to'liq yozilardi)."""
+
+    def test_token_masked_in_access_log_record(self):
+        import logging
+
+        from config.asgi import MaskTokenFilter
+        rec = logging.LogRecord("uvicorn.access", logging.INFO, "x", 1, '%s - "%s %s HTTP/%s" %d',
+                                ("1.2.3.4", "GET", "/ws/events/?token=eyJhbGci.abc.def&lang=uz", "1.1", 101), None)
+        self.assertTrue(MaskTokenFilter().filter(rec))
+        msg = rec.getMessage()
+        self.assertIn("token=***&lang=uz", msg)
+        self.assertNotIn("eyJhbGci", msg)
+        self.assertTrue(any(isinstance(f, MaskTokenFilter) for f in logging.getLogger("uvicorn.access").filters))

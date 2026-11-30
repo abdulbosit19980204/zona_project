@@ -123,12 +123,38 @@ class WeeklyDraftsTests(TestCase):
             self.assertEqual((l1["cur"]["l1_staff"], l1["prev"]["l1_staff"]), (4, 1))
             props = {r["text"][:20]: r["proposal"] for r in l1["rows"]}
             self.assertTrue(any(p.startswith("qoralama #") for p in props.values()))  # promo mavzusi — qoralama
-            self.assertIn("aniqlovchi savol / ma'lumot so'rash", props.values())  # «Sr-7»
+            # M1: hozirgi dvigatelda qayta tekshiruv — «Sr-7» ga endi aniqlovchi savol beriladi; «yangi standart» — faqat javobsizlarga
+            self.assertEqual(props["Sr-7"], "hozir aniqlovchi savol beradi")
             self.assertIn("yangi standart kerak", props.values())
+            rows = {r["text"][:20]: r for r in l1["rows"]}
+            self.assertEqual(rows["Sr-7"]["now"], "aniqlovchi")
+            self.assertEqual(rows["Ilovada hisobot bo'l"]["now"], "yo'q")
+            rc = l1["recheck"]
+            self.assertEqual(rc["answered"] + rc["left"] + rc["unknown"], 4)
+            self.assertGreaterEqual(rc["by"].get("aniqlovchi", 0), 1)
             with open(res["l1_file"], encoding="utf-8") as f:
                 body = f.read()
             self.assertIn("xodimga ketgan L1: **4 / 4 (100%)** (o'tgan hafta 1 / 1 (100%), o'zgarmadi)", body)
+            self.assertIn("Hozirgi dvigatelda (AI'siz): 4 tadan hozir javob beradi", body)
+            self.assertIn("| Hozir |", body)
         text = W.message(res)
         self.assertIn("L1 xodimga ketgan:</b> 4 / 4 (100%) — o'tgan hafta 1 / 1 (100%), o'zgarmadi", text)
         self.assertEqual(W.l1_trend({"l1": 10, "l1_staff": 3}, {"l1": 4, "l1_staff": 2}), ", ▼ 20 p.p.")  # ulush bo'yicha
         self.assertIn("taklif:", text)
+        self.assertIn("tadan hozir javob beradi", text)
+
+    def test_m2_distinct_askers_window_and_singles(self):
+        """M2: MIN_NEW = 2 qoladi, lekin bir odamning takrori 1 ta; oyna 28 kun; yakka mavzu — xabarda ro'yxat."""
+        self.assertEqual((W.MIN_NEW, W.DRAFT_DAYS), (2, 28))
+        a = self.q("Assalomu alaykum Sr4 UZ-00012345 promo tovarlar ko'rinmayapti nima qilay", PROMO_ANS)
+        b = self.q("Sr2 UZ-00054321 klientda promo tovarlar ko'rinmayapti", PROMO_ANS)
+        Message.objects.filter(pk=b.pk).update(user=a.user)  # bir odamning takrori — 1 ta
+        savat = "Savat bo'sh bo'lsa — ilovani yangilang (Обновить), keshni tozalang va qayta kiring."
+        old = self.q("K3 UZ-00077777 savatga tovar qo'shsam savat bo'sh bo'lib qolyapti", savat, days_ago=20)  # 20 kun oldin
+        res = W.run(use_ai=False, dry=True)
+        self.assertEqual(res["candidates"], 3)  # 28 kunlik oyna: 20 kun oldingisi ham nomzod
+        self.assertEqual(res["drafts"], 0)  # promo — bir odam, savat — yakka: qoralama yo'q
+        ids = {x["id"] for x in res["singles"]}
+        self.assertIn(old.pk, ids)
+        self.assertIn(a.pk, ids)
+        self.assertIn("Yakka mavzular (2", W.message(res))

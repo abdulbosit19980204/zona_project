@@ -24,7 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { queryKeys } from "@/hooks/use-org";
 import { errorMessage } from "@/lib/api/client";
 import { adminApi } from "@/lib/api/endpoints";
-import { fmtDay } from "@/lib/format";
+import { fmtDay, fmtNum } from "@/lib/format";
 import type { AILimits, AIProvider, AIProviderKind, AITaskConfig, Effort } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -568,7 +568,7 @@ function UsageSection() {
               <span className={cn("size-1.5 shrink-0 rounded-full", u.ok ? "bg-success" : "bg-destructive")} />
               <Badge variant="outline" className="font-mono text-[10px]">{u.task}</Badge>
               <span className="min-w-0 flex-1 truncate text-muted-foreground" title={u.error || u.prompt}>{u.error || u.prompt || u.model}</span>
-              <span className="font-mono text-muted-foreground">{u.latency_ms} ms</span>
+              <span className="font-mono text-muted-foreground">{fmtNum(u.latency_ms)} ms</span>
               <span className="w-24 text-right text-muted-foreground">{formatDistanceToNow(new Date(u.at), { addSuffix: true, locale: DATE_LOCALES[locale] })}</span>
             </div>
           ))}

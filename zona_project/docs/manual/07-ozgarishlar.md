@@ -4,6 +4,13 @@
 
 ## 2026-11-30
 
+- **Haftalik L1 o'lchovi — «hozir ham javobsiz» (NAVBAT 11, M1).** Xodimga ketgan har L1 savol hozirgi bot bilan AI'siz
+  qayta tekshiriladi: xabarda «77 tadan hozir javob beradi N, qoldi M»; «yangi standart kerak» faqat hozir ham javobsizlarga.
+  30.11 haftasi (79 ta): hozir standart 29, jonli karta 7, aniqlovchi savol 14, mas'ulga uzatish 3 — **javobsiz 26**.
+- **Haftalik qoralama (M2).** Oyna 7 → 28 kun; qoralama — kamida 2 xil odam so'ragan mavzudan (bir odamning takrori 1 ta);
+  hozir standart / karta bilan javob oladiganlar nomzod emas; yakka mavzular — alohida ro'yxat.
+- **Mayda (M6).** Rasm turlari «+1 571», Tahlil kunlar o'qi «30.11.2026», AI jurnali «3 021 ms», PRBC bajarilganlar «66,4 soat»
+  (120 daqiqadan ko'p bo'lsa — soat). Xavfsizlik: server jurnalida WebSocket tokeni endi yashiriladi («token=***»).
 - **Sonlar va birliklar hamma joyda bir xil (U4, U5 — PM 06:45).** Support sahifalaridagi barcha sonlar («8 686 ta rasm»,
   «1 293», filtr yorliqlaridagi sonlar), Tahlil → «Rasmlar va zonalar», AI sarfi grafigi sanalari («18.11.2026»), kasrlar vergul
   bilan («49,5 soat», «3,4 GB»). PRBC nazoratida qolgan vaqt «2:29 soat» (avval «h»). PRBC «Guruhlar bo'yicha» jadvalida test

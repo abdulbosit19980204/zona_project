@@ -18,7 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api/client";
-import { fmtNum } from "@/lib/format";
+import { fmtDT, fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { statusLabel } from "./prbc-status";
@@ -253,8 +253,8 @@ export function PrbcControl() {
                     </div>
                     <div className="mt-0.5 flex flex-wrap gap-x-2 pl-5 text-xs text-muted-foreground">
                       <span>{x.completed_by || x.assignee || "—"}</span>
-                      {x.completed_at && <span>· {format(new Date(x.completed_at), "dd.MM HH:mm")}</span>}
-                      {mins != null && <span className={late ? "text-warning" : "text-success"}>· {t("ctlMin", { n: mins })}</span>}
+                      {x.completed_at && <span>· {fmtDT(x.completed_at)}</span>}
+                      {mins != null && <span className={late ? "text-warning" : "text-success"}>· {mins >= 120 ? t("hours", { n: fmtNum(Math.round(mins / 6) / 10, 1) }) : t("ctlMin", { n: mins })}</span>}
                       {x.pushed === "done" && <span title={t("ctlAutoClosedHint")}>· {t("ctlAutoClosed")}</span>}
                     </div>
                   </a>

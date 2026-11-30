@@ -350,9 +350,9 @@ Ertalabki nazorat hisobotida — kecha yuborilgan paketlar soni va muddatida hal
 
 ## Haftalik standart taklifi — admin chatiga
 
-Har **dushanba 08:00 dan keyin** bot o'tgan 7 kunda **odamga uzatilgan va xodim mazmunli javob bergan** savollarni
-(test guruhlarsiz; bot hozir o'zi javob beradiganlari, «Готово», «ko'raman», aniqlashtiruvchi savol kabi javoblar
-kirmaydi) mavzu bo'yicha guruhlaydi va admin chatiga yozadi: «📝 Haftalik standart taklifi: N ta qoralama — tasdiqlang
+Har **dushanba 08:00 dan keyin** bot oxirgi **28 kunda** (4 hafta) **odamga uzatilgan va xodim mazmunli javob bergan**
+savollarni (test guruhlarsiz; bot **hozir** o'zi standart yoki jonli karta bilan javob beradiganlari, «Готово», «ko'raman»,
+aniqlashtiruvchi savol kabi javoblar kirmaydi) mavzu bo'yicha guruhlaydi va admin chatiga yozadi: «📝 Haftalik standart taklifi: N ta qoralama — tasdiqlang
 (havola)».
 
 | Holat | Nima qilinadi | Qayerda tasdiqlanadi |
@@ -361,17 +361,22 @@ kirmaydi) mavzu bo'yicha guruhlaydi va admin chatiga yozadi: «📝 Haftalik sta
 | Standart yo'q | yangi **qoralama** (holat «Ko'rib chiqilmoqda», muallif «haftalik taklif», mas'ul, manba savollar) | /support/review → navbat |
 | Shunday qoralama avvaldan bor | unga yangi ko'rinishlar qo'shiladi, takror qoralama ochilmaydi | — |
 
-Yangi qoralama faqat **kamida 2 savolli** mavzudan ochiladi (bittalik — tasodif; mavjud standart yoki qoralamaga ibora
-taklifi esa bitta savoldan ham). Izohsiz rasm (faqat skrinshot matni), salom va «@kimdir ko'rib bering» kirmaydi.
+Yangi qoralama faqat **kamida 2 xil odam** so'ragan mavzudan ochiladi (bir odamning yoki bir suhbatning takrori 1 ta
+sanaladi; mavjud standart yoki qoralamaga ibora taklifi esa bitta savoldan ham). Bitta odam so'ragan mavzular —
+**«Yakka mavzular»** ro'yxati: xabarda va hisobot faylida (qoralama ochilmaydi, PM o'zi qaraydi). Izohsiz rasm (faqat skrinshot matni), salom va «@kimdir ko'rib bering» kirmaydi.
 Savol ko'rinishi — agent xabarining o'zi emas, **umumlashtirilgan ibora** (kamida 3 mazmunli so'z): salom, @murojaat, UZ-kod, raqam, pozivnoy
 («Sr4», «K3»), hudud va xodim ismi olib tashlanadi; asl xabarning o'zi bo'lsa — qo'shilmaydi (baholash natijasi
 «sizib» ketmasin). Claude ulangan bo'lsa — AI ko'rinishlarni umumlashtiradi va javobni o'zbekcha + ruscha yozadi; AI'siz —
 xodim javobi o'z tilida, ikkinchi til tasdiqlashda to'ldiriladi (qoralama izohida «ikkinchi til tarjimasini to'ldiring»).
 
 Xabarning oxirida — **xodimga ketgan L1** haftasi: soni va L1 ichidagi ulushi («77 / 129 (60%)»), o'tgan hafta bilan
-ulush bo'yicha farqi (▲ / ▼ p.p. — savollar soni haftadan haftaga o'zgaradi), sabablar va takliflar
-(«yangi standart kerak», «tekshiruv kerak (PRBC / 1C)», «aniqlovchi savol / ma'lumot so'rash», shu hafta ochilgan qoralama
-yoki ibora). Har savol bo'yicha to'liq ro'yxat (havola, sabab, taklif) — serverda `eval/l1_hafta_YYYYMMDD.md` (PM tasdiqlaydi).
+ulush bo'yicha farqi (▲ / ▼ p.p. — savollar soni haftadan haftaga o'zgaradi), sabablar va takliflar.
+Har bir shunday savol **hozirgi bot bilan qayta tekshiriladi** (AI'siz, hech narsa yuborilmaydi): «77 tadan hozir javob
+beradi N (standart, karta, aniqlovchi savol, mas'ulga uzatish), qoldi M». Taklif shunga qarab: hozir javob oladiganiga —
+«hozir standart bilan javob beradi» va h.k.; faqat **hozir ham javobsizlarga** — «yangi standart kerak», «tekshiruv kerak
+(PRBC / 1C)», «aniqlovchi savol / ma'lumot so'rash» yoki shu hafta ochilgan qoralama / ibora. Har savolga vaqt chegarasi
+bor (25 s, jami 15 daqiqa) — sekin 1C butun hisobotni to'xtatmaydi; o'lchanmaganlari «?». Har savol bo'yicha to'liq ro'yxat (havola, sabab, **hozir**, taklif) va yakka mavzular — serverda
+`eval/l1_hafta_YYYYMMDD.md` (PM tasdiqlaydi).
 Haftalik maqsad — xodimga ketgan L1 kamaysin.
 
 Qo'lda (serverda): `manage.py support_weekly_drafts --dry` — nima taklif qilinishini ko'rish (bazaga yozmaydi);
