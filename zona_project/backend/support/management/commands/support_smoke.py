@@ -30,5 +30,10 @@ class Command(BaseCommand):
                 for text, ok, got in r["phrases"]:
                     if not ok:
                         self.stdout.write(f"      ✗ «{text[:90]}» → {got[:60]}")
-        if not all(ok for _t, ok, _n in res):
-            raise CommandError("sinov o'tmadi")
+        from support import rule_check
+        diff = [("repo " + s, r, x) for s, r, x in rule_check.check_repo()] + [(f"#{pk} {lang}", r, x) for pk, lang, r, x in rule_check.check_db()]
+        self.stdout.write(f"\nQoida farqi (marshrut / parol / moderatsiya): {len(diff)}")
+        for src, rule, line in diff[:20]:
+            self.stdout.write(f"  ✗ {src} · {rule_check.LABEL[rule]}: {line[:120]}")
+        if not all(ok for _t, ok, _n in res) or diff:
+            raise CommandError("sinov o'tmadi" if not diff else "qoida farqi bor (M10)")

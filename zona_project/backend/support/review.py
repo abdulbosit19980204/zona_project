@@ -153,14 +153,38 @@ def hide(tg, q):
     bot_answered = bool((q.answer_text or "").strip()) and (q.answered_by == "bot" or q.status in (Message.ANSWERED, Message.CLOSED))
     if tg is None or not shown_id(q) or q.answer_hidden or not (bot_answered or q.fixed_msg_id):
         return False
+    text = f"<i>{html.escape(HIDDEN[_lang(q)])}</i>"
     try:
-        tg.edit_text(q.chat_id, shown_id(q), f"<i>{html.escape(HIDDEN[_lang(q)])}</i>")
+        res = tg.edit_text(q.chat_id, shown_id(q), text)
     except Exception as e:  # noqa: BLE001 — xabar o'chirilgan / juda eski bo'lishi mumkin
         log.info("hide answer failed q=%s: %s", q.pk, e)
         return False
-    Message.objects.filter(pk=q.pk).update(answer_hidden=True)
-    q.answer_hidden = True
+    upd = {"answer_hidden": True, **_drop_media(tg, q, res, text)}
+    Message.objects.filter(pk=q.pk).update(**upd)
+    for k, v in upd.items():
+        setattr(q, k, v)
     return True
+
+
+MEDIA_KEYS = ("photo", "document", "video", "animation")
+
+
+def _drop_media(tg, q, res, text):
+    """M11: xato javob mediali bo'lsa (matn — caption), tahrirdan keyin ham fayl xabarda qoladi — qisqa matnli xabar yuborilib,
+    mediali xabar o'chiriladi. Yangi xabar yuborilmasa — eskisi (yashirin caption bilan) qoladi. -> yangilanadigan maydonlar."""
+    if not isinstance(res, dict) or not any(res.get(k) for k in MEDIA_KEYS):
+        return {}
+    old, field = shown_id(q), "fixed_msg_id" if q.fixed_msg_id else "bot_reply_id"
+    try:
+        sent = tg.send(q.chat_id, text, reply_to=q.message_id)
+    except Exception as e:  # noqa: BLE001
+        log.info("hide media resend failed q=%s: %s", q.pk, e)
+        return {}
+    mid = (sent or {}).get("message_id")
+    if not mid:
+        return {}
+    tg.delete(q.chat_id, old)
+    return {field: mid}
 
 
 def restore(tg, q, settings=None):

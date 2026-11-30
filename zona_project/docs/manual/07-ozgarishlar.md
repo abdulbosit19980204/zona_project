@@ -4,6 +4,9 @@
 
 ## 2026-11-30
 
+- **Bitta qoida ikki joyda farq qilmasin (M10).** Marshrut, parol va moderatsiya muddati — AI bilim paketi, kod matnlari va tasdiqlangan
+  yozuvlar bir xil qoidaga tekshiriladi: `manage.py support_rule_check` va smoke farq bo'lsa xato beradi. **M11:** «xato» deb yashirilgan
+  mediali javobda fayl qolmaydi — xabar o'chirilib, o'rniga qisqa matnli xabar yuboriladi.
 - **Mustaqil holat va AI zanjiri (PM 21:40).** Turli nuqtalarning bir xil ekrani — alohida holatlar (nuqta nomi solishtiriladi); 30 daqiqada
   odamga ketgan keyingi savoldan oldingi javob bot hisobiga kirmaydi (AN11). AI'da vaqti tugagan modeldan keyin boshqa model sinaladi va
   ketma-ket kechikish kalit bo'yicha emas, model bo'yicha sanaladi (AN10).

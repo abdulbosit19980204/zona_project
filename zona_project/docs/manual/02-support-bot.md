@@ -162,6 +162,14 @@ javobdan keyin yana muammo); 👎 / «tekshirish»; AI javobi bazadagi yozuvga m
 yozuvsiz AI javobi). Admin chatiga: «🔎 Kunlik audit — bugun N bot javobi, shubhali M (sabablar)», eng shubhali 3 tasi
 havolasi va fayl yo'li. Qo'lda: `manage.py support_daily_audit [--day 2026-11-30] [--send]`. Faqat o'qiydi, AI chaqirmaydi.
 
+## Qoida farqi tekshiruvi (M10)
+
+Marshrut (agent o'zi PRBC'da, bo'lmasa supervayzer 1C orqali), parol (guruhda yozilmaydi — shaxsiy xabarda) va moderatsiya
+muddati (avtomatik 5–10 daqiqa, qo'lda 1 soatgacha) — AI bilim paketi (`bot_skill.md`), kod matnlari va **tasdiqlangan**
+yozuvlarning uz / ru javoblarida bir xil bo'lishi tekshiriladi. Qo'lda: `manage.py support_rule_check` (faqat o'qiydi; zid
+qator bo'lsa ro'yxati va xato kodi). Deploydan keyingi smoke ham tekshiradi: «Qoida farqi: N» — 0 bo'lmasa sinov o'tmaydi.
+Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rilang yoki qoida o'zgargan bo'lsa kodni yangilang.
+
 ## O'z-o'zini o'qitish
 
 - Bot xodimlarning javoblaridan o'rganadi: e'tirozsiz javoblardagi savol ko'rinishlari bazaga qo'shiladi, xodim

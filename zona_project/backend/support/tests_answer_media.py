@@ -141,3 +141,47 @@ class AnswerMediaTests(TestCase):
     def test_visible_len(self):
         self.assertEqual(answer_media.visible_len("<b>a&amp;b</b>"), 3)
         self.assertEqual(answer_media.visible_len("📎"), 2)
+
+
+class HideMediaTests(TestCase):
+    """M11: «xato» deb yashirilgan mediali javobda fayl xabarda qolmaydi — o'chirilib, qisqa matnli xabar qoladi."""
+
+    class Tg:
+        def __init__(self, media=True, fail_send=False):
+            self.media, self.fail_send, self.log = media, fail_send, []
+
+        def edit_text(self, chat_id, mid, text, **kw):
+            self.log.append(("edit", mid))
+            return {"message_id": mid, "document": {"file_id": "x"}} if self.media else {"message_id": mid, "text": text}
+
+        def send(self, chat_id, text, reply_to=None, **kw):
+            if self.fail_send:
+                raise RuntimeError("telegram")
+            self.log.append(("send", reply_to))
+            return {"message_id": 777}
+
+        def delete(self, chat_id, mid):
+            self.log.append(("delete", mid))
+
+    def question(self):
+        bot = Bot.objects.create(name="HM")
+        return Message.objects.create(bot=bot, chat_id=-5, message_id=10, kind=Message.QUESTION, text="x", status=Message.ANSWERED,
+                                      answered_by="bot", answer_text="javob", bot_reply_id=500)
+
+    def test_media_message_replaced_by_short_text(self):
+        from . import review
+        q, tg = self.question(), self.Tg()
+        self.assertTrue(review.hide(tg, q))
+        q.refresh_from_db()
+        self.assertEqual((tg.log, q.bot_reply_id, q.answer_hidden), ([("edit", 500), ("send", 10), ("delete", 500)], 777, True))
+
+    def test_text_answer_is_only_edited_and_failed_send_keeps_old(self):
+        from . import review
+        q, tg = self.question(), self.Tg(media=False)
+        self.assertTrue(review.hide(tg, q))
+        self.assertEqual(tg.log, [("edit", 500)])
+        Message.objects.all().delete()
+        q, tg = self.question(), self.Tg(fail_send=True)
+        self.assertTrue(review.hide(tg, q))
+        q.refresh_from_db()
+        self.assertEqual((tg.log, q.bot_reply_id, q.answer_hidden), ([("edit", 500)], 500, True))  # o'chirilmaydi
