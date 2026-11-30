@@ -31,6 +31,10 @@ class LevelsTests(TestCase):
                                    kind=Message.STAFF, text=answer, question=m)
         return m
 
+    def staff_ask(self, mid, text):
+        return Message.objects.create(bot=self.bot, group=self.g, chat_id=self.g.chat_id, message_id=mid, user=self.staff,
+                                      kind=Message.STAFF, text=text)
+
     def test_level_rules(self):
         self.assertEqual(levels.level(self.q("Vizit boshlanmayapti nima qilay")), "L1")
         self.assertEqual(levels.level(self.q("UZ-00012345 ga skidka yoqib bering")), "L2")  # amal so'rovi
@@ -58,7 +62,15 @@ class LevelsTests(TestCase):
         """M3: rahmat / xodimga shaxsiy gap / so'rovga javob — savol emas; haqiqiy so'rov bo'lsa chiqarilmaydi."""
         self.assertEqual(levels.not_question(self.q("Ishladi katta raxmat")), "rahmat")
         self.assertEqual(levels.not_question(self.q("@StargroupSaid в какое время тебе будет удобно? желательно до обеда")), "xodimga")
+        self.staff_ask(31, "Фасада магазина нужно фото")  # xodim so'radi
         self.assertEqual(levels.not_question(self.q("Фасад магазина", photo_file_id="f1", reply_to_id=31)), "javob")
+        # forum mavzusi ildiziga reply (so'rov emas) — javob emas, savol (28652 «Yana shuqa bolyapti»)
+        for real in ("Yana shuqa bolyapti", "Безнал", "Скидка 15%", "Новый магазин"):
+            self.assertEqual(levels.not_question(self.q(real, photo_file_id="p", reply_to_id=999)), "", real)
+        # so'rov belgisi rahmatdan oldin
+        for real in ("Рахмат, текшириб беринг", "Спасибо, проверьте ещё раз", "агент ждёт уже час, можете решить",
+                     "@Said подскажите актуальные акции", "@Said акцию будете запускать?", "@Said посмотрите"):
+            self.assertEqual(levels.not_question(self.q(real)), "", real)
         for real in ("Rahmat, lekin hali ham chiqmayapti", "Спасибо, а почему нет скидки?", "@StargroupSaid Namangan Sr 1 johnson",
                      "Salom aleykum Samarqand SR 4 magazin dabavit qilolmayapmiz", "@Said_Abror skidka yoqib bering", "Nma boldi"):
             self.assertEqual(levels.not_question(self.q(real)), "", real)
@@ -70,6 +82,7 @@ class LevelsTests(TestCase):
         Message.objects.all().delete()
         self.q("Ilovada yangi bo'lim ko'rinmayapti nima qilish kerak", "Sozlamalardan keshni tozalab qayta kiring")
         self.q("Ishladi katta raxmat", "👍")
+        self.staff_ask(40, "Фото фасада магазина скиньте")
         self.q("Фасад магазина", photo_file_id="f2", reply_to_id=40)
         s = levels.summary(Message.objects.filter(kind=Message.QUESTION))
         self.assertEqual((s["l1"], s["l1_staff"], s["not_q"]), (1, 1, 2))

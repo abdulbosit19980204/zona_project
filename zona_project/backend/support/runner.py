@@ -1032,7 +1032,8 @@ class Handler:
         bir marta so'raladi; bekor/rad yoki «ilovada отменен, 1C'da joyida» — mas'ul belgilanadi. None — 1C ulanmagan."""
         try:
             from onec import orders
-            r = orders.handle(q.text or "", q.ocr_text or "", q.lang, asked=skip_ask or q.stage == "ask")
+            r = orders.handle(q.text or "", q.ocr_text or "", q.lang, asked=skip_ask or q.stage == "ask",
+                              user_id=q.user_id, live=not self.history)
         except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha: xatosi javobni to'xtatmasin
             log.exception("1C zakaz holati")
             return None

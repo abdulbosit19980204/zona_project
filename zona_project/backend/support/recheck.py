@@ -37,7 +37,7 @@ def now_answer(q):
         return "standart", f"{d.stage}:{title}"
     blk = blocks(q, text, ocr, lang, d)
     if blk:
-        kind = {"card": "karta", "card_handoff": "karta", "ask": "aniqlovchi", "handoff": "uzatish"}.get(blk[0], "")
+        kind = {"card": "karta", "card_handoff": "uzatish", "ask": "aniqlovchi", "handoff": "uzatish"}.get(blk[0], "")
         if kind:
             return kind, blk[2]
     # jonli botdagidek: mazmunsiz xabar / noma'lum skrinshot — bitta aniqlovchi savol (bir marta so'ralgani hisobga olinmaydi)

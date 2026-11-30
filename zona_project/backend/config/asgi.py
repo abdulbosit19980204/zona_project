@@ -25,7 +25,8 @@ class MaskTokenFilter(logging.Filter):
         return True
 
 
-for _name in ("uvicorn.access", "gunicorn.access"):
+# WebSocket qatorini («… "WebSocket /ws/events/?token=…" [accepted] / 403») uvicorn «uvicorn.error» logger'i yozadi (PM 30.11 14:15)
+for _name in ("uvicorn.access", "uvicorn.error", "gunicorn.access", "gunicorn.error"):
     logging.getLogger(_name).addFilter(MaskTokenFilter())
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")

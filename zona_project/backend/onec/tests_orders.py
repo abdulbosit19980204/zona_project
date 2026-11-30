@@ -28,22 +28,44 @@ class OrdersTests(TestCase):
         cache.clear()
         orders._mass.update(at=[], alerted=0.0)
 
-    def test_mass_cancel_incident_no_number_asked(self):
-        """M5a: raqamsiz ommaviy «отменен» — raqam so'ralmaydi; 3-xabarda bitta hodisa (first), keyingilari «known»."""
+    # 26.11 LOREAL ROP hodisasi — 8 ta asl xabar (matn va skrinshot OCR, prod, faqat o'qish), muallif user_id bilan
+    INCIDENT_26 = [
+            (28366, 381, "Добрый день\nСр 18, мне приходят уведомления от программы о смене статуса заказа, хотя эти заказы давно отправлены", ""),
+            (28369, 381, "Здравствуйте, на скрине есть заказы", ""),
+            (28371, 511, "Добрый день.  Ср 3. Очень много заказов вышло сейчас мы статусе отменен. Хотя давно отгружено. И так же не меняются статусы заказов многих.\nОтгруженые неделю назад, пишет что подтвержден", ""),
+            (28373, 381, "Вот такая же история", ""),
+            (28374, 373, "Добрый день! У меня тоже все заказы отменены стоит", ""),
+            (28379, 511, "Но сейчас эти статусы не повлияют на наше выполнение?", ""),
+            (28381, 375, "Здравствуйте ,у меня один за одним приходят сообщения что сьатус заказа изменен,на отменен", "11:08 & P КИТ 98)\n<— Детали заказа\nЗаказ: №194654\nTURDINIYOZOV MUXTORJON NIZOM O'G'LI,\nTURDINIYOZOV MUXTORJON NIZOM O'G'LI\nTURDINIYOZOV MUXTORJON NIZOM O'G'LI\nДата доставки: 03.08.2026\nДата создания: 31.07.2026\nСпособ оплаты: Безналичными\nОбщая сумма: 5764 020 UZS\nСумма скидки: 247 480 UZS\nТовары nw\nТональный крем L'Oreal Paris\nInfaillible Fresh Wear ToH 130 30\n= мл\n= a Артикул: A960190¢\n= Б упак = 1шт\n= Зшт\n141 300 UZS/wt\n423 900 UZS\nТональный крем L'Oreal Paris\n== Infaillible Fresh Wear тон 15 30 мл\n|] Артикул: 49601806\nос\n9 50 = =\nВизиты Каталог Задачи Корзина Профиль\nШ О <"),
+            (28382, 315, "Ср 25 ман шунака увидемления келиб тинмайопти бу нимаа \n@StargroupSaid", "MANA “5 wll 260)\n< Уведомления YA\nПоиск\nе Статус заказа изменен\nИзменился статус заказа на отклонен, номер\nзаказа 254966\n26.11.2026 11:23\nСтатус заказа изменен\nИзменился статус заказа на отклонен, номер\nзаказа 254662\n26.11.2026 11:23\nСтатус заказа изменен\nИзменился статус заказа на отклонен, номер\nзаказа 245070\n26.11.2026 11:21\nСтатус заказа изменен\nИзменился статус заказа на отклонен, номер\nзаказа 203592\nrene”"),
+    ]
+
+    def test_real_incident_26_11_one_event_no_number_asked(self):
+        """M5a (PM 14:15): asl 8 xabar — 3-xil odamda «first»; raqam so'ralmaydi; davom xabarlari shu hodisaga; odam sanaladi."""
         ready_base()
-        orders._incident.update(at=[], notified=0.0)
-        texts = ["Здравствуйте, у меня один за одним приходят сообщения что статус заказа изменен на отменен",
-                 "Добрый день! У меня тоже все заказы отменены стоит",
-                 "Очень много заказов вышло сейчас в статусе отменен, хотя давно отгружено",
-                 "Ср 25 уведомления о смене статуса заказа на отменен приходят"]
-        res = [orders.handle(t, lang="ru") for t in texts]
-        self.assertTrue(all(r is not None and r.kind == "card" for r in res))
-        self.assertEqual([r.incident for r in res], ["single", "single", "first", "known"])
-        self.assertEqual([r.escalate for r in res], [True, True, True, False])
-        self.assertIn("Номер заказа присылать не нужно", res[3].text)
-        self.assertNotIn("напишите номер", " ".join(r.text for r in res))
-        # bitta agentning oddiy savoli (raqamsiz, ommaviy emas) — avvalgidek raqam so'raladi
-        self.assertEqual(orders.handle("Zakaz otmen bo'ldi, nega?", lang="uz").kind, "ask")
+        orders._incident.update(users={}, notified=0.0)
+        got = {}
+        for pk, uid, text, ocr in self.INCIDENT_26:
+            r = orders.handle(text, ocr, lang="ru", user_id=uid, live=True)
+            got[pk] = (r.kind, r.incident) if r is not None else None
+            self.assertFalse(r is not None and r.kind == "ask", (pk, text))  # raqam so'ralmaydi
+        self.assertEqual(got[28366], ("card", "single"))
+        self.assertEqual(got[28371], ("card", "single"))
+        self.assertEqual(got[28374], ("card", "first"))  # uchinchi xil odam
+        for pk in (28369, 28373, 28379):
+            self.assertEqual(got[pk], ("card", "follow"), pk)  # davom xabari — o'sha hodisa
+        self.assertEqual(got[28381], ("card", "known"))
+        self.assertEqual(got[28382], ("card", "known"))  # «увидемления» + skrinshotda «Статус заказа изменен»
+
+    def test_incident_counts_people_not_messages_and_recheck_is_read_only(self):
+        ready_base()
+        orders._incident.update(users={}, notified=0.0)
+        t = "у меня один за одним приходят сообщения что статус заказа изменен на отменен"
+        self.assertEqual([orders.handle(t, lang="ru", user_id=7, live=True).incident for _ in range(3)], ["single"] * 3)
+        self.assertEqual(orders.handle(t, lang="ru", user_id=8).incident, "single")  # live=False — hisoblagich o'zgarmaydi
+        self.assertEqual(list(orders._incident["users"]), [7])
+        for cmd in ("Отмените все заказы по этой точке, у меня тоже", "Все заказы отменил клиент, у меня тоже"):
+            self.assertFalse(orders.is_mass(cmd), cmd)  # buyruq / klient bekor qildi — hodisa emas
 
     def test_numbers_and_detect(self):
         self.assertEqual(orders.numbers("статус изменен на отклонен, №254966"), ["254966"])

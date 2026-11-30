@@ -29,7 +29,14 @@ APP_CANCEL_RX = re.compile(r"otmen|отмен|bekor\s+qil|cancel", re.I)
 MASS_TEXT_RX = re.compile(
     r"(один\s+за\s+(одним|другим)|вс[её]\s+заказ|много\s+заказ|у\s+меня\s+тоже|тоже\s+вс|ketma[-\s]?ket|"
     r"hamma\s+zakaz|barcha\s+zakaz|ko'?p\s+zakaz|uvedomleni|уведомлени|увидемлени|сообщения\s+что)", re.I)
-INCIDENT_N, INCIDENT_WINDOW = 3, 3600
+INCIDENT_N, INCIDENT_WINDOW = 3, 3600   # bir soatda 3 xil odam — bitta hodisa
+# «статус заказа изменен», «о смене статуса» (bildirishnoma ekrani OCR'da ham)
+STATUS_CHANGE_RX = re.compile(r"(смен\w*\s+статус|статус\w*\s+(заказ\w*\s+)?(изменен|измене|поменял)|"
+                              r"izmen|status\w*\s+o.?zgar)", re.I)
+# buyruq yoki klientning o'z bekor qilishi — hodisa emas («Отмените все заказы по этой точке», «Все заказы отменил клиент»)
+NOT_INCIDENT_RX = re.compile(r"(отмените|отменить|bekor\s+qiling|bekor\s+qilib\s+ber|отменил\w*\s+клиент|клиент\w*\s+отменил)", re.I)
+# hodisaga qo'shilgan odamning davom xabari («Вот такая же история», «на скрине есть заказы», «эти статусы …»)
+FOLLOW_RX = re.compile(r"(такая\s+же|тоже|скрин|статус|zakaz|заказ|увидемлени|уведомлени|xuddi\s+shu|men\s+ham)", re.I)
 NUM_RX = re.compile(r"(?:№|N[o°]?\s?|zakaz\w*\s*|заказ\w*[:\s]*№?\s*|подзаказ\w*\s*)(\d{5,7}(?:\s*/\s*\d{1,2})?)", re.I)
 SUB_RX = re.compile(r"(?<![\d/])(\d{5,7}\s*/\s*\d{1,2})(?![\d])")
 DAYS = 14
@@ -61,7 +68,7 @@ class Result:
     text: str = ""
     escalate: bool = False    # mas'ul belgilansin (bekor / rad / ilova «отменен» lekin 1C'da joyida)
     app_cancel_ok: bool = False
-    incident: str = ""        # ommaviy «отменен» (raqamsiz): "" | "single" (hali hodisa emas) | "first" (bitta xabar) | "known"
+    incident: str = ""        # ommaviy zakaz-status: "" | "single" | "first" (bitta xabar) | "known" | "follow" (davom xabari)
     found: list = field(default_factory=list)
 
 
@@ -138,21 +145,46 @@ def _date(s):
         return s or "—"
 
 
-_incident = {"at": [], "notified": 0.0}
+_incident = {"users": {}, "notified": 0.0}
 
 
-def incident():
-    """Ommaviy «отменен» xabari (raqamsiz) — bir soatda INCIDENT_N chi: «first» (mas'ulga BITTA xabar), keyingilari
-    «known» (javob: ma'lum, tekshirilyapti); undan oldingilari — «single» (odatdagidek mas'ulga)."""
+def is_mass(text, ocr=""):
+    """Ommaviy zakaz-status xabari: («отменен» yoki status o'zgarishi) + ommaviy belgi (один за одним, все / много заказов,
+    у меня тоже, уведомления…) — matnda yoki skrinshotda; buyruq va klientning o'zi bekor qilgani — emas."""
+    t = text or ""
+    if NOT_INCIDENT_RX.search(t):
+        return False
+    blob = f"{t}\n{ocr or ''}"
+    return bool((APP_CANCEL_RX.search(blob) or STATUS_CHANGE_RX.search(blob)) and MASS_TEXT_RX.search(blob))
+
+
+def incident(user_id=None, live=False):
+    """Bir soatda INCIDENT_N XIL odam ommaviy zakaz-status yozsa — BITTA hodisa: N-chi odamda «first» (mas'ulga va admin
+    chatiga bitta xabar), keyingilari «known» (ma'lum, tekshirilyapti); undan oldingilari «single». live=False (haftalik
+    qayta tekshiruv, baholash) — holat o'zgarmaydi, faqat hozirgi holat bo'yicha tur qaytadi."""
     now = time.time()
+    key = user_id if user_id is not None else f"anon{now}"
     with _lock:
-        _incident["at"] = [x for x in _incident["at"] if now - x < INCIDENT_WINDOW] + [now]
-        if len(_incident["at"]) < INCIDENT_N:
+        users = {u: ts for u, ts in _incident["users"].items() if now - ts < INCIDENT_WINDOW}
+        if live:
+            users[key] = now
+            _incident["users"] = users
+        n = len(users) + (0 if live or key in users else 1)
+        if n < INCIDENT_N:
             return "single"
-        if now - _incident["notified"] > INCIDENT_WINDOW:
+        if live and now - _incident["notified"] > INCIDENT_WINDOW:
             _incident["notified"] = now
             return "first"
         return "known"
+
+
+def in_incident(user_id):
+    """Shu odam oxirgi soatda ommaviy zakaz-status haqida yozganmi — keyingi xabari («Вот такая же история», «на скрине
+    есть заказы») o'sha hodisaning davomi."""
+    now = time.time()
+    with _lock:
+        ts = _incident["users"].get(user_id) if user_id is not None else None
+    return ts is not None and now - ts < INCIDENT_WINDOW
 
 
 def mass_event():
@@ -166,17 +198,12 @@ def mass_event():
     return False
 
 
-def handle(text, ocr="", lang="uz", asked=False):
-    """Result yoki None (1C ulanmagan / bu savol emas / 1C javob bermadi)."""
-    if not is_question(text, ocr):
-        return None
-    conns = bases()
-    if not conns:
-        return None
-    nums = numbers(f"{text or ''}\n{ocr or ''}")
-    if not nums and APP_CANCEL_RX.search(text or "") and MASS_TEXT_RX.search(text or ""):
-        # bitta hodisa — ko'p agent bir xil yozadi: zakaz raqami so'ralmaydi (M5a)
-        st = incident()
+def handle(text, ocr="", lang="uz", asked=False, user_id=None, live=False):
+    """Result yoki None (1C ulanmagan / bu savol emas / 1C javob bermadi). live=True — jonli bot (hodisa hisoblagichi
+    yuradi); haftalik qayta tekshiruv / baholash — live=False."""
+    if is_mass(text, ocr) and not numbers(text or ""):
+        # bitta hodisa — ko'p agent bir xil yozadi: zakaz raqami so'ralmaydi, skrinshotdagi raqamlar misol (M5a)
+        st = incident(user_id, live)
         if st == "known":
             return Result("card", _t(lang, "Ma'lum holat: zakazlar statusi ommaviy «отменен» ga o'zgarmoqda — mas'ul xabardor, "
                                            "tekshirilyapti. Zakaz raqamini yuborish shart emas.",
@@ -185,6 +212,16 @@ def handle(text, ocr="", lang="uz", asked=False):
         return Result("card", _t(lang, "Zakazlar statusi «отменен» ga o'zgargani bo'yicha mas'ulga uzatildi — zakaz raqami shart emas.",
                                  "Передал ответственному: статусы заказов меняются на «отменен» — номер заказа не нужен."),
                       escalate=True, incident=st)
+    if in_incident(user_id) and FOLLOW_RX.search(f"{text or ''} {ocr or ''}") and not numbers(text or ""):
+        # hodisaga yozgan odamning davom xabari — o'sha hodisa, alohida savol / raqam so'rovi emas
+        return Result("card", _t(lang, "Qabul qilindi — shu holat (zakaz statuslari) bo'yicha mas'ul tekshirmoqda.",
+                                 "Принято — по этой ситуации (статусы заказов) ответственный проверяет."), incident="follow")
+    if not is_question(text, ocr):
+        return None
+    conns = bases()
+    if not conns:
+        return None
+    nums = numbers(f"{text or ''}\n{ocr or ''}")
     if not nums:
         if asked:
             return None

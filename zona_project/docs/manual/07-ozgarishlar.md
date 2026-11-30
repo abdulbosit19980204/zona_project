@@ -4,6 +4,11 @@
 
 ## 2026-11-30
 
+- **Zakaz-status hodisasi aniqroq (M5a qayta).** 26.11 dagi asl 8 xabar bo'yicha: 3 xil odam yozsa hodisa (xabar emas, odam
+  sanaladi), «уведомления о смене статуса» va skrinshotdagi «Статус заказа изменен» ham hodisa, davom xabarlari unga ulanadi,
+  buyruq va klient bekor qilgani — hodisa emas. **«Savol emas» (M3 qayta):** so'rov belgisi («посмотрите», «подскажите»,
+  aksiya, marshrut, nuqta…) rahmatdan oldin; «javob» faqat xodim / bot so'roviga reply bo'lsa (forum mavzusiga emas).
+  **Xavfsizlik:** WebSocket qatorlaridagi token ham yashiriladi (uvicorn.error).
 - **Yopilgan savolga reply — yangi muammo yutilmaydi (AN1).** «Hal bo'ldi» yoki 30 daqiqadan eski savolning bot javobiga reply
   qilingan mazmunli matn / yangi kod / rasm — yangi savol (28561 «рассрочка причисление» 40 soat javobsiz qolgan edi). «Рассрочка»,
   «причисление» — to'lov toifasi. Ertalabki hisobotda «Yopiq savolga qo'shilgan, javobsiz xabarlar».

@@ -50,10 +50,16 @@ THANKS_RX = re.compile(
 # muammo: o'zbekcha inkor fe'l (-ma-: «yopilmayabdi», «qoyomayaman», «chiqmayapti»), ruscha «не …», xato so'zlari
 PROBLEM_RX = re.compile(
     r"(?i)(\w(ma(ya|y|di|gan)|ма(я|й|ди|ган))\w*|xato|oshibk|error|ошибк|не\s+\w+|нет\b|xatolik|muammo|проблем)")
-# so'rov va savol belgilari: «… bering / беринг», «кушип», «tekshir…», «o'tkaz…»; «nima / нима / nma / что / почему / как»
+# so'rov, mavzu va savol belgilari (PM 30.11 14:15: rahmatdan OLDIN tekshiriladi): «… bering / беринг», «кушип»,
+# «tekshir…», «o'tkaz…», «посмотрите», «подскажите», «решить», «можете», aksiya / skidka / marshrut / nuqta, «ёқиб»;
+# «nima / нима / nma / что / почему / как / когда»
 REQUEST_RX = re.compile(
-    r"(?i)(ber(ing|ila|asiz|ib)|бер(инг|ила|асиз|иб)|кушип|кушиб|qo'?sh|қўш|tekshir|текшир|проверь|o[ʻ'’`]?tkaz|утказ|"
+    r"(?i)(ber(ing|ila|asiz|ib)|бер(инг|ила|асиз|иб)|кушип|кушиб|qo'?sh|қўш|tekshir|текшир|провер|o[ʻ'’`]?tkaz|утказ|"
+    r"посмотр|подскаж|реш(и|ит|ать)|можете|сделайт|отправьт|пришлит|"
+    r"акци|aksiya|скидк|skidka|маршрут|marshrut|точк|tochk|nuqta|ёқ|ёк|yoq(ib|ish)|kerak|нужн|"
     r"\b(nima|nma|нима|нма|что|почему|как|qanday|қандай|qachon|қачон|когда)\b)")
+# xodim / bot so'rovi (reply qilingan xabar): «yuboring», «скиньте», «фото», «видео», «yozing», «?»
+STAFF_ASK_RX = re.compile(r"(?i)(\?|yubor|юбор|скин|пришл|отправ|фото|foto|видео|video|rasm|yozing|ёзинг|напиши)")
 GREETING_RX = re.compile(r"(?i)\b(salom|assalom\w*|ассалом\w*|салом\w*|здравствуй\w*|добрый|привет)\b")
 CASE_RX = re.compile(r"(?i)\b(sr|ср|tp|тп|k)[-\s.]?\d+|\b(uz|уз)[-\s]?\d{4,}|\d{5,}")
 
@@ -66,19 +72,34 @@ def not_question(q):
     t = (q.text or "").strip()
     body = _MENTION.sub("", t).strip()
     words = re.findall(r"\w+", body)
-    real = PROBLEM_RX.search(body) or ASK_ACTION_RX.search(t) or CASE_RX.search(body)
+    real = PROBLEM_RX.search(body) or ASK_ACTION_RX.search(t) or CASE_RX.search(body) or REQUEST_RX.search(body)
     if real:
-        return ""
+        return ""  # muammo / amal / kod / so'rov belgisi — savol («Рахмат, текшириб беринг» ham)
     if t and THANKS_RX.search(t) and len(words) <= 6 and "?" not in t:
         return "rahmat"
-    if REQUEST_RX.search(body):
-        return ""  # so'rov / savol so'zi bor — savol
     if t.startswith("@") and words and not getattr(q, "photo_file_id", ""):
         return "xodimga"  # «@StargroupSaid в какое время тебе будет удобно?» — xodim bilan kelishuv, muammo yo'q
     if (getattr(q, "reply_to_id", None) and getattr(q, "photo_file_id", "") and 0 < len(words) <= 3 and "?" not in t
-            and not GREETING_RX.search(body)):
-        return "javob"  # «Фасад магазина» + rasm — so'ralgan ma'lumotni yubordi (salom + rasm — savol)
+            and not GREETING_RX.search(body) and _answers_request(q)):
+        return "javob"  # «Фасад магазина» + rasm — xodim / bot so'roviga javob (forum mavzusi ildiziga reply — emas)
     return ""
+
+
+def _answers_request(q):
+    """Reply qilingan xabar haqiqatan so'rovmi: xodim / bot aniqlashtirishi («фото магазина скиньте», «?») yoki shu
+    agentning o'z ochiq savoli. Forum guruhida mavzu ildiziga reply (28652: mavzudagi har xabar shunga reply) — emas."""
+    rid = getattr(q, "reply_to_id", None)
+    if not rid or not getattr(q, "pk", None):
+        return False
+    tgt = Message.objects.filter(chat_id=q.chat_id, message_id=rid).only("kind", "text", "user_id", "resolution").first()
+    if tgt is not None:
+        if tgt.kind in (Message.STAFF, Message.CLARIFY):
+            return bool(STAFF_ASK_RX.search(tgt.text or ""))
+        if tgt.kind == Message.QUESTION:
+            return tgt.user_id == q.user_id and tgt.resolution != Message.YES
+        return False
+    # bot xabari: shu chatdagi savolning bot javobi / aniqlovchi savoli — faqat bot so'ragan bo'lsa (ask)
+    return Message.objects.filter(chat_id=q.chat_id, bot_reply_id=rid, stage="ask").exists()
 
 
 def _staff_text(q, replies=None):

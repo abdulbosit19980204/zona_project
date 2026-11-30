@@ -938,3 +938,15 @@ class AccessLogTokenTests(TestCase):
         self.assertIn("token=***&lang=uz", msg)
         self.assertNotIn("eyJhbGci", msg)
         self.assertTrue(any(isinstance(f, MaskTokenFilter) for f in logging.getLogger("uvicorn.access").filters))
+
+    def test_websocket_lines_from_uvicorn_error_logger_are_masked(self):
+        import logging
+
+        from config.asgi import MaskTokenFilter
+        log = logging.getLogger("uvicorn.error")
+        self.assertTrue(any(isinstance(f, MaskTokenFilter) for f in log.filters))
+        for fmt in ('%s - "WebSocket %s" [accepted]', '%s - "WebSocket %s" 403'):
+            rec = log.makeRecord("uvicorn.error", logging.INFO, "x", 1, fmt, ("1.2.3.4:5", "/ws/events/?token=eyJabc.def"), None)
+            self.assertTrue(all(f.filter(rec) for f in log.filters))
+            self.assertIn("token=***", rec.getMessage())
+            self.assertNotIn("eyJabc", rec.getMessage())
