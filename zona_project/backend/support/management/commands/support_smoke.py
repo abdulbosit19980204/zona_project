@@ -31,9 +31,15 @@ class Command(BaseCommand):
                     if not ok:
                         self.stdout.write(f"      ✗ «{text[:90]}» → {got[:60]}")
         from support import rule_check
-        diff = [("repo " + s, r, x) for s, r, x in rule_check.check_repo()] + [(f"#{pk} {lang}", r, x) for pk, lang, r, x in rule_check.check_db()]
-        self.stdout.write(f"\nQoida farqi (marshrut / parol / moderatsiya): {len(diff)}")
-        for src, rule, line in diff[:20]:
-            self.stdout.write(f"  ✗ {src} · {rule_check.LABEL[rule]}: {line[:120]}")
-        if not all(ok for _t, ok, _n in res) or diff:
-            raise CommandError("sinov o'tmadi" if not diff else "qoida farqi bor (M10)")
+        repo, db = rule_check.check_repo(), rule_check.check_db()
+        self.stdout.write(f"\nQoida farqi (marshrut / parol / moderatsiya): {len(repo) + len(db)} (repo {len(repo)}, baza {len(db)})")
+        for src, rule, line in repo[:20]:
+            self.stdout.write(f"  ✗ repo {src} · {rule_check.LABEL[rule]}: {line[:120]}")
+        for pk, lang, rule, line in db[:20]:
+            self.stdout.write(f"  ⚠ #{pk} {lang} · {rule_check.LABEL[rule]}: {line[:120]}")
+        if db:  # bazadagi farq deployni to'xtatmaydi — ogohlantirish va admin chatiga (PM 01.12)
+            self.stdout.write(f"  OGOHLANTIRISH: bazada {len(db)} ta band qoidaga zid; admin chatiga yuborildi: {rule_check.warn_admin(db)}")
+        if not all(ok for _t, ok, _n in res):
+            raise CommandError("sinov o'tmadi")
+        if repo:
+            raise CommandError("qoida farqi bor (M10): repo")

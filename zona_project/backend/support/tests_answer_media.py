@@ -147,8 +147,14 @@ class HideMediaTests(TestCase):
     """M11: «xato» deb yashirilgan mediali javobda fayl xabarda qolmaydi — o'chirilib, qisqa matnli xabar qoladi."""
 
     class Tg:
-        def __init__(self, media=True, fail_send=False):
-            self.media, self.fail_send, self.log = media, fail_send, []
+        EDIT_KINDS = T.Client.EDIT_KINDS
+
+        def __init__(self, media=True, fail_send=False, fail_delete=()):
+            self.media, self.fail_send, self.fail_delete, self.log = media, fail_send, fail_delete, []
+
+        def edit_media(self, chat, mid, item, caption, buttons=None):
+            self.log.append(("edit_media", mid, item["kind"]))
+            return {}, "F"
 
         def edit_text(self, chat_id, mid, text, **kw):
             self.log.append(("edit", mid))
@@ -162,6 +168,7 @@ class HideMediaTests(TestCase):
 
         def delete(self, chat_id, mid):
             self.log.append(("delete", mid))
+            return None if mid in self.fail_delete else True
 
     def question(self):
         bot = Bot.objects.create(name="HM")
@@ -185,3 +192,35 @@ class HideMediaTests(TestCase):
         self.assertTrue(review.hide(tg, q))
         q.refresh_from_db()
         self.assertEqual((tg.log, q.bot_reply_id, q.answer_hidden), ([("edit", 500)], 500, True))  # o'chirilmaydi
+
+    def test_delete_failure_leaves_single_message(self):
+        """PM 01.12: eski xabar o'chmasa — guruhda ikkita «♻️» qolmaydi (yangisi olib tashlanadi)."""
+        from . import review
+        q, tg = self.question(), self.Tg(fail_delete=(500,))
+        self.assertTrue(review.hide(tg, q))
+        q.refresh_from_db()
+        self.assertEqual((tg.log, q.bot_reply_id), ([("edit", 500), ("send", 10), ("delete", 500), ("delete", 777)], 500))
+
+    def test_restore_returns_file_of_media_entry(self):
+        """PM 01.12: javob to'g'ri chiqsa — matn bilan birga fayl ham qaytadi; matnli yozuvda / caption'dan uzun matnda — yo'q."""
+        from . import review
+        q = self.question()
+        m = Media.objects.create(kind=Media.PHOTO, name="a.png", tg_file_ids={f"{q.bot_id}:doc": "DOC"})
+        e = Entry.objects.create(kind=Entry.FAQ, title="T", answer="a", status=Entry.APPROVED, attachments=[m.id])
+        Message.objects.filter(pk=q.pk).update(entry=e, answer_hidden=True, bot_reply_id=777)
+        q.refresh_from_db()
+        tg = self.Tg(media=False)
+        self.assertTrue(review.restore(tg, q))
+        self.assertEqual(tg.log, [("edit", 777), ("edit_media", 777, "document")])
+        q.refresh_from_db()
+        self.assertFalse(q.answer_hidden)
+        Message.objects.filter(pk=q.pk).update(answer_hidden=True, answer_text="uzun " * 400)
+        q.refresh_from_db()
+        tg = self.Tg(media=False)
+        review.restore(tg, q)
+        self.assertEqual(tg.log, [("edit", 777)])  # matn caption'dan uzun — fayl alohida xabarda qolgan edi
+        Message.objects.filter(pk=q.pk).update(answer_hidden=True, answer_text="javob", entry=None)
+        q.refresh_from_db()
+        tg = self.Tg(media=False)
+        review.restore(tg, q)
+        self.assertEqual(tg.log, [("edit", 777)])

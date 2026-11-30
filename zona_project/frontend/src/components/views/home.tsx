@@ -20,7 +20,8 @@ type AiBudget = {
 export interface HomeData {
   days: number;
   questions: { total: number; bot: number; bot_pct: number | null; prev_total: number; prev_bot_pct: number | null;
-    escalated: number; open: number; eval_all: number | null; eval_ind: number | null; cases_total?: number | null; cases_bot?: number | null } | null;
+    escalated: number; open: number; eval_all: number | null; eval_ind: number | null; cases_total?: number | null; cases_bot?: number | null;
+    cases_at?: string | null; cases_refreshing?: boolean } | null;
   levels: { l1: number; l2: number; l1_bot: number; l1_bot_pct: number | null; target: number; l1_staff: number;
     reasons: Record<string, number>; items: { id: number; text: string; reason: string; group: string }[] } | null;
   staff: { rows: { id: number; name: string; answers: number; handoffs: number; clarifications: number; messages: number;

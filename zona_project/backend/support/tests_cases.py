@@ -150,3 +150,18 @@ class CasesTests(TestCase):
         self.q(328, "barbir ham bolmadi", user=self.other, stage="ask", status=Message.ESCALATED, category="visit")
         total, bot = cases.count(self.qs())
         self.assertEqual((total, bot), (4, 2))  # 300-daqiqadagi AI javobi bot hisobiga kirmaydi
+
+    def test_gap_is_absolute_and_names_script_insensitive(self):
+        """PM 01.12: a = [0, 300], b = [150 daq] — birlashmaydi (avval oraliq manfiy chiqib birlashardi); «Бизда Гроуп
+        Махсудоти» / «BIZDA GROUP» — bitta nuqta."""
+        from .tasks import norm_name, same_outlet
+        self.t0 = timezone.now() - timedelta(hours=10)
+        a0, a1 = self.q(0, "Klient chiqmayapti", category="client"), self.q(300, "Klient chiqmayapti yana", category="client")
+        b = self.q(150, "Vizit boshlanmayapti", category="visit")
+        self.assertFalse(cases._mergeable([a0, a1], [b]))
+        near = self.q(280, "Vizit boshlanmayapti", category="visit")
+        self.assertTrue(cases._mergeable([a0, a1], [near]))  # 20 daqiqa — eng yaqin savolgacha
+        sig = ["nom:" + norm_name(x) for x in ("Бизда Гроуп Махсудоти", "BIZDA GROUP", "SULAYMONOV AZAMATALI")]
+        self.assertTrue(same_outlet(sig[0], sig[1]))
+        self.assertFalse(same_outlet(sig[0], sig[2]))
+        self.assertFalse(same_outlet("", ""))

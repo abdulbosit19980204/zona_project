@@ -3,6 +3,8 @@ xodimlar yuklamasi va javob vaqti, PRBC vazifalari (ochiq / muddati o'tgan — x
 AI holati, PRBC / 1C / bot ulanish holati. Yangi hisob yo'q — mavjud funksiyalardan yig'iladi (stats paneli, levels,
 evaluate, activity.board, prbc.control, ai_watch). Har bo'lim alohida: biri yiqilsa, qolgani ko'rinadi."""
 import logging
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 
 from django.utils import timezone
 
@@ -37,10 +39,12 @@ def questions_block(start, end):
     ev = evaluate.latest() or {}
     from . import cases
     # mustaqil holatlar (AN6) — panel va ertalabki hisobot bilan bir xil; fonda hisoblanib keshdan (AN14)
-    got = cases.cached(qs, f"home:{start.isoformat()}:{end.isoformat()}") if total else (0, 0)
+    ci = {}
+    got = cases.cached(qs, cases_key(start, end), info=ci) if total else (0, 0)
     ct, cb = got if got else (None, None)
+    at = datetime.fromtimestamp(ci["at"], tz=dt_timezone.utc) if ci.get("at") else None
     return {"total": total, "bot": bot, "bot_pct": round(100 * bot / total) if total else None,
-            "cases_total": ct, "cases_bot": cb,
+            "cases_total": ct, "cases_bot": cb, "cases_at": at, "cases_refreshing": bool(ci.get("refreshing")),
             "prev_total": ptotal, "prev_bot_pct": round(100 * pbot / ptotal) if ptotal else None,
             "escalated": qs.filter(status=Message.ESCALATED).count(),
             "open": qs.filter(status=Message.ESCALATED).exclude(resolution=Message.YES).count(),
@@ -123,6 +127,41 @@ def connections_block():
     except Exception:  # noqa: BLE001
         out["onec"] = []
     return out
+
+
+def cases_key(start, end):
+    return f"home:{start.isoformat()}:{end.isoformat()}"
+
+
+def resp_key(info):
+    """Butun javob keshi kaliti (davr bo'yicha)."""
+    return f"home:resp:v3:{info['from']}:{info['to']}"
+
+
+WARM_EVERY = 300  # ish vaqtida «bugun» va «7 kun» shuncha soniyada fonda isitiladi (prbc_worker)
+
+
+def warm(now=None):
+    """AN14: bosh sahifaning «bugun» va «7 kun» javobi keshga oldindan — ertalab birinchi ochgan ham kutmaydi."""
+    from . import cases, swr
+    from .workload import local, period
+    today = local(now or timezone.now()).date()
+    done = []
+    for days in (1, 7):
+        params = {"from": (today - timedelta(days=days - 1)).isoformat(), "to": today.isoformat()}
+        start, end, info = period(params, default_days=1)
+        cases.refresh(_questions(start, end), cases_key(start, end))
+        swr.put(resp_key(info), home(params=params))
+        done.append(resp_key(info))
+    return done
+
+
+def warm_due(now=None):
+    """Isitish vaqti: ish kuni, ish boshlanishidan 1 soat oldin — ish tugaguncha (Sozlamalar → ish vaqti)."""
+    from .workload import is_day_off, local, work_hours
+    loc = local(now or timezone.now())
+    start, end, _days = work_hours()
+    return not is_day_off(loc) and max(0, start - 1) <= loc.hour < end
 
 
 def home(days=7, now=None, params=None):

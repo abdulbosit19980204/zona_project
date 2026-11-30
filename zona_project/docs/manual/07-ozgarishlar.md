@@ -4,6 +4,20 @@
 
 ## 2026-12-01
 
+- **Bosh sahifa: vaqt va tezlik (AN14).** Davr qatorida «HH:MM holatiga» va fonda yangilanayotgan bo'lsa «yangilanmoqda»; «holatlar»
+  yonida o'z vaqti. Kesh 24 soat (eskisi darhol ko'rinadi), «bugun» va «7 kun» ish vaqtida (boshlanishidan 1 soat oldin — tugaguncha)
+  har 5 daqiqada fonda isitiladi — ertalab birinchi ochgan ham kutmaydi.
+- **Bazada yo'q xato (AN15).** Davom xabaridagi AI javobi ham tekshiriladi (28731); Pro-target a'zosining ismi («Guzel», «Гузель»),
+  @belgi va «1C … bilan bog'liq» ham to'siladi. Matnli savolda ham avval bir marta aniqlashtiriladi, keyin birinchi liniya
+  (IT support operatori) belgilanadi va vazifa ochiladi. «промо» (kirill) savol matnida — aksiya (28648).
+- **«Rahmat» + har qanday so'rov (AN2).** «Спасибо, добавьте …», «Rahmat, … tasdiqlang», «когда привезут», «qanday qo'shaman» —
+  savol yopilmaydi; «sog' bo'ling», «ming rahmat», «извините» — minnatdorchilik. Yopilgan savolda xodim aniqlashtirishiga
+  «Чикмаяпти», «не выходит» — savol qayta ochiladi.
+- **Qoida tekshiruvi kengaydi (M10).** Band bo'yicha (ikki qatorga bo'lingan gap ham), AI ko'rsatmasi va PRBC / ProTarget kartasi matnlari
+  ham; kun / yarim soat / min / kirill yozuvlar, «shu yerga», «в этот чат». Bazadagi farq deployni to'xtatmaydi — ogohlantirish va admin
+  chatiga xabar; repo farqi — xato.
+- **Mayda:** mustaqil holatlar — eng yaqin savolgacha mutlaq oraliq, nuqta nomi kirill / lotin farqsiz (AN11); «xato» dan qaytarilgan
+  mediali javobga fayl ham qaytadi, eski xabar o'chmasa ikkita «♻️» qolmaydi (M11); smoke semantik indeksni oldin yuklaydi.
 - **Tungi AI belgilash mas'ulni almashtirmaydi (AN16).** AI savolga qoidadan boshqa toifa bersa va shu toifaning mas'uli boshqa odam
   bo'lsa — qoida toifasi qoladi (ProTarget moderatsiyasi «PRBC: yangi nuqta» bo'lib, Pro-target o'rniga Xusniddin'ga o'tardi). AI uchun
   toifalar ta'rifi yozildi. «Vazifasiz ichki ish»da va «hal bo'lmadi» vazifasida jonli kartadagi 1C tomoni kamchiligi toifadan oldin

@@ -34,6 +34,7 @@ interface Point { t: string; bot: number; staff: number; open: number; bad: numb
 interface Change { key: string; sign: "+" | "-" | "~"; cur: number; prev: number; delta: number; unit: string; href: string }
 interface AiTot { req: number; fail: number; tokens: number; usd: number; fail_pct: number | null }
 interface HomeH extends HomeData {
+  generated_at?: string; refreshing?: boolean;
   period: { from: string; to: string; days: number; prev_from: string; prev_to: string; hourly: boolean };
   summary: Summ; prev_summary: Summ;
   business: {
@@ -111,6 +112,8 @@ function usePeriod() {
 const nf = (n?: number | null, digits = 0) =>
   n == null ? "—" : n.toLocaleString("ru-RU", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 const dm = fmtDT;
+/** Bugungi vaqt — «HH:mm», boshqa kunniki — «dd.MM HH:mm». */
+const asOf = (v: string) => { const x = new Date(v); return format(x, iso(x) === iso(new Date()) ? "HH:mm" : "dd.MM HH:mm"); };
 const axisLabel = (t: string, hourly: boolean) => (hourly ? t : `${t.slice(8, 10)}.${t.slice(5, 7)}`);
 
 /** ▲ / ▼ farq: yashil — yaxshi tomonga, qizil — yomon; good: "up" | "down" | null (betaraf). */
@@ -159,7 +162,7 @@ function HomeInner() {
   const q = useQuery({
     queryKey: ["home", from, to],
     queryFn: async () => (await api.get<HomeH>("home/", { params: { from, to } })).data,
-    refetchInterval: 60_000,
+    refetchInterval: (x) => (x.state.data?.refreshing || x.state.data?.questions?.cases_refreshing ? 8_000 : 60_000),
   });
   const d = q.data;
   return (
@@ -169,6 +172,8 @@ function HomeInner() {
         <div className="space-y-4">
           <p className="text-xs text-muted-foreground">
             {t("periodLine", { from: fmtDay(d.period.from), to: fmtDay(d.period.to), pf: fmtDay(d.period.prev_from), pt: fmtDay(d.period.prev_to) })}
+            {d.generated_at && <> <span className="tabular-nums">{t("asOf", { time: asOf(d.generated_at) })}</span></>}
+            {d.refreshing && <> · {t("refreshing")}</>}
           </p>
           <Business d={d} />
           <Charts d={d} />
@@ -259,7 +264,8 @@ function Business({ d }: { d: HomeH }) {
         value={nf(b.bot_solved.value)} tone={(b.bot_solved.pct ?? 0) >= d.gaps.target ? "success" : undefined}
         delta={<Delta cur={b.bot_solved.value} prev={b.bot_solved.prev} good="up" />}
         sub={<>{t("bSolvedSub", { pct: b.bot_solved.pct ?? "—", total: nf(b.bot_solved.total) })}
-          {d.questions?.cases_total ? <> · {t("bCases", { bot: nf(d.questions.cases_bot ?? 0), total: nf(d.questions.cases_total) })}</> : null}
+          {d.questions?.cases_total ? <> · {t("bCases", { bot: nf(d.questions.cases_bot ?? 0), total: nf(d.questions.cases_total) })}
+            {d.questions.cases_at && <> ({t("asOfShort", { time: asOf(d.questions.cases_at) })}{d.questions.cases_refreshing ? <> · {t("refreshing")}</> : null})</>}</> : null}
           {d.questions?.eval_ind != null && <> · {t("bInd", { all: d.questions.eval_all ?? "—", ind: d.questions.eval_ind })}</>}</>} />
       <BigCard icon={Clock3} label={t("bSaved")} why={f.saved} href="/support/analytics"
         value={b.saved.hours != null ? t("hours", { n: nf(b.saved.hours, 1) }) : "—"}

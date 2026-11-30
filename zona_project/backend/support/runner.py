@@ -115,12 +115,12 @@ def repeat_complaint(q, d):
                 .exclude(pk=q.pk).exclude(stage="dup").order_by("-created_at")[:5])
     if not prev:
         return d
-    from .tasks import outlet_sig
+    from .tasks import outlet_sig, same_outlet
     complaint = bool(REPEAT_COMPLAINT_RX.search(q.text or ""))
     mine = outlet_sig(q, d.entry)
     if not complaint and mine:
         # PM 20:02: kuniga 3 nuqta qo'shgan agent — har biri o'z nuqtasi; boshqa nuqta (OCR nomi / UZ-kod) bo'lsa takror emas
-        prev = [x for x in prev if not (outlet_sig(x, d.entry) and outlet_sig(x, d.entry) != mine)]
+        prev = [x for x in prev if not outlet_sig(x, d.entry) or same_outlet(outlet_sig(x, d.entry), mine)]
         if not prev:
             return d
     last = prev[0]
@@ -392,7 +392,7 @@ class Handler:
             if parent and parent.kind == Message.CLARIFY and parent.question_id and parent.question.user_id != user.pk:
                 from . import levels
                 if (text and levels.THANKS_RX.search(text) and not photo
-                        and not (levels.PROBLEM_RX.search(text) or levels.ASK_RX.search(text))):
+                        and not (levels.PROBLEM_RX.search(text) or levels.asks(text))):
                     # 28472: boshqa agentning minnatdorchiligi («…вышло правильно, Спасибо большое») — savol emas, qo'shimcha
                     return self.on_info(msg, group, user, text, photo, parent.question, mode)
                 reply_other = True  # boshqa agentning savoliga xodim aniqlashtirishi — bu odamning o'z savoli (28467)
@@ -415,6 +415,9 @@ class Handler:
                                            kind=Message.QUESTION).first()
             via_clarify = bool(parent and parent.kind == Message.CLARIFY)
             if q and self._reply_is_new_issue(q, text, photo, via_clarify=via_clarify):
+                if via_clarify and mode == MODE_LIVE and self._short_complaint(q, text, photo):
+                    # «Чикмаяпти», «не выходит», «iwlamadi» — yangi savol emas, shu savol qayta ochiladi (PM 30.11 23:00)
+                    return self.on_followup(msg, group, user, text, photo, q, conversation.REOPEN, mode)
                 q, fresh, orig = None, True, q
             if q:
                 return self.on_info(msg, group, user, text, photo, q, mode)
@@ -626,7 +629,7 @@ class Handler:
             from . import tasks
             from . import levels
             m = tasks.mentioned_internal(text)
-            thanks = levels.THANKS_RX.search(text or "") and not (levels.ASK_RX.search(text or "") or levels.PROBLEM_RX.search(text or ""))
+            thanks = levels.THANKS_RX.search(text or "") and not (levels.asks(text) or levels.PROBLEM_RX.search(text or ""))
             if m is not None and not thanks:  # «@StargroupSaid rahmat» — uzatish emas
                 tasks.owner_task(q, m, f"staff-mention:{m.name}", self.tg)
         except Exception:  # noqa: BLE001 — vazifa xatosi xodim javobini to'xtatmasin
@@ -731,10 +734,20 @@ class Handler:
         if t and resolution.feedback_kind(t) == "yes":
             return False  # «hal qildik, rahmat» — yopuvchi gap
         from . import levels
-        if t and levels.THANKS_RX.search(t) and not (levels.PROBLEM_RX.search(t) or levels.ASK_RX.search(t)):
+        if t and levels.THANKS_RX.search(t) and not (levels.PROBLEM_RX.search(t) or levels.asks(t)):
             return False  # «Видимо вы отвязали, вышло правильно. Спасибо большое» — minnatdorchilik (28472)
         new_ids = case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}")
         return bool(engine.learnable_question(t) or new_ids or photo)
+
+    def _short_complaint(self, q, text, photo):
+        """Yopilgan savolga qisqa shikoyat («Чикмаяпти»): o'zi savol bo'la olmaydi, yangi identifikator va rasm yo'q."""
+        from . import levels
+        from .tasks import case_keys
+        t = text or ""
+        if photo or "?" in t or not (levels.PROBLEM_RX.search(t) or resolution.NOT_YET.search(t)):
+            return False
+        return not (engine.is_question(t, False) and engine.learnable_question(t)) and not (
+            case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}"))
 
     def on_info(self, msg, group, user, text, photo, q, mode):  # noqa: C901
         """Savol egasi so'ralgan ma'lumotni yubordi: zanjirga qo'shiladi; bot o'zi so'ragan bo'lsa — qayta javob beradi."""
@@ -882,7 +895,8 @@ class Handler:
         if first:
             self.tg.typing(root.chat_id)
             raw = "\n".join(x for x in (root.text, info.text) if x)
-            d = engine.followup(raw, lang, conversation.context(root), asker=_asker(root), previous=root.answer_text)
+            d = engine.followup(raw, lang, conversation.context(root), asker=_asker(root), previous=root.answer_text,
+                                ocr="\n".join(x for x in (root.ocr_text, info.ocr_text) if x))
         if d is not None and not d.needs_human and d.text and engine.allowed(d, settings):
             body = engine.to_html(self._script(root, d.text), "" if settings.answer_test_note else settings.signature)
             if settings.answer_test_note:
@@ -2014,6 +2028,16 @@ class Handler:
         if not item.get("file_id") and not item.get("data"):
             item["data"] = slim.best_bytes(item["media"])
         return bool(item.get("file_id") or item.get("data"))
+
+    def reattach(self, q, entry, message_id, body_html, buttons=None):
+        """M11: qayta ko'rsatilgan (matnli) javobga yozuvning fayli qaytariladi — asl javob bitta mediali xabar bo'lgan bo'lsa."""
+        from . import answer_media
+        items = answer_media.plan(q, entry, Settings.load(), self.bot.id)
+        if (items and items[0]["kind"] in getattr(self.tg, "EDIT_KINDS", ())
+                and answer_media.visible_len(body_html) <= answer_media.CAPTION_MAX):
+            self._send_files(q, [], items[0], message_id, body_html, buttons)
+            return True
+        return False
 
     def _send_files(self, q, items, late=None, message_id=None, body_html="", buttons=None):
         """late — yuborilgan javob xabariga qo'shiladigan media; items — alohida yuboriladiganlar."""

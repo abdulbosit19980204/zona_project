@@ -59,9 +59,9 @@ def _other_outlet(a, b):
     """Ikkala holatda ham nuqta ma'lum va boshqa-boshqa, keyingisida shikoyat so'zi yo'q — alohida holat (28518 SULAYMONOV /
     28519 ABROROV, 28073 / 28099, 28056 / 28137). «Yana shuqa bolyapti» (28628 → 28652) — bitta muammo."""
     from .levels import REPEAT_COMPLAINT_RX
-    from .tasks import outlet_sig
+    from .tasks import outlet_sig, same_outlet
     sa, sb = {outlet_sig(q) for q in a} - {""}, {outlet_sig(q) for q in b} - {""}
-    return bool(sa and sb and not sa & sb and not any(REPEAT_COMPLAINT_RX.search(q.text or "") for q in b))
+    return bool(sa and sb and not any(same_outlet(x, y) for x in sa for y in sb) and not any(REPEAT_COMPLAINT_RX.search(q.text or "") for q in b))
 
 
 def _mergeable(a, b):
@@ -71,7 +71,8 @@ def _mergeable(a, b):
     last, head = a[-1], b[0]
     if not last.user_id or last.user_id != head.user_id or last.chat_id != head.chat_id:
         return False
-    gap = head.created_at - last.created_at
+    # eng yaqin savolgacha mutlaq oraliq: b holati a ichiga tushsa ham (a = [0, 300], b = [150 daq]) manfiy bo'lmaydi (PM 01.12)
+    gap = min(abs(x.created_at - y.created_at) for x in a for y in b)
     fa, fb = _families(a), _families(b)
     ka, kb = _keys(a), _keys(b)
     if _other_outlet(a, b):
@@ -231,31 +232,33 @@ def count(qs, ttl=0):
     return res
 
 
-def cached(qs, key, fresh=120, keep=6 * 3600):
+def cached(qs, key, fresh=120, keep=24 * 3600, info=None):
     """AN14: (holatlar, bot) keshdan — so'rov kutmaydi. Kesh eskirgan / yo'q bo'lsa hisob FONDA (bitta oqim, qulf bilan)
     yangilanadi va eski qiymat qaytadi; birinchi marta — None (panel keyingi yangilanishda ko'rsatadi). Test tranzaksiyasida
-    (fon oqimi ma'lumotni ko'rmaydi) — darhol hisoblanadi."""
+    (fon oqimi ma'lumotni ko'rmaydi) — darhol hisoblanadi. info (dict) — {"at": hisoblangan vaqt, "refreshing"}."""
     import logging
     import threading
     import time
 
     from django.db import close_old_connections, connection
+    info = info if info is not None else {}
     k = f"support:cases:v2:{key}"
     hit = cache.get(k)
+    info.update(at=hit["at"] if hit else None, refreshing=False)
     if hit and time.time() - hit["at"] < fresh:
         return tuple(hit["val"])
     if connection.in_atomic_block:
-        val = count(qs)
-        cache.set(k, {"at": time.time(), "val": list(val)}, keep)
+        val = refresh(qs, key, keep)
+        info.update(at=time.time())
         return val
+    info.update(refreshing=True)
     if cache.add(k + ":lock", 1, 300):
         ids = list(qs.values_list("pk", flat=True))
 
         def run():
             close_old_connections()
             try:
-                val = count(Message.objects.filter(pk__in=ids))
-                cache.set(k, {"at": time.time(), "val": list(val)}, keep)
+                refresh(Message.objects.filter(pk__in=ids), key, keep)
             except Exception:  # noqa: BLE001 — hisob xatosi panelni to'xtatmasin
                 logging.getLogger("support").exception("cases cached")
             finally:
@@ -263,3 +266,11 @@ def cached(qs, key, fresh=120, keep=6 * 3600):
                 close_old_connections()
         threading.Thread(target=run, daemon=True, name="cases-count").start()
     return tuple(hit["val"]) if hit else None
+
+
+def refresh(qs, key, keep=24 * 3600):
+    """Hozir hisoblab keshga yozish (fon oqimi va ish vaqtidagi isitish)."""
+    import time
+    val = count(qs)
+    cache.set(f"support:cases:v2:{key}", {"at": time.time(), "val": list(val)}, keep)
+    return val

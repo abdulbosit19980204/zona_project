@@ -72,6 +72,9 @@ def needed(q, d):
     from .levels import ASK_ACTION_RX
     if ASK_ACTION_RX.search(q.text or ""):
         return False  # «Кушиб беринг» + skrinshot — amal so'rovi (L2): obyekt rasmda, «nima ishlamayapti?» o'rinsiz
+    from .engine import UNGROUNDED_NOTE
+    if d.note == UNGROUNDED_NOTE:
+        return True  # bazada yo'q xato, AI ijrochi to'qigan (AN15): matnli savolda ham avval bir marta aniqlashtiriladi
     return contentless(q.text, bool(q.photo_file_id))
 
 

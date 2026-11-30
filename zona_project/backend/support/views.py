@@ -1424,10 +1424,13 @@ def home_view(request):
         from .workload import period
         params = {k: qp.get(k) for k in ("from", "to", "days") if qp.get(k)}
         _s, _e, info = period(params, default_days=1)
-        key = f"home:resp:v2:{info['from']}:{info['to']}"
-        # 60 s yangi; eskirgani darhol qaytadi va fonda yangilanadi — so'rov og'ir hisobni kutmaydi (AN14: 4,2 s edi)
+        # 60 s yangi; eskirgani darhol qaytadi va fonda yangilanadi — so'rov og'ir hisobni kutmaydi (AN14: 4,2 s edi);
+        # kesh 24 soat, ekranda «HH:MM holatiga · yangilanmoqda» (generated_at, refreshing)
         from . import swr
-        return Response(swr.get(key, lambda: home(params=params), fresh=60, keep=1800))
+        from .home import resp_key
+        meta = {}
+        val = swr.get(resp_key(info), lambda: home(params=params), fresh=60, info=meta)
+        return Response({**val, "refreshing": bool(meta.get("refreshing"))})
     try:
         days = int(qp.get("days") or 7)
     except ValueError:

@@ -418,3 +418,103 @@ class PM2002NextTests(ThreadBase):
         d = repeat_complaint(ask(3, "", "Торговая точка Mubin Market\nотправлена на модерацию"),
                              engine.Decision("image", e, 95, full, False, []))
         self.assertIn("yuqoridagi holatning o'zi", d.text)  # xuddi shu nuqta — qisqa holat
+
+
+class PM2300Tests(ThreadBase):
+    """PM 30.11 23:00: AN2 (a) umumiy buyruq, AN2 (b) CLARIFY ga qisqa shikoyat, AN15 qolgani."""
+
+    staff_user = ThanksAndStaffReplyTests.staff_user
+    closed_with = PM2002NextTests.closed_with
+
+    def test_thanks_with_any_request_is_not_yes(self):
+        from . import resolution
+        for t in ("Спасибо, добавьте ещё одну точку", "Спасибо, удалите", "Спасибо, скиньте пароль",
+                  "Спасибо, подтвердите вторую точку", "Спасибо, перенесите", "Спасибо, когда привезут", "Спасибо, как добавить",
+                  "Рахмат, буни ҳам қўшиб қўйинг", "Rahmat, parol yuboring", "Rahmat, yana bitta nuqtani tasdiqlang",
+                  "Rahmat, lokatsiyani o'zgartiring", "Rahmat, qanday qo'shaman", "Рахмат, скидка қачон чиқади"):
+            self.assertNotEqual(resolution.feedback_kind(t), "yes", t)
+        for t in ("Rahmat parol keldi", "Спасибо, доступ открыли", "Рахмат безнал очилди", "Безнал чиқди рахмат", "Доступ есть, спасибо",
+                  "Спасибо, пароль получила", "Спасибо что открыли точку", "Маршрут очилди рахмат", "Rahmat ochib berdilar",
+                  "Rahmat parolni oldim", "Aksiya qushildi raxmat", "Все решилось спасибо", "Спасибо. Следующим заказом проверим",
+                  "Rahmat, sog' bo'ling", "Рахмат, соғ бўлинг", "Raxmat baraka toping", "Ming rahmat", "Минг рахмат",
+                  "Спасибо, извините за беспокойство", "Спасибо, в визите появилось", "Rahmat charchamang", "Rahmat omon bo'ling",
+                  "Zo'r qilding rahmat", "Спасибо, как всегда быстро", "Aksiyaning o'zi chiqdi rahmat", "Спасибо, заработало когда перезашёл"):
+            self.assertEqual(resolution.feedback_kind(t), "yes", t)
+
+    def test_short_complaint_to_clarify_reopens_closed(self):
+        for i, text in enumerate(("Чикмаяпти", "не выходит", "iwlamadi", "не поменялось")):
+            q = self.closed_with(1000 + i * 10, 300 + i, kind=Message.CLARIFY)
+            self.h().handle(group_msg(1002 + i * 10, 300 + i, text, reply_to=1001 + i * 10))
+            q.refresh_from_db()
+            self.assertEqual((q.status, q.resolution), (Message.ESCALATED, Message.NO), text)
+            self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=1002 + i * 10).exists(), text)
+
+    def team(self):
+        from zona.models import Department, Member, TeamContact
+
+        from .models import Settings
+        dep = Department.objects.create(name="IT")
+        self.said = Member.objects.create(name="Saidabror", role="Operator", department=dep, level="L1", telegram="StargroupSaid")
+        self.xus = Member.objects.create(name="Xusniddin", role="IT", department=dep, level="L1", telegram="ganiyevxusniddin")
+        pt = Member.objects.create(name="Pro-target", role="ProTarget", department=dep, level="EXT", is_team=True)
+        it = Member.objects.create(name="IT support (umumiy akkaunt)", role="IT", department=dep, level="L1", is_team=True)
+        TeamContact.objects.create(member=pt, name="Guzel Taipova", telegram="Guzel_Taipova")
+        TeamContact.objects.create(member=it, name="STAR GROUP | IT SUPPORT", telegram="IT_StarGroup", operator=self.xus)
+        Settings.objects.update(ai_enabled=True, ai_primary=True, task_all_escalated=True, tasks_enabled=True,
+                                category_owners={"promo": self.said.pk, "client": pt.pk})
+
+    def ai(self, text):
+        return {"text": text, "confidence": 90, "needs_human": False, "reason": "", "meta": {}}
+
+    def test_names_mentions_and_system_cause(self):
+        from . import engine
+        self.team()
+        for t in ("Guzel Taipova tekshiradi", "Гузель проверит", "@StargroupSaid ga yozing", "Saidabror yoki Xusniddin ko'radi",
+                  "Bu xato 1C tizimidagi ma'lumotlar bilan bog'liq", "Ошибка связана с данными в 1С",
+                  "mas'ullar (Pro-target jamoasi yoki Saidabror) muammoni tekshirib berishadi"):
+            self.assertTrue(engine.ungrounded_owner(t, "Введённые данные некорректны"), t)
+        for t in ("Ilovani qayta ishga tushiring va ma'lumotlarni tekshirib kiriting", "В ProTarget нажмите «Синхронизировать»",
+                  "Star Group ilovasida qayta urinib ko'ring"):
+            self.assertFalse(engine.ungrounded_owner(t, "Введённые данные некорректны"), t)
+
+    def test_followup_is_guarded(self):
+        """28731 «2marta tekshirib qayta kiritim barbir ham bolmadi» — davom xabarida ham AI ijrochi to'qimaydi."""
+        from unittest import mock
+
+        from . import engine
+        self.team()
+        raw = "2marta yekshirib qayta kiritim barbir ham bolmadi"
+        with mock.patch.object(engine, "ai_answer", return_value=self.ai(
+                "Ma'lumotlarni yuborsangiz, mas'ullar (Pro-target jamoasi yoki Saidabror) muammoni tekshirib berishadi.")):
+            d = engine.followup(raw, "uz", "Mijoz: Введённые данные некорректны")
+            self.assertEqual((d.needs_human, d.text, d.note), (True, "", engine.UNGROUNDED_NOTE))
+            self.assertEqual(d.responsible[0]["name"], "Xusniddin")  # birinchi liniya
+            known = engine.followup(raw, "uz", "", ocr="Торговая точка отправлена на модерацию")  # toifa aniq (client) — to'silmaydi
+            self.assertEqual(known.stage, "ai")
+
+    def test_text_question_gets_clarify_then_owner_and_task(self):
+        from unittest import mock
+
+        from . import clarify, engine, tasks
+        self.team()
+        q = self.escalated(1200, uid=400)
+        Message.objects.filter(pk=q.pk).update(text="Введённые данные некорректны", status=Message.NEW, entry=None, stage="",
+                                               next_ask_at=None)
+        q.refresh_from_db()
+        with mock.patch.object(engine, "ai_answer", return_value=self.ai("Bu xato odatda 1C bilan bog'liq, Saidabror hal qiladi.")):
+            d = engine.decide(q.text, "ru", text=q.text)
+        self.assertEqual((d.needs_human, d.note), (True, engine.UNGROUNDED_NOTE))
+        self.assertTrue(clarify.needed(q, d))                       # 1) aniqlovchi savol
+        q.stage, q.next_ask_at = "ask", timezone.now()
+        self.assertFalse(clarify.needed(q, d))                      # bir marta
+        q.stage, q.status = "", Message.ESCALATED
+        self.assertEqual(d.responsible[0]["telegram"], ["ganiyevxusniddin"])  # 2) mas'ul
+        self.assertEqual(tasks.decide_task(q, d)[:2], (True, "ganiyevxusniddin"))  # 3) vazifa
+
+    def test_cyrillic_promo_is_promo(self):
+        from . import engine
+        self.team()
+        t = "Добрый день промо на подарочные милка не срабатывает"
+        self.assertEqual(systems.detect(t)["category"], "promo")  # 28648
+        self.assertFalse(engine.ungrounded_owner("Saidabror проверит лимит", t))
+        self.assertNotEqual(systems.detect("", "Каталог Промо Корзина Заказ")["category"], "promo")  # skrinshotdagi bo'lim nomi

@@ -1489,7 +1489,7 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
             # yorliq — AI javobi tuzilgan yozuv (FAQ topgani javobga mos kelmasa — u emas): 0q, 28558
             top = ai_source(ai["text"], [*([e] if faq_ok else []), *seen_by_ai], keep=e if faq_ok else None)
             if top is None and ungrounded_owner(ai["text"], qtext, ocr):
-                return Decision("", None, 0, "", True, resp, note=UNGROUNDED_NOTE)
+                return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)
             return Decision("ai", top, ai["confidence"], ai["text"], False, own(top) if top else resp, note=ai["reason"])
     if faq_ok:
         return Decision("faq", e, score, render_answer(e, {}, lang), False, own(e), {}, e.status != Entry.APPROVED)
@@ -1501,7 +1501,7 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         if ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence:
             src = ai_source(ai["text"], seen_by_ai)
             if src is None and ungrounded_owner(ai["text"], qtext, ocr):
-                return Decision("", None, 0, "", True, resp, note=UNGROUNDED_NOTE)
+                return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)
             return Decision("ai", src, ai["confidence"], ai["text"], False, own(src) if src else resp, note=ai["reason"])
     d = Decision("", None, max(score, rule_conf), "", True, resp)
     if ai:
@@ -1515,7 +1515,10 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
 # yoki «tizim / jamoa hal qiladi» desa — javob yuborilmaydi: aniqlovchi savol (clarify) va mas'ulga
 OWNER_CLAIM_RX = re.compile(r"(?i)(tomonidan\s+hal|hal\s+qil|решает|решается|реша\w+\s+через|провер(ит|ят|яет|яют)|tekshiradi|"
                             r"ko.?rib\s+chiqadi|обратитесь\s+(к|в)|murojaat\s+qiling|занимается)")
-SYS_NAME_RX = re.compile(r"(?i)((?<!\w)1\s?[СC](?!\w)|PRBC|pro[-\s]?target|протаргет|про[-\s]?таргет)")
+_SYS = r"(?:(?<!\w)1\s?[СC](?!\w)|PRBC|pro[-\s]?target|протаргет|про[-\s]?таргет)"
+SYS_NAME_RX = re.compile(rf"(?i){_SYS}")
+# «1C tizimidagi ma'lumotlar bilan bog'liq», «связано с 1С» — sabab-tizim ham to'qilgan (PM 30.11 23:00)
+SYS_CAUSE_RX = re.compile(rf"(?i){_SYS}[^.!?\n]{{0,60}}(bog.?li[qk]|боғлиқ|боглик|связан)|(связан\w*|bog.?li[qk])[^.!?\n]{{0,40}}{_SYS}")
 UNGROUNDED_NOTE = "AI javobi bazada yo'q — xodim / tizim nomini to'qimasin (AN15): aniqlovchi savol va mas'ulga"
 
 
@@ -1525,7 +1528,35 @@ def ungrounded_owner(ai_text, qtext, ocr=""):
     if systems.detect(qtext or "", ocr or "")["category"]:
         return False
     t = ai_text or ""
-    return named_staff(t) is not None or bool(OWNER_CLAIM_RX.search(t) and SYS_NAME_RX.search(t))
+    return _names_person(t) or bool(OWNER_CLAIM_RX.search(t) and SYS_NAME_RX.search(t)) or bool(SYS_CAUSE_RX.search(t))
+
+
+def _names_person(text):
+    """Matnda @belgi yoki odam ismi (ichki xodim ham, tashqi jamoa a'zosi ham: «Guzel Taipova», «Гузель») bormi."""
+    from zona.models import TeamContact
+    if re.search(r"@\w{4,}", text or ""):
+        return True
+    words = {w.replace("x", "h") for w in toks(text or "")}
+    if not words:
+        return False
+    names = list(Member.objects.filter(is_team=False).exclude(name="").values_list("name", flat=True))
+    names += list(TeamContact.objects.filter(operator__isnull=True).exclude(name="").values_list("name", flat=True))  # umumiy akkaunt — odam emas
+    for n in names:
+        first = (toks(n) or [""])[0].replace("x", "h")
+        if len(first) >= 4 and first in words:
+            return True
+    return False
+
+
+def unknown_owner(settings=None):
+    """AN15 (3): toifasi ham, yozuvi ham yo'q xato — birinchi liniya: «Boshqa» toifasi mas'uli (sozlangan bo'lsa), bo'lmasa
+    umumiy IT support akkauntining operatori. -> mas'ullar ro'yxati (bo'sh bo'lishi mumkin)."""
+    m = category_owner("other", settings)
+    if m is None:
+        from zona.models import TeamContact
+        c = TeamContact.objects.filter(operator__isnull=False).select_related("operator").order_by("id").first()
+        m = c.operator if c is not None else None
+    return [_person(m)] if m is not None and getattr(m, "level", "") != "EXT" else []
 
 
 SOURCE_MIN = 70        # AI javobi mazmunli so'zlarining shuncha foizi yozuv javobida bo'lsa — javob shu yozuvdan
@@ -1600,7 +1631,7 @@ def semantic_decision(qtext, lang, entries, settings, own):
                     note=f"semantik o'xshashlik {sim:.2f} (farq {gap:.2f})")
 
 
-def followup(raw, lang, history, asker="", previous=""):
+def followup(raw, lang, history, asker="", previous="", ocr=""):
     """Bitta mavzu bo'yicha davom xabari (bot javob bergan, odam yana yozdi): shablon/baza o'sha javobni takrorlaydi —
     shuning uchun to'g'ridan-to'g'ri AI, butun suhbat bilan. AI ishonmasa — odamga (needs_human)."""
     settings = Settings.load()
@@ -1616,6 +1647,8 @@ def followup(raw, lang, history, asker="", previous=""):
     resp = apply_owner(Decision("", None, 0, "", True, resp), raw).responsible
     if (ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence
             and " ".join(ai["text"].split()) != " ".join((previous or "").split())):
+        if ai_source(ai["text"], ranked[:6]) is None and ungrounded_owner(ai["text"], raw, ocr):
+            return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)  # 28731
         return Decision("ai", None, ai["confidence"], ai["text"], False, resp, note=ai["reason"])
     d = Decision("", None, 0, "", True, resp)
     if ai:

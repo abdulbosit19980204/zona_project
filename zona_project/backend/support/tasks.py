@@ -262,8 +262,25 @@ def outlet_sig(q, entry=None):
         return "codes:" + ",".join(sorted(codes))
     entry = entry if entry is not None else (q.entry if q.entry_id else None)
     f = extract_fields(entry, raw) if entry is not None else {}
-    name = (f.get("nom") or f.get("name") or "").strip().lower()
+    name = norm_name(f.get("nom") or f.get("name") or "")
     return f"nom:{name}" if len(name) >= 3 else ""
+
+
+def norm_name(name):
+    """Nuqta nomi: kirill / lotin, katta-kichik harf va tinish belgisisiz («Бизда Гроуп» = «BIZDA GROUP»)."""
+    from .engine import fold
+    return " ".join(re.findall(r"\w+", fold(re.sub(r"['ʻʼ‘’`\"«»]", "", name or "")).lower()))
+
+
+def same_outlet(a, b):
+    """Ikki nuqta belgisi (outlet_sig) bitta nuqtami: teng, yoki nomlardan biri ikkinchisining ichida (≥ 2 so'z:
+    «BIZDA GROUP» ⊂ «Бизда Гроуп Махсудоти»)."""
+    if not a or not b or a == b:
+        return bool(a) and a == b
+    if a.startswith("nom:") and b.startswith("nom:"):
+        x, y = set(a[4:].split()), set(b[4:].split())
+        return min(len(x), len(y)) >= 2 and (x <= y or y <= x)
+    return False
 
 
 REPEAT_DAYS = 7  # shu mijoz kodi bo'yicha oldingi savol shu muddatda bo'lsa — vazifada «🔁 takroriy» (AN3)

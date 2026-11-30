@@ -50,6 +50,33 @@ def warm_stock(force_catalog):
     threading.Thread(target=run, name="onec-stock", daemon=True).start()
 
 
+_HOME = {"at": 0.0}
+
+
+def warm_home():
+    """Bosh sahifa keshi («bugun», «7 kun») — ish vaqtida fonda, alohida oqimda (AN14)."""
+    import threading
+
+    from support import home
+    if time.time() - _HOME["at"] < home.WARM_EVERY or not home.warm_due():
+        return None
+    if any(t.name == "home-warm" for t in threading.enumerate()):
+        return None
+    _HOME["at"] = time.time()
+
+    def run():
+        close_old_connections()
+        try:
+            home.warm()
+        except Exception:  # noqa: BLE001 — panel keshi PRBC ishini to'xtatmasin
+            log.exception("bosh sahifa keshi")
+        finally:
+            close_old_connections()
+    t = threading.Thread(target=run, name="home-warm", daemon=True)
+    t.start()
+    return t
+
+
 def scan_access():
     """Ruxsatlar nazorati; xato bo'lsa ham vaqt yoziladi (har 10 soniyada qayta urinmasin), sababi hisobotda."""
     try:
@@ -93,6 +120,7 @@ class Command(BaseCommand):
                     last_catalog = time.time()
                 warm_stock(full)  # «недостаточно остатка», «tovar yo'q» — qoldiq soatiga, katalog sutkada
             try:
+                warm_home()
                 conn = Connection.get()
                 Connection.objects.filter(pk=1).update(worker_beat=timezone.now())
                 if conn.enabled and conn.phone and conn.password_enc:

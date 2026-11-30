@@ -8,7 +8,7 @@
    bot o'shanda topa olmagan haqiqiy matnlar; keyin standartning o'z manbalari va bot shu standart bilan javob bergan
    savollar. Hech narsa yuborilmaydi, AI chaqirilmaydi.
 """
-from .models import Entry, Message
+from .models import Entry, Message, Settings
 
 SMOKE = [
     ("lokatsiya uzoq deyapti", ("joylashuv", "uzoq", "geolok", "активной зоне"), True),
@@ -24,8 +24,19 @@ def _decide(text):
         return engine.decide(text, engine.detect_lang(text), text=text, live=False)
 
 
+def warm():
+    """Yangi jarayonda semantik indeks fonda yuklanadi — birinchi savol unsiz qolmasin (01.12: 29/34 → 28/34 shundan)."""
+    try:
+        from . import semantic
+        if Settings.load().semantic_enabled and semantic.available():
+            semantic.ensure_index()
+    except Exception:  # noqa: BLE001 — indeks xatosi sinovni to'xtatmasin
+        pass
+
+
 def run_smoke():
     """-> [(savol, ok, izoh)]"""
+    warm()
     out = []
     for text, keys, want_answer in SMOKE:
         d = _decide(text)

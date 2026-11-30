@@ -67,6 +67,33 @@ ASK_RX = re.compile(
     r"отправьте|пришлите|дайте|откройте|включите|обновите|сбросьте|очинг|очиб\s+бер(инг|инглар|ила)?\b|oching|ochib\s+ber(ing|inglar|ila)?\b|yangilang|янгиланг|"
     r"tiklang|тикланг|yoqib\s+ber(ing|inglar|ila)?\b|ёқиб\s+бер(инг|ила)?\b|(надо|нужно|kerak|керак)\s+(?!emas|эмас|не\b)\w+|"
     r"\b(nma|nima|нма|нима)\s+bo.?ldi|что\s+случилось|почему)")
+# umumiy buyruq fe'li (PM 30.11 23:00): «добавьте», «скиньте», «yuboring», «tasdiqlang», «қўшиб қўйинг» va «qachon / qanday»
+IMPER_RX = re.compile(r"(?i)(?<!\w)(\w{2,}(?:йте|ите|ьте)(?:сь)?|\w{2,}(?:ng|нг)(?:lar|лар)?)(?!\w)")
+# buyruq shaklidagi minnatdorchilik / kechirim va boshqa so'zlar («sog' bo'ling», «baraka toping», «ming rahmat», «извините»),
+# qaratqich («aksiyaning»), o'tgan zamon («qilding»), shart («bo'lsang»), «на сайте / в визите»
+IMPER_SKIP = re.compile(
+    r"(?i)^(здравствуйте|извин\w+|простите|будьте|живите|берегите|отдыхайте|давайте|хотите|видите|помните|знаете|"
+    r"сайте|визите|лимите|кредите|аудите|не(пережив|волну|беспоко)\w+|"
+    r"(bo|бў|бу|бо)(l|л)(ing|инг|mang|манг)(lar|лар)?|topin?g(lar)?|топинг(лар)?|yasha\w+|яша\w+|charcha\w+|чарча\w+|"
+    r"qoling(lar)?|[кқ]олинг(лар)?|yuring(lar)?|юринг(лар)?|kechir\w+|кечир\w+|uzr\w*|"
+    r"ming|минг|eng|энг|keng|кенг|teng|тенг|song|сўнг|сунг|tong|тонг|rang|ранг|"
+    r"\w*(ning|нинг|ding|динг|sang|санг)(lar|лар)?)$")
+IMPER_PHRASE = re.compile(r"(?i)не\s+(переживайте|волнуйтесь|беспокойтесь)|(dam|дам)\s+(oling|олинг)|(salom|салом)\s+(ayting|айтинг)")
+WHEN_HOW_RX = re.compile(
+    r"(?i)((?<!\w)когда\s+(?!(?:(?:я|мы|он|она|они|вы)\s+)?\w+(?:л|ла|ло|ли|лся|лась|лось|лись)(?!\w))\w|"
+    r"(?<!так )(?<!\w)как\s+(?!всегда|обычно|раз(?!\w)|только|надо|нужно|и(?!\w))\w|"
+    r"(?<!\w)(qachon|качон|қачон)(?!\w)|(?<!har )(?<!ҳар )(?<!хар )(?<!\w)(qanday|қандай|кандай)(?!\w))")
+
+
+def asks(text):
+    """Xabarda so'rov bormi: buyruq fe'li (ro'yxat va umumiy shakl) yoki «qachon / qanday» savoli — «rahmat» bilan birga kelsa ham."""
+    t = text or ""
+    if ASK_RX.search(t) or WHEN_HOW_RX.search(t):
+        return True
+    t = IMPER_PHRASE.sub(" ", re.sub(r"['ʻʼ‘’`]", "", t))
+    return any(not IMPER_SKIP.match(m.group(1)) for m in IMPER_RX.finditer(t))
+
+
 # bir xil standart javobdan keyin norozilik («yana», «nega ko'p», «опять») — M8 (runner) va AN11 (cases)
 REPEAT_COMPLAINT_RX = re.compile(
     r"(?i)(?<!\w)(yana|yena|яна|ена|опять|снова|(ещё|еще)\s+раз|hali\s*ham|haliyam|xaliyam|ko.?p|кўп|куп|много|"

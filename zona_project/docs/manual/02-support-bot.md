@@ -147,7 +147,8 @@ faollashadi.
   oxirgi sutkadagi savoliga qo'shiladi, bot AI javob yozmaydi.
 - **Yopilgan savolga reply qilingan yangi muammo** — savol «hal bo'ldi» bo'lgan yoki 30 daqiqadan eski bo'lsa va reply'da mazmunli
   matn, yangi kod (UZ-…, zakaz, STIR) yoki rasm bo'lsa — bu **yangi savol** (avval jim qo'shilib ketardi). Botning o'zi so'ragan
-  ma'lumotga javob va «Ҳал қилдик, раҳмат!» kabi yopuvchi gap — avvalgidek eski savolga qo'shiladi.
+  ma'lumotga javob va «Ҳал қилдик, раҳмат!» kabi yopuvchi gap — avvalgidek eski savolga qo'shiladi. Yopilgan savolda xodim javobiga yoki
+  aniqlashtirishiga qisqa shikoyat («Чикмаяпти», «не выходит», «iwlamadi») — o'sha savol qayta ochiladi («hal bo'lmadi»).
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).
@@ -167,7 +168,11 @@ havolasi va fayl yo'li. Qo'lda: `manage.py support_daily_audit [--day 2026-11-30
 Marshrut (agent o'zi PRBC'da, bo'lmasa supervayzer 1C orqali), parol (guruhda yozilmaydi — shaxsiy xabarda) va moderatsiya
 muddati (avtomatik 5–10 daqiqa, qo'lda 1 soatgacha) — AI bilim paketi (`bot_skill.md`), kod matnlari va **tasdiqlangan**
 yozuvlarning uz / ru javoblarida bir xil bo'lishi tekshiriladi. Qo'lda: `manage.py support_rule_check` (faqat o'qiydi; zid
-qator bo'lsa ro'yxati va xato kodi). Deploydan keyingi smoke ham tekshiradi: «Qoida farqi: N» — 0 bo'lmasa sinov o'tmaydi.
+qator bo'lsa ro'yxati va xato kodi). Tekshiruv band bo'yicha — ikki qatorga bo'lingan gap ham; manbalar: `bot_skill.md`,
+marshrut matnlari, AI ko'rsatmasi (`AI_SYSTEM`), PRBC kartasidagi ProTarget holatlari va tasdiqlangan yozuvlar. Muddat kun / yarim soat /
+min / дақиқа ko'rinishida ham, parolda «shu yerga», «в этот чат» ham ushlanadi; «5–10 daqiqa, 30 daqiqadan keyin ham chiqmasa yozing» —
+zid emas. Deploydan keyingi smoke: **repo** farqi — sinov o'tmaydi; **bazadagi** farq — ogohlantirish va admin chatiga xabar (24 soatda
+bir marta), deploy to'xtamaydi.
 Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rilang yoki qoida o'zgargan bo'lsa kodni yangilang.
 
 ## O'z-o'zini o'qitish
@@ -193,7 +198,10 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
 - **Javob tili:** «Ассалому алайкум» kabi o'zbekcha kirill salom — o'zbekcha (agentning oldingi savollari ruscha bo'lsa ham).
 - **Bazada yo'q xato — ijrochi to'qilmaydi (AN15).** AI javobi bilim bazasidagi yozuvga tayanmagan, savol toifasi aniqlanmagan va
   javobda xodim ismi yoki «1C / Pro-target hal qiladi» bo'lsa — bu javob yuborilmaydi: bot aniqlovchi savol beradi (nima bo'lyapti,
-  skrinshot, nuqta / zakaz) va savol mas'ulga o'tadi (28727). Kunlik auditda «bazada yo'q ism» belgisi.
+  skrinshot, nuqta / zakaz) va savol mas'ulga o'tadi (28727). To'siladi: ichki xodim yoki Pro-target a'zosining ismi (lotin /
+  kirill), @belgi, «1C / PRBC / Pro-target hal qiladi», «1C … bilan bog'liq / связано с 1С» — davom xabaridagi AI javobida ham (28731).
+  Matnli savolda ham avval bir marta aniqlashtiriladi; keyin ham noma'lum bo'lsa mas'ul — «Boshqa» toifasi egasi (Sozlamalar; bo'sh
+  bo'lsa umumiy IT support akkaunti operatori) va unga vazifa. Kunlik auditda «bazada yo'q ism» belgisi.
 - **Qaysi ibora o'rganilmaydi:** faqat salom («Ассалому алейкум»), 3 so'zdan kam («Нукус к3», «Можете проверить»),
   @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib berasizmi») yoki faqat umumiy iltimos
   («Можете проверить пожалуйста срочно»). Bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni berardi.
@@ -454,7 +462,8 @@ aniqlovchi savol berilmaydi.
 Panelning bosh sahifasi (`/`) — butun tizim bir joyda: bot qancha savolni o'zi hal qildi, xodim vaqtini qancha tejadi,
 qayerda kamchilik bor va qaysi tomonga ketyapti. Raqamlar holat paneli, Tahlil va PRBC nazorati bilan bir xil ta'rifda
 (test guruh va tarix importi chiqarilgan). Har daqiqada yangilanadi (sahifa kutmaydi: oxirgi hisob darhol ko'rsatiladi, yangisi
-fonda tayyorlanadi); telefonda (375 px) bitta ustun, grafiklar to'liq kenglikda.
+fonda tayyorlanadi — davr qatorida «HH:MM holatiga · yangilanmoqda», «holatlar» yonida o'z vaqti; kesh 24 soat, «bugun» va «7 kun» ish vaqtida
+har 5 daqiqada fonda isitiladi); telefonda (375 px) bitta ustun, grafiklar to'liq kenglikda.
 
 **Davr.** Yuqori o'ngda: Bugun (standart) · Kecha · 7 kun · 30 kun · Bu oy · O'tgan oy · Ixtiyoriy (dan — gacha). Tanlov
 manzilda saqlanadi (`/?from=YYYY-MM-DD&to=YYYY-MM-DD`) — sahifa yangilanganda ham, havolani yuborsangiz ham o'sha davr
@@ -509,7 +518,7 @@ panelidan pastda — «L1 (7 kun): bot o'zi X% (a/b) · maqsad 90% · xodimga ke
 Xabarda haqiqiy so'rov bo'lsa (muammo so'zi — «chiqmayapti», «не работает»; amal so'rovi; nuqta yoki agent kodi —
 «Sr 1», «UZ-…»; «дайте доступ», «безнал очинг», «parolni yangilang», «проверьте») — u savol bo'lib qoladi, rahmat
 yoki @belgi bilan boshlansa ham. «Следующим заказом проверим» (birinchi shaxs) — so'rov emas. Savol egasining «rahmat»i: ot yoki o'tgan
-zamon bilan («parol keldi», «доступ открыли», «очилди», «решилось») — «hal bo'ldi»; buyruq fe'li bilan («текшириб беринг», «дайте») — so'rov. Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
+zamon bilan («parol keldi», «доступ открыли», «очилди», «решилось») — «hal bo'ldi»; har qanday buyruq fe'li bilan («текшириб беринг», «дайте», «добавьте», «yuboring», «tasdiqlang») yoki «qachon / когда / qanday / как» savoli — so'rov («sog' bo'ling», «ming rahmat», «извините» — minnatdorchilik). Salomdan keyin matn bo'lsa — matn bo'yicha. Chiqarilganlar soni L1 qatorida
 alohida: «savol emas: N».
 
 Xodimga ketgan L1 sababi:

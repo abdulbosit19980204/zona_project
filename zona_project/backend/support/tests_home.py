@@ -1,6 +1,8 @@
 """Bosh sahifa — bot tahlili (KOORDINATSIYA K-1 / N8-3): bitta so'rovda hamma bo'lim; biri yiqilsa — qolgani ishlaydi."""
 from unittest import mock
 
+from django.test import TransactionTestCase
+
 from .models import Message, Settings
 from .tests_controls import ControlsBase
 
@@ -113,3 +115,98 @@ class SwrTests(ControlsBase):
         cache.set("t:k", {"at": time.time() - 120, "val": "old"}, 600)
         self.assertEqual(swr.get("t:k", lambda: "v3", fresh=60), "v3")  # test tranzaksiyasida — darhol
         self.assertEqual(len(calls), 1)
+
+    def test_response_has_time_and_refreshing_flag(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.login("viewer")
+        d = self.call("get", "home/").json()
+        self.assertIn("generated_at", d)
+        self.assertFalse(d["refreshing"])
+        self.assertIn("cases_at", d["questions"])
+
+    def test_warm_fills_today_and_week(self):
+        from django.core.cache import cache
+
+        from . import home, swr
+        cache.clear()
+        keys = home.warm()
+        self.assertEqual(len(keys), 2)
+        for k in keys:
+            got = {}
+            swr.get(k, lambda: self.fail("kesh bo'sh"), fresh=60, info=got)
+            self.assertFalse(got["refreshing"])
+
+    def test_warm_only_in_work_time(self):
+        from datetime import datetime
+
+        from . import home, workload
+        workload._HOURS["key"] = None
+        Settings.load()
+        Settings.objects.update(work_from=9, work_to=18, work_days="0,1,2,3,4")
+        at = lambda d, h: datetime(2026, 12, d, h, 30, tzinfo=workload.TZ)  # noqa: E731
+        got = [home.warm_due(at(1, 8)), home.warm_due(at(1, 17)), home.warm_due(at(1, 18)), home.warm_due(at(1, 3)), home.warm_due(at(5, 12))]
+        workload._HOURS["key"] = None
+        self.assertEqual(got, [True, True, False, False, False])  # 05.12 — shanba
+
+
+class SwrBackgroundTests(TransactionTestCase):
+    """AN14: fon shoxi — tranzaksiyadan tashqarida eski qiymat darhol qaytadi, yangisi fon oqimida yoziladi."""
+
+    def wait(self, name):
+        import threading
+        for t in threading.enumerate():
+            if t.name == name:
+                t.join(10)
+
+    def test_stale_value_returned_then_refreshed_in_background(self):
+        import time
+
+        from django.core.cache import cache
+
+        from . import swr
+        cache.clear()
+        cache.set("t:bg", {"at": time.time() - 13 * 3600, "val": "kechagi"}, swr.KEEP)
+        info, calls = {}, []
+        self.assertEqual(swr.get("t:bg", lambda: calls.append(1) or "yangi", fresh=60, info=info), "kechagi")  # kutmaydi
+        self.assertTrue(info["refreshing"])
+        self.wait("swr")
+        info = {}
+        self.assertEqual(swr.get("t:bg", lambda: self.fail("qayta hisob"), fresh=60, info=info), "yangi")
+        self.assertEqual((calls, info["refreshing"]), ([1], False))
+        self.assertGreaterEqual(swr.KEEP, 12 * 3600)
+
+    def test_background_error_keeps_old_value_and_releases_lock(self):
+        import time
+
+        from django.core.cache import cache
+
+        from . import swr
+        cache.clear()
+        cache.set("t:err", {"at": time.time() - 120, "val": "eski"}, 600)
+
+        def boom():
+            raise RuntimeError("x")
+        with self.assertLogs("support", "ERROR"):
+            self.assertEqual(swr.get("t:err", boom), "eski")
+            self.wait("swr")
+        self.assertIsNone(cache.get("t:err:lock"))
+        self.assertEqual(cache.get("t:err")["val"], "eski")
+
+    def test_cases_background_with_time(self):
+        import time
+
+        from django.core.cache import cache
+
+        from . import cases
+        from .models import Message
+        cache.clear()
+        info = {}
+        qs = Message.objects.filter(kind=Message.QUESTION)
+        self.assertIsNone(cases.cached(qs, "t", info=info))      # birinchi marta — kutmaydi
+        self.assertTrue(info["refreshing"])
+        self.wait("cases-count")
+        info = {}
+        self.assertEqual(cases.cached(qs, "t", info=info), (0, 0))
+        self.assertFalse(info["refreshing"])
+        self.assertLess(abs(info["at"] - time.time()), 30)

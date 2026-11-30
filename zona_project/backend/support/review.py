@@ -183,8 +183,21 @@ def _drop_media(tg, q, res, text):
     mid = (sent or {}).get("message_id")
     if not mid:
         return {}
-    tg.delete(q.chat_id, old)
+    if not tg.delete(q.chat_id, old):
+        tg.delete(q.chat_id, mid)  # eskisi o'chmadi (48 soatdan eski) — ikkita «♻️» qolmasin: yangisi olinadi
+        return {}
     return {field: mid}
+
+
+def _return_media(tg, q, s, res, body):
+    """M11: yashirishda mediali xabar matnliga almashgan — javob to'g'ri chiqsa fayl ham qaytadi (runner.reattach)."""
+    if q.fixed_msg_id or not q.entry_id or not isinstance(res, dict) or any(res.get(k) for k in MEDIA_KEYS):
+        return
+    try:
+        from .runner import Handler
+        Handler(q.bot, tg).reattach(q, q.entry, shown_id(q), body, buttons(q, s))
+    except Exception:  # noqa: BLE001 — fayl xatosi matnni qaytarishni to'xtatmasin
+        log.exception("restore media q=%s", q.pk)
 
 
 def restore(tg, q, settings=None):
@@ -199,10 +212,11 @@ def restore(tg, q, settings=None):
     else:
         body = to_html(q.answer_text or "") + (note_html(q.lang) if s.answer_test_note else "")
     try:
-        tg.edit_text(q.chat_id, shown_id(q), body, buttons=buttons(q, s))
+        res = tg.edit_text(q.chat_id, shown_id(q), body, buttons=buttons(q, s))
     except Exception as e:  # noqa: BLE001
         log.info("restore answer failed q=%s: %s", q.pk, e)
         return False
+    _return_media(tg, q, s, res, body)
     Message.objects.filter(pk=q.pk).update(answer_hidden=False, reply_html=body, collapsed_at=None)
     q.answer_hidden = False
     return True

@@ -112,6 +112,10 @@ YATT_CHANGE_RX = re.compile(
     r"(?<!\w)(ЯТТ|YaTT|YATT)\w*\W+(\w+\W+)?(ўзгар|узгар|o.?zgar|смен|помен))")
 
 
+# «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
+PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)промо")
+
+
 def detect(text="", ocr="", entry_title=""):
     """-> {"app", "origin", "category", "conf"} (bo'sh — aniqlanmadi)."""
     blob = " ".join(x for x in (text, ocr) if x)
@@ -132,6 +136,8 @@ def detect(text="", ocr="", entry_title=""):
     cat = "prbc_outlet" if prbc_outlet(" ".join(x for x in (entry_title, text, ocr) if x)) else ""
     if not cat and YATT_CHANGE_RX.search(text or ""):
         cat = "payment"  # mijoz rekvizitlari (tadbirkorlik) o'zgardi — 1C, Saidabror (M9)
+    if not cat and PROMO_TEXT_RX.search(text or ""):
+        cat = "promo"
     if not cat:
         src = " ".join(x for x in (entry_title, text) if x)
         # skrinshotdagi «Цена» (savatcha, tovar kartasi) narx savoli emas — narx toifasi faqat savol matnidan
