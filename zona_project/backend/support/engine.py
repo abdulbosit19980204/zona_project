@@ -1170,8 +1170,9 @@ def text_owner(text):
     if m is None:
         return None
     first = re.escape((m.name or "").split()[0]) if m.name else ""
-    if not first or not re.search(rf"(?i)\b{first}\w*{ACT_AFTER}", t):
-        return None
+    act_before = r"(tekshir|bajar|hal\s*qil|провер|посмотр|реша|решит|займ|выполн)\w*\W{1,4}\**"
+    if not first or not (re.search(rf"(?i)\b{first}\w*{ACT_AFTER}", t) or re.search(rf"(?i){act_before}{first}", t)):
+        return None  # ism «X tekshiradi» yoki «решает X» shaklida bo'lishi kerak
     return m
 
 

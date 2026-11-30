@@ -115,3 +115,4 @@ class TextOwnerAN2Tests(InnerOwnerTests):
     def test_action_form_still_selects_internal(self):  # 28633: «Saidabror tekshiradi» — o'zgarmaydi
         self.assertEqual(engine.text_owner("UZ-kod va zakaz raqamini yozing — Saidabror tekshiradi."), self.said)
         self.assertEqual(engine.text_owner("Bu savolni Xusniddin hal qiladi"), self.xus)
+        self.assertEqual(engine.text_owner("Этот вопрос решает **Xusniddin** — опишите подробно"), self.xus)

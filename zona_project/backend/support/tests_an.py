@@ -32,6 +32,11 @@ class ClosedReplyNewIssueTests(ThreadBase):
         self.h().handle(group_msg(21, 1, "Ҳал қилдик, раҳмат!", reply_to=q.bot_reply_id))
         self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=21).exists())
 
+    def test_thanks_sentence_to_closed_answer_is_not_new(self):  # 28472
+        q = self.closed(15)
+        self.h().handle(group_msg(25, 1, "Видимо вы отвязали у агента вышло правильно  Спасибо большое", reply_to=q.bot_reply_id))
+        self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=25).exists())
+
     def test_answer_to_bot_ask_stays_info(self):
         q = self.escalated(12)
         Message.objects.filter(pk=q.pk).update(bot_reply_id=6012, stage="ask", status=Message.NEW,

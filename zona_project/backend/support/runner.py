@@ -601,6 +601,9 @@ class Handler:
         t = (text or "").strip()
         if t and resolution.feedback_kind(t) == "yes":
             return False  # «hal qildik, rahmat» — yopuvchi gap
+        from . import levels
+        if t and levels.THANKS_RX.search(t) and not (levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t)):
+            return False  # «Видимо вы отвязали, вышло правильно. Спасибо большое» — minnatdorchilik (28472)
         new_ids = case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}")
         return bool(engine.learnable_question(t) or new_ids or photo)
 
