@@ -2,6 +2,13 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-01
+
+- **Tungi AI belgilash mas'ulni almashtirmaydi (AN16).** AI savolga qoidadan boshqa toifa bersa va shu toifaning mas'uli boshqa odam
+  bo'lsa — qoida toifasi qoladi (ProTarget moderatsiyasi «PRBC: yangi nuqta» bo'lib, Pro-target o'rniga Xusniddin'ga o'tardi). AI uchun
+  toifalar ta'rifi yozildi. «Vazifasiz ichki ish»da va «hal bo'lmadi» vazifasida jonli kartadagi 1C tomoni kamchiligi toifadan oldin
+  ko'riladi (Saidabror). Eski belgilarni ko'rish / tuzatish: `manage.py support_label_fix --since … [--ai prbc_outlet] [--apply]`.
+
 ## 2026-11-30
 
 - **Bitta qoida ikki joyda farq qilmasin (M10).** Marshrut, parol va moderatsiya muddati — AI bilim paketi, kod matnlari va tasdiqlangan

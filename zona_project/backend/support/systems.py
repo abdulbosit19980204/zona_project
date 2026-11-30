@@ -141,6 +141,20 @@ def detect(text="", ocr="", entry_title=""):
     return {"app": app, "origin": origin, "category": cat, "conf": conf}
 
 
+def final_category(q, ai_cat, settings=None, rule=None):
+    """AN16 (30.11): tungi AI belgisi mas'ulni almashtirmaydi — qoida toifasi bor va AI toifasining mas'uli boshqa bo'lsa
+    qoida toifasi qoladi (28705: ProTarget moderatsiyasi prbc_outlet bo'lib, Pro-target o'rniga Xusniddin'ga o'tgan)."""
+    if rule is None:
+        rule = detect(q.text or "", q.ocr_text or "", q.entry.title if q.entry_id else "")["category"]
+    if not rule or rule == ai_cat:
+        return ai_cat
+    if settings is None:
+        from .models import Settings
+        settings = Settings.load()
+    owners = settings.category_owners or {}
+    return ai_cat if ai_cat and str(owners.get(ai_cat) or "") == str(owners.get(rule) or "") else rule
+
+
 def apply(q, entry=None, save=False):
     """Qoidalar bo'yicha belgi — faqat AI yoki xodim belgilamagan bo'lsa (ularniki aniqroq)."""
     if q.labeled_by in ("ai", "staff"):

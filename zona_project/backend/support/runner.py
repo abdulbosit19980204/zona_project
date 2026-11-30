@@ -87,6 +87,8 @@ def not_solved_task(q, tg=None):
         h = q.handler if q.handler_id else None
         if h is not None and h.is_staff:
             member = h.member if h.member_id else (h.contact.member if h.contact_id else None)
+        if member is None and engine.ONEC_SIDE_RX.search(q.answer_text or ""):
+            member = engine.onec_side_owner()  # kartada 1C tomoni kamchiligi — toifadan oldin (AN16)
         if member is None and q.category:
             member = engine.category_owner(q.category)
         if member is None or getattr(member, "level", "") == "EXT" or getattr(member, "is_team", False) and not member.telegram:

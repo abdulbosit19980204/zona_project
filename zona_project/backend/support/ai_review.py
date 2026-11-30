@@ -409,6 +409,17 @@ ProTarget'da "Заказ отклонен — 1C не приняла" -> app=pro
 "1C'da aksiya qo'shildi" degan -> app=protarget, origin=1c. network — internet/VPN/server; user — foydalanuvchi
 noto'g'ri kiritgan / jarayonni bilmagan. Aniqlab bo'lmasa — "".
 
+category — kim hal qilishini belgilaydi, shuning uchun aniq:
+- client — ProTarget'dagi klient / savdo nuqtasi: podklyucheniye, "Новая торговая точка ... отправлена на модерацию",
+  "Заявка на регистрацию ТТ отклонена / одобрена", nuqta ProTarget'da chiqmayapti, nuqta nomi / rasmi rad etildi. Moderatsiya —
+  HAR DOIM client, prbc_outlet emas.
+- prbc_outlet — faqat PRBC mini-ilovasidagi YANGI nuqta arizasi: PRBC'da nuqta qo'shilmayapti, "ИНН / STIR уже есть в 1С",
+  ariza 1C'ga yuborilmadi, PRBC'da klient qo'shish bo'limi / roli yo'q.
+- delivery — yetkazib berish, dostavka kuni, dostavshik; price — narx; promo — aksiya, skidka, bonus; payment — to'lov,
+  beznal, akt sverka, rassrochka, mijoz rekvizitlari (YaTT / MCHJ); product — tovar / SKU; stock — qoldiq (ostatka).
+- order — ProTarget'da zakaz / savat; visit — vizit, geotag, radius, lokatsiya; route — marshrut; sync — ilova ochilmaydi, sekin,
+  sinxronlanmaydi; login — parol, akkaunt, rol, ruxsat; network — internet / VPN / server; report — hisobot, plan; other — qolgani.
+
 problem — muammoning bitta aniq jumlasi (o'zbekcha, lotin), skrinshotdagi xato matnini saqla.
 solution — haqiqatda NIMA hal qildi (xodim javobidan yoki savol egasi "hal bo'ldi" degan bot javobidan), qisqa
 ko'rsatma ko'rinishida. Javob bo'lmasa yoki noaniq bo'lsa — "".
@@ -435,6 +446,7 @@ def _label_text(q):
 
 def label_questions(job):
     """Savollarga ilova / manba / toifa / muammo / yechim / o'qitishga yaroqlilik belgisi (AI). Javoblar o'zgarmaydi."""
+    from . import systems
     from .engine import ai_quota_left
     from .models import Settings
     p = job.params or {}
@@ -452,7 +464,7 @@ def label_questions(job):
             job.error = "AI kunlik limitining zaxirasi jonli javoblar uchun qoldirildi — qolgani keyingi safar"
             break
         chunk = rows[i:i + LABEL_CHUNK]
-        ids = {q.id for q in chunk}
+        ids = {q.id: q for q in chunk}
         try:
             data = _run(f"Support: savollarni belgilash ({len(chunk)} ta)", LABEL_SYSTEM,
                         "\n\n".join(_label_text(q) for q in chunk), LABEL_SCHEMA)
@@ -468,6 +480,7 @@ def label_questions(job):
             prob = (it.get("problem") or "").strip()
             if prob:
                 upd["problem"] = prob[:300]
+            upd["category"] = systems.final_category(ids[it["id"]], upd["category"], s)  # AN16: mas'ul qoidadan
             Message.objects.filter(pk=it["id"]).exclude(labeled_by="staff").update(**upd)
             labeled += 1
         done = min(i + LABEL_CHUNK, total)

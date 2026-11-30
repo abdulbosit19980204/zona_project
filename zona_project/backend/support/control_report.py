@@ -168,10 +168,10 @@ def taskless_inner(start, end):
             m = mentioned_internal(t) or m
         if m is None and q.handler_id and q.handler.member_id:
             m = q.handler.member
+        if (m is None or getattr(m, "level", "") == "EXT") and ONEC_SIDE_RX.search(q.answer_text or ""):
+            m = onec_side_owner()  # kartada 1C tomoni kamchiligi (28697) — toifadan oldin (AN16), ichki ish
         if m is None and q.category:
             m = category_owner(q.category)
-        if (m is None or getattr(m, "level", "") == "EXT") and ONEC_SIDE_RX.search(q.answer_text or ""):
-            m = onec_side_owner()  # kartada 1C tomoni kamchiligi (28697) — toifa client (EXT) bo'lsa ham ichki ish
         if m is not None and getattr(m, "level", "") != "EXT":
             out.append((q, m.name))
     return out
