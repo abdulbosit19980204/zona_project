@@ -531,7 +531,7 @@ class Handler:
         if fresh and orig is not None and not engine.is_question(text, bool(photo)):
             return self.on_info(msg, group, user, text, photo, orig, mode)  # yangi savol emas — yo'qolmasin (PM 16:45)
         if not engine.is_question(text, bool(photo)):
-            if text and not photo and not self.history:
+            if text and not photo and not self.history and not engine.announcement(text):
                 Handler._recent_text[(chat["id"], user.pk)] = (time.time(), text)  # keyingi rasmga izoh bo'lishi mumkin
             return None
         if photo and not text and not self.history:

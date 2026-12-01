@@ -113,11 +113,14 @@ CASE_RX = re.compile(r"(?i)\b(sr|ср|tp|тп|k)[-\s.]?\d+|\b(uz|уз)[-\s]?\d{4
 
 
 def not_question(q):
-    """Savol emas -> sabab: «rahmat» (minnatdorchilik / «ishladi»), «xodimga» (@xodimga shaxsiy gap, so'rovsiz),
+    """Savol emas -> sabab: «e'lon» (kadr / ma'lumot xabari), «rahmat» (minnatdorchilik / «ishladi»), «xodimga» (@xodimga shaxsiy gap, so'rovsiz),
     «javob» (xodim / bot so'roviga javob: qisqa izohli rasm-reply); aks holda «». Savolda haqiqiy so'rov (muammo so'zi,
     amal so'rovi, nuqta / agent kodi) bo'lsa — CHIQARILMAYDI (soxta o'sish bo'lmasin). Salomdan keyin matn bo'lsa —
     matn bo'yicha («Salom aleykum, magazin dabavit qilolmayapmiz» — savol)."""
     t = (q.text or "").strip()
+    from .engine import announcement
+    if t and announcement(t):
+        return "e'lon"  # M12: kadr almashuvi / ma'lumot xabari (28831)
     body = _MENTION.sub("", t).strip()
     words = re.findall(r"\w+", body)
     real = PROBLEM_RX.search(body) or ASK_ACTION_RX.search(t) or CASE_RX.search(body) or REQUEST_RX.search(body)

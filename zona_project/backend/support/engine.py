@@ -98,14 +98,51 @@ def lang_for(q):
 REPORT_START = re.compile(r"^\s*(✅|☑️|🌅|📊|📅|📌|📢|🔔|⚡|🟢|🔴|#)")
 
 
+# M12 (28831): kadr almashuvi / ma'lumot xabari — «довожу до вашего сведения», «ishdan ketdi», «вместо него … приступает»
+ANNOUNCE_RX = re.compile(
+    r"(?i)дово(?:жу|дим)\s+до\s+(?:\w+\s+)?сведени\w*|(?<!\w)(?:к|для)\s+(?:вашему\s+|вашей\s+|общей\s+)?(?:сведению|информации)(?!\w)|"
+    r"(?<!\w)(?:информиру|сообща|уведомля)(?:ю|ем)(?:\s+(?:вас|вам|всех|всем))?\s*,?\s+(?:что|о|об)(?!\w)|"
+    r"завершил[аи]?\s+(?:свою\s+)?(?:трудовую\s+)?деятельность|приступа(?:ет|ют|ю)(?!\w)|приступил\w*\s+к|"
+    r"(?<!\w)увол(?:ился|илась|ился|илися|ены?|ена)(?!\w)|больше\s+не\s+работа(?:ет|ют)\s+(?:у\s+нас|в\s+(?:нашей\s+)?компании)|"
+    r"(?:перевед[её]н\w*|назначен\w*)\s+(?:на\s+(?:\w+\s+)?должность|операт\w+|супервайзер\w*|менеджер\w*)|"
+    r"вместо\s+(?:него|не[её]|них|сотрудника|оператора|агента|супервайзера)[\s\S]{0,80}?(?:приступ|назначен|будет|работает)|"
+    r"(?:ishdan|ишдан)\s+(?:ket|bosha|кет|бўша|буша|боша)\w*|"
+    r"(?:ma.?lumot|маълумот)(?:ingiz|lar|ингиз)?\s+(?:uchun|учун)(?!\w)|(?:ma.?lum|маълум)\s+(?:qila|қила|кила)\w+|"
+    r"(?:e.?tibor|эътибор)(?:ingiz|ингиз)ga|эътиборингизга|"
+    r"(?:orniga|ўрнига|урнига|орнига)[\s\S]{0,80}?(?:tayinlan|тайинлан|ishga\s+(?:kir|chiq|olin)|ишга\s+(?:кир|чиқ|чик|олин)|"
+    r"ish\s+boshla|иш\s+бошла)\w*")
+# murojaat formulasi — so'rov emas: «По всем вопросам вы можете обращаться ко мне», «savollar bo'yicha … murojaat qiling»
+_CONTACT_LINE = re.compile(r"(?i)[^.!?\n]*(?:по\s+(?:всем|любым|данным)?\s*вопрос\w+|обраща\w+|savol\w*\s+boyicha|савол\w*\s+бўйича|murojaat|мурожаат)[^.!?\n]*")
+# e'lon ichida ham so'rov / muammo / obyekt bo'lsa — savol bo'lib qoladi (yo'qotilgan so'rov — e'londan yomon)
+_ANNOUNCE_VETO = re.compile(
+    r"(?i)\?|@\w|прошу|просьба|просим|пожалуйста|iltimos|илтимос|(?<!\w)(?:kerak|керак|надо|нужн\w+|необходим\w+)|доступ|dostup|парол|parol|логин|login|"
+    r"удал|отключ|заблок|подключ|ochir|ўчир|учир|blokla|блокла|(?<!\w)не\s+(?:работа|мо[гж]|получ|выход|откр|видн|появ|груз|проход|захо|отобр)|"
+    r"(?<!\w)(?:kim|кто|ком[уа]|ким)(?:ga|dan|ni|га|дан|ни)?(?!\w)|qayer|каер|қаер|(?<!\w)(?:куда|где|как\w*|сколько|почему|зачем|qaysi|кайси|қайси|nima\w*|нима\w*|nega|нега|qan\w+|қан\w+)(?!\w)|"
+    r"проблем|muammo|муаммо|жалоб|сбой|buzil|бузил|сломал|ошибк|xato|хато|oshibk|(?:ma|ма)(?:yap|yab|япт|ябд)|(?<!\w)(?:sr|ср|tp|тп|mr|мр|k|к)[-\s.]?\d+|(?<!\w)(?:uz|уз)[-\s]?\d{4,}")
+
+
+def announcement(text):
+    """E'lon / ma'lumot xabari (M12, 28831): so'rov, muammo, obyekt kodi yo'q — savol emas, bot javob bermaydi."""
+    t = re.sub(r"['`´‘’ʻʼ]", "", text or "").strip()
+    if len(t) < 25 or not ANNOUNCE_RX.search(t):
+        return False
+    from . import levels, systems
+    if systems.NEW_AGENT_RX.search(t):
+        return False  # «новый агент … номер / доступ» — ruxsat so'rovi (28657)
+    rest = _CONTACT_LINE.sub(" ", ANNOUNCE_RX.sub(" ", t))
+    return not (_ANNOUNCE_VETO.search(rest) or levels.asks(rest))
+
+
 def is_question(text, has_photo=False, forwarded=False):
     """Salom/rahmat/stiker emas, mazmunli xabar yoki rasm. Forward qilingan xabarlar, avtomatik hisobot va
-    e'lonlar (ko'p qatorli, savol belgisisiz, emoji bilan boshlanadigan) savol hisoblanmaydi."""
+    e'lonlar (ko'p qatorli, savol belgisisiz, emoji bilan boshlanadigan; kadr / ma'lumot xabari — announcement) savol hisoblanmaydi."""
     if forwarded:
         return False
     t = (text or "").strip()
     if t.startswith("/"):
         return False  # bot buyruqlari (/vazifa, /start...) — savol emas
+    if announcement(t):
+        return False
     lines = [x for x in t.splitlines() if x.strip()]
     if t and "?" not in t and (REPORT_START.match(t) and len(lines) >= 2 or len(lines) >= 8):
         return False
@@ -873,6 +910,9 @@ Qoidalar:
   qo'shadi» DEMA.
 - EKRANDAGI QIZIL XATO XABARI berilgan bo'lsa — bu eng muhim belgi: javobni aynan shu xabar sababiga qarab ber
   (ekrandagi boshqa so'zlar — menyu, to'lov turlari, tugmalar — sabab emas).
+- Sen hech qanday ishni BAJARMAYSAN va tasdiqlamaysan: «tasdiqlandi», «nazoratga olindi», «o'zgartirildi», «qo'shildi», «qabul
+  qilindi», «подтверждено», «изменения внесены», «передано» deb YOZMA (tasdiqlangan javobda aynan shunday bo'lmasa). Xabar savol emas,
+  e'lon bo'lsa (kadr almashuvi, «довожу до сведения», «ishdan ketdi») — needs_human=true.
 - confidence: 0..1 — javob aynan shu savolga to'g'ri ekaniga ishonching."""
 
 
@@ -1016,8 +1056,55 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
     except AIError:
         return None
     conf_pct = round(100 * max(0.0, min(1.0, float(data.get("confidence") or 0))))
-    return {"text": route_rule(team_names(str(data.get("answer") or "").strip()), lang), "confidence": conf_pct,
-            "needs_human": bool(data.get("needs_human")), "reason": str(data.get("reason") or "")[:300], "meta": meta}
+    out = {"text": route_rule(team_names(str(data.get("answer") or "").strip()), lang), "confidence": conf_pct,
+           "needs_human": bool(data.get("needs_human")), "reason": str(data.get("reason") or "")[:300], "meta": meta}
+    claim = claims_done(out["text"], "\n".join((raw, ocr or "", alert or "", history or "")), [*image_entries, *context_entries][:6])
+    if claim:  # M12: javob yuborilmaydi — mas'ulga
+        out.update(needs_human=True, claim=True, reason=f"bajarilmagan ishni tasdiqladi: «{claim}». {out['reason']}"[:300])
+    return out
+
+
+# M12 (28831): AI e'longa «O'zgarishlar tasdiqlandi va nazoratga olindi» deb javob bergan. O'tgan zamondagi majhul / birinchi shaxs fe'l —
+# bot bajarmagan ish. Matn apostrofsiz ko'riladi
+CLAIM_RX = re.compile(
+    r"(?i)(?<!\w)(?:tasdiqla(?:ndi|di[mk])|nazoratga\s+(?:olindi|oldi[mk])|(?:ishga|ijroga|hisobga)\s+olindi|ozgartir(?:ildi|di[mk])|"
+    r"qosh(?:ildi|di[mk]|ib\s+qoy(?:ildi|di[mk]))|ochir(?:ildi|di[mk])|yoq(?:ildi|di[mk])|och(?:ildi|di[mk])|tuzat(?:ildi|di[mk])|togrila(?:ndi|di[mk])|"
+    r"bajar(?:ildi|di[mk])|hal\s+qil(?:indi|di[mk])|qabul\s+qil(?:indi|di[mk])|yetkaz(?:ildi|di[mk])|yonaltir(?:ildi|di[mk])|"
+    r"(?:sorov|murojaat|savol|xabar|malumot)\w*\s+(?:\w+\s+)?(?:yuborildi|uzatildi)|yubordi[mk]|uzatdi[mk]|yangila(?:ndi|di[mk])|"
+    r"biriktir(?:ildi|di[mk])|bogla(?:ndi|di[mk])|tikla(?:ndi|di[mk])|"
+    r"тасдикланди|тасдиқланди|назоратга\s+олинди|[уўо]згартирилди|[кқ][уўо]шилди|бажарилди|[кқ]абул\s+[кқ]илинди|[ҳх]ал\s+[кқ]илинди|"
+    r"подтвержд(?:ен[оаы]?|ён)|подтвердил[иа]?|взят[оаы]?\s+(?:на|под|в)\s+(?:контрол\w*|работу)|принят[оаы]?\s+(?:к|в|на)\s+\w+|приняли|измен(?:ен[оаы]|ён|или)|"
+    r"изменения\s+внесены|внесены\s+изменения|внесли|исправ(?:лен[оаы]?|или)|добав(?:лен[оаы]?|или)|удал(?:ен[оаы]|ён|или)|включили|подключили|отправили|"
+    r"(?:запрос|заявк\w|обращение|вопрос|информация|данные)\s+(?:\w+\s+)?(?:отправлен|передан|направлен)[оаы]?|передали|направили|"
+    r"обнов(?:лен[оаы]?|или)|выполнен[оаы]?|решен[оаы]|решён|устранен[оаы]?|привязали)(?!\w)")
+# shart, kelasi zamon, inkor — da'vo emas: «если точка добавлена», «будут обновлены», «должен быть», «qo'shilgach»
+_CLAIM_IF = re.compile(r"(?i)(?<!\w)(?:если|когда|после|пока|чтобы|как\s+только|долж\w+|будет|будут|быть|не|ли|agar|qachon|keyin|bolsa|агар|қачон|кейин)(?!\w)|"
+                       r"(?:gach|ganda|гач|ганда)(?!\w)")
+_CLAIM_SAID = re.compile(r"(?i)\s+(?:deb|degan|deya|desa|bolsa|деб|деган|деса)(?!\w)|\s*(?:\?|ли(?!\w))")
+_DONE_END = re.compile(r"(?i)(?:ildi|indi|ndi|di[mk]|ilgan|ingan|ngan|илди|инди|нди|ди[мк]|илган|инган|л[аио]?|лен[оаы]?|ен[оаы]?|ён|ан[оаы]?|ят[оаы]?)$")
+
+
+def _flat(text):
+    return re.sub(r"['`´‘’ʻʼ*_]", "", text or "").lower()
+
+
+def claims_done(text, said="", entries=()):
+    """AI javobi bajarilmagan ishni bajarilgan deydimi -> o'sha so'z yoki "". Mumkin: tasdiqlangan yozuv (javob shundan tuzilgan) yoki
+    savol / skrinshot / suhbatning o'zi shu ishni bajarilgan deyapti («добавила на таргет» → «точка добавлена»); qo'shtirnoqdagi ekran matni."""
+    t = re.sub(r"«[^»\n]{0,120}»|\"[^\"\n]{0,120}\"|“[^”\n]{0,120}”", " ", text or "")
+    t = _flat(t)
+    hits = [m for m in CLAIM_RX.finditer(t)
+            if not _CLAIM_IF.search(re.split(r"[.!?;\n]", t[:m.start()])[-1]) and not _CLAIM_SAID.match(t[m.end():])]
+    if not hits:
+        return ""
+    src = ai_source(text, list(entries)) if entries else None
+    known = _flat(said) + (f"\n{_flat(src.answer)}\n{_flat(src.answer_ru)}" if src is not None else "")
+    done = {w for w in re.findall(r"\w+", known) if _DONE_END.search(w)}
+    for m in hits:
+        word = m.group(0).split()[-1] if not m.group(0).startswith(("nazorat", "назорат", "взят")) else m.group(0).split()[0]
+        if not any(w.startswith(word[:5]) for w in done):
+            return m.group(0)
+    return ""
 
 
 # ------------------------------------------------------------------ yig'ish
@@ -1528,6 +1615,8 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         src = draft_source(ai, seen_by_ai, qtext, ocr)
         if src is not None:
             d.entry, d.responsible, d.draft = src, own(src) or resp, True
+        elif ai.get("claim") and not d.responsible:
+            d.responsible = unknown_owner(settings)  # M12: bajarilmagan ishni tasdiqlagan javob o'rniga — mas'ulga
     return d
 
 
@@ -1807,6 +1896,8 @@ def followup(raw, lang, history, asker="", previous="", ocr=""):
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"
         d.text = ai["text"]
+        if ai.get("claim") and not d.responsible:
+            d.responsible = unknown_owner(settings)
     return d
 
 
