@@ -469,6 +469,10 @@ class Handler:
                 # bot saqlamagan xabarga reply (T8): muallifi o'zi / noma'lum bo'lsa va yangi identifikator yo'q — ochiq
                 # savolining davomi; boshqa agentning xabariga reply — alohida savol
                 author = self._reply_author(msg, sender)
+                origin = self._bot_message_question(chat["id"], reply_to) if not author and not self.history else None
+                if (origin is not None and origin.user_id != user.pk and (text or "").strip() and not photo
+                        and not conversation.issue_mark(origin, text)):
+                    return self.on_info(msg, group, user, text, photo, origin, mode)  # AN19 b: 28761 → 28749
                 if author == "other":
                     reply_other = True
                 else:
@@ -515,6 +519,11 @@ class Handler:
                 act = conversation.action(root, text, photo, use_ai=not self.history)
                 if act:
                     return self.on_followup(msg, group, user, text, photo, root, act, mode)
+        if not fresh and not self.history and mode == MODE_LIVE and not loc:
+            root = conversation.colleague_root(self.bot, chat["id"], user, text)
+            if root is not None:  # AN19 a: supervayzer / hamkasb shu ish haqida yozdi — o'sha holatga (vazifaga izoh bo'ladi)
+                act = conversation.action(root, text, photo, use_ai=False, force=True) or conversation.ATTACH
+                return self.on_followup(msg, group, user, text, photo, root, act, mode)
         if loc:
             return None  # suhbatsiz yolg'iz lokatsiya — savol emas
         if fresh and orig is not None and not engine.is_question(text, bool(photo)):
@@ -1252,6 +1261,21 @@ class Handler:
     def _reply_from(msg):
         """Reply qilingan xabar muallifining Telegram ID'si (yoki None)."""
         return ((msg.get("reply_to_message") or {}).get("from") or {}).get("id")
+
+    def _bot_message_question(self, chat_id, message_id):
+        """Botning saqlanmagan xabari (uzatish, «hal bo'ldimi?», tuzatish, eslatma) qaysi savol haqida — telegram.Client.send eslab
+        qolgan reply zanjiri bo'yicha (3 kun); topilmasa None."""
+        from .telegram import replied_to
+        mid = message_id
+        for _ in range(4):
+            mid = replied_to(chat_id, mid)
+            if not mid:
+                return None
+            m = Message.objects.filter(bot=self.bot, chat_id=chat_id, message_id=mid).select_related("question").first()
+            if m is not None:
+                q = m if m.kind == Message.QUESTION else m.question
+                return q if q is not None and q.kind == Message.QUESTION else None
+        return None
 
     def _reply_author(self, msg, sender):
         """Bot saqlamagan xabarga reply — muallif: "self" (o'zi), "other" (boshqa agent), "" (noma'lum, bot yoki xodim)."""

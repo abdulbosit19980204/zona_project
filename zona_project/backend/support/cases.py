@@ -108,9 +108,9 @@ def staff_reply_root(q):
 
 def build(qs):
     """Holatlar: [[Message, ...], ...] (yaratilish tartibida)."""
-    from . import engine, evaluate, levels
+    from . import conversation, engine, evaluate, levels
     window = Settings.load().thread_window or 0
-    memo, groups, order = {}, {}, []
+    memo, groups, order, key_of = {}, {}, [], {}
     with engine.no_ai():
         for q in qs.select_related("bot", "user", "group").order_by("created_at"):
             if levels.not_question(q):
@@ -120,7 +120,13 @@ def build(qs):
                 root = None  # AN11 (4): boshqa odamning savoli — bitta holat emas ({28643 Нарина, 28705 Тима})
             if root is not None and _other_outlet(groups.get(root.pk) or [root], [q]):
                 root = None  # suhbat oynasida bo'lsa ham boshqa nuqtaning ekrani — boshqa holat
-            key = root.pk if root is not None else q.pk
+            if root is None:
+                # AN19: shu ish haqida supervayzer / hamkasb yozgan (28763 → 28750) yoki botning shu savol bo'yicha xabariga
+                # boshqa odamning izohi (28761 → 28749) — bitta holat
+                root = (conversation.colleague_root(q.bot_id, q.chat_id, q.user, q.text, now=q.created_at, open_only=False)
+                        if q.user_id else None) or conversation.bot_thread_root(q)
+            key = key_of.get(root.pk, root.pk) if root is not None else q.pk
+            key_of[q.pk] = key
             if key not in groups:
                 groups[key] = []
                 order.append(key)

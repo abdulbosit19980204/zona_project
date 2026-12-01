@@ -1202,7 +1202,17 @@ def owner_of(value):
 def category_owner(category, settings=None):
     """Toifa uchun belgilangan mas'ul (Settings.category_owners: {"promo": 12 yoki "c:34"}) yoki None."""
     s = settings or Settings.load()
-    return owner_of((s.category_owners or {}).get(category or ""))
+    raw = (s.category_owners or {}).get(category or "")
+    if category == "onec_error" and not raw:
+        return _first_line()  # 1C dastur xatosi: egasi tanlanmaguncha — IT support (AN20); operator (Saidabror) emas
+    return owner_of(raw)
+
+
+def _first_line():
+    """Birinchi liniya: umumiy IT support akkauntining operatori (Xusniddin) yoki None."""
+    from zona.models import TeamContact
+    c = TeamContact.objects.filter(operator__isnull=False).select_related("operator").order_by("id").first()
+    return c.operator if c is not None else None
 
 
 def category_backup(category, settings=None):
@@ -1584,7 +1594,8 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
     if not words:
         return t
     cat = systems.detect(qtext or "", ocr or "")["category"]
-    owner = category_owner(cat) if cat else None
+    # faqat skrinshot so'zidan olingan toifa egasi nomi bilan «X tuzatadi» yozilmaydi (28780: OCR'dagi «Товары» → product; AN20)
+    owner = category_owner(cat) if cat and systems.detect(qtext or "")["category"] == cat else None
     people = [(m.name, m.pk, None, m.member_of_id, (m.telegram or "").lstrip("@").lower()) for m in Member.objects.filter(is_team=False).exclude(name="")]
     people += [(c.name, None, c.pk, c.member_id, (c.telegram or "").lstrip("@").lower())
                for c in TeamContact.objects.filter(operator__isnull=True).exclude(name="")]
@@ -1669,11 +1680,7 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
 def unknown_owner(settings=None):
     """AN15 (3): toifasi ham, yozuvi ham yo'q xato — birinchi liniya: «Boshqa» toifasi mas'uli (sozlangan bo'lsa), bo'lmasa
     umumiy IT support akkauntining operatori. -> mas'ullar ro'yxati (bo'sh bo'lishi mumkin)."""
-    m = category_owner("other", settings)
-    if m is None:
-        from zona.models import TeamContact
-        c = TeamContact.objects.filter(operator__isnull=False).select_related("operator").order_by("id").first()
-        m = c.operator if c is not None else None
+    m = category_owner("other", settings) or _first_line()
     return [_person(m)] if m is not None and getattr(m, "level", "") != "EXT" else []
 
 

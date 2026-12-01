@@ -10,7 +10,7 @@ import re
 APPS = ("prbc", "protarget", "1c", "telegram", "other")
 ORIGINS = ("1c", "prbc", "protarget", "telegram", "network", "user", "other")
 CATEGORIES = ("client", "prbc_outlet", "delivery", "price", "order", "promo", "payment", "product", "stock", "visit", "login", "route",
-              "report", "sync", "network", "other")
+              "report", "sync", "network", "onec_error", "other")
 
 APP_RX = {
     "prbc": re.compile(r"(?<!\w)(prbc|прбц|рвс\b|мини-приложени|mini.?app|savdo nuqtasi so.ro|so.rovni ochish|"
@@ -113,6 +113,11 @@ YATT_CHANGE_RX = re.compile(
 
 
 # «Д4 новый агент +998… ее номер она не может подключать точки» (28657), «yangi agentiman … registratsiya» (24250) — ruxsat ishi
+# 1C dastur (konfiguratsiya) xatosi: «Отчет об ошибке», «Ошибка при вызове метода», «{Документ.ВозвратТоваровИУслуг.Форма.ФормаДокумента…(97)}»
+# — alohida toifa (egasi Sozlamalarda; standart — IT support), skrinshotdagi «Товары», «Продажи» so'zlaridan toifa olinmaydi (28780)
+ONEC_ERR_RX = re.compile(
+    r"отч[её]т\s+об\s+ошибке|otchy?ot\s+ob\s+oshibke|ошибка\s+при\s+вызове\s+метода|исключительн\w+\s+ситуаци|"
+    r"(?:документ|справочник|обработка|отчет|общиймодуль)[.\s\"«»]+\w{4,}[.\s\"«»]+форма[.\s\"«»]+форма\w*", re.I)
 NEW_AGENT_RX = re.compile(r"(?i)(нов\w+|yangi|янги)\s+(агент|agent)\w*(?=[\s\S]{0,120}(номер|\+?998|доступ|dostup|регистр|r[ei]gistr|логин|login|парол|parol))")
 # «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
 PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)промо")
@@ -135,6 +140,8 @@ def detect(text="", ocr="", entry_title=""):
             break
     if not origin and app:
         origin = app
+    if ONEC_ERR_RX.search(blob):
+        return {"app": "1c", "origin": "1c", "category": "onec_error", "conf": 85}
     cat = "prbc_outlet" if prbc_outlet(" ".join(x for x in (entry_title, text, ocr) if x)) else ""
     if not cat and YATT_CHANGE_RX.search(text or ""):
         cat = "payment"  # mijoz rekvizitlari (tadbirkorlik) o'zgardi — 1C, Saidabror (M9)

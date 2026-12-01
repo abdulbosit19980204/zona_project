@@ -192,6 +192,16 @@ def push_status(conn=None, client=None, limit=40):
                                       text=f"Bajarildi (savol hal bo'ldi): {t.code} — {t.title}"[:500])
                 n += 1
             continue
+        if not sync.get("swap_hint"):
+            hint = swap_hint(t, q)
+            if hint:  # AN20 (2): boshqa ichki xodim @ bilan chaqirilgan va javob bergan — ijrochi almashtirilsin (izoh, bir marta)
+                try:
+                    client.comment(t.prbc_id, hint)
+                    sync = {**sync, "swap_hint": timezone.now().isoformat()}
+                    Task.objects.filter(pk=t.pk).update(sync=sync)
+                    n += 1
+                except PrbcError as e:
+                    log.info("swap hint %s: %s", t.code, e)
         if sync.get("assignee_why") == "standart ijrochi" and not sync.get("reassigned"):
             route = staff_route(conn, q)  # faqat o'zi javob yozgan yoki xodim uzatgan ichki xodim (@belgi — javob emas)
             pid = route["pid"]
@@ -256,6 +266,39 @@ def _reopened(sync, stamp, completed_at):
     out.update(reopened_for=stamp, pushed="in_progress", overdue_noted=False, reopened_at=timezone.now().isoformat(),
                reopened_since=completed_at.isoformat() if completed_at else "")
     return out
+
+
+def swap_hint(t, q):
+    """AN20 (2): savol egasi yoki xodim BOSHQA ichki xodimni @ bilan chaqirgan va u keyin mazmunli javob bergan (28780: @IT_StarGroup
+    → IT SUPPORT «tekshirib koramiz», vazifa esa Saidabror'da) -> vazifaga izoh matni yoki ""."""
+    from support.models import Message
+    from support.tasks import _tg_of, mentioned_internal, operator_tg
+    from support.models import Settings
+    st = t.support_task
+    if st is None or q is None:
+        return ""
+    called = None
+    for m in Message.objects.filter(question=q, kind__in=[Message.INFO, Message.STAFF, Message.CLARIFY]).select_related(
+            "user__member", "user__contact__member", "user__contact__operator").order_by("created_at")[:40]:
+        x = mentioned_internal(m.text)
+        if x is not None:
+            called = x
+        if called is None or m.kind != Message.STAFF or not m.user_id:
+            continue
+        who = m.user.member or (m.user.contact.member if m.user.contact_id else None)
+        if who is None or who.pk != called.pk:
+            continue
+        from .tasks import meaningful
+        if not meaningful(m.text):
+            continue
+        tg = operator_tg(_tg_of(called, Settings.load()) or m.user.username)
+        if m.user.contact_id and m.user.contact.operator_id:
+            tg = (m.user.contact.operator.telegram or "").lstrip("@") or tg
+        if not tg or tg.lower() == (st.assignee or "").lstrip("@").lower():
+            return ""
+        return (f"👤 @{m.user.username or tg} chaqirilgan va javob berdi ({_when(m.created_at)}): «{(m.text or '')[:200]}». "
+                f"Ish shu xodimda bo'lsa — ijrochini almashtiring (hozir: @{st.assignee}, taklif: @{tg}).")
+    return ""
 
 
 def _solved_question(t, q, sync):

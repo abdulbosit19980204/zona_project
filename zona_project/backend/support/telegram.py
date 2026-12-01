@@ -27,6 +27,27 @@ class TelegramError(Exception):
 EDIT_GAP = 0.45  # bir xabarni tahrirlash oralig'i (animatsiya)
 
 
+REPLY_KEEP = 3 * 24 * 3600
+
+
+def remember_reply(chat_id, sent_id, reply_to):
+    """Guruhdagi bot xabari qaysi xabarga javob ekani (Message'da saqlanmaydiganlari ham) — 3 kun keshda (AN19 b)."""
+    try:
+        if sent_id and reply_to and int(chat_id) < 0:
+            from django.core.cache import cache
+            cache.set(f"tg:re:{chat_id}:{sent_id}", int(reply_to), REPLY_KEEP)
+    except Exception:  # noqa: BLE001 — eslab qolish yordamchi: xatosi xabarni to'xtatmasin
+        pass
+
+
+def replied_to(chat_id, message_id):
+    try:
+        from django.core.cache import cache
+        return cache.get(f"tg:re:{chat_id}:{message_id}")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 class Client:
     # Tarmoq ba'zan "osilib" qoladi (so'rov ketgan, javob kelmaydi): uzoq kutish o'rniga qisqa timeout va tez qayta urinish.
     # Odatda Telegram <1 s da javob beradi; 12 s — ulanish o'lgan degani.
@@ -101,7 +122,9 @@ class Client:
             params["reply_markup"] = {"inline_keyboard": buttons}
         elif markup:
             params["reply_markup"] = markup
-        return self.call("sendMessage", params, timeout=timeout, retries=retries)
+        r = self.call("sendMessage", params, timeout=timeout, retries=retries)
+        remember_reply(chat_id, (r or {}).get("message_id") if isinstance(r, dict) else None, reply_to)
+        return r
 
     def edit_buttons(self, chat_id, message_id, buttons=None):
         try:

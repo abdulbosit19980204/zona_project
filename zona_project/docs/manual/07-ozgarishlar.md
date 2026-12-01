@@ -4,6 +4,13 @@
 
 ## 2026-12-01
 
+- **Bir ishni supervayzer yozsa — bitta holat (AN19).** 30 daqiqa ichida savol egasining supervayzeri (o'sha ish haqida) yoki matnda savol
+  egasining ismi-familiyasi bor xabar — alohida savol emas, o'sha savolga qo'shimcha (PRBC vazifasiga izoh bo'ladi). Botning shu savol
+  bo'yicha **har qanday** xabariga boshqa odam izoh yozsa (muammo / so'rov / kod belgisi yo'q) — o'sha savolga qo'shimcha. Holatlar hisobi ham.
+- **1C dastur xatosi (AN20).** «Отчет об ошибке», «Ошибка при вызове метода», «Документ….Форма…» skrinshoti — alohida toifa «1C dastur
+  xatosi»: mas'ul Sozlamalar → Toifa mas'ullari'da (tanlanmaguncha — IT support operatori), skrinshotdagi «Товары» kabi so'zlardan toifa
+  olinmaydi. Vazifa ijrochisidan boshqa ichki xodim @ bilan chaqirilib javob bersa — vazifaga «ijrochini almashtiring» izohi. Yozuvga
+  tayanmagan AI javobida faqat skrinshotdan olingan toifa egasining ismi yozilmaydi.
 - **Vazifasiz ish qolmasin (AN17).** Ochiq savolda botning javobiga reply qilingan **boshqa mavzudagi skrinshot** (moderatsiya javobiga
   «не найдены активные маршруты доставки») — yangi savol: standart, mas'ul va vazifa odatdagidek; ketma-ket 3 rasm — bitta savol; muallif
   boshqa odam bo'lsa ham. Bot javobiga rasm bilan «не выходит …» — yangi savol. Bot ma'lumot so'ragan savolga ichki mas'ul (yoki IT support)

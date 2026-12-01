@@ -385,7 +385,7 @@ LABEL_SCHEMA = {
             "app": {"type": "string", "enum": ["prbc", "protarget", "1c", "telegram", "other", ""]},
             "origin": {"type": "string", "enum": ["1c", "prbc", "protarget", "telegram", "network", "user", "other", ""]},
             "category": {"type": "string", "enum": ["client", "prbc_outlet", "delivery", "price", "order", "promo", "payment", "product", "stock", "visit",
-                                                    "login", "route", "report", "sync", "network", "other"]},
+                                                    "login", "route", "report", "sync", "network", "onec_error", "other"]},
             "problem": {"type": "string"}, "solution": {"type": "string"},
             "train": {"type": "boolean"}, "reason": {"type": "string"},
         },
@@ -418,7 +418,8 @@ category — kim hal qilishini belgilaydi, shuning uchun aniq:
 - delivery — yetkazib berish, dostavka kuni, dostavshik; price — narx; promo — aksiya, skidka, bonus; payment — to'lov,
   beznal, akt sverka, rassrochka, mijoz rekvizitlari (YaTT / MCHJ); product — tovar / SKU; stock — qoldiq (ostatka).
 - order — ProTarget'da zakaz / savat; visit — vizit, geotag, radius, lokatsiya; route — marshrut; sync — ilova ochilmaydi, sekin,
-  sinxronlanmaydi; login — parol, akkaunt, rol, ruxsat; network — internet / VPN / server; report — hisobot, plan; other — qolgani.
+  sinxronlanmaydi; onec_error — 1C dasturining o'z xatosi ("Отчет об ошибке",
+  "Ошибка при вызове метода"); login — parol, akkaunt, rol, ruxsat; network — internet / VPN / server; report — hisobot, plan; other — qolgani.
 
 problem — muammoning bitta aniq jumlasi (o'zbekcha, lotin), skrinshotdagi xato matnini saqla.
 solution — haqiqatda NIMA hal qildi (xodim javobidan yoki savol egasi "hal bo'ldi" degan bot javobidan), qisqa

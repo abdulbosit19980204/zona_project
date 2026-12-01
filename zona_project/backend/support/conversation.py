@@ -202,6 +202,93 @@ def reply_root(bot, chat_id, user, author, text, now=None):
     return None  # yangi identifikator — yangi holat
 
 
+COLLEAGUE_MIN = 30  # boshqa odam (supervayzer / hamkasb) shu ish haqida — oraliq (AN19)
+_NAME_STOP = {"qizi", "ogli", "ugli", "kizi", "agent", "agenti", "toshkent", "tashkent", "navoi", "buxoro", "samarqand", "фарзана"}
+
+
+def _name_words(user):
+    from zona.search.normalize import fold
+    sp = user.staff_person if user.staff_person_id else None
+    blob = fold(" ".join(x for x in (user.name, user.real_name, sp.name if sp else "") if x)).lower()
+    return {w for w in re.findall(r"[^\W\d_]{4,}", re.sub(r"['ʻʼ‘’`]", "", blob))} - _NAME_STOP
+
+
+def names_person(text, user):
+    """Matnda shu odamning ism va familiyasi (≥ 2 so'z, kirill / lotin, imlo farqi bilan) bormi: «Нигора Абдулаева Тошкент мр2»."""
+    from zona.search.normalize import fold
+    if user is None:
+        return False
+    names = _name_words(user)
+    words = set(re.findall(r"[^\W\d_]{4,}", re.sub(r"['ʻʼ‘’`]", "", fold(text or "").lower()))) - _NAME_STOP
+
+    def same(a, b):
+        return a == b or (min(len(a), len(b)) >= 5 and (engine._damerau1(a, b) or a[:6] == b[:6]))
+    hit = {w for w in words if any(same(w, n) for n in names)}
+    return len(hit) >= 2
+
+
+def _same_work(text, q):
+    """Supervayzer xabari agentining savoli haqidami: boshqa mavzu / boshqa standart / boshqa obyekt belgisi yo'q."""
+    from . import cases, systems
+    if NEW_TOPIC.search(text or "") or OTHER_OBJECT.search(text or ""):
+        return False
+    mine, theirs = cases._fam(systems.detect(text or "")["category"] or ""), cases._fam(cases._cat(q))
+    if mine and mine != theirs:
+        return False  # o'z mavzusi aniq va u boshqa (yoki ildizda noma'lum) — alohida savol yutilmasin
+    e = topic_entry(text or "") if engine.learnable_question(text or "") else None
+    return e is None or e.pk == q.entry_id
+
+
+def colleague_root(bot, chat_id, user, text, now=None, open_only=True):
+    """AN19 (a): yozgan odam shu guruhdagi ochiq savol egasining supervayzeri (o'sha ish haqida) yoki matnda savol egasining ismi-
+    familiyasi bor (28763 → 28750) — o'sha savol; aks holda None."""
+    if user is None or not (text or "").strip():
+        return None
+    now = now or timezone.now()
+    keys = message_keys(text)
+    qs = (Message.objects.filter(bot=bot, chat_id=chat_id, kind=Message.QUESTION, created_at__lt=now,
+                                 created_at__gte=now - timezone.timedelta(minutes=COLLEAGUE_MIN))
+          .exclude(user=user).exclude(user=None).exclude(stage="dup").exclude(status=Message.IGNORED))
+    if open_only:
+        qs = qs.exclude(status=Message.CLOSED).exclude(resolution=Message.YES)
+    for q in qs.select_related("user__staff_person").order_by("-created_at")[:20]:
+        theirs = root_keys(q)
+        if keys and theirs and not keys & theirs:
+            continue  # boshqa klient / zakaz
+        sp = q.user.staff_person if q.user.staff_person_id else None
+        boss = bool(sp and user.staff_person_id and sp.manager_id == user.staff_person_id)
+        if names_person(text, q.user) or (boss and not keys - theirs and _same_work(text, q)):
+            return q
+    return None
+
+
+def bot_thread_root(q):
+    """AN19 (b), hisob uchun: boshqa odam botning saqlanmagan xabariga (uzatish, «hal bo'ldimi?», 👎 dan keyingi) reply qilgan, matnda
+    muammo / so'rov / kod yo'q — eng yaqin oldingi savol (bot javobi shu xabardan oldin; 28761 → 28749) yoki None."""
+    if not q.reply_to_id or not (q.text or "").strip() or q.photo_file_id or not q.user_id:
+        return None
+    if Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, message_id=q.reply_to_id).exists():
+        return None
+    cand = (Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, kind=Message.QUESTION, bot_reply_id__isnull=False,
+                                   bot_reply_id__lte=q.reply_to_id, created_at__lt=q.created_at,
+                                   created_at__gte=q.created_at - timezone.timedelta(minutes=60))
+            .exclude(user_id=q.user_id).exclude(stage="dup").order_by("-bot_reply_id").first())
+    return cand if cand is not None and not issue_mark(cand, q.text) else None
+
+
+_SELF_RX = re.compile(r"(?i)(провер|посмотр)(ю|им)\b|tekshiraman|текшираман|ko.?raman|кўраман|qilaman|қиламан")
+
+
+def issue_mark(root, text):
+    """Xabarda muammo / so'rov / savol belgisi yoki ildizda yo'q identifikator bormi (AN2 b, AN19 b)."""
+    from . import levels, resolution
+    from .tasks import case_keys
+    t = _SELF_RX.sub(" ", text or "")
+    if ("?" in t or resolution.NOT_YET.search(t) or levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t) or levels.asks(t)):
+        return True
+    return bool(case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))
+
+
 def action(root, text, photo, use_ai=True, force=False):
     """Davom xabari bilan nima qilinadi: "" — davom emas (oddiy savol sifatida), yoki ATTACH/APPEND/ASK/REOPEN/REANSWER.
     force — davomligi allaqachon aniqlangan (reply_root): yangi mavzu tekshiruvi o'tkazilmaydi."""
