@@ -4,6 +4,8 @@
 
 ## 2026-12-01
 
+- **NSI: 5-fayl — «Birlashtirilganlar».** Xato birlashtirilgan bo'lishi mumkin juftliklarni tekshirish (STAR va SUPP alohida), dubl guruhlari bilan zidlik nazorati;
+  har bo'limdan asl Excel fayl yuklab olinadi.
 - **NSI: har funksiyaning izohi.** Tugma ostida qisqa izoh, «i» belgilari, har bo'limda «Yo'riqnoma»; amal birinchi bosilganda nima bo'lishi tushuntirilib so'raladi.
 - **NSI: bir xil tovar bitta bo'lib chiqadi.** Dubl guruhidagi kartalar «Tovarlar» da takrorlanmaydi (STAR 8 323 → 6 665, SUPP 4 961 → 4 122), menyuda fayllar ajratildi
   (Dubllar birinchi), guruhda o'xshashlik foizi va artikul ko'rinadi.

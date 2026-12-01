@@ -8,6 +8,7 @@ from rest_framework.permissions import BasePermission
 from .models import Access, Ack
 
 SECTIONS = ["goods_star", "goods_supp", "goods_dms", "dup_star", "dup_supp", "dup_food", "dup_nonfood",
+            "merged_star", "merged_supp",
             "units_pairs", "units_nx", "wh"]
 
 WARN_VERSION = 1

@@ -20,6 +20,7 @@ urlpatterns = [
     path("batches/", views.batches),
     path("import/", views.import_file),
     path("export/<str:kind>/", views.export_file),
+    path("original/<str:kind>/", views.original_file),
     path("users/", views.users),
     path("users/<int:pk>/", views.user_detail),
 ]

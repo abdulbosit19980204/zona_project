@@ -269,6 +269,68 @@ function GoodsCard({ item, decide, edit }: CardProps) {
   );
 }
 
+/* ------------------------------------------------------------------ 5-fayl: birlashtirilgan juftlik */
+interface Side { art: string; unit: string; brand: string; stock: number | null; dms: string; dms_name: string }
+function MergedCard({ item, decide, edit }: CardProps) {
+  const t = useT();
+  const lang = useLang();
+  const [c, setC] = useState(item.comment);
+  const d = item.data;
+  const a = (d._a ?? {}) as Partial<Side>;
+  const b = (d._b ?? {}) as Partial<Side>;
+  const nameA = s(d["Дубль: наименование"]);
+  const nameB = s(d["Основная: наименование"]);
+  const sim = Math.round(similarity(nameA, nameB) * 100);
+  const go = (v: string) => decide(v, {}, c);
+  useKeys({ "1": () => go("split"), "2": () => go("same"), "3": () => go("unknown"), "4": () => go("later") }, edit);
+  const hard = item.issue === "r_conf" || item.issue === "r_high";
+  const side = (x: Partial<Side>, code: string, stock: ReactNode) => (
+    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <Field label={t("Kod")}><CopyCode code={code} /></Field>
+      <Field label={t("Artikul")} tone={a.art && b.art ? (a.art === b.art ? "ok" : "bad") : undefined}>{x.art || "—"}</Field>
+      <Field label={t("Birlik")} tone={a.unit && b.unit ? (unitKey(a.unit) === unitKey(b.unit) ? "ok" : "bad") : undefined}>{x.unit || "—"}</Field>
+      {stock}
+      <Field label={t("Brend")}>{x.brand || "—"}</Field>
+      <div className="col-span-2 sm:col-span-3"><Field label={t("ДМС tovari")}>{x.dms ? <><CopyCode code={x.dms} /> <span className="text-muted-foreground">{x.dms_name}</span></> : "—"}</Field></div>
+    </div>
+  );
+  return (
+    <>
+      <div className={cn("flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm", hard ? "border-destructive/40 bg-destructive/10" : "border-warning/40 bg-warning/10")}>
+        <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", hard ? "text-destructive" : "text-warning")} />
+        <div className="min-w-0"><div className="font-semibold">{issueLabel(item.issue, lang)}</div><div className="mt-0.5 break-words">{t("Nega shubhali")}: {s(d["Почему подозрительно"])}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{t("Qachon birlashtirilgan")}: {s(d["Когда объединены"])}</div></div>
+      </div>
+      <div className="relative grid gap-3 lg:grid-cols-2">
+        <Panel tag={t("Dubl (birlashtirilgan karta)")} tone="a">
+          <div className="text-base font-medium leading-snug sm:text-lg"><DiffText text={nameA} other={nameB} /></div>
+          {side(a, s(d["Дубль: код"]), <Field label={t("Ko'chgan qoldiq")}><span className="font-mono font-semibold">{fmtNum(n(d["Дубль: остаток"]), 3)}</span></Field>)}
+        </Panel>
+        <span className="absolute left-1/2 top-1/2 z-10 hidden size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border bg-background lg:grid"><ArrowRight className="size-4 text-muted-foreground" /></span>
+        <Panel tag={t("Asosiy (qoldiq shu kartaga o'tgan)")} tone="b">
+          <div className="text-base font-medium leading-snug sm:text-lg"><DiffText text={nameB} other={nameA} /></div>
+          {side(b, s(d["→ Основная: код"]), <Field label={t("Qoldiq 01.11")}><span className="font-mono">{b.stock == null ? "—" : fmtNum(b.stock, 3)}</span></Field>)}
+        </Panel>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Pill ok={sim >= 90}>{t("Nom o'xshashligi")}: {sim}%</Pill><InfoTip k="sim" className="-ml-1.5" />
+        {a.art && b.art && <Pill ok={a.art === b.art}>{t(a.art === b.art ? "Artikul bir xil" : "Artikul farq qiladi")}</Pill>}
+        {a.dms && b.dms && <Pill ok={a.dms === b.dms && a.dms_name === b.dms_name}>{t(a.dms === b.dms && a.dms_name === b.dms_name ? "ДМС tovari bir xil" : "ДМС tovari boshqa")}</Pill>}
+      </div>
+      <Comment value={c} onChange={setC} disabled={!edit} />
+      {edit && (
+        <Actions>
+          <Act v="split" kind="merged" k="1" icon={<X />} onClick={() => go("split")} className="border-destructive/40 text-destructive">{t("Har xil — ajratish")}</Act>
+          <Act v="same" kind="merged" k="2" icon={<Check />} onClick={() => go("same")} className="border-success/40 text-success">{t("Dubl — to'g'ri")}</Act>
+          <Act v="unknown" kind="merged" k="3" icon={<Search />} onClick={() => go("unknown")}>{t("Bilmayman")}</Act>
+          <Act v="later" kind="merged" k="4" tone="quiet" icon={<Clock />} onClick={() => go("later")}>{t("Keyinroq")}</Act>
+          <Reopen item={item} decide={decide} />
+        </Actions>
+      )}
+    </>
+  );
+}
+
 function DmsCard({ item, decide, edit }: CardProps) {
   const t = useT();
   const [c, setC] = useState(item.comment);
@@ -338,6 +400,7 @@ function DupGroup({ item, decide, edit }: CardProps) {
         <IssueChip item={item} />
         {item.data.src === 2 && <Badge variant="outline">{t("4-faylda yo'q takror")}</Badge>}
       </div>
+      <RiskNote item={item} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((x) => {
           const isMain = x.code === main;
@@ -407,6 +470,19 @@ function DupGroup({ item, decide, edit }: CardProps) {
       <Lookup open={find} onOpenChange={setFind} kind={!bux ? "dms" : star ? "star" : "supp"} base={item.section === "dup_food" ? "food" : item.section === "dup_nonfood" ? "nonfood" : ""} title={t("Karta qo'shish")}
         onPick={(r) => { if (!cards.some((x) => x.code === r.code) && !added.includes(r.code)) { setAdded([...added, r.code]); setNames({ ...names, [r.code]: r.name }); } }} />
     </>
+  );
+}
+export interface Risk { codes: string[]; risk: string; why: string }
+function RiskNote({ item }: { item: Item }) {
+  const t = useT();
+  const lang = useLang();
+  const risk = (item.data.risk ?? []) as Risk[];
+  if (!risk.length) return null;
+  return (
+    <div role="note" className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-3 text-sm">
+      <div className="flex items-center gap-2 font-semibold"><TriangleAlert className="size-4 shrink-0 text-destructive" />{t("5-fayl ogohlantirishi: bu kartalar har xil tovar bo'lishi mumkin")}</div>
+      <ul className="mt-1 grid gap-0.5">{risk.map((r) => <li key={r.codes.join()} className="break-words"><span className="font-mono text-xs">{r.codes.join(" → ")}</span> · {issueLabel(r.risk, lang)} · {r.why}</li>)}</ul>
+    </div>
   );
 }
 function AddHint() {
@@ -554,7 +630,7 @@ export function Extra({ item, open }: { item: Item; open: (section: Item["sectio
         <div className="flex flex-wrap gap-2 lg:col-span-2">
           {d.related.map((r) => (
             <button key={r.type} type="button" onClick={() => open(r.section, r.id)} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm hover:border-primary/40">
-              <Link2 className="size-4 text-primary" />{t(r.type === "dup" ? "Dubl guruhida" : "Qoldiq N marta farq")}<span className="text-muted-foreground">{r.type === "nx" ? `× ${r.title}` : r.n}</span><StatusBadge item={{ status: r.status, verdict: "" }} t={t} />
+              <Link2 className="size-4 text-primary" />{t(r.type === "dup" ? "Dubl guruhida" : r.type === "merged" ? "Birlashtirilganlar bo'limida" : "Qoldiq N marta farq")}<span className="text-muted-foreground">{r.type === "nx" ? `× ${r.title}` : r.n}</span><StatusBadge item={{ status: r.status, verdict: "" }} t={t} />
             </button>
           ))}
         </div>
@@ -585,6 +661,7 @@ export function Extra({ item, open }: { item: Item; open: (section: Item["sectio
 
 export function ItemCard(p: CardProps) {
   if (p.item.data.cards) return <DupGroup {...p} />;
+  if (p.item.section.startsWith("merged_")) return <MergedCard {...p} />;
   if (p.item.section === "goods_dms") return <DmsCard {...p} />;
   if (p.item.section.startsWith("goods_")) return <GoodsCard {...p} />;
   if (p.item.section === "wh") return <WhCard {...p} />;

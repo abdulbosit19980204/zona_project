@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowLeft, ChartColumn, ChevronRight, FileSpreadsheet, History, KeyRound, LayoutDashboard, LogOut, Menu, Moon, Package, Ruler, ShieldAlert, Sparkles, Sun, Warehouse, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChartColumn, ChevronRight, FileSpreadsheet, History, KeyRound, LayoutDashboard, LogOut, Menu, Moon, Package, Ruler, ShieldAlert, Split, Sparkles, Sun, Warehouse, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
@@ -29,7 +29,7 @@ import { FILE_OF, GROUPS, LEVELS, SEC, groupOfSection, useLang, useT } from "./i
 import { useLive, useNsiLive } from "./live";
 import { WarningStrip, WorkPage } from "./work";
 
-const ICON: Record<string, LucideIcon> = { Tovarlar: Package, Dubllar: Sparkles, Birliklar: Ruler, Omborlar: Warehouse };
+const ICON: Record<string, LucideIcon> = { Birlashtirilganlar: Split, Tovarlar: Package, Dubllar: Sparkles, Birliklar: Ruler, Omborlar: Warehouse };
 const TABS: { key: string; label: string; icon: LucideIcon; manager?: boolean }[] = [
   { key: "stats", label: "Analitika", icon: ChartColumn }, { key: "history", label: "Tarix", icon: History },
   { key: "exchange", label: "Import / Eksport", icon: FileSpreadsheet }, { key: "access", label: "Dostup", icon: KeyRound, manager: true },

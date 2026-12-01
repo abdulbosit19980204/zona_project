@@ -24,7 +24,7 @@ import { InfoTip, useTip } from "./help";
 import { ACTIONS, GROUPS, LEVELS, SEC, groupOfSection, issueLabel, useLang, useT } from "./i18n";
 
 const selectCls = "h-11 rounded-lg border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:h-9";
-const KINDS: Record<string, string> = { wh: "1. Соответствие складов", goods: "2. Соответствие товаров", units: "3. Единицы измерения", dups: "4. Дубли" };
+const KINDS: Record<string, string> = { wh: "1. Соответствие складов", goods: "2. Соответствие товаров", units: "3. Единицы измерения", dups: "4. Дубли", merged: "5. Возможно разные товары объединены" };
 const label = (s: Section, t: (x: string) => string) => `${t(groupOfSection(s))} · ${SEC[s]}`;
 
 function Bars({ done, total }: { done: number; total: number }) {
@@ -158,7 +158,7 @@ export function HistoryView({ boot, open }: { boot: Boot; open: (s: Section, id:
 }
 
 /* ------------------------------------------------------------------ import / eksport */
-const SECTION_FILE: Record<string, Section[]> = { wh: ["wh"], goods: ["goods_star", "goods_supp", "goods_dms"], units: ["units_pairs", "units_nx"], dups: ["dup_star", "dup_supp", "dup_food", "dup_nonfood"] };
+const SECTION_FILE: Record<string, Section[]> = { wh: ["wh"], goods: ["goods_star", "goods_supp", "goods_dms"], units: ["units_pairs", "units_nx"], dups: ["dup_star", "dup_supp", "dup_food", "dup_nonfood"], merged: ["merged_star", "merged_supp"] };
 export function ExchangeView({ boot }: { boot: Boot }) {
   const t = useT();
   const qc = useQueryClient();
@@ -193,7 +193,10 @@ export function ExchangeView({ boot }: { boot: Boot }) {
               <div className="flex items-start gap-3"><FileSpreadsheet className="size-5 shrink-0 text-success" /><div className="min-w-0 flex-1"><div className="font-medium">{name}</div>
                 <div className="truncate text-xs text-muted-foreground">{row ? `${row.by} · ${fmtDT(row.at)}` : total ? `${fmtNum(done)} / ${fmtNum(total)}` : t("Yuklanmagan")}</div></div></div>
               <Bars done={done} total={total} />
-              <Button variant="outline" className="h-11" disabled={!total || !!busy} onClick={() => void run(k, () => nsi.export(k))}><Download />{busy === k ? t("Tekshirilmoqda…") : t("Yuklab olish")}</Button>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button variant="outline" className="h-11" disabled={!total || !!busy} onClick={() => void run(`${k}-o`, () => nsi.export(k, "original"))}><FileSpreadsheet />{busy === `${k}-o` ? t("Tekshirilmoqda…") : t("Asl fayl")}</Button>
+                <Button variant="outline" className="h-11" disabled={!total || !!busy} onClick={() => void run(k, () => nsi.export(k))}><Download />{busy === k ? t("Tekshirilmoqda…") : t("Qarorlar bilan")}</Button>
+              </div>
               <p className="text-xs text-muted-foreground">{tip("export")}</p>
             </Card>
           );
@@ -204,7 +207,7 @@ export function ExchangeView({ boot }: { boot: Boot }) {
         <Card className="mt-5 gap-3 border-dashed p-6 text-center" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}>
           <Upload className="mx-auto size-7 text-muted-foreground" />
           <div className="font-medium">{t("Excel faylni yuklang")}</div>
-          <p className="mx-auto max-w-xl text-sm text-muted-foreground">{t("4 ta fayldan biri: omborlar, tovarlar, birliklar yoki dubllar. Avval tekshiriladi, keyin siz tasdiqlaysiz.")}</p>
+          <p className="mx-auto max-w-xl text-sm text-muted-foreground">{t("5 ta fayldan biri: omborlar, tovarlar, birliklar, dubllar yoki birlashtirilganlar. Avval tekshiriladi, keyin siz tasdiqlaysiz.")}</p>
           <input ref={input} type="file" accept=".xlsx" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           <Button className="mx-auto h-11" disabled={!!busy} onClick={() => input.current?.click()}>{busy === "import" ? t("Tekshirilmoqda…") : t("Fayl tanlash")}</Button>
           <p className="mx-auto max-w-xl text-xs text-muted-foreground">{tip("import")}</p>

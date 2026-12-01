@@ -12,7 +12,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Max, Min, Q, Sum
+from django.db.models import Case, Count, IntegerField, Max, Min, Q, Sum, When
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
@@ -154,6 +154,9 @@ def items(request, section):
     size = min(max(to_int(request.query_params.get("size"), PAGE), 1), 100)
     page = max(to_int(request.query_params.get("page"), 1), 1)
     total = qs.count()
+    if section.startswith("merged_") and order is ORDERS["queue"]:  # avval riski yuqori
+        qs = qs.annotate(rank=Case(When(issue="r_conf", then=0), When(issue="r_high", then=1), When(issue="r_mid", then=2), default=3, output_field=IntegerField()))
+        order = ["rank", "-weight", "id"]
     rows = list(qs.select_related("decided_by").order_by(*order)[(page - 1) * size:page * size])
     return Response({"count": total, "page": page, "size": size, "results": [payload(i) for i in rows]})
 
@@ -174,6 +177,10 @@ def related(it):
     """Kartaga bog'liq: dubl guruhi, boshqa bazadagi shu kod, birlik ma'lumoti."""
     out = []
     code = xls.txt(it.data.get("Код Бух")) if "cards" not in it.data else ""
+    if it.section.startswith("merged_"):
+        out += [{"type": "dup", "section": g.section, "id": g.pk, "title": g.title, "status": g.status, "n": len(g.data["cards"])} for g in services.groups_of(it)]
+    if "cards" in it.data:
+        out += [{"type": "merged", "section": m.section, "id": m.pk, "title": m.title, "status": m.status, "n": 2} for m in services.merged_of(it)]
     base = {"goods_star": "star", "goods_supp": "supp"}.get(it.section)
     if base and code:
         g = Item.objects.filter(section=f"dup_{base}", active=True, search__contains=xls.low(code)).first()
@@ -192,7 +199,7 @@ def item(request, pk):
         return bad(request, "Yozuv topilmadi.", 404)
     hist = it.history.select_related("user")[:30]
     mine = sections_of(request.user)
-    return Response({**payload(it), "related": [r for r in related(it) if r["section"] in mine or r["type"] == "dup"],
+    return Response({**payload(it), "related": [r for r in related(it) if r["section"] in mine],
                      "history": [hist_payload(h, False) for h in hist]})
 
 
@@ -288,7 +295,7 @@ def undo(request):
         try:
             services.undo(h, request.user)
             ok += 1
-        except services.Conflict:
+        except (services.Conflict, services.Bad):
             skipped += 1
     if not ok:
         return bad(request, "Yozuv keyin o'zgargan — qaytarib bo'lmaydi.", 409)
@@ -445,6 +452,31 @@ def export_file(request, kind):
         body = out.read_bytes()
     r = HttpResponse(body, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     r["Content-Disposition"] = content_disposition_header(True, f"{res['name']}_{timezone.localtime():%Y-%m-%d_%H%M}.xlsx")
+    return r
+
+
+@nsi_api(["GET"])
+def original_file(request, kind):
+    """Asl Excel. Hamma bo'limiga ruxsati bor — fayl o'zi (bayt-ma-bayt), aks holda faqat o'z varaqlari / qatorlari."""
+    if kind not in xls.SHEETS:
+        return bad(request, "Fayl topilmadi.", 404)
+    secs = [s for s in sections_of(request.user) if xls.SECTION_KIND[s] == kind]
+    if not secs:
+        return bad(request, "Bu bo'limga ruxsatingiz yo'q.", 403)
+    batch = Batch.objects.filter(kind=kind).first()
+    if not batch or not Path(batch.path).exists():
+        return bad(request, "Bu fayl hali yuklanmagan.", 404)
+    if len(secs) == sum(k == kind for k in xls.SECTION_KIND.values()):
+        body = Path(batch.path).read_bytes()
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "o.xlsx"
+            res = run_job({"job": "original", "kind": kind, "sections": secs, "out": str(out)})
+            if res.get("error") or not out.exists():
+                return bad(request, res.get("error") or "Fayl tayyorlanmadi.")
+            body = out.read_bytes()
+    r = HttpResponse(body, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    r["Content-Disposition"] = content_disposition_header(True, batch.filename)
     return r
 
 

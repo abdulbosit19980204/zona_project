@@ -42,6 +42,22 @@ def goods(path, change=False):
     wb.save(path)
 
 
+MERGED = ["№", "Риск", "База", "Когда объединены", "Дубль: код", "Дубль: наименование", "Дубль: остаток", "→ Основная: код", "Основная: наименование", "Почему подозрительно",
+          "✎ Решение", "✎ Комментарий (Шерзод)"]
+
+
+def merged(path):
+    wb = Workbook()
+    del wb["Sheet"]
+    sheet(wb, "Проверить пары", 3, MERGED, [
+        [1, "Подтверждено", "STAR", "01.12 (Операция)", "002", "Шампунь 400мл", 5, "001", "Шампунь 400 мл", "скрин", "Разные — разъединить", "вернуть"],
+        [2, "Средний", "STAR", "01.12", "002", "Шампунь  400мл", 5, "001", "Шампунь 400 мл", "признак"],
+        [3, "Низкий", "SUPP", "24.11", "099", "Крем", 2, "001", "Другой", "признак"],
+        [4, "Низкий", "STAR", "24.11", "x1", "А", 0, "x2", "Б", "признак"]])
+    wb.create_sheet("Как разъединить").append(["matn"])
+    wb.save(path)
+
+
 def dups(path):
     wb = Workbook()
     del wb["Sheet"]
@@ -252,6 +268,69 @@ class NsiTests(TestCase):
         self.assertEqual(c.get("/api/nsi/s/goods_star/?issue=none").data["count"], 1)
         self.assertEqual(c.get("/api/nsi/s/goods_star/?brand=C").data["count"], 1)
         self.assertEqual(c.get("/api/nsi/s/goods_star/?mine=1").data["count"], 1)
+
+    # ------------------------------------------------------------------ 5-fayl
+    def load5(self):
+        merged(self.dir / "m.xlsx")
+        return xls.run_import(str(self.dir / "m.xlsx"), "m.xlsx", apply=True)
+
+    def test_merged_import(self):
+        rep = self.load5()
+        self.assertEqual({k: v["new"] for k, v in rep["sections"].items()}, {"merged_star": 2, "merged_supp": 1})
+        m = self.it("merged_star", "002>001")
+        self.assertEqual((m.status, m.verdict, m.issue, m.comment, m.data["_rows"]), ("done", "split", "r_conf", "вернуть", [4, 5]))
+        self.assertIn("признак", m.data["Почему подозрительно"])
+        self.assertEqual(m.data["_a"]["art"], "A1")
+        self.assertEqual(self.it("dup_star", "D1").data["risk"][0]["risk"], "r_conf")
+        rep = xls.run_import(str(self.dir / "m.xlsx"), "m.xlsx", apply=True)
+        self.assertEqual((rep["sections"]["merged_star"]["changed"], rep["sections"]["merged_star"]["missing"]), (0, 0))
+
+    def test_merged_clash_with_dups(self):
+        self.load5()
+        a = self.person("mstar", ["merged_star", "dup_star", "goods_star"])
+        g, m = self.it("dup_star", "D1"), self.it("merged_star", "002>001")
+        r = self.dec(a, g, "merge", {"main": "001"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("002", r.data["detail"])
+        self.assertEqual(self.dec(a, m, "same").status_code, 200)
+        self.assertEqual(self.dec(a, g, "merge", {"main": "001"}).status_code, 200)
+        m.refresh_from_db()
+        self.assertEqual(self.dec(a, m, "split").status_code, 400)
+        g.refresh_from_db()
+        self.assertEqual(self.dec(a, g, "reopen").status_code, 200)
+        self.assertEqual(self.dec(a, m, "split").status_code, 200)
+        types = {x["type"] for x in self.api(a).get(f"/api/nsi/items/{g.pk}/").data["related"]}
+        self.assertIn("merged", types)
+
+    def test_merged_unknown_and_access(self):
+        self.load5()
+        a = self.person("mstar", ["merged_star"])
+        x = self.it("merged_star", "x1>x2")
+        r = self.dec(a, x, "unknown", comment="so'rayman")
+        self.assertEqual((r.data["item"]["status"], r.data["item"]["verdict"]), ("later", "unknown"))
+        self.assertEqual(self.api(a).get("/api/nsi/s/merged_supp/").status_code, 403)
+        self.assertEqual(self.dec(a, self.it("merged_supp", "099>001"), "same").status_code, 404)
+        self.assertEqual(self.api(self.star).get("/api/nsi/original/merged/").status_code, 403)
+        p = self.dir / "o5.xlsx"
+        for u in ("export", "original"):  # boshqa baza qatorlari chiqmaydi
+            p.write_bytes(self.api(a).get(f"/api/nsi/{u}/merged/").content)
+            ws = load_workbook(p)["Проверить пары"]
+            self.assertEqual([ws.cell(r_, 3).value for r_ in range(4, 8)], ["STAR", "STAR", "STAR", None], u)
+        p.write_bytes(self.api(a).get("/api/nsi/export/merged/").content)
+        ws = load_workbook(p)["Проверить пары"]
+        self.assertEqual([ws.cell(r_, 11).value for r_ in (4, 5, 6)], ["Разные — разъединить"] * 2 + ["Не знаю"])
+        self.assertEqual(ws.cell(6, 12).value, "so'rayman")
+        rep = xls.run_import(str(p), "back.xlsx", apply=True)  # bitta baza fayli ikkinchisiga tegmaydi
+        self.assertTrue(rep["partial"])
+        self.assertTrue(self.it("merged_supp", "099>001").active)
+
+    def test_original_bytes(self):
+        self.load5()
+        self.assertEqual(self.api(self.admin).get("/api/nsi/original/merged/").content, (self.dir / "m.xlsx").read_bytes())
+        self.assertEqual(self.api(self.admin).get("/api/nsi/original/dups/").content, self.d.read_bytes())
+        p = self.dir / "o6.xlsx"
+        p.write_bytes(self.api(self.star).get("/api/nsi/original/dups/").content)
+        self.assertEqual(load_workbook(p).sheetnames, ["Бух STAR"])
 
     # ------------------------------------------------------------------ import / eksport
     def test_reimport_keeps_and_rechecks(self):

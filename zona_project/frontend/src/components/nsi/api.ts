@@ -1,7 +1,7 @@
 /** NSI tozalash API (/api/nsi/...). */
 import { api } from "@/lib/api/client";
 
-export type Section = "goods_star" | "goods_supp" | "goods_dms" | "dup_star" | "dup_supp" | "dup_food" | "dup_nonfood" | "units_pairs" | "units_nx" | "wh";
+export type Section = "goods_star" | "goods_supp" | "goods_dms" | "dup_star" | "dup_supp" | "dup_food" | "dup_nonfood" | "merged_star" | "merged_supp" | "units_pairs" | "units_nx" | "wh";
 export type Status = "open" | "done" | "later" | "recheck";
 export type Level = "manager" | "editor" | "viewer";
 export interface Counts { total: number; open: number; done: number; later: number; recheck: number; need: number; cards: number }
@@ -27,7 +27,7 @@ export interface Hist {
   item?: { id: number; key: string; title: string };
 }
 export interface Snap { status?: Status; verdict?: string; answer?: Answer; comment?: string }
-export interface Related { type: "dup" | "nx"; section: Section; id: number; title: string; status: Status; n: number }
+export interface Related { type: "dup" | "nx" | "merged"; section: Section; id: number; title: string; status: Status; n: number }
 export interface Detail extends Item { related: Related[]; history: Hist[] }
 export interface Page<T> { count: number; page: number; size: number; results: T[] }
 export interface Facets {
@@ -81,8 +81,8 @@ export const nsi = {
     return (await api.post<ImportReport>(B + "import/", fd, { headers: { "Content-Type": "multipart/form-data" } })).data;
   },
   apply: (token: string, filename: string) => post<ImportReport>("import/", { token, filename }),
-  export: async (kind: string) => {
-    const r = await api.get<Blob>(`${B}export/${kind}/`, { responseType: "blob" });
+  export: async (kind: string, what: "export" | "original" = "export") => {
+    const r = await api.get<Blob>(`${B}${what}/${kind}/`, { responseType: "blob" });
     const cd = String(r.headers["content-disposition"] ?? "");
     const m = /filename\*=utf-8''([^;]+)/i.exec(cd) ?? /filename="?([^";]+)/i.exec(cd);
     const url = URL.createObjectURL(r.data);

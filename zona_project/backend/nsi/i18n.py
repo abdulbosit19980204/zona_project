@@ -19,6 +19,8 @@ RU = {
     "Ombor yoki bo'linma ro'yxatda yo'q — ro'yxatdan tanlang.": "Склада или подразделения нет в списке — выберите из списка.",
     "Hozir bu bazada ombor belgilanmagan — Бух omborini tanlang.": "Сейчас в этой базе склад не задан — выберите склад Бух.",
     "Bu kod bir nechta tovarda bor — ro'yxatdan aniq tovarni tanlang.": "Этот код у нескольких товаров — выберите точный товар из списка.",
+    "Bu ikki karta dubl guruhida birlashtirilgan — avval o'sha guruhni qayta oching.": "Эти карточки объединены в группе дублей — сначала откройте ту группу заново.",
+    "Bu ikki karta dubl guruhida har xil tovar deb belgilangan — avval o'sha guruhni qayta oching.": "Эти карточки в группе дублей отмечены как разные — сначала откройте ту группу заново.",
     "Asosiy kartani tanlang.": "Выберите основную карточку.",
     "Asosiy karta guruhdan chiqarilgan bo'lishi mumkin emas.": "Основная карточка не может быть исключена из группы.",
     "Birlashtirish uchun kamida 2 ta karta qolishi kerak.": "Для объединения должно остаться минимум 2 карточки.",
@@ -45,4 +47,5 @@ def translate(request, text):
     if text in RU:
         return RU[text]
     return (text.replace("birligi asosiy kartadan farq qiladi", "единица отличается от основной").replace("koeffitsientni kiriting", "укажите коэффициент")
-            .replace("bunday karta ro'yxatda yo'q", "такой карточки нет в списке"))
+            .replace("bunday karta ro'yxatda yo'q", "такой карточки нет в списке").replace(" va ", " и ")
+            .replace("«Birlashtirilganlar» bo'limida har xil tovar deb belgilangan — bittasini guruhdan chiqaring", "в разделе «Объединённые» отмечены как разные — исключите одну из группы"))

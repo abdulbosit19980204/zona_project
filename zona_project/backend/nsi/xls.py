@@ -17,13 +17,16 @@ SHEETS = {
     "wh": {"Склады": ("wh", 6)},
     "goods": {"Бух STAR": ("goods_star", 6), "Бух SUPP": ("goods_supp", 6), "ДМС без пары": ("goods_dms", 5)},
     "units": {"Пары единиц": ("units_pairs", 6), "Остаток в N раз": ("units_nx", 5)},
+    "merged": {"Проверить пары": ("merged", 3)},  # bitta varaqda ikki baza — bo'lim «База» ustunidan
     "dups": {"Бух STAR": ("dup_star", 7), "Бух SUPP": ("dup_supp", 7), "ДМС Food": ("dup_food", 6), "ДМС NonFood": ("dup_nonfood", 6)},
 }
 REF_SHEETS = {"Склады Бух STAR": "wh_star", "Подразделения STAR": "dep_star", "Склады Бух SUPP": "wh_supp", "Подразделения SUPP": "dep_supp"}
 STOCK = {"Остаток 01.11, шт.", "Остаток Бух 01.11", "Остаток ДМС 01.11", "Последнее движение", "Бух / ДМС", "Товаров", "Группа"}
 NONE_DMS, CREATE, NOT_NEEDED = "нет в ДМС", "создать в Бух", "не нужен в Бух"
 NOT_DUP = "не дубль"
-SECTION_KIND = {s: k for k, d in SHEETS.items() for s, _ in d.values()}
+SECTION_KIND = {s: k for k, d in SHEETS.items() for s, _ in d.values() if s != "merged"} | {"merged_star": "merged", "merged_supp": "merged"}
+SPLIT, SAME, UNKNOWN = "Разные — разъединить", "Дубль — верно", "Не знаю"
+RISKS = {"подтверждено": "r_conf", "высокий": "r_high", "средний": "r_mid", "низкий": "r_low"}
 
 
 class ImportError_(Exception):
@@ -73,6 +76,8 @@ def detect(wb):
     names = set(wb.sheetnames)
     if "Склады" in names:
         return "wh"
+    if "Проверить пары" in names:
+        return "merged"
     if "ДМС без пары" in names:
         return "goods"
     if "Пары единиц" in names:
@@ -119,9 +124,11 @@ def parse(wb, kind):
         if title not in wb.sheetnames:
             continue
         rows = rows_of(wb[title], hr)
-        out[section] = globals()["_" + section.split("_")[0]](section, rows, warn)
-        seen = collections.Counter(x["key"] for x in out[section])
-        dup = [k for k, n in seen.items() if n > 1]
+        got = globals()["_" + section.split("_")[0]](section, rows, warn)
+        for x in got:
+            out.setdefault(x["section"], []).append(x)
+        seen = collections.Counter((x["section"], x["key"]) for x in got)
+        dup = [k[1] for k, n in seen.items() if n > 1]
         if dup:
             raise ImportError_(f"«{title}»: kalit takrorlangan — {', '.join(dup[:5])}")
     if not out:
@@ -212,6 +219,42 @@ def _units(section, rows, warn):
     if cnt["huge"]:
         warn.append(f"«Остаток в N раз»: {cnt['huge']} tasida farq 100 martadan katta — birlik emas, qoldiq xatosi bo'lishi mumkin.")
     return out
+
+
+def _merged(section, rows, warn):
+    """5-fayl: bazada birlashtirilgan, lekin har xil bo'lishi mumkin juftliklar. Bir xil juftlik (baza + dubl + asosiy) — bitta yozuv."""
+    out = {}
+    for n, r in rows:
+        d, a = split(r)
+        base_ = txt(d.get("База")).upper()
+        dup, main = txt(d.get("Дубль: код")), txt(d.get("→ Основная: код"))
+        if base_ not in ("STAR", "SUPP") or not dup or not main:
+            raise ImportError_(f"{n}-qatorda «База» yoki kod noto'g'ri.")
+        sec, key = f"merged_{base_.lower()}", f"{dup}>{main}"
+        risk = RISKS.get(low(d.get("Риск")), "other")
+        note = next((txt(v)[:500] for k, v in a.items() if k.startswith("Комментарий")), "")
+        dec = txt(a.get("Решение"))
+        old = out.get((sec, key))
+        if old:  # takror qator: eng yuqori risk, sabablari birga
+            old["data"]["_rows"].append(n)
+            for f in ("Почему подозрительно", "Когда объединены", "Риск"):
+                v = txt(d.get(f))
+                if v and v not in txt(old["data"].get(f)):
+                    old["data"][f] = f"{old['data'].get(f)}; {v}"
+            x = old
+        else:
+            x = base(sec, n, key, {**d, "_rows": [n]}, title=txt(d.get("Дубль: наименование"))[:300], brand=txt(d.get("Риск")), issue=risk,
+                     need=risk != "r_low", weight=abs(num(d.get("Дубль: остаток")) or 0))
+            out[(sec, key)] = x
+        x["comment"] = x["comment"] or note
+        if dec in (SPLIT, SAME) and not x["verdict"]:
+            x.update(status=Item.DONE, verdict="split" if dec == SPLIT else "same")
+        elif dec == UNKNOWN and not x["verdict"]:
+            x.update(status=Item.LATER, verdict="unknown")
+    extra = len(rows) - len(out)
+    if extra:
+        warn.append(f"«Проверить пары»: {extra} ta qator boshqa qator bilan bir xil juftlik — bitta yozuv qilindi.")
+    return list(out.values())
 
 
 def unit_key(u):
@@ -313,6 +356,9 @@ def refs_from(wb, kind, parsed):
                 add("dms", d.get("Код ДМС"), d.get("Наименование ДМС"), art=txt(d.get("Артикул ДМС")), unit=txt(d.get("Ед. ДМС")))
             elif section == "goods_dms":
                 add("dms", d.get("Код ДМС"), d.get("Наименование ДМС"), art=txt(d.get("Артикул бух. ДМС")), unit=txt(d.get("Ед. ДМС")), base=txt(d.get("База ДМС")))
+            elif section.startswith("merged_"):
+                add(section[7:], d.get("Дубль: код"), d.get("Дубль: наименование"))
+                add(section[7:], d.get("→ Основная: код"), d.get("Основная: наименование"))
             elif "cards" in d:
                 for c in d["cards"]:
                     add({"dup_star": "star", "dup_supp": "supp"}.get(section, "dms"), c["code"], c["name"], unit=c["unit"],
@@ -331,7 +377,8 @@ def run_import(path, filename, user=None, apply=False):
         kind = detect(wb)
         parsed, warn = parse(wb, kind)
         refs = refs_from(wb, kind, parsed)
-        partial = not set(SHEETS[kind]) <= set(wb.sheetnames)  # bitta bo'lim eksporti: faqat qarorlar olinadi, asl fayl almashmaydi
+        partial = not set(SHEETS[kind]) <= set(wb.sheetnames) or (
+            kind == "merged" and len(parsed) < 2 and Item.objects.filter(section__startswith="merged_", active=True).exclude(section__in=parsed).exists())  # bitta bo'lim eksporti: faqat qarorlar olinadi, asl fayl almashmaydi
     finally:
         wb.close()
     report = {"kind": kind, "filename": filename, "sections": {}, "warnings": warn, "applied": apply, "partial": partial}
@@ -352,7 +399,7 @@ def run_import(path, filename, user=None, apply=False):
                 if it is None:
                     st["new"] += 1
                     it = Item(section=section, key=x["key"], **fresh, comment=x["comment"])
-                    if x["status"] == Item.DONE:
+                    if x["status"] != Item.OPEN:
                         st["decisions"] += 1
                         it.status, it.verdict, it.answer, it.decided_by, it.decided_at = x["status"], x["verdict"], x["answer"], user, now
                     new.append(it)
@@ -369,7 +416,7 @@ def run_import(path, filename, user=None, apply=False):
                         st["recheck"] += 1
                         it.status, it.version = Item.RECHECK, it.version + 1
                         hist.append(History(item=it, section=section, user=user, action="import", before=before, after=snapshot(it)))
-                elif it.status in (Item.OPEN, Item.LATER) and x["status"] == Item.DONE:
+                elif it.status == Item.OPEN and x["status"] != Item.OPEN or it.status == Item.LATER and x["status"] == Item.DONE:
                     st["decisions"] += 1
                     it.status, it.verdict, it.answer, it.comment = x["status"], x["verdict"], x["answer"], x["comment"] or it.comment
                     it.decided_by, it.decided_at, it.version = user, now, it.version + 1
@@ -412,6 +459,12 @@ def fill(ws, pen, section, it):
         if name in pen and value not in (None, ""):
             ws.cell(row, pen[name]).value = safe(value)
     done, a = it.status == Item.DONE, it.answer or {}
+    if section.startswith("merged_"):
+        note_pen = next((k for k in pen if k.startswith("Комментарий")), "")
+        for r in it.data["_rows"]:
+            put(r, "Решение", {"split": SPLIT, "same": SAME, "unknown": UNKNOWN}.get(it.verdict) if it.status != Item.RECHECK else "")
+            put(r, note_pen, it.comment)
+        return
     note = it.comment
     if "cards" in it.data and not section.startswith("dup_"):  # 4-faylda yo'q takror (2-fayl): izoh ustuniga
         for c in it.data["cards"]:
@@ -468,6 +521,36 @@ def fill(ws, pen, section, it):
     put(it.row, "Комментарий", note)
 
 
+def only_bases(ws, hr, sections):
+    """Bitta varaqdagi boshqa baza qatorlari olib tashlanadi (xodim faqat o'z bo'limini ko'radi)."""
+    bases = {s.rsplit("_", 1)[1].upper() for s in sections}
+    if bases >= {"STAR", "SUPP"}:
+        return
+    col = next(c.column for c in ws[hr] if txt(c.value) == "База")
+    for r in range(ws.max_row, hr, -1):
+        if txt(ws.cell(r, col).value).upper() not in bases:
+            ws.delete_rows(r)
+    if ws.auto_filter.ref:
+        ws.auto_filter.ref = f"A{hr}:{get_column_letter(ws.max_column)}{ws.max_row}"
+
+
+def run_original(kind, sections, out):
+    """Asl fayl; hamma bo'limga ruxsati bo'lmasa — faqat o'z varaqlari (✎ ustunlari faylda qanday bo'lsa, shunday)."""
+    batch = Batch.objects.filter(kind=kind).first()
+    if not batch:
+        raise ImportError_("Bu fayl hali yuklanmagan.")
+    wb = load_workbook(batch.path)
+    for title, (section, hr) in SHEETS[kind].items():
+        if title not in wb.sheetnames:
+            continue
+        if section == "merged":
+            only_bases(wb[title], hr, sections)
+        elif section not in sections:
+            del wb[title]
+    wb.save(out)
+    return batch.filename
+
+
 def run_export(kind, sections, out):
     batch = Batch.objects.filter(kind=kind).first()
     if not batch:
@@ -478,7 +561,8 @@ def run_export(kind, sections, out):
     for title, (section, hr) in SHEETS[kind].items():
         if title not in wb.sheetnames:
             continue
-        if section not in sections:
+        mine = [s for s in sections if SECTION_KIND.get(s) == kind] if section == "merged" else [section]
+        if section not in sections and not (section == "merged" and mine):
             if not (dest_refs and title in REF_SHEETS):
                 del wb[title]
             continue
@@ -488,13 +572,15 @@ def run_export(kind, sections, out):
         for r in range(hr + 1, ws.max_row + 1):  # eski ✎ qiymatlar emas — bazadagi holat
             for c in pen.values():
                 ws.cell(r, c).value = None
-        for it in Item.objects.filter(section=section, active=True).select_related("decided_by").order_by("id").iterator(chunk_size=2000):
-            fill(ws, pen, section, it)
+        for it in Item.objects.filter(section__in=mine, active=True).select_related("decided_by").order_by("id").iterator(chunk_size=2000):
+            fill(ws, pen, it.section, it)
             if it.status != Item.OPEN:
                 u = it.decided_by
                 log.append([title, it.row, it.key, it.title, dict(Item.STATUSES)[it.status], it.verdict, it.comment,
                             (u.get_full_name() or u.username) if u else "", timezone.localtime(it.decided_at).strftime("%d.%m.%Y %H:%M") if it.decided_at else ""])
         ws.data_validations.dataValidation = dv
+        if section == "merged":
+            only_bases(ws, hr, mine)
     js = wb.create_sheet("Журнал")
     js.append(["Лист", "Строка", "Ключ", "Наименование", "Статус", "Решение", "Комментарий", "Кто", "Когда"])
     for r in log:

@@ -10,9 +10,9 @@ DESTS = ("STAR", "SUPP", "никуда")
 VERDICTS = {
     "goods_star": ("yes", "code", "none"), "goods_supp": ("yes", "code", "none"), "goods_dms": ("code", "create", "skip"),
     "dup_star": ("merge", "notdup"), "dup_supp": ("merge", "notdup"), "dup_food": ("merge", "notdup"), "dup_nonfood": ("merge", "notdup"),
-    "units_pairs": ("coef",), "units_nx": ("coef", "stock"), "wh": ("dest",),
+    "units_pairs": ("coef",), "units_nx": ("coef", "stock"), "merged_star": ("split", "same", "unknown"), "merged_supp": ("split", "same", "unknown"), "wh": ("dest",),
 }
-BULK = {"goods_star": ("yes",), "goods_supp": ("yes",), "dup_star": ("merge",), "dup_supp": ("merge",), "units_pairs": ("coef",), "wh": ("dest",)}
+BULK = {"goods_star": ("yes",), "goods_supp": ("yes",), "dup_star": ("merge",), "dup_supp": ("merge",), "units_pairs": ("coef",), "wh": ("dest",), "merged_star": ("same",), "merged_supp": ("same",)}
 
 
 class Bad(Exception):
@@ -146,7 +146,8 @@ def decide(pk, user, verdict, answer=None, comment="", version=None, action="dec
             unlink(it, user)
         else:
             a, c = clean(it, verdict, answer, comment)
-            apply(it, user, Item.DONE, verdict, a, c, action, bulk)
+            clash(it, verdict, a)
+            apply(it, user, Item.LATER if verdict == "unknown" else Item.DONE, verdict, a, c, action, bulk)
             link(it, user)
         return it
 
@@ -200,6 +201,67 @@ def unlink(it, user):
         Item.objects.filter(pk=g.pk).update(covered=g.status == Item.OPEN)
 
 
+# ------------------------------------------------------------------ 5-fayl (birlashtirilganlar) ↔ 4-fayl (dubl guruhlari)
+def pair_codes(it):
+    return it.key.split(">", 1)
+
+
+def merged_of(group):
+    """Guruh ichidagi ikkala kartasi ham 5-faylda shubhali juftlik bo'lgan yozuvlar."""
+    base = (GOODS_OF.get(group.section) or "")[6:]
+    codes = {c["code"] for c in group.data.get("cards") or []}
+    return [m for m in Item.objects.filter(section=f"merged_{base}", active=True) if set(pair_codes(m)) <= codes] if base else []
+
+
+def groups_of(m):
+    a, b = pair_codes(m)
+    base = m.section[7:]
+    return [g for g in Item.objects.filter(section__in=[f"dup_{base}", f"goods_{base}"], active=True, search__contains=a.lower())
+            if is_group(g) and {a, b} <= {c["code"] for c in g.data["cards"]}]
+
+
+def clash(it, verdict, answer):
+    """Ikki bo'limdagi qarorlar bir-biriga zid bo'lmasin."""
+    if verdict == "merge":
+        out = set(answer.get("out") or [])
+        for m in merged_of(it):
+            if m.status == Item.DONE and m.verdict == "split" and not set(pair_codes(m)) & out:
+                raise Bad(f"{' va '.join(pair_codes(m))}: «Birlashtirilganlar» bo'limida har xil tovar deb belgilangan — bittasini guruhdan chiqaring.")
+    if it.section.startswith("merged_"):
+        a, b = pair_codes(it)
+        for g in groups_of(it):
+            if g.status != Item.DONE:
+                continue
+            together = g.verdict == "merge" and not {a, b} & set(g.answer.get("out") or [])
+            if verdict == "split" and together:
+                raise Bad("Bu ikki karta dubl guruhida birlashtirilgan — avval o'sha guruhni qayta oching.")
+            if verdict == "same" and not together:
+                raise Bad("Bu ikki karta dubl guruhida har xil tovar deb belgilangan — avval o'sha guruhni qayta oching.")
+
+
+def link_files():
+    """5-fayl kartalariga 2-fayldan artikul, birlik, DMS; dubl guruhlariga 5-fayldagi ogohlantirish."""
+    for base in ("star", "supp"):
+        ms = list(Item.objects.filter(section=f"merged_{base}", active=True))
+        goods = {i.key: i for i in Item.objects.filter(section=f"goods_{base}", active=True, key__in=[c for m in ms for c in pair_codes(m)])}
+        for m in ms:
+            for k, code in zip(("_a", "_b"), pair_codes(m)):
+                g = goods.get(code)
+                d = g.data if g else {}
+                m.data[k] = {"art": txt(d.get("Артикул Бух")), "unit": txt(d.get("Ед. Бух")), "brand": g.brand if g else "", "stock": num(d.get("Остаток Бух 01.11")) if g else None,
+                             "dms": txt(d.get("Код ДМС")), "dms_name": txt(d.get("Наименование ДМС"))}
+        Item.objects.bulk_update(ms, ["data"], batch_size=100)
+        pairs = [(set(pair_codes(m)), {"codes": pair_codes(m), "risk": m.issue, "why": txt(m.data.get("Почему подозрительно"))}) for m in ms]
+        gs = []
+        for g in Item.objects.filter(section__in=[f"dup_{base}", f"goods_{base}"], active=True, cards__gt=1):
+            codes = {c["code"] for c in g.data["cards"]}
+            risk = [p for s, p in pairs if s <= codes]
+            if g.data.get("risk") != (risk or None):
+                g.data["risk"] = risk or None
+                gs.append(g)
+        Item.objects.bulk_update(gs, ["data"], batch_size=100)
+
+
 def recluster():
     """Importdan keyin: bir xil DMS tovari (kod + nom) bitta bo'lib chiqsin.
     4-fayldagi guruh kartalari tovarlar ro'yxatidan yashiriladi; 4-faylda yo'q takrorlar bitta guruh yozuviga yig'iladi."""
@@ -244,6 +306,7 @@ def recluster():
         Item.objects.filter(section=section).update(covered=False)
         for n in range(0, len(hide), 500):
             Item.objects.filter(pk__in=hide[n:n + 500]).update(covered=True)
+    link_files()
 
 
 def undo(h, user):
@@ -254,6 +317,8 @@ def undo(h, user):
         if h.undone or snapshot(it) != h.after:
             raise Conflict(it)
         b = h.before
+        if b.get("status") == Item.DONE:
+            clash(it, b.get("verdict", ""), b.get("answer") or {})
         apply(it, user, b.get("status", Item.OPEN), b.get("verdict", ""), b.get("answer") or {}, b.get("comment", ""), "undo")
         History.objects.filter(pk=h.pk).update(undone=True)
         unlink(it, user) if it.status != Item.DONE else link(it, user)

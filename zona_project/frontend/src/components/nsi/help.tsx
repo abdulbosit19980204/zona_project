@@ -15,9 +15,9 @@ import { useLang, useT, type Lang } from "./i18n";
 type L = Record<Lang, string>;
 const l = (uz: string, ru: string): L => ({ uz, ru });
 
-export type Kind = "dup" | "goods" | "dms" | "units" | "nx" | "wh";
+export type Kind = "merged" | "dup" | "goods" | "dms" | "units" | "nx" | "wh";
 export const kindOf = (s: Section, group: boolean): Kind =>
-  group ? "dup" : s === "goods_dms" ? "dms" : s.startsWith("goods") ? "goods" : s === "units_pairs" ? "units" : s === "units_nx" ? "nx" : "wh";
+  group ? "dup" : s.startsWith("merged") ? "merged" : s === "goods_dms" ? "dms" : s.startsWith("goods") ? "goods" : s === "units_pairs" ? "units" : s === "units_nx" ? "nx" : "wh";
 
 /** Amal: tugma ostidagi qisqa izoh, to'liq tushuntirish va faylga nima yozilishi. */
 interface ActHelp { title: L; hint: L; text: L; file: L }
@@ -41,6 +41,21 @@ export const ACT: Record<string, ActHelp> = {
     title: l("Dubl emas", "Не дубль"), hint: l("Bular har xil tovar", "Это разные товары"),
     text: l("Guruhdagi kartalar har xil tovar (boshqa ta'm, rang, hajm). Hech biri birlashtirilmaydi; STAR va SUPP da kartalar juftliklar ro'yxatiga alohida qaytadi.", "Карточки — разные товары (другой вкус, цвет, объём). Ничего не объединяется; в STAR и SUPP карточки вернутся в список пар по отдельности."),
     file: l("«не дубль» yoki «Дубль?» — «нет».", "«не дубль» или «Дубль?» — «нет»."),
+  },
+  "merged:split": {
+    title: l("Har xil — ajratish", "Разные — разъединить"), hint: l("Xato birlashtirilgan", "Объединены ошибочно"),
+    text: l("Bular har xil tovar (boshqa ta'm, ton, hajm) va xato birlashtirilgan. Ajratish ro'yxatiga tushadi: qoldiq o'z kartasiga qaytariladi. Bu yerda 1C da hech narsa o'zgarmaydi, faqat belgilanadi.", "Это разные товары (вкус, тон, объём), объединены ошибочно. Попадут в список на разъединение: остаток вернётся на свою карточку. Здесь в 1С ничего не меняется, только отметка."),
+    file: l("«Решение» — «Разные — разъединить».", "«Решение» — «Разные — разъединить»."),
+  },
+  "merged:same": {
+    title: l("Dubl — to'g'ri", "Дубль — верно"), hint: l("To'g'ri birlashtirilgan", "Объединены правильно"),
+    text: l("Bu haqiqatan bitta tovar, birlashtirish to'g'ri. Hech narsa o'zgarmaydi.", "Это действительно один товар, объединение верное. Ничего не меняется."),
+    file: l("«Решение» — «Дубль — верно».", "«Решение» — «Дубль — верно»."),
+  },
+  "merged:unknown": {
+    title: l("Bilmayman", "Не знаю"), hint: l("Boshqa xodim ko'rsin", "Пусть проверит другой"),
+    text: l("Aniq javob yo'q. Yozuv «Keyinroq» ga o'tadi va boshqa xodim ko'rib chiqadi. Izohga nima noaniqligini yozing.", "Точного ответа нет. Запись уйдёт в «Отложено», её проверит другой сотрудник. Напишите в комментарии, что неясно."),
+    file: l("«Решение» — «Не знаю».", "«Решение» — «Не знаю»."),
   },
   "goods:yes": {
     title: l("Mos", "Верно"), hint: l("Ikkalasi bitta tovar", "Это один и тот же товар"),
@@ -155,6 +170,14 @@ const GUIDE: Record<Kind, { goal: L; steps: L[]; acts: string[] }> = {
       l("Boshqa tovar bo'lsa, «Guruhdan chiqarish».", "Если карточка — другой товар, «Исключить»."),
       l("«Natija» qatorini tekshirib, «Birlashtirish» ni bosing.", "Проверьте строку «Результат» и нажмите «Объединить».")],
     acts: ["merge", "notdup", "later", "reopen"],
+  },
+  merged: {
+    goal: l("Bazada birlashtirilgan juftlik haqiqatan bitta tovarmi — tekshirish. Riski yuqorilari birinchi chiqadi.", "Проверить, действительно ли объединённая пара — один товар. Сначала идут с высоким риском."),
+    steps: [l("Chapda dubl karta, o'ngda qoldiq o'tgan asosiy karta. «Nega shubhali» ni o'qing.", "Слева дубль, справа основная, куда перешёл остаток. Прочитайте «Почему подозрительно»."),
+      l("Ta'm, ton, hajm, artikul va ДМС tovarini solishtiring.", "Сравните вкус, тон, объём, артикул и товар ДМС."),
+      l("Har xil bo'lsa — «Har xil — ajratish», bitta tovar bo'lsa — «Dubl — to'g'ri».", "Разные — «Разные — разъединить», один товар — «Дубль — верно»."),
+      l("Shu kartalar «Dubllar» da ham bo'lsa, ikki joydagi qaror zid bo'lmaydi: tizim to'xtatadi.", "Если карточки есть и в «Дублях», решения не могут противоречить: система остановит.")],
+    acts: ["split", "same", "unknown", "later", "reopen"],
   },
   goods: {
     goal: l("Бух tovari va ДМС tovari bitta tovar ekanini tekshirish.", "Проверить, что товар Бух и товар ДМС — один и тот же."),

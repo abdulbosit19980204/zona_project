@@ -12,6 +12,8 @@ def execute(a):
         if a["job"] == "import":
             user = get_user_model().objects.filter(pk=a.get("user")).first()
             return xls.run_import(a["path"], a["filename"], user, bool(a.get("apply")))
+        if a["job"] == "original":
+            return {"name": xls.run_original(a["kind"], a["sections"], a["out"])}
         return {"name": xls.run_export(a["kind"], a["sections"], a["out"])}
     except xls.ImportError_ as e:
         return {"error": str(e)}

@@ -11,7 +11,8 @@ Ogohlantirish har ish ekranida va to'plam bilan saqlashda ko'rinib turadi.
 ## 2. Bo'limlar
 | Guruh | Bo'lim | Qaror |
 |---|---|---|
-| Tovarlar | Бух STAR, Бух SUPP | Mos / Boshqa kod / DMS'da yo'q |
+| Birlashtirilganlar (5-fayl) | Бух STAR, Бух SUPP | Har xil — ajratish / Dubl — to'g'ri / Bilmayman |
+| Tovarlar | STAR ↔ ДМС, SUPP ↔ ДМС | Mos / Boshqa kod / DMS'da yo'q |
 | Tovarlar | ДМС без пары | Бух kodi / Бух'da yaratish / Бух'da kerak emas (sababi bilan) |
 | Dubllar | Бух STAR, Бух SUPP, ДМС Food, ДМС NonFood | Birlashtirish (asosiy karta) / Dubl emas |
 | Birliklar | Пары единиц, Остаток в N раз | Koeffitsient / Qoldiq xatosi |
@@ -34,7 +35,12 @@ Guruhdan chiqarilgan karta tovarlar ro'yxatiga alohida qaytadi.
 Asosiy kartani tanlang; boshqa tovar bo'lsa «Guruhdan chiqarish»; yetishmasa «Karta qo'shish». Birlik har xil va qoldiq bor bo'lsa koeffitsient
 so'raladi. Guruh saqlangach, shu kartalarning «Дубль в Бух» tovar qatorlari avtomatik «Mos» bo'ladi; bekor qilinsa — qayta ochiladi.
 
+## 3a. Birlashtirilganlar (5-fayl)
+Bazada dubl deb birlashtirilgan, lekin har xil tovar bo'lishi mumkin juftliklar; riski yuqorilari birinchi. «Bilmayman» yozuvni «Keyinroq» ga o'tkazadi.
+Shu kartalar dubl guruhida ham bo'lsa, guruhda ogohlantirish chiqadi; ikki bo'limdagi qaror zid bo'lsa, tizim saqlamaydi va qaysi biri to'sayotganini aytadi.
+
 ## 4. Import va eksport
+- Asl fayl: har bo'limdagi «Excel» tugmasi yoki Import / Eksport. Hamma bo'limiga ruxsati bor xodim aynan yuklangan faylni, boshqalar faqat o'z varaqlarini oladi.
 - Import (boshqaruvchi): 4 ta fayl formati (.xlsx, 12 MB gacha) → tekshirish hisoboti → «Yozish». Qayta importda qarorlar saqlanadi; manbasi o'zgargan
   qaror «Qayta ko'rish» ga tushadi (qoldiq va sana o'zgarishi hisoblanmaydi). Bitta bo'lim eksporti yuklansa — faqat qarorlari olinadi.
 - Eksport: asl fayl ko'rinishida, ✎ ustunlari to'ldirilgan, «Журнал» varag'i bilan. Xodim faqat o'z bo'limlari varaqlarini oladi.

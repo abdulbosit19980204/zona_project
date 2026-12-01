@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, CircleCheckBig, Eye, Filter, LayoutList, RectangleHorizontal, Search, ShieldAlert, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheckBig, Download, Eye, Filter, LayoutList, RectangleHorizontal, Search, ShieldAlert, X } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ import { ErrorState, EmptyState } from "@/components/common/page";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/client";
@@ -18,9 +19,9 @@ import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { nsi, type Answer, type Boot, type DupCard, type Filters, type Item, type Page, type Section } from "./api";
-import { Extra, ItemCard, StatusBadge, similarity } from "./cards";
+import { Extra, ItemCard, StatusBadge, similarity, type Risk } from "./cards";
 import { AskDialog, GuideButton, InfoTip, isKnown, kindOf, useTip, type Ask } from "./help";
-import { RULE, SEC, groupOfSection, issueLabel, useLang, useT, verdictKey } from "./i18n";
+import { KIND_OF, RULE, SEC, groupOfSection, issueLabel, useLang, useT, verdictKey } from "./i18n";
 import { sendFocus, useLive, usePatchItem } from "./live";
 
 const EMPTY: Filters = { status: "todo", issue: "", brand: "", q: "", order: "", stock: "", mine: "" };
@@ -28,6 +29,7 @@ const BULK: Partial<Record<Section, { v: string; label: string }>> = {
   goods_star: { v: "yes", label: "Hammasini «Mos» deb belgilash" }, goods_supp: { v: "yes", label: "Hammasini «Mos» deb belgilash" },
   dup_star: { v: "merge", label: "Taklif bo'yicha birlashtirish" }, dup_supp: { v: "merge", label: "Taklif bo'yicha birlashtirish" },
   units_pairs: { v: "coef", label: "Taklif qilingan koeffitsientni qo'yish" }, wh: { v: "dest", label: "Hozirgi bazada qoldirish" },
+  merged_star: { v: "same", label: "Belgilanganlarni «Dubl — to'g'ri» deb saqlash" }, merged_supp: { v: "same", label: "Belgilanganlarni «Dubl — to'g'ri» deb saqlash" },
 };
 const selectCls = "h-10 max-w-full rounded-lg border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:h-9";
 
@@ -175,7 +177,9 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
       const cards = (item.data.cards as DupCard[]).filter((x) => !(answer.out ?? []).includes(x.code));
       const main = cards.find((x) => x.code === answer.main);
       const worst = main ? Math.round(Math.min(...cards.map((x) => similarity(x.name, main.name))) * 100) : 100;
-      if (worst < 60) warn = t("Nomlar juda farq qiladi ({n}%). Bitta tovar ekaniga ishonchingiz komilmi?", { n: worst });
+      const risk = ((item.data.risk ?? []) as Risk[]).filter((r) => !r.codes.some((x) => (answer.out ?? []).includes(x)));
+      if (risk.length) warn = t("Bu guruh 5-faylda shubhali: {w}. Bitta tovar ekaniga ishonchingiz komilmi?", { w: risk[0].why });
+      else if (worst < 60) warn = t("Nomlar juda farq qiladi ({n}%). Bitta tovar ekaniga ishonchingiz komilmi?", { n: worst });
     }
     if (verdict === "later" || verdict === "reopen" || (!warn && isKnown(boot.me.id, `${kind}:${verdict}`))) run();
     else setPending({ kind, verdict, warn, always: !!warn, run });
@@ -225,14 +229,15 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
   return (
     <div className="mx-auto w-full max-w-6xl">
       <div ref={top} className="scroll-mt-24" />
-      <div className="mb-3 flex items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
         <Ring value={c.total ? c.done / c.total : 0} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[70%] flex-1 sm:min-w-0">
           <h1 className="truncate text-xl font-semibold tracking-tight">{SEC[section]}<span className="ml-2 text-sm font-normal text-muted-foreground">{t(groupOfSection(section))}</span></h1>
           <p className="truncate text-sm text-muted-foreground">{fmtNum(c.done)} / {section.startsWith("dup_") ? t("{n} guruh", { n: fmtNum(c.total) }) : fmtNum(c.total)}{c.cards > c.total && ` (${t("{n} karta", { n: fmtNum(c.cards) })})`} · {t("{n} qoldi", { n: fmtNum(c.total - c.done) })} · {t("Bugun: {n}", { n: boot.today })}{saving > 0 && ` · ${t("Saqlanmoqda…")}`}</p>
           {RULE[section] && <p className="line-clamp-2 text-xs text-muted-foreground" title={t(RULE[section]!)}>{t(RULE[section]!)}</p>}
         </div>
         {!boot.me.edit.includes(section) && <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex"><Eye className="size-4" />{t("Faqat ko'rish")}</span>}
+        <FileMenu section={section} />
         <GuideButton kind={kindOf(section, section.startsWith("dup_"))} />
         <div className="flex rounded-lg border p-0.5">
           {([["card", RectangleHorizontal, "Karta"], ["list", LayoutList, "Ro'yxat"]] as const).map(([v, Icon, label]) => (
@@ -359,12 +364,36 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
   );
 }
 
+function FileMenu({ section }: { section: Section }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const get = async (what: "original" | "export") => {
+    setBusy(true);
+    try {
+      await nsi.export(KIND_OF(section), what);
+    } catch {
+      toast.error(t("Yuklanmadi"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button type="button" variant="outline" className="h-10 shrink-0 sm:h-9" disabled={busy} aria-label={t("Faylni yuklab olish")} title={t("Faylni yuklab olish")}><Download className={cn(busy && "animate-pulse")} /><span className="hidden md:inline">Excel</span></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem className="min-h-10" onSelect={() => void get("original")}>{t("Asl fayl")}</DropdownMenuItem>
+        <DropdownMenuItem className="min-h-10" onSelect={() => void get("export")}>{t("Qarorlar bilan")}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function Row({ item, edit, checked, onCheck, onOpen }: { item: Item; edit: boolean; checked: boolean; onCheck: () => void; onOpen: () => void }) {
   const t = useT();
   const lang = useLang();
   const d = item.data;
   const second = item.data.cards ? `${(d.cards as unknown[]).length} × ${String(d.ref)}`
-    : [String(d["Наименование ДМС"] ?? "") !== item.title ? d["Наименование ДМС"] : "", d["Ед. Бух"], d["Ед. ДМС"]].filter(Boolean).join(" · ");
+    : [String(d["Наименование ДМС"] ?? "") !== item.title ? d["Наименование ДМС"] : "", d["Основная: наименование"] && `→ ${String(d["Основная: наименование"])}`, d["Ед. Бух"], d["Ед. ДМС"]].filter(Boolean).join(" · ");
   return (
     <div className={cn("flex items-center gap-3 border-b px-3 py-2.5 last:border-0 hover:bg-muted/50 [contain-intrinsic-size:auto_64px] [content-visibility:auto]", checked && "bg-primary/6")}>
       {edit && <label className="-m-2 grid size-10 shrink-0 place-items-center"><Checkbox checked={checked} onCheckedChange={onCheck} aria-label={item.title} /></label>}
