@@ -4,6 +4,14 @@
 
 ## 2026-12-01
 
+- **Parol saqlanmaydi (O5).** Guruh xabari va skrinshotdagi «Parol: …» qiymati bazaga yozilishdan oldin «•••» bo'ladi; AI va o'rganishga
+  berilmaydi. «Parol ishlamayapti» kabi savollar o'zgarmaydi.
+- **Va'da — yechim emas (O2).** PRBC'da Done bo'lsa ham xodim guruhda faqat «ok tekshirib ko'ramiz» degan bo'lsa — savol yopilmaydi,
+  agentdan so'raladi. «Хал бумади бу», «бўлмади» (kirill) — «hal bo'lmadi», botning «Bajarildi» xabariga reply bo'lsa ham. «0 daqiqa
+  kechikdi» yozilmaydi.
+- **E'longa xodim javobi (M12 d)** — ichki xodim e'longa mazmunli javob yozsa, e'lon savolga aylanadi va vazifa ochiladi. Formulali xabarda
+  1C, dastur, nakladnoy, vipiska, bank, hujjat, ekran, filial so'zi bo'lsa — savol. E'lon albomining keyingi rasmi alohida savol emas.
+  AI «yoqib berdi», «готово», «доступ дан», «hammasi tayyor» ham deya olmaydi.
 - **Yangi modul: NSI tozalash (`/nsi`).** Бух ↔ ДМС tovarlari, dubllari, birliklari va omborlarini solishtirish: 10 ta alohida bo'lim, har biriga alohida dostup
   («Faqat NSI» roli), javobgarlik ogohlantirishi, to'plam bilan saqlash va bekor qilish, jonli yangilanish, tarix, analitika, 4 ta Excel faylning importi va
   asl ko'rinishda eksporti, telefon ko'rinishi. 1C ga yozmaydi. Yo'riqnoma: «NSI tozalash» bobi.

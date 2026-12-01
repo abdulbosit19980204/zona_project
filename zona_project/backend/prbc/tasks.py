@@ -743,7 +743,7 @@ def done_proof(t, ids):
     since = parse_datetime(sync.get("reopened_at") or "") if sync.get("reopened_at") else None  # qayta ochilgan: faqat yangi dalil
     staff = Message.objects.filter(question_id__in=ids, kind=Message.STAFF, created_at__lte=upto)
     for txt in (staff.filter(created_at__gte=since) if since else staff).values_list("text", flat=True):
-        if meaningful(txt):
+        if meaningful(txt) and not promise(txt):  # «ok tekshirib koramiz» — va'da, dalil emas (28780 / TASK-3410, O2)
             return "guruh"
     for c in (t.report or {}).get("comments") or []:
         txt = c.get("text") or ""

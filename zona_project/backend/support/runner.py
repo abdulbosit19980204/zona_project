@@ -224,7 +224,8 @@ class Handler:
         if chat.get("type") == "private":
             return self.on_private(msg)
         if chat.get("type") in ("group", "supergroup"):
-            return self.on_group(msg)
+            from .secrets_mask import mask_message
+            return self.on_group(mask_message(msg))  # parol bazaga, o'rganishga va AI'ga tushmaydi (O5)
         return None
 
     def on_member(self, data):
@@ -401,6 +402,9 @@ class Handler:
             fb = resolution.feedback_kind(text)
             if fb:
                 q = resolution.target(self.bot, chat["id"], user, reply_to, fb)
+                if q is None and reply_to:  # botning saqlanmagan xabariga («Bajarildi — TASK-…») «Хал бумади бу» (8055, O2)
+                    own = self._bot_message_question(chat["id"], reply_to)
+                    q = own if own is not None and own.user_id == user.pk else None
                 if q is not None:
                     return self.on_feedback(msg, group, user, text, q, fb, mode)
                 if fb == resolution.YES:
@@ -500,6 +504,8 @@ class Handler:
             if first:  # albomning keyingi rasmi — o'sha savolga qo'shiladi, alohida javob bo'lmaydi
                 return self._album_part(first, msg, text)
             info = Message.objects.filter(bot=self.bot, chat_id=chat["id"], media_group_id=mgid, kind=Message.INFO).first()
+            if info and info.stage == Message.ANNOUNCE:
+                return info  # e'lon albomining keyingi rasmi — alohida savol emas (M12 d)
             if info and info.question_id:  # suhbat davomidagi albom — qolgan rasmlar ham o'sha savolga
                 return self._album_part(info.question, msg, text)
         if not reply_other and not self.history and mode == MODE_LIVE:
@@ -716,6 +722,24 @@ class Handler:
         m = engine.category_owner("other") or engine._first_line()
         return m if m is not None and getattr(m, "level", "") != "EXT" else None
 
+    @staticmethod
+    def _polite(text):
+        """«rahmat», «Salom», «tushundim», «Принято» — mazmunli ish javobi emas."""
+        from . import levels
+        left = re.sub(r"(?i)\w*(?:tushund|тушунд|понял|принят)\w*", " ", levels.THANKS_RX.sub(" ", text or ""))
+        return engine.greeting_only(text) or len(re.findall(r"[^\W\d_]", left)) < 4
+
+    def _announce_to_question(self, a, user, text):
+        """M12 (d): ichki xodim e'longa mazmunli javob yozdi («Исправил, проверьте») — demak bu ish edi: e'lon savolga aylanadi, javob
+        va vazifa AN17 (d) yo'li bilan. EXT, «rahmat», «ok» — yo'q (None)."""
+        from prbc.tasks import meaningful
+        p = user.member or (user.contact.member if user.contact_id else None)
+        it = bool(user.contact_id and user.contact.operator_id)
+        if not (it or (p is not None and p.level != "EXT")) or not meaningful(text) or self._polite(text):
+            return None
+        Message.objects.filter(pk=a.pk).update(kind=Message.QUESTION, status=Message.ESCALATED, stage="", problem="", lang=engine.detect_lang(a.text))
+        return Message.objects.select_related("user", "group").get(pk=a.pk)
+
     def _answered_task(self, q, user, text):
         """AN17 (b): bot ma'lumot so'ragan savolga ichki mas'ul (yoki umumiy IT support akkaunti) mazmunli javob berdi, vazifa yo'q —
         hisob uchun vazifa ochiladi va javob izohi bilan Done bo'ladi (prbc.control.push_status, reason «answered:»).
@@ -730,9 +754,7 @@ class Handler:
             m = user.member if user.member_id else None
             it = bool(user.contact_id and user.contact.operator_id)
             if self._bare(q):
-                from . import levels
-                left = re.sub(r"\w*(?:tushund|тушунд|понял)\w*", " ", levels.THANKS_RX.sub(" ", text))
-                if engine.greeting_only(text) or len(re.findall(r"[^\W\d_]", left)) < 4:
+                if self._polite(text):
                     return None  # «rahmat», «Salom», «tushundim» — ish emas
                 p = m or (user.contact.member if user.contact_id else None)
                 if not it and (p is None or p.level == "EXT"):
@@ -926,7 +948,8 @@ class Handler:
         a, created = Message.objects.get_or_create(
             bot=self.bot, chat_id=msg["chat"]["id"], message_id=msg["message_id"],
             defaults={"group": group, "user": user, "text": text[:4000], "photo_file_id": photo or "", "kind": Message.INFO,
-                      "status": Message.CLOSED, "stage": Message.ANNOUNCE, "reply_to_id": reply_to, "problem": "e'lon — savol emas"})
+                      "status": Message.CLOSED, "stage": Message.ANNOUNCE, "reply_to_id": reply_to, "problem": "e'lon — savol emas",
+                      "media_group_id": str(msg.get("media_group_id") or "")})
         if created:
             self._stamp(a, msg)
         return a
@@ -1925,6 +1948,8 @@ class Handler:
             parent = Message.objects.filter(bot=self.bot, chat_id=msg["chat"]["id"], message_id=reply_to).first()
             if not parent:
                 return None
+            if parent.kind == Message.INFO and parent.stage == Message.ANNOUNCE and not parent.question_id and not self.history:
+                parent = self._announce_to_question(parent, user, text) or parent
             q = parent if parent.kind == Message.QUESTION else parent.question
         if not q or q.kind != Message.QUESTION:
             return None

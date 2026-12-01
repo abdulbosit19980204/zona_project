@@ -32,7 +32,8 @@ THANKS = re.compile(
     r"благодар\w*|thanks?|thank you|thx|готово|получилось|заработал\w*|работает|решено|решилось|"
     r"bo'ldi|boldi|bo‘ldi|bo’ldi|ishladi|ishlayapti|hal bo'ldi|zo'r|zor|супер|отлично|класс)(?!\w)", re.IGNORECASE)
 NOT_YET = re.compile(
-    r"(?<!\w)(ishlamadi|ishlamayapti|bo'lmadi|bolmadi|bo‘lmadi|hal bo'lmadi|yordam bermadi|o'xshamadi|"
+    r"(?<!\w)(ishlamadi|ishlamayapti|bo'lmadi|bolmadi|bo‘lmadi|hal bo'lmadi|bo'madi|bumadi|bomadi|bulmadi|yordam bermadi|o'xshamadi|"
+    r"б[уўо]л?мади|б[уўо]л?маяпти|б[уўо]л?маябди|ишламади|ишламаяпти|ишламаябди|ёрдам бермади|хали хам|ҳали ҳам|халиям|барибир|"
     r"не помогло|не работает|не получилось|не решено|не решилось|не вышло|всё ещё|все еще|до сих пор|"
     r"hali ham|haliyam|xaliyam|baribir)(?!\w)", re.IGNORECASE)
 

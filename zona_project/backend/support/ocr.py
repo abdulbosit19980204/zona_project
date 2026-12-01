@@ -63,7 +63,8 @@ def read_text(image_bytes, timeout=25):
         except OSError:
             pass
     lines = [" ".join(line.split()) for line in text.splitlines()]
-    return fix_homoglyphs("\n".join(line for line in lines if len(line) > 1)[:4000])
+    from .secrets_mask import mask  # skrinshotdagi parol ham saqlanmaydi (O5)
+    return mask(fix_homoglyphs("\n".join(line for line in lines if len(line) > 1)[:4000]))
 
 
 # Tesseract (rus+uzb+eng) ruscha qisqa so'zni ba'zan lotin harflari bilan o'qiydi: "отправлена Ha модерацию" ("на" emas) —

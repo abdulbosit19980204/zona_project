@@ -139,6 +139,11 @@ _ANNOUNCE_STATE = re.compile(
     r"неправильн|неверн|некоррект|(?<!\w)стар(?:ый|ые|ая|ое|ую|ых)(?!\w)|устаре|(?<!\w)не(?:т|ту)?\s+(?!позднее|позже|более|менее|только)|задво|дубл|двоит|пропал|исчез|потер|лишн|"
     r"(?:turibdi|turipti|турибди|турипти|турупти)|(?<!\w)(?:hali|xali|haliyam|xaliyam|хали|ҳали|халиям|ҳалиям|emas|эмас|yoq|йўқ|йук|йок)(?!\w)|noto.?gri|нотўғри|нотугри|(?<!\w)(?:eski|эски)(?!\w)|"
     r"всё\s+ещ|все\s+ещ|до\s+сих\s+пор|числит|висит|остал(?:ся|ась|ись)")
+# formulali xabarda tizim / hujjat so'zi — ish xabari: «по Самарканду программа закрывается сама», «банк выписка загрузилась дважды»
+_ANNOUNCE_DOC = re.compile(r"(?i)(?<!\w)1\s?[сc](?!\w)|программ|dastur|дастур|накладн|nakladn|выписк|банк|(?<!\w)bank|номенклат|документ|dokument|hujjat|хужжат|ҳужжат|экран|ekran|"
+                           r"филиал|filial|(?<!\w)касс|(?<!\w)kassa|(?<!\w)чек|(?<!\w)chek|сумма|summa|(?<!\w)штук|сервер|server|интернет|internet|принтер|printer|реестр|наряд")
+# «1C dagi dokumentlari Aliga o'tsin» — kadr xabari ichidagi topshiriq
+_LET_RX = re.compile(r"(?i)(?<!\w)\w{2,}(?:sin|sinlar|син|синлар)(?!\w)")
 _SYSTEM_RX = re.compile(r"(?i)(?<!\w)1\s?[сc](?!\w)|prbc|прбс|пирбиси|pro[-\s]?target|про[-\s]?таргет|пира?таргет")
 _ACTIVE_RX = re.compile(r"(?i)aktiv|актив|korin|кўрин|курин|qolgan|колган|қолган|ishlay|ишлай|ишлая|работает|видн|доступн")
 
@@ -157,6 +162,11 @@ def announcement(text):
     if _ANNOUNCE_VETO.search(rest) or _ANNOUNCE_STATE.search(rest) or levels.asks(rest):
         return False
     d = systems.detect(rest)
+    doc = bool(_ANNOUNCE_DOC.search(rest))
+    if staff and doc and _LET_RX.search(rest):
+        return False
+    if not staff and doc:
+        return False
     if not staff:
         return not (d["category"] or d["app"])  # «Сообщаем, что цены в 1С старые» — ish xabari, kadr emas
     # kadr xabari: tizimda qolib ketgan («Pro targetda aktiv») yoki ish obyekti (klientlari, marshruti) — savol
@@ -1124,6 +1134,10 @@ _RU_PAST = (r"приняли|внесли|изменили|исправили|д
 CLAIM_RX = re.compile(
     r"(?i)(?<!\w)(?:nazoratga\s+(?:olindi|oldi[mk])|(?:ishga|ijroga|hisobga)\s+olindi|назоратга\s+олинди|hal\s+boldi|ҳал\s+бўлди|хал\s+булди|tayyor\s+boldi|"
     r"\w{2,}(?:ildi|indi|andi|undi|uldi)(?:lar)?|(?!xodim|taqdim|qadim|odim|tushun)\w{2,}(?:dim|dik)|\w{2,}(?:илди|инди|анди|унди|улди)(?:лар)?|"
+    r"\w{2,}(?:ib|ip)\s+(?:berdi|qoydi|qoyilgan|berilgan)(?:lar)?|\w{2,}(?:иб|ип)\s+(?:берди|[кқ][уўо]йди|[кқ][уўо]йилган|берилган)(?:лар)?|hammasi\s+tayyor|хаммаси\s+тайёр|ҳаммаси\s+тайёр|"
+    r"(?:dostup|ruxsat|доступ|рухсат)\w*\s+(?:ochiq|bor|очик|очиқ|бор)|готово|"
+    r"(?:доступ|права|лимит|логин|пароль)\w*\s+(?:уже\s+|вам\s+)?(?:дан|поднят|выдан|открыт|продлён|продлен)[оаы]?|(?:лимит|срок)\w*\s+(?:уже\s+)?(?:поднят|продлен|продлён)[оаы]?|"
+    r"(?:вопрос|проблема|ошибка)\w*\s+(?:уже\s+)?(?:решил|исправил|устранил)[аои]?с[ья]|(?:я|уже)\s+(?:уже\s+|вам\s+)?\w{3,}(?:ил|ал|ел|ял)[аи]?|"
     r"взят[оаы]?\s+(?:на|под|в)\s+(?:контрол\w*|работу)|мы\s+(?:уже\s+|вам\s+)?\w{3,}(?:или|али|ели|яли|ыли)|" + _RU_PAST +
     r"|(?:" + _RU_EN + r")(?:ен|ён)[оаы]?|(?:" + _RU_FULL + r")[оаы]?)(?!\w)")
 # holat tavsifi — bot ishi emas (shu bo'lak ichida): «привязана к другому агенту», «отправлена на модерацию», «boshqa agentga biriktirildi»
@@ -1135,7 +1149,7 @@ _CLAIM_IF = re.compile(r"(?i)(?<!\w)(?:если|когда|после|пока|�
                        r"(?<!\w)не\s+(?:\w+\s+){0,2}$|(?<!\w)вы\s+(?:уже\s+|сами\s+)?$")
 # «…di deb chiqsa», «подтверждена ли», «подтверждена или отклонена» (natija turlari — 28137)
 _CLAIM_SAID = re.compile(r"(?i)\s+(?:deb|degan|deya|desa|bolsa|деб|деган|деса|yoki|или|ёки)(?!\w)|\s*(?:\?|ли(?!\w))")
-_DONE_END = re.compile(r"(?i)(?:ildi|indi|ndi|di[mk]|ilgan|ingan|ngan|илди|инди|нди|ди[мк]|илган|инган|л[аио]?|лен[оаы]?|ен[оаы]?|ён|ан[оаы]?|[яыу]т[оаы]?)$")
+_DONE_END = re.compile(r"(?i)(?:ildi|indi|ndi|di[mk]|ilgan|ingan|ngan|илди|инди|нди|ди[мк]|илган|инган|л[аио]?|лен[оаы]?|ен[оаы]?|ён|ан[оаы]?|[яыу]т[оаы]?|готов[оаы]?)$")
 
 
 def _flat(text):
@@ -2084,9 +2098,16 @@ def learnable_question(text):
     return len([w for w in meaningful(g) if w not in _LEARN_STOP]) >= 2
 
 
+def _no_secret(text):
+    from .secrets_mask import has_secret
+    return not has_secret(text)
+
+
 def learnable_answer(text):
     """Javob bilim bo'ladimi: aniq holatga yozilgan qisqa «bajarildi» ("Готово", "отвязала, переподключите",
     "Tuzatildi ✅") va botning o'z uzatish matni ("Bu so'rovni … bajaradi") — nomzod emas."""
+    if not _no_secret(text):
+        return False  # parol niqoblangan javob — bilim emas (O5)
     t = (text or "").strip()
     if not t or _BOT_HANDOFF_RX.search(t):
         return False

@@ -387,7 +387,8 @@ def watch_overdue(conn=None, client=None, limit=20):
         late = int((now - t.due_at).total_seconds() // 60)
         try:
             client.patch(f"/tasks/{t.prbc_id}/", {"priority": 4})
-            client.comment(t.prbc_id, f"⏰ Muddat o'tdi ({late} daqiqa kechikdi; me'yor — {conn.sla_minutes} daqiqa). "
+            how = f"{late} daqiqa kechikdi; " if late >= 1 else ""  # «0 daqiqa kechikdi» — noto'g'ri (O2)
+            client.comment(t.prbc_id, f"⏰ Muddat o'tdi ({how}me'yor — {conn.sla_minutes} daqiqa). "
                                       f"Iltimos, hal qiling yoki holatni yangilang.")
         except PrbcError as e:
             log.info("overdue %s: %s", t.code, e)
