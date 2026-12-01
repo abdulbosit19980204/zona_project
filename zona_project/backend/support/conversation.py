@@ -202,6 +202,8 @@ def reply_root(bot, chat_id, user, author, text, now=None):
     return None  # yangi identifikator — yangi holat
 
 
+# supervayzer o'z holatini yozyapti: «У меня тоже…», «Menda ham…» — agentining ishi emas
+OWN_CASE = re.compile(r"(?i)(?<!\w)(у\s+меня|у\s+нас|menda|bizda|менда|бизда|menga|менга|menimcha|mening|менинг)(?!\w)")
 COLLEAGUE_MIN = 30  # boshqa odam (supervayzer / hamkasb) shu ish haqida — oraliq (AN19)
 _NAME_STOP = {"qizi", "ogli", "ugli", "kizi", "agent", "agenti", "toshkent", "tashkent", "navoi", "buxoro", "samarqand", "фарзана"}
 
@@ -223,18 +225,22 @@ def names_person(text, user):
 
     def same(a, b):
         return a == b or (min(len(a), len(b)) >= 5 and (engine._damerau1(a, b) or a[:6] == b[:6]))
-    hit = {w for w in words if any(same(w, n) for n in names)}
-    return len(hit) >= 2
+    # 2 ta TURLI ism so'zi («Нигора» + «Абдулаева»); bitta familiyaga o'xshagan ikki so'z («Абдуллаев Абдулла») — yetmaydi
+    pairs = [(w, n) for w in words for n in names if same(w, n)]
+    return any(w1 != w2 and not same(n1, n2) and not same(w1, w2) and n1[:5] != n2[:5]
+               for w1, n1 in pairs for w2, n2 in pairs)
 
 
 def _same_work(text, q):
     """Supervayzer xabari agentining savoli haqidami: boshqa mavzu / boshqa standart / boshqa obyekt belgisi yo'q."""
     from . import cases, systems
-    if NEW_TOPIC.search(text or "") or OTHER_OBJECT.search(text or ""):
+    if NEW_TOPIC.search(text or "") or OTHER_OBJECT.search(text or "") or OWN_CASE.search(text or ""):
         return False
-    mine, theirs = cases._fam(systems.detect(text or "")["category"] or ""), cases._fam(cases._cat(q))
+    if not issue_mark(q, text) and "@" not in (text or ""):
+        return False  # «Rahmat», «Ok», e'lon — savolga qo'shilmaydi; xodimni chaqirgan «@Guzel_Taipova» (25204) — qo'shiladi, qayta ochmaydi
+    mine, theirs = systems.detect(text or "")["category"] or "", cases._cat(q)
     if mine and mine != theirs:
-        return False  # o'z mavzusi aniq va u boshqa (yoki ildizda noma'lum) — alohida savol yutilmasin
+        return False  # o'z mavzusi aniq va boshqa (bir oilada ham: visit ≠ client, 215) — alohida savol yutilmasin
     e = topic_entry(text or "") if engine.learnable_question(text or "") else None
     return e is None or e.pk == q.entry_id
 
@@ -257,7 +263,8 @@ def colleague_root(bot, chat_id, user, text, now=None, open_only=True):
             continue  # boshqa klient / zakaz
         sp = q.user.staff_person if q.user.staff_person_id else None
         boss = bool(sp and user.staff_person_id and sp.manager_id == user.staff_person_id)
-        if names_person(text, q.user) or (boss and not keys - theirs and _same_work(text, q)):
+        named = names_person(text, q.user) and (engine.is_question(text) or issue_mark(q, text))
+        if named or (boss and not keys - theirs and _same_work(text, q)):
             return q
     return None
 

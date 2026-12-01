@@ -172,14 +172,26 @@ def push_status(conn=None, client=None, limit=40):
         sync = dict(t.sync or {})
         if (t.support_task.reason or "").startswith(ANSWERED_REASON) and not sync.get("answered_done") and q.resolution != Message.NO:
             # AN17 b: ichki mas'ul guruhda javob bergan (28743) — hisob vazifasi javob izohi bilan yopiladi (bir marta)
-            a = Message.objects.filter(question=q, kind=Message.STAFF).select_related("user").order_by("created_at").first()
-            note = (f"✅ {a.user.staff_name() if a and a.user_id else 'Xodim'} guruhda javob berdi"
-                    + (f" ({_when(a.created_at)}): «{(a.text or '')[:500]}»" if a else "") + ". Vazifa hisob uchun ochildi va yopildi.")
-            if set_status(conn, client, t, "done", note):
-                Task.objects.filter(pk=t.pk).update(sync={**sync, "answered_done": True, "pushed": "done",
-                                                          "pushed_at": timezone.now().isoformat()})
-                n += 1
-            continue
+            a = answered_by_staff(q)
+            if a is not None:
+                note = (f"✅ {a.user.staff_name() if a.user_id else 'Xodim'} guruhda javob berdi ({_when(a.created_at)}): "
+                        f"«{(a.text or '')[:500]}». Vazifa hisob uchun ochildi va yopildi.")
+                if set_status(conn, client, t, "done", note):
+                    Task.objects.filter(pk=t.pk).update(sync={**sync, "answered_done": True, "pushed": "done",
+                                                              "pushed_at": timezone.now().isoformat()})
+                    n += 1
+                continue
+            # faqat va'da («Hozir tekshiraman», «tekshirib koramiz») — vazifa OCHIQ: Done keyingi mazmunli javob yoki «hal bo'ldi»da
+            m = Message.objects.filter(question=q, kind=Message.STAFF).select_related("user").order_by("created_at").first()
+            if m is not None and not sync.get("answered_wait"):
+                try:
+                    client.comment(t.prbc_id, f"💬 {m.user.staff_name() if m.user_id else 'Xodim'} javob berdi ({_when(m.created_at)}): "
+                                              f"«{(m.text or '')[:300]}». Natijasi kutilmoqda — vazifa ochiq.")
+                    sync = {**sync, "answered_wait": timezone.now().isoformat()}
+                    Task.objects.filter(pk=t.pk).update(sync=sync)
+                    n += 1
+                except PrbcError as e:
+                    log.info("answered wait %s: %s", t.code, e)
         solved_q = _solved_question(t, q, sync)
         if solved_q is not None:
             who = solved_q.resolved_by or "savol egasi"
@@ -266,6 +278,18 @@ def _reopened(sync, stamp, completed_at):
     out.update(reopened_for=stamp, pushed="in_progress", overdue_noted=False, reopened_at=timezone.now().isoformat(),
                reopened_since=completed_at.isoformat() if completed_at else "")
     return out
+
+
+def answered_by_staff(q):
+    """Savolga ichki xodimning mazmunli, va'da bo'lmagan birinchi javobi («Пролонгация Ноября на Декабрь…») yoki None."""
+    from support.models import Message
+    from .tasks import meaningful, promise
+    for m in Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__member").order_by("created_at")[:30]:
+        if m.user_id and _external(m.user):
+            continue
+        if meaningful(m.text) and not promise(m.text):
+            return m
+    return None
 
 
 def swap_hint(t, q):

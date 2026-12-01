@@ -1630,7 +1630,8 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
     tags = {t_ for t_, k in tags.items() if k in bad}
     if not bad:
         return t
-    ru = lang == "ru"
+    # savol tili emas, javob matni tili (28160: lang = ru, javob o'zbekcha lotin); lotin ismlar ruscha gapni «uz» qilib qo'ymasin
+    ru = (lang == "ru" and bool(re.search("[а-яё]{4,}", t, re.I))) or (lang != "ru" and detect_lang(t) == "ru" and not re.search("[a-z]{4,}", t, re.I))
     base = NEUTRAL["ru" if ru else "uz"]
 
     def put(word, before):

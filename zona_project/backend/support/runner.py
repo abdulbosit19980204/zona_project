@@ -523,6 +523,8 @@ class Handler:
             root = conversation.colleague_root(self.bot, chat["id"], user, text)
             if root is not None:  # AN19 a: supervayzer / hamkasb shu ish haqida yozdi — o'sha holatga (vazifaga izoh bo'ladi)
                 act = conversation.action(root, text, photo, use_ai=False, force=True) or conversation.ATTACH
+                if act in (conversation.REOPEN, conversation.REANSWER) and not conversation.issue_mark(root, text):
+                    act = conversation.ATTACH  # ma'lumot — savolni qayta ochmaydi
                 return self.on_followup(msg, group, user, text, photo, root, act, mode)
         if loc:
             return None  # suhbatsiz yolg'iz lokatsiya — savol emas
@@ -2103,10 +2105,12 @@ class Handler:
         if self.executor is None:
             q.alert_text = run()
             return
+        t0 = time.monotonic()
         try:  # qizil yozuv — qo'shimcha belgi: javobni ALERT_SECONDS dan ortiq kutdirmaydi (28788: 15,5 s, AN10)
             q.alert_text = _OCR_POOL.submit(run).result(timeout=ALERT_SECONDS) or ""
         except Exception:  # noqa: BLE001 — ulgurmadi / pool yopilgan: qizil yozuvsiz davom etiladi
             q.alert_text = ""
+        if not q.alert_text and time.monotonic() - t0 >= 0.95 * ALERT_SECONDS:  # tesseract ham shu muddatda to'xtaydi — xatosiz bo'sh qaytadi
             self.timing = {**getattr(self, "timing", {}), "alert_late": 1}
 
     def _autolabel(self, media, d):
@@ -3078,6 +3082,8 @@ def run_forever(poll=10):
     # jarayon qayta ishga tushsa, chala qolgan vazifa qayta navbatga qo'yiladi
     HistoryJob.objects.filter(status=HistoryJob.RUNNING).update(status=HistoryJob.QUEUED)
     log.info("support runner started; OCR: %s", ocr.languages() or "yo'q")
+    from . import semantic
+    semantic.warm_async()  # restartdan keyingi birinchi savol modelni kutmasin (28801: d_sem 12,2 s, AN10)
     while True:
         close_old_connections()
         try:

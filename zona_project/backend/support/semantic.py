@@ -146,7 +146,9 @@ def _embed(texts):
     if _state["override"] is not None:
         return [list(map(float, v)) for v in _state["override"](texts)]
     if _state["model"] is None:
-        _state["model"] = _Model(model_dir())
+        with _model_lock:  # bir vaqtda bitta yuklash (bir nechta savol birga kelsa ham)
+            if _state["model"] is None:
+                _state["model"] = _Model(model_dir())
     return _state["model"].embed(texts)
 
 
@@ -196,6 +198,44 @@ def _rows():
 
 def _vec_cache_path():
     return model_dir() / "vectors.npz"
+
+
+_model_lock = threading.Lock()
+
+
+def ready():
+    """Model xotirada va bir marta ishlatilgan (birinchi qidiruv 17 s — isitilgandan keyin 0,03 s)."""
+    return _state["override"] is not None or bool(_state.get("warm"))
+
+
+def warm():
+    """Indeks + model + bitta bo'sh qidiruv (bloklaydi): bot ishga tushganda fonda, smoke'da — oldindan."""
+    ensure_index()
+    if _state["override"] is None:
+        _embed(["salom"])
+        _state["warm"] = True
+
+
+def warm_async():
+    if ready() or _state.get("warming"):
+        return None
+    _state["warming"] = True
+
+    def run():
+        from django.db import close_old_connections
+        close_old_connections()
+        try:
+            from .models import Settings
+            if getattr(Settings.load(), "semantic_enabled", False) and available():
+                warm()
+        except Exception:  # noqa: BLE001 — isitish xatosi botni to'xtatmasin
+            log.exception("semantic: isitilmadi")
+        finally:
+            _state["warming"] = False
+            close_old_connections()
+    t = threading.Thread(target=run, name="semantic-warm", daemon=True)
+    t.start()
+    return t
 
 
 def refresh_async():
@@ -280,6 +320,9 @@ def search(text, k=3, exclude=None, block=True, exclude_entries=None):
     if block:
         rows = ensure_index()
     else:
+        if not ready():
+            warm_async()  # model hali isitilmagan — jonli savol kutmaydi (semantikasiz davom etadi)
+            return []
         if _state["key"] != _key():
             refresh_async()
         rows = _state["rows"]

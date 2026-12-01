@@ -118,6 +118,12 @@ class ProTargetScreenTests(TestCase):
         self.assertFalse(mine.same_name("Mini Market", "Bekzod Mini Market"))  # faqat umumiy so'zlar
         self.assertTrue(mine.same_name("FARMONOV DIYORBEK CHINPO'ʻLAT ОС", "FARMONOV DIYORBEK CHINPO‘LAT O‘G‘LI"))  # 28787: OCR xatosi
         self.assertFalse(mine.same_name("ALIYEV AZIZ KARIMOVICH", "ALIYEV AZIZ OLIMOVICH"))  # otasining ismi boshqa — boshqa odam
+        for x, y in (("FARMONOV SARDOR CHINPO'LAT O'G'LI", "FARMONOV DIYORBEK CHINPO'LAT O'G'LI"),      # aka-uka (PM 12:40)
+                     ("TOSHMATOV SARDOR ANVAR O'G'LI", "TOSHMATOV SARDOR ALISHER O'G'LI"),
+                     ("JABBOROVA MALIKA HUSNIDDIN QIZI", "JABBOROVA MADINA HUSNIDDIN QIZI"),
+                     ("ЖАББОРОВА МАЛИКА ХУСНИДДИН ҚИЗИ", "JABBOROVA MADINA HUSNIDDIN QIZI")):
+            self.assertFalse(mine.same_name(x, y), (x, y))
+        self.assertTrue(mine.same_name("Komilova Zumrad", "KOMILOVA ZUMRAD ISOYEVNA"))
         self.assertFalse(mine.same_name("A OILAVIY KORXONA", "B OILAVIY KORXONA"))
 
     def test_question_rules(self):

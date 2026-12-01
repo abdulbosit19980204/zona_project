@@ -29,7 +29,7 @@ def warm():
     try:
         from . import semantic
         if Settings.load().semantic_enabled and semantic.available():
-            semantic.ensure_index()
+            semantic.warm()
     except Exception:  # noqa: BLE001 — indeks xatosi sinovni to'xtatmasin
         pass
 

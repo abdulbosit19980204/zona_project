@@ -53,6 +53,26 @@ class ColleagueTests(ThreadBase):
         self.h().handle(group_msg(112, 801, "UZ-00012345 klientga skidka chiqmayapti, aksiyani tekshirib bering"))
         self.assertEqual(Message.objects.get(message_id=112).kind, Message.QUESTION)  # boshqa mavzu — alohida
 
+    def test_supervisor_own_case_thanks_and_announcement(self):
+        """PM 12:40: bir oiladagi boshqa toifa (215), «У меня тоже…», «Rahmat», «Ok», e'lon — yutilmaydi va savolni qayta ochmaydi."""
+        self.people()
+        q = self.ask(115, 800, "Клиент киритиб булмаяпти шуни куриб беринглар")
+        Message.objects.filter(pk=q.pk).update(status=Message.ANSWERED, answered_by="staff", category="client")
+        for i, t in enumerate(("Почему время визита агента указано вечерняя время", "У меня тоже программа не открывается",
+                               "Rahmat", "Ok", "Bugun soat 5 da yig'ilish, hamma kelsin")):
+            self.h().handle(group_msg(116 + i, 801, t))
+            self.assertFalse(Message.objects.filter(message_id=116 + i, question=q).exists(), t)
+            self.assertEqual(Message.objects.get(pk=q.pk).status, Message.ANSWERED, t)
+        boss = TgUser.objects.get(tg_id=801)
+        self.assertEqual(conversation.colleague_root(q.bot, q.chat_id, boss, "@Guzel_Taipova"), q)  # 25204: xodimni chaqirdi
+        self.assertIsNone(conversation.colleague_root(q.bot, q.chat_id, boss, "время визита неправильно указано, почему?"))
+
+    def test_two_different_name_words_are_needed(self):
+        a, _b = self.people()
+        self.assertTrue(conversation.names_person("Нигора Абдулаева Тошкент мр2", a))
+        self.assertFalse(conversation.names_person("Абдуллаев Абдулла клиент чикмаяпти", a))
+        self.assertFalse(conversation.names_person("Нигора опа", a))
+
     def test_stranger_one_name_word_old_and_closed_are_separate(self):
         self.people()
         q = self.ask(120, 800)

@@ -197,7 +197,7 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   UZ-kod) yoki shikoyat so'zi («yana», «nega ko'p», «опять») bo'lsa: kuniga 3 ta nuqta qo'shgan agentning har bir yangi nuqtasi
   oddiy standart javob oladi.
 - **Bir ish — bitta savol (AN19).** Ochiq savoldan keyin 30 daqiqada shu guruhda savol egasining **supervayzeri** shu ish haqida yozsa (o'z
-  kodi / boshqa mavzusi bo'lmasa) yoki xabarda savol egasining **ismi-familiyasi** bo'lsa («Нигора Абдулаева … ктото зашел») — o'sha savolga
+  kodi, boshqa toifasi, «у меня / menda» bo'lmasa; savol / so'rov belgisi yoki @xodim bilan) yoki xabarda savol egasining **ismi-familiyasi** bo'lsa («Нигора Абдулаева … ктото зашел») — o'sha savolga
   qo'shimcha va PRBC vazifasiga izoh. Botning shu savol bo'yicha istalgan xabariga (uzatish, «hal bo'ldimi?», 👎 dan keyingi) boshqa odam
   izoh yozsa («До этого у него всё работало») — qo'shimcha; savol, muammo, so'rov yoki yangi kod bo'lsa — alohida savol.
 - **Javob kutayotgan agent eslatmasi (M9).** Odamga uzatilgan, hal bo'lmagan savolga agent «Ответьте пожалуйста … до сих пор»,

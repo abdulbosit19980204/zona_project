@@ -32,6 +32,7 @@ MAX_ROWS = 3
 FETCH_ROWS = 20  # skrinshotdagi nuqta so'nggi 3 tadan oldingi ariza bo'lishi mumkin
 # yuridik shakl va umumiy so'zlar — nom solishtiruvida hisobga olinmaydi / yolg'iz o'zi yetmaydi
 _LEGAL = {"masuliyati", "cheklangan", "jamiyat", "jamiyati", "oilaviy", "korxona", "korxonasi", "xususiy", "mchj", "ooo", "yatt", "xk",
+          "ogli", "ugli", "oglu", "qizi", "kizi", "qizy", "kyzy", "oglы", "угли", "кизи", "qyzy", "ogly", "ugly",
           "dehqon", "dexqon", "xojaligi", "fermer", "общество", "ответственностью"}
 _GENERIC = {"mini", "market", "magazin", "shop", "savdo", "bozor", "supermarket", "servis", "trade", "group", "biznes"}
 TTL = 120

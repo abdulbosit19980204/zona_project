@@ -672,6 +672,22 @@ TIMEOUT_TEXT = {"uz": "⌛ Javob bo'lmadi — vazifa bajarilgan deb yopildi. Hal
 ASK_PREFIX = {"uz": "✅ {code} bajarildi deb belgilandi. ", "ru": "✅ {code} отмечена выполненной. "}
 
 
+# va'da / jarayon: «Hozir tekshiraman», «сейчас посмотрю», «tekshirib koramiz», «qo'yaman, kuting» — ish hali qilinmagan (AN17 b)
+PROMISE_RX = re.compile(
+    r"(?i)(?<!\w)(?:провер|посмотр|сдела|исправ|уточн|добав|решу|реш)(?:ю|у|им|аю|яю)(?!\w)|"
+    r"(?<!\w)\w{2,}(?:aman|amiz|ayman|aymiz|аман|амиз|айман|аймиз)(?!\w)|(?<!\w)(?:сейчас|щас|ща|hozir|xozir|ҳозир|хозир)(?!\w)|"
+    r"kuting|kutib\s+tur|кутинг|кутиб\s+тур|подожд|минут(?:у|очку)")
+PAST_RX = re.compile(
+    r"(?i)(?<!\w)\w{2,}(?:dim|dik|ildi|ingan|ilgan|дим|дик|илди|инган|илган)(?!\w)|сделал|исправил|добавил|включил|открыл|решил|готово|"
+    r"tayyor|тайёр|bo.?ldi|бўлди|болди")
+
+
+def promise(text):
+    """Xodim xabari va'da / jarayonmi (bajarilgani aytilmagan)."""
+    t = text or ""
+    return bool(PROMISE_RX.search(t)) and not PAST_RX.search(t)
+
+
 def meaningful(text, refusal_ok=False):
     """Xodimning mazmunli javobi: savol emas («?» — aniqlashtirish), faqat @belgi / havola / «+» / «ok» emas,
     rad / yo'naltirish emas («iloji yo'q», «manga emas»). refusal_ok=True — rad / izoh ham xodim ishi (holat hisobi, AN6)."""

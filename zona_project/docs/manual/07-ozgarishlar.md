@@ -4,6 +4,12 @@
 
 ## 2026-12-01
 
+- **Va'da — bajarilgan emas (AN17 b).** Bot ma'lumot so'ragan savolga xodim «Hozir tekshiraman», «сейчас посмотрю», «qo'yaman, kuting»
+  desa — vazifa ochiladi va **ochiq** qoladi («javob berdi, natijasi kutilmoqda» izohi); Done — keyingi mazmunli javob yoki «hal bo'ldi»da.
+- **Supervayzerning o'z ishi yutilmaydi (AN19 a).** Boshqa toifa (vizit ≠ klient ham), «У меня тоже…», «Rahmat», «Ok», e'lon — agentining
+  savoliga qo'shilmaydi va uni qayta ochmaydi; ism bo'yicha — ikkita turli ism so'zi kerak.
+- **Restartdan keyingi birinchi savol kutmaydi (AN10).** Semantik model bot ishga tushganda fonda isitiladi; tayyor bo'lguncha savol
+  semantikasiz javob oladi. **AN18:** nom solishtiruvida «o'g'li / qizi» hisobga olinmaydi.
 - **Bir ishni supervayzer yozsa — bitta holat (AN19).** 30 daqiqa ichida savol egasining supervayzeri (o'sha ish haqida) yoki matnda savol
   egasining ismi-familiyasi bor xabar — alohida savol emas, o'sha savolga qo'shimcha (PRBC vazifasiga izoh bo'ladi). Botning shu savol
   bo'yicha **har qanday** xabariga boshqa odam izoh yozsa (muammo / so'rov / kod belgisi yo'q) — o'sha savolga qo'shimcha. Holatlar hisobi ham.

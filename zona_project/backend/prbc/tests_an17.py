@@ -108,6 +108,28 @@ class AnsweredTaskTests(FixBase):
         self.assertIn("Пролонгация Ноября", self.fake.comments[-1][1])
         self.assertEqual(control.push_status(self.conn, self.fake), 0)
 
+    def test_promise_keeps_task_open_until_real_answer(self):
+        """PM 12:40: va'da — vazifa ochiq (izoh bilan), Done emas; keyingi mazmunli javobda Done."""
+        from .models import Task
+        for i, text in enumerate(("Hozir tekshiraman", "tekshirib koramiz", "сейчас посмотрю", "Assalomu alaykum ok tekshirib koramiz",
+                                  "хозир кураман", "Hozir to'g'rilab qo'yaman, kuting")):
+            q = self.question(f"UZ-0000{4100 + i} skidka chiqmayapti", category="promo")
+            Message.objects.filter(pk=q.pk).update(stage="ask")
+            st = self.reply(q, self.u_said, text)
+            self.assertIsNotNone(st, text)
+            self.staff(q, text)
+            tasks.process_support_queue(self.conn, self.fake)
+            for _ in range(2):
+                control.push_status(self.conn, self.fake)
+            t = Task.objects.get(support_task=st)
+            self.assertNotEqual(t.status_category, "done", text)
+            waits = [c for c in self.fake.comments if c[0] == t.prbc_id and "Natijasi kutilmoqda" in c[1]]
+            self.assertEqual(len(waits), 1, text)
+        self.staff(q, "Aksiyani 06.12 gacha uzaytirdim, qayta kiring")
+        control.push_status(self.conn, self.fake)
+        t.refresh_from_db()
+        self.assertEqual(t.status_category, "done")
+
     def test_ext_clarify_short_and_other_staff_do_not_open(self):
         for text, user in (("Вы фотографируете дорогу, переснимите", self.u_eldar), ("ok", self.u_said), ("Qaysi nuqta?", self.u_said)):
             q = self.question("savol " + text[:10], category="promo")
