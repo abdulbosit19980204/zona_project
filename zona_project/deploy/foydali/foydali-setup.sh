@@ -11,6 +11,9 @@
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-foydali.xisobchim.uz}"
+# Qo'shimcha domenlar (bo'sh joy bilan): shu sayt ularda ham ochiladi — har biriga alohida nginx fayli va sertifikat.
+# Havolalar (bot xabarlari, QR, ZONA_FRONTEND_URL) baribir asosiy $DOMAIN bilan yasaladi.
+EXTRA_DOMAINS="${EXTRA_DOMAINS-foydali.stargroup.uz}"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"   # loyiha papkasi (backend/, frontend/, services/)
 HERE="$SRC/deploy/foydali"
 DATA=/var/lib/foydali
@@ -102,6 +105,19 @@ if [[ -x /usr/bin/redis-server ]]; then
   grep -q '^ZONA_REDIS_URL=' "$ETC/foydali.env" || echo 'ZONA_REDIS_URL=unix:///run/foydali-redis/redis.sock' >> "$ETC/foydali.env"
   grep -q '^ZONA_WEB_WORKERS=' "$ETC/foydali.env" || echo 'ZONA_WEB_WORKERS=5' >> "$ETC/foydali.env"
 fi
+# Qo'shimcha domenlar: yetishmaganlari ro'yxat oxiriga qo'shiladi, borlari va boshqa qatorlar o'zgarmaydi
+env_add() {  # KEY qiymat…
+  local key=$1 cur v; shift
+  cur=$(grep "^$key=" "$ETC/foydali.env" | head -1 | cut -d= -f2- || true)
+  [[ "$cur" == "*" ]] && return 0
+  for v in "$@"; do [[ ",$cur," == *",$v,"* ]] || cur="${cur:+$cur,}$v"; done
+  if grep -q "^$key=" "$ETC/foydali.env"; then sed -i "s|^$key=.*|$key=$cur|" "$ETC/foydali.env"; else echo "$key=$cur" >> "$ETC/foydali.env"; fi
+}
+for d in $EXTRA_DOMAINS; do
+  env_add DJANGO_ALLOWED_HOSTS "$d"
+  env_add DJANGO_CSRF_TRUSTED_ORIGINS "https://$d"
+  env_add ZONA_CORS_ORIGINS "https://$d"
+done
 JWT=$(grep '^ZONA_JWT_SECRET=' "$ETC/foydali.env" | cut -d= -f2-)
 if [[ ! -f "$ETC/foydali-qrdrive.env" ]]; then
   cat > "$ETC/foydali-qrdrive.env" <<EOF
@@ -253,6 +269,68 @@ if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]] && grep -q '^DJANGO_SECURE_COOKIES=0
   systemctl restart foydali-backend
 fi
 
+step "Qo'shimcha domenlar (${EXTRA_DOMAINS:-sozlanmagan})"
+# Har domen — alohida fayl (sites-available/foydali-<domen>) va alohida sertifikat: asosiy domen fayli va boshqa saytlar
+# o'zgarmaydi. Fayl har deployda qayta yasaladi, sayt tarkibi foydali.nginx.conf dagi «>>> sayt» … «<<< sayt» orasidan olinadi.
+ACME=/var/www/foydali-acme
+extra_site() {  # $1 domen, $2 = http (sertifikat olinguncha) | https
+  echo "# Avtomatik yasaladi: foydali-setup.sh (EXTRA_DOMAINS). Qo'lda o'zgartirmang — keyingi deployda qayta yoziladi."
+  if [[ $2 == https ]]; then
+    cat <<EOF
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name $1;
+    ssl_certificate /etc/letsencrypt/live/$1/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$1/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+EOF
+    sed -n '/# >>> sayt/,/# <<< sayt/p' "$HERE/foydali.nginx.conf" | sed '/# >>> sayt/d; /# <<< sayt/d'
+    echo "}"
+    echo
+  fi
+  cat <<EOF
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $1;
+    location /.well-known/acme-challenge/ { root $ACME; }
+    location / { return $([[ $2 == https ]] && echo '301 https://$host' || echo "302 https://$DOMAIN")\$request_uri; }
+}
+EOF
+}
+put_site() {  # fayl (mazmuni stdin'dan): nginx -t o'tmasa avvalgi holat qaytariladi
+  local f=$1 link old new
+  link="/etc/nginx/sites-enabled/$(basename "$f")"
+  new=$(mktemp); cat > "$new"; chmod 644 "$new"
+  if [[ -f "$f" && -L "$link" ]] && cmp -s "$new" "$f"; then rm -f "$new"; return 0; fi
+  old=""; if [[ -f "$f" ]]; then old=$(mktemp); cp -p "$f" "$old"; fi
+  mv "$new" "$f"; ln -sfn "$f" "$link"
+  if nginx -t; then systemctl reload nginx; rm -f "$old"; return 0; fi
+  if [[ -n "$old" ]]; then mv "$old" "$f"; else rm -f "$f" "$link"; fi
+  echo "  ❗ nginx -t o'tmadi — $(basename "$f") avvalgi holatiga qaytarildi"
+  return 1
+}
+for d in $EXTRA_DOMAINS; do
+  site="/etc/nginx/sites-available/foydali-$d"
+  if [[ ! -d "/etc/letsencrypt/live/$d" ]]; then
+    ip=$(getent ahostsv4 "$d" | awk 'NR==1{print $1}' || true)
+    if [[ -z "$ip" || " $(hostname -I) " != *" $ip "* ]]; then
+      echo "  ❗ $d: DNS bu serverga qaramayapti (${ip:-topilmadi}) — o'tkazib yuborildi"; continue
+    fi
+    install -d -m 755 "$ACME"
+    extra_site "$d" http | put_site "$site" || continue
+    # faqat shu domen; boshqa saytlar sozlamasi o'zgarmaydi (webroot), yangilanganda nginx reload
+    certbot certonly --webroot -w "$ACME" -d "$d" --cert-name "$d" --non-interactive --agree-tos \
+      --register-unsafely-without-email --deploy-hook "nginx -t && systemctl reload nginx" \
+      && echo "  $d: sertifikat olindi" || { echo "  ❗ $d: certbot muvaffaqiyatsiz — hozircha asosiy domenga yo'naltiriladi"; continue; }
+  fi
+  extra_site "$d" https | put_site "$site" || continue
+  echo "  $d: $(openssl x509 -enddate -noout -in "/etc/letsencrypt/live/$d/fullchain.pem" 2>/dev/null | cut -d= -f2)"
+done
+
 step "Tekshiruv"
 sleep 4
 chk() { code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$2" || true); printf '  %-24s %s  %s\n' "$1" "$code" "$2"; }
@@ -261,6 +339,7 @@ chk qrdrive-api  http://127.0.0.1:8120/qrdrive/health
 chk frontend     http://127.0.0.1:3020/login
 chk control      http://127.0.0.1:8920/
 chk "sayt (https)" "https://$DOMAIN/login"
+for d in $EXTRA_DOMAINS; do chk "qo'shimcha domen" "https://$d/login"; done
 for u in foydali-backend foydali-redis foydali-qrdrive-api foydali-qrdrive-worker foydali-qrdrive-bot foydali-support-bot foydali-prbc foydali-control; do
   printf '  %-24s %s\n' "$u" "$(systemctl is-active "$u")"
 done

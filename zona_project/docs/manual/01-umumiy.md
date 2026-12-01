@@ -2,7 +2,7 @@
 
 > Foydali paneli nimalardan iborat, qaysi modul nima qiladi va qo'llanmadan qanday foydalanish kerak.
 
-**Foydali** (foydali.xisobchim.uz) — StarGroup IT bo'limining yagona paneli. U bir nechta mustaqil moduldan iborat va
+**Foydali** (foydali.xisobchim.uz, xuddi shu sayt — foydali.stargroup.uz) — StarGroup IT bo'limining yagona paneli. U bir nechta mustaqil moduldan iborat va
 chap menyuda har biri alohida bo'lim bo'lib ko'rinadi.
 
 **Bosh sahifa — butun tizim tahlili** (`/`, menyuda Support bot → «Bosh sahifa»): kirgandan keyin birinchi ochiladigan

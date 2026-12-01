@@ -23,6 +23,11 @@ bio-lab.uz ishlatadigan portlar: **3000** (pm2 `biolab-frontend`) va **8010** (`
 - **Bazalar:** `/var/lib/foydali/db.sqlite3` va `/var/lib/foydali/qrdrive/qrdrive.sqlite3`.
 - **Zaxiralar:** `/var/lib/foydali/backups/<sana>/`.
 - **nginx:** `/etc/nginx/sites-available/foydali`, HTTPS certbot orqali va avtomatik yangilanadi.
+- **Qo'shimcha domenlar:** `foydali-setup.sh` dagi `EXTRA_DOMAINS` (hozir `foydali.stargroup.uz`). Har biriga
+  `/etc/nginx/sites-available/foydali-<domen>` va alohida sertifikat; fayl har deployda `foydali.nginx.conf` dan qayta
+  yasaladi — qo'lda o'zgartirilmaydi. Yangi domen: DNS'ni shu serverga qaratib, ro'yxatga qo'shib, setup'ni ishga tushiring
+  va `foydali-control.services.json` → `security.sites` ga yozing. Olib tashlash: ro'yxatdan o'chirib,
+  `sites-enabled/foydali-<domen>` havolasini o'chirish, `nginx -t`, reload, `certbot delete --cert-name <domen>`.
 - **Boshqaruv markazining pm2 wrapper'i:** `/usr/local/sbin/foydali-pm2`. U faqat `foydali-frontend`ni boshqaradi.
 
 ## Yangilash

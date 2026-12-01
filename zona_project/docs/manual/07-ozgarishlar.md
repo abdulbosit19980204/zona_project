@@ -4,6 +4,8 @@
 
 ## 2026-12-01
 
+- **Ikkinchi manzil: foydali.stargroup.uz.** Panel shu domenda ham ochiladi (foydali.xisobchim.uz o'zgarishsiz ishlaydi). Login va parol bir xil,
+  yangi manzilda bir marta qayta kirish kerak. Bot va QR havolalari hozircha xisobchim.uz bilan yasaladi. «Server va texnik» → «Domenlar».
 - **NSI: 5-fayl — «Birlashtirilganlar».** Xato birlashtirilgan bo'lishi mumkin juftliklarni tekshirish (STAR va SUPP alohida), dubl guruhlari bilan zidlik nazorati;
   har bo'limdan asl Excel fayl yuklab olinadi.
 - **NSI: har funksiyaning izohi.** Tugma ostida qisqa izoh, «i» belgilari, har bo'limda «Yo'riqnoma»; amal birinchi bosilganda nima bo'lishi tushuntirilib so'raladi.

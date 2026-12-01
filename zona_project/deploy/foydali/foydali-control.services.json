@@ -115,6 +115,11 @@
     "host": "foydali.xisobchim.uz"
    },
    {
+    "name": "Foydali (2-domen)",
+    "url": "https://foydali.stargroup.uz/login",
+    "host": "foydali.stargroup.uz"
+   },
+   {
     "name": "BioLab",
     "url": "https://bio-lab.uz/",
     "host": "bio-lab.uz"

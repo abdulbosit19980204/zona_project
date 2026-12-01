@@ -59,6 +59,27 @@ taqsimlanadi, og'ir so'rovlar (`entries`, `category-stats`, `messages`) bitta wo
 brauzerda (DevTools → Network, sahifani 20 marta ochib) yoki serverda shu 10 ta API'ni parallel so'rab (p95) —
 natijani shu jadvalga yozing. Sekinlashsa: avval N+1 (har qatorga so'rov), keyin worker soni.
 
+## Domenlar
+
+Panel ikkita manzilda ochiladi — bitta tizim, bitta baza, login va parollar bir xil:
+
+| Manzil | Vazifasi |
+|---|---|
+| `https://foydali.xisobchim.uz` | Asosiy. Bot xabarlaridagi havolalar, QR Drive havolalari, Excel'dagi imzo havolalari shu domen bilan yasaladi (`ZONA_FRONTEND_URL`, `QRDRIVE_PUBLIC_BASE_URL`) |
+| `https://foydali.stargroup.uz` | Qo'shimcha (2026-12-01 dan). Hamma bo'lim, jonli yangilanish va havolalar shu yerda ham ishlaydi |
+
+- **Yangi domenda bir marta qayta kirish kerak** — seans brauzerda domen bo'yicha alohida saqlanadi. Bu xato emas.
+- Panelning o'zida nusxalanadigan havolalar (imzo havolasi, filial logini) — sahifa qaysi domenda ochilgan bo'lsa, o'sha domen
+  bilan; ikkalasi ham ishlaydi.
+- Sozlash: `foydali-setup.sh` → `EXTRA_DOMAINS`. Har qo'shimcha domenga alohida nginx fayli
+  (`/etc/nginx/sites-available/foydali-<domen>`) va alohida Let's Encrypt sertifikati; asosiy domen va boshqa saytlar fayllariga
+  tegilmaydi. `DJANGO_ALLOWED_HOSTS` (WebSocket'ning Origin tekshiruvi ham shundan), `DJANGO_CSRF_TRUSTED_ORIGINS`,
+  `ZONA_CORS_ORIGINS` ga domen o'zi qo'shiladi.
+- Sertifikat `certbot.timer` bilan avtomatik yangilanadi. Tekshirish: `certbot renew --dry-run --cert-name foydali.stargroup.uz`.
+  Muddati va sayt holati — **Servislar markazi** → «Saytlar va SSL».
+- Muammo bo'lsa: «Bad Request (400)» — domen `DJANGO_ALLOWED_HOSTS` da yo'q; «Jonli» yonmasa — o'sha ro'yxat; sertifikat xatosi —
+  `certbot certificates`, keyin `nginx -t && systemctl reload nginx`.
+
 ## Fayllar
 
 - Kod: `/root/zona_project/zona_project` (servislar `foydali` foydalanuvchisi nomidan ishlaydi).
@@ -103,7 +124,7 @@ natijani shu jadvalga yozing. Sekinlashsa: avval N+1 (har qatorga so'rov), keyin
 | `backend/support/` | Support bot: `engine.py` (javob tanlash), `runner.py` (Telegram oqimi), `tasks.py` (vazifa qarori), `resolution.py` (hal bo'ldimi), `ocr.py`, `vision.py` |
 | `backend/prbc/` | PRBC: `client.py` (API), `tasks.py` (vazifa yaratish, kuzatish), `control.py` (SLA, holat sinxroni, ijrochi tanlash), `outlets.py` (mijoz holati), `people.py` (1C xodimlari), `management/commands/prbc_worker.py` |
 | `backend/config/asgi.py` | ASGI ilova; kirish jurnalida (uvicorn / gunicorn access va error) so'rov manzilidagi `token=` qiymati `***` bilan yashiriladi |
-| `deploy/foydali/foydali.nginx.conf` | nginx sayti; `foydali.access.log` formati `foydali_masked` — so'rov va referer'dagi `token=` / `access_token=` `***` (serverda sertifikatli fayl setup bilan qayta yozilmaydi — o'zgarish qo'lda kiritiladi, zaxira `/root/foydali.nginx.bak-*`) |
+| `deploy/foydali/foydali.nginx.conf` | nginx sayti; `foydali.access.log` formati `foydali_masked` — so'rov va referer'dagi `token=` / `access_token=` `***` (serverda sertifikatli fayl setup bilan qayta yozilmaydi — o'zgarish qo'lda kiritiladi, zaxira `/root/foydali.nginx.bak-*`). «>>> sayt» … «<<< sayt» orasi qo'shimcha domenlarga har deployda o'zi yoziladi |
 | `backend/support/recheck.py` | Xodimga ketgan savolni hozirgi dvigatelda AI'siz qayta yurgizish (haftalik L1 o'lchovi, qoralama nomzodlari) — vaqt chegarasi bilan |
 | `backend/onec/` | 1C (DMS) ulanishi — faqat o'qish: `models.py` (FOOD/NONFOOD, shifrlangan parol), `client.py` (`tapi`, ruxsat ro'yxati; yozadigan so'rovlar bloklangan; 8 s / 180 s), `views.py` (`/api/onec/`, faqat admin) |
 | `backend/inventory/` | Inventarizatsiya: `views.py`, `io.py` (Excel), `acks.py` (tasdiqnoma), `catalog_extra.py` |
