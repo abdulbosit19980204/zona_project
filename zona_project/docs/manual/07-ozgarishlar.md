@@ -4,6 +4,7 @@
 
 ## 2026-12-01
 
+- **NSI: har funksiyaning izohi.** Tugma ostida qisqa izoh, «i» belgilari, har bo'limda «Yo'riqnoma»; amal birinchi bosilganda nima bo'lishi tushuntirilib so'raladi.
 - **NSI: bir xil tovar bitta bo'lib chiqadi.** Dubl guruhidagi kartalar «Tovarlar» da takrorlanmaydi (STAR 8 323 → 6 665, SUPP 4 961 → 4 122), menyuda fayllar ajratildi
   (Dubllar birinchi), guruhda o'xshashlik foizi va artikul ko'rinadi.
 - **Guruh profili: agentlar / 1C operatorlari (O1).** Sozlamalar → Guruhlar'da guruh nomi ostida. Operatorlar guruhida Pro-target hech qachon

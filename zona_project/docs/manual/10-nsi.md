@@ -22,6 +22,9 @@ Ogohlantirish har ish ekranida va to'plam bilan saqlashda ko'rinib turadi.
 - Klaviatura: 1–4 — amallar, ← → — oldingi / keyingi. Telefonda tugmalar ekran pastida.
 - Saqlangandan keyin «Bekor qilish» chiqadi; keyin ham **Tarix** bo'limidan qaytarish mumkin.
 
+- **Izohlar:** har tugma ostida nima qilishi yozilgan; «i» belgisi va **Yo'riqnoma** — to'liq tushuntirish va Excel'ga nima yozilishi. Har amal birinchi marta
+  bosilganda so'raladi («boshqa so'ramang» ni belgilash mumkin). Nomlari juda farqli (60% dan past) kartalarni birlashtirishda — har safar so'raladi.
+
 ## 3. Dublni birlashtirish
 Bir xil tovar bitta ekranda chiqadi: STAR va SUPP da «Товар ДМС (код)», Food va NonFood da «Артикул бух.» bo'yicha (4-fayldagi guruhlar aynan o'zi).
 Guruhdagi kartalar «Tovarlar» ro'yxatida takrorlanmaydi; 4-faylda yo'q, lekin 2-faylda bir xil DMS tovariga bog'langan kartalar ham bitta guruh bo'lib chiqadi.

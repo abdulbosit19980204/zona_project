@@ -17,8 +17,9 @@ import { errorMessage } from "@/lib/api/client";
 import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-import { nsi, type Answer, type Boot, type Filters, type Item, type Page, type Section } from "./api";
-import { Extra, ItemCard, StatusBadge } from "./cards";
+import { nsi, type Answer, type Boot, type DupCard, type Filters, type Item, type Page, type Section } from "./api";
+import { Extra, ItemCard, StatusBadge, similarity } from "./cards";
+import { AskDialog, GuideButton, InfoTip, isKnown, kindOf, useTip, type Ask } from "./help";
 import { RULE, SEC, groupOfSection, issueLabel, useLang, useT, verdictKey } from "./i18n";
 import { sendFocus, useLive, usePatchItem } from "./live";
 
@@ -66,6 +67,8 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [showFilters, setShowFilters] = useState(false);
   const [ask, setAsk] = useState<{ verdict: string; label: string } | null>(null);
+  const [pending, setPending] = useState<Ask | null>(null);
+  const tip = useTip();
   const [saving, setSaving] = useState(0);
   const [busy, setBusy] = useState(false);
   const top = useRef<HTMLDivElement>(null);
@@ -135,7 +138,7 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
     }
   }, [qc, refresh, section, t]);
 
-  const decide = useCallback(async (verdict: string, answer: Answer = {}, comment = "") => {
+  const save = useCallback(async (verdict: string, answer: Answer = {}, comment = "") => {
     if (!item || busy) return;
     const before = item;
     setSaving((x) => x + 1);
@@ -161,6 +164,22 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
       setSaving((x) => x - 1);
     }
   }, [item, busy, patch, openId, todo, queue.length, boot.today, qc, t, refresh, undo]);
+
+  // birinchi bosishda amal nima qilishi tushuntiriladi; shubhali birlashtirishda — har safar so'raladi
+  const decide = useCallback((verdict: string, answer: Answer = {}, comment = "") => {
+    if (!item || busy) return;
+    const kind = kindOf(section, !!item.data.cards);
+    const run = () => void save(verdict, answer, comment);
+    let warn = "";
+    if (verdict === "merge") {
+      const cards = (item.data.cards as DupCard[]).filter((x) => !(answer.out ?? []).includes(x.code));
+      const main = cards.find((x) => x.code === answer.main);
+      const worst = main ? Math.round(Math.min(...cards.map((x) => similarity(x.name, main.name))) * 100) : 100;
+      if (worst < 60) warn = t("Nomlar juda farq qiladi ({n}%). Bitta tovar ekaniga ishonchingiz komilmi?", { n: worst });
+    }
+    if (verdict === "later" || verdict === "reopen" || (!warn && isKnown(boot.me.id, `${kind}:${verdict}`))) run();
+    else setPending({ kind, verdict, warn, always: !!warn, run });
+  }, [item, busy, section, save, boot.me.id, t]);
 
   const move = useCallback((d: number) => {
     setIdx(Math.max(0, Math.min(queue.length - 1, at + d)));
@@ -210,13 +229,14 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
         <Ring value={c.total ? c.done / c.total : 0} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold tracking-tight">{SEC[section]}<span className="ml-2 text-sm font-normal text-muted-foreground">{t(groupOfSection(section))}</span></h1>
-          <p className="truncate text-sm text-muted-foreground">{fmtNum(c.done)} / {c.cards > c.total ? t("{n} guruh", { n: fmtNum(c.total) }) : fmtNum(c.total)}{c.cards > c.total && ` (${t("{n} karta", { n: fmtNum(c.cards) })})`} · {t("{n} qoldi", { n: fmtNum(c.total - c.done) })} · {t("Bugun: {n}", { n: boot.today })}{saving > 0 && ` · ${t("Saqlanmoqda…")}`}</p>
-          {RULE[section] && <p className="truncate text-xs text-muted-foreground" title={t(RULE[section]!)}>{t(RULE[section]!)}</p>}
+          <p className="truncate text-sm text-muted-foreground">{fmtNum(c.done)} / {section.startsWith("dup_") ? t("{n} guruh", { n: fmtNum(c.total) }) : fmtNum(c.total)}{c.cards > c.total && ` (${t("{n} karta", { n: fmtNum(c.cards) })})`} · {t("{n} qoldi", { n: fmtNum(c.total - c.done) })} · {t("Bugun: {n}", { n: boot.today })}{saving > 0 && ` · ${t("Saqlanmoqda…")}`}</p>
+          {RULE[section] && <p className="line-clamp-2 text-xs text-muted-foreground" title={t(RULE[section]!)}>{t(RULE[section]!)}</p>}
         </div>
         {!boot.me.edit.includes(section) && <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex"><Eye className="size-4" />{t("Faqat ko'rish")}</span>}
+        <GuideButton kind={kindOf(section, section.startsWith("dup_"))} />
         <div className="flex rounded-lg border p-0.5">
           {([["card", RectangleHorizontal, "Karta"], ["list", LayoutList, "Ro'yxat"]] as const).map(([v, Icon, label]) => (
-            <button key={v} type="button" onClick={() => { setView(v); if (openId) go(section); }} aria-pressed={view === v} aria-label={t(label)} title={t(label)}
+            <button key={v} type="button" onClick={() => { setView(v); if (openId) go(section); }} aria-pressed={view === v} aria-label={t(label)} title={tip(v)}
               className={cn("grid h-9 w-10 place-items-center rounded-md text-muted-foreground sm:h-8", view === v && "bg-accent text-primary")}><Icon className="size-4" /></button>
           ))}
         </div>
@@ -233,8 +253,9 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
                 {x.label}<span className="font-mono text-xs opacity-75">{fmtNum(x.n)}</span>
               </button>
             ))}
+            <InfoTip k="status" className="self-center" />
           </div>
-          <Button type="button" variant={showFilters || active || f.q ? "secondary" : "outline"} className="h-10 shrink-0 sm:h-9" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}>
+          <Button type="button" variant={showFilters || active || f.q ? "secondary" : "outline"} className="h-10 shrink-0 sm:h-9" onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters} title={tip("filters")}>
             <Filter /><span className="hidden sm:inline">{t("Filtrlar")}</span>{active > 0 && <span className="font-mono text-xs">{active}</span>}
           </Button>
         </div>
@@ -264,6 +285,7 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
                 <label className="flex h-10 items-center gap-2 text-sm sm:h-9"><Checkbox checked={f.stock === "1"} onCheckedChange={(v) => set({ stock: v ? "1" : "" })} />{t("Faqat qoldig'i bor")}</label>
                 <label className="flex h-10 items-center gap-2 text-sm sm:h-9"><Checkbox checked={f.mine === "1"} onCheckedChange={(v) => set({ mine: v ? "1" : "" })} />{t("Men qilganlar")}</label>
                 <Button type="button" variant="ghost" className="h-10 sm:h-9" onClick={() => set({ ...EMPTY, status: f.status })}><X />{t("Tozalash")}</Button>
+                <InfoTip k="filters" className="self-center" />
               </div>
             </motion.div>
           )}
@@ -282,6 +304,7 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
                     <>
                       <span className="text-muted-foreground">{t("{n} ta tanlandi", { n: sel.size })}</span>
                       {bulk && <Button type="button" className="h-10 sm:h-8" onClick={() => setAsk({ verdict: bulk.v, label: t(bulk.label) })}>{t(bulk.label)}</Button>}
+                      {bulk && <InfoTip k="bulk" />}
                       <Button type="button" variant="ghost" className="h-10 sm:h-8" onClick={() => void runBulk("later")}>{t("Keyinroqqa")}</Button>
                     </>
                   )}
@@ -307,6 +330,7 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
                     <Button type="button" variant="outline" size="icon" className="size-10 sm:size-8" disabled={at <= 0} onClick={() => move(-1)} aria-label={t("Oldingi")}><ChevronLeft /></Button>
                     <span className="min-w-16 text-center font-mono text-xs text-muted-foreground">{fmtNum(at + 1)} / {fmtNum(left)}</span>
                     <Button type="button" variant="outline" size="icon" className="size-10 sm:size-8" disabled={at >= queue.length - 1} onClick={() => move(1)} aria-label={t("Keyingi")}><ChevronRight /></Button>
+                    <InfoTip k="nav" />
                   </>
                 )}
                 {others?.length ? <span className="inline-flex min-w-0 items-center gap-1.5 truncate rounded-full bg-violet/12 px-2.5 py-1 text-xs text-violet"><Eye className="size-3.5 shrink-0" />{t("Ko'ryapti: {n}", { n: others.map((x) => x.user).join(", ") })}</span> : null}
@@ -322,6 +346,7 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
           )}
       </div>
 
+      <AskDialog ask={pending} uid={boot.me.id} onClose={() => setPending(null)} />
       <Dialog open={!!ask} onOpenChange={(v) => { if (!v) setAsk(null); }}>
         <DialogContent>
           <DialogHeader><DialogTitle>{t("To'plam bilan saqlash")}</DialogTitle>

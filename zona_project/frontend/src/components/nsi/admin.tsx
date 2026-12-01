@@ -20,6 +20,7 @@ import { fmtDT, fmtNum } from "@/lib/format";
 
 import { nsi, type AccessRow, type Boot, type ImportReport, type Level, type Section } from "./api";
 import { describe } from "./cards";
+import { InfoTip, useTip } from "./help";
 import { ACTIONS, GROUPS, LEVELS, SEC, groupOfSection, issueLabel, useLang, useT } from "./i18n";
 
 const selectCls = "h-11 rounded-lg border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:h-9";
@@ -34,6 +35,7 @@ function Bars({ done, total }: { done: number; total: number }) {
 export function StatsView({ boot, open }: { boot: Boot; open: (s: Section) => void }) {
   const t = useT();
   const lang = useLang();
+  const tip = useTip();
   const [sec, setSec] = useState("");
   const q = useQuery({ queryKey: ["nsi", "stats", sec], queryFn: () => nsi.stats(sec), staleTime: 15_000 });
   if (q.isError) return <ErrorState title={t("Yuklanmadi")} hint={errorMessage(q.error)} onRetry={() => void q.refetch()} retryLabel={t("Qayta urinish")} />;
@@ -51,9 +53,9 @@ export function StatsView({ boot, open }: { boot: Boot; open: (s: Section) => vo
         </select>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={CheckCheck} label={t("Bajarildi")} value={`${fmtNum(done)} / ${fmtNum(total)}`} progress={total ? done / total : 0} tone="success" />
-        <StatCard icon={ListTodo} label={t("Qo'lda ko'rish shart")} value={need} tone={need ? "warning" : "success"} />
-        <StatCard icon={Gauge} label={t("Kunlik sur'at")} value={fmtNum(d.speed, 1)} />
-        <StatCard icon={CalendarClock} label={t("Tugash prognozi")} value={d.left === 0 ? "✓" : d.forecast_days ? t("{n} kun", { n: d.forecast_days }) : "—"} hint={t("{n} qoldi", { n: fmtNum(d.left) })} />
+        <StatCard icon={ListTodo} label={t("Qo'lda ko'rish shart")} value={need} tone={need ? "warning" : "success"} hint={tip("need")} />
+        <StatCard icon={Gauge} label={t("Kunlik sur'at")} value={fmtNum(d.speed, 1)} hint={tip("speed")} />
+        <StatCard icon={CalendarClock} label={t("Tugash prognozi")} value={d.left === 0 ? "✓" : d.forecast_days ? t("{n} kun", { n: d.forecast_days }) : "—"} hint={`${t("{n} qoldi", { n: fmtNum(d.left) })}. ${tip("forecast")}`} />
       </div>
       <ChartCard title={t("30 kunlik qarorlar")} className="mt-4">
         <div className="h-52"><ResponsiveContainer width="100%" height="100%">
@@ -140,6 +142,7 @@ export function HistoryView({ boot, open }: { boot: Boot; open: (s: Section, id:
               {h.undone ? <span className="text-xs text-muted-foreground">{t("Qaytarilgan yozuv")}</span>
                 : (h.action === "decide" || h.action === "bulk") && boot.me.edit.includes(h.section) && (h.uid === boot.me.id || boot.me.level === "manager")
                   ? <Button type="button" variant="ghost" className="h-10 sm:h-8" onClick={() => void undo(h.id)}><RotateCcw />{t("Bekor qilish")}</Button> : null}
+              {!h.undone && (h.action === "decide" || h.action === "bulk") && <InfoTip k="undo" side="left" />}
             </div>
           ))}
         </div>
@@ -159,6 +162,7 @@ const SECTION_FILE: Record<string, Section[]> = { wh: ["wh"], goods: ["goods_sta
 export function ExchangeView({ boot }: { boot: Boot }) {
   const t = useT();
   const qc = useQueryClient();
+  const tip = useTip();
   const manager = boot.me.level === "manager";
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState("");
@@ -190,6 +194,7 @@ export function ExchangeView({ boot }: { boot: Boot }) {
                 <div className="truncate text-xs text-muted-foreground">{row ? `${row.by} · ${fmtDT(row.at)}` : total ? `${fmtNum(done)} / ${fmtNum(total)}` : t("Yuklanmagan")}</div></div></div>
               <Bars done={done} total={total} />
               <Button variant="outline" className="h-11" disabled={!total || !!busy} onClick={() => void run(k, () => nsi.export(k))}><Download />{busy === k ? t("Tekshirilmoqda…") : t("Yuklab olish")}</Button>
+              <p className="text-xs text-muted-foreground">{tip("export")}</p>
             </Card>
           );
         })}
@@ -202,6 +207,7 @@ export function ExchangeView({ boot }: { boot: Boot }) {
           <p className="mx-auto max-w-xl text-sm text-muted-foreground">{t("4 ta fayldan biri: omborlar, tovarlar, birliklar yoki dubllar. Avval tekshiriladi, keyin siz tasdiqlaysiz.")}</p>
           <input ref={input} type="file" accept=".xlsx" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           <Button className="mx-auto h-11" disabled={!!busy} onClick={() => input.current?.click()}>{busy === "import" ? t("Tekshirilmoqda…") : t("Fayl tanlash")}</Button>
+          <p className="mx-auto max-w-xl text-xs text-muted-foreground">{tip("import")}</p>
         </Card>
       )}
       <Dialog open={!!rep} onOpenChange={(v) => { if (!v) setRep(null); }}>
@@ -258,7 +264,7 @@ export function AccessView() {
             <div className="text-xs text-muted-foreground">{u.ack_at ? `${t("Ogohlantirishni qabul qilgan")}: ${fmtDT(u.ack_at)}` : t("Qabul qilmagan")} · {t("Oxirgi faollik")}: {fmtDT(u.last_login)}{u.note && ` · ${u.note}`}</div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" className="h-10 sm:h-8" onClick={() => setD({ id: u.id, mode: "new", username: u.username, first_name: u.first_name, last_name: u.last_name, level: u.level, sections: u.sections, note: u.note })}>{t("Tahrirlash")}</Button>
-              <Button variant="ghost" className="h-10 sm:h-8" disabled={busy} onClick={() => void act(() => nsi.patchUser(u.id, { reset: true }))}><KeyRound />{t("Yangi parol")}</Button>
+              <Button variant="ghost" className="h-10 sm:h-8" disabled={busy} onClick={() => { if (confirm(`${t("Yangi parol")}: ${u.name}?`)) void act(() => nsi.patchUser(u.id, { reset: true })); }}><KeyRound />{t("Yangi parol")}</Button><InfoTip k="reset" className="self-center" />
               <Button variant="ghost" className="h-10 sm:h-8" disabled={busy} onClick={() => void act(() => nsi.patchUser(u.id, { active: !u.active }))}>{t(u.active ? "Bloklash" : "Ochish")}</Button>
               <Button variant="ghost" className="h-10 text-destructive sm:h-8" disabled={busy} onClick={() => { if (confirm(`${t("Ruxsatni olish")}: ${u.name}?`)) void act(() => nsi.delUser(u.id)); }}><Trash2 />{t("Ruxsatni olish")}</Button>
             </div>
@@ -273,7 +279,7 @@ export function AccessView() {
               {!d.id && <div className="grid grid-cols-2 gap-2">{(["new", "existing"] as const).map((m) => <Button key={m} variant={d.mode === m ? "default" : "outline"} className="h-11" onClick={() => setD({ ...d, mode: m })}>{t(m === "new" ? "Yangi login" : "Mavjud login")}</Button>)}</div>}
               {!d.id && <label className="grid gap-1 text-sm">{t("Login")}<Input className="h-11 text-base sm:text-sm" value={d.username} onChange={(e) => setD({ ...d, username: e.target.value })} autoComplete="off" /></label>}
               {(d.id || d.mode === "new") && <div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm">{t("Ism")}<Input className="h-11" value={d.first_name} onChange={(e) => setD({ ...d, first_name: e.target.value })} /></label><label className="grid gap-1 text-sm">{t("Familiya")}<Input className="h-11" value={d.last_name} onChange={(e) => setD({ ...d, last_name: e.target.value })} /></label></div>}
-              <label className="grid gap-1 text-sm">{t("Daraja")}<select className={selectCls} value={d.level} onChange={(e) => setD({ ...d, level: e.target.value as Level })}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+              <label className="grid gap-1 text-sm"><span className="inline-flex items-center">{t("Daraja")}<InfoTip k="level" /></span><select className={selectCls} value={d.level} onChange={(e) => setD({ ...d, level: e.target.value as Level })}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
               {d.level !== "manager" && (
                 <div className="grid gap-3"><div className="text-sm">{t("Ko'rinadigan bo'limlar")}</div>
                   {GROUPS.map((g) => <div key={g.key}><div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t(g.key)}</div><div className="grid grid-cols-2 gap-1.5">

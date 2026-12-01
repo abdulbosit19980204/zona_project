@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { fmtDT, fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { InfoTip, actHelp, kindOf, useTip, type Kind } from "./help";
 import { nsi, type Answer, type Detail, type DupCard, type Item, type RefRow } from "./api";
 import { ACTIONS, SEC, STATUS, issueLabel, useLang, useT, verdictKey, type T } from "./i18n";
 
@@ -145,14 +146,23 @@ export function Actions({ children }: { children: ReactNode }) {
     </div>
   );
 }
-export function Act({ k, tone = "outline", icon, children, onClick, className, disabled }: {
-  k?: string; tone?: "ok" | "outline" | "bad" | "quiet"; icon?: ReactNode; children: ReactNode; onClick: () => void; className?: string; disabled?: boolean;
+export function Act({ k, v, kind, tone = "outline", icon, children, onClick, className, disabled, why }: {
+  k?: string; v?: string; kind?: Kind; tone?: "ok" | "outline" | "bad" | "quiet"; icon?: ReactNode; children: ReactNode; onClick: () => void; className?: string;
+  disabled?: boolean; why?: string;
 }) {
+  const lang = useLang();
+  const h = kind && v ? actHelp(kind, v) : undefined;
+  const hint = disabled && why ? why : h?.hint[lang];
   return (
     <Button type="button" variant={tone === "quiet" ? "ghost" : tone === "bad" ? "destructive" : tone === "ok" ? "default" : "outline"} onClick={onClick} disabled={disabled}
-      className={cn("h-12 gap-2 px-4 text-sm sm:h-11", tone === "ok" && "bg-success text-white hover:bg-success/85", className)}>
-      {icon}<span className="truncate">{children}</span>
-      {k && <kbd className="ml-1 hidden rounded border border-current/25 px-1.5 font-mono text-[10px] opacity-70 lg:inline">{k}</kbd>}
+      title={h ? `${h.text[lang]}` : undefined}
+      className={cn("h-auto min-h-14 min-w-0 justify-start gap-2.5 px-3 py-2 text-left whitespace-normal sm:min-w-44 sm:max-w-64 sm:px-4", tone === "ok" && "bg-success text-white hover:bg-success/85", className)}>
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm leading-tight">{children}</span>
+        {hint && <span className={cn("mt-0.5 block text-[11px] leading-snug font-normal", tone === "ok" ? "text-white/85" : "text-muted-foreground")}>{hint}</span>}
+      </span>
+      {k && <kbd className="hidden shrink-0 rounded border border-current/25 px-1.5 font-mono text-[10px] opacity-70 lg:inline">{k}</kbd>}
     </Button>
   );
 }
@@ -160,7 +170,7 @@ export function Act({ k, tone = "outline", icon, children, onClick, className, d
 function Comment({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled: boolean }) {
   const t = useT();
   if (disabled) return value ? <p className="rounded-lg bg-muted px-3 py-2 text-sm">{value}</p> : null;
-  return <Textarea value={value} maxLength={500} onChange={(e) => onChange(e.target.value)} placeholder={t("Izoh (ixtiyoriy)")} rows={1} className="min-h-10 text-base sm:text-sm" />;
+  return <div className="flex items-start gap-1"><Textarea value={value} maxLength={500} onChange={(e) => onChange(e.target.value)} placeholder={t("Izoh (ixtiyoriy)")} rows={1} className="min-h-10 text-base sm:text-sm" /><InfoTip k="comment" className="mt-2" side="left" /></div>;
 }
 
 /** Klaviatura: 1–4 amallar. Matn yozilayotganda va oynalar ochiqda ishlamaydi. */
@@ -184,8 +194,9 @@ function useKeys(map: Record<string, (() => void) | undefined>, enabled: boolean
 interface CardProps { item: Item; decide: Decide; edit: boolean }
 
 function Reopen({ item, decide }: { item: Item; decide: Decide }) {
+  const kind = kindOf(item.section, !!item.data.cards);
   const t = useT();
-  return item.status === "open" ? null : <Act tone="quiet" icon={<RotateCcw />} onClick={() => decide("reopen", {}, item.comment)}>{t("Qaytadan ochish")}</Act>;
+  return item.status === "open" ? null : <Act v="reopen" kind={kind} tone="quiet" icon={<RotateCcw />} onClick={() => decide("reopen", {}, item.comment)}>{t("Qaytadan ochish")}</Act>;
 }
 
 /* ------------------------------------------------------------------ tovar juftligi */
@@ -237,7 +248,7 @@ function GoodsCard({ item, decide, edit }: CardProps) {
       </div>
       {pair && (
         <div className="flex flex-wrap gap-2">
-          <Pill ok={sim >= 70}>{t("Nom o'xshashligi")}: {sim}%</Pill>
+          <Pill ok={sim >= 70}>{t("Nom o'xshashligi")}: {sim}%</Pill><InfoTip k="sim" className="-ml-1.5" />
           <Pill ok={artOk}>{t(artOk ? "Artikul bir xil" : "Artikul farq qiladi")}</Pill>
           <Pill ok={unitOk}>{t(unitOk ? "Birlik bir xil" : "Birlik farq qiladi")}</Pill>
         </div>
@@ -246,10 +257,10 @@ function GoodsCard({ item, decide, edit }: CardProps) {
       <Comment value={c} onChange={setC} disabled={!edit} />
       {edit && (
         <Actions>
-          {pair && <Act k="1" tone="ok" icon={<Check />} onClick={() => go("yes")}>{t("Mos")}</Act>}
-          <Act k="2" icon={<Search />} onClick={() => setFind(true)}>{t("Boshqa kod")}</Act>
-          <Act k="3" icon={<X />} onClick={() => go("none")}>{t("DMS'da yo'q")}</Act>
-          <Act k="4" tone="quiet" icon={<Clock />} onClick={() => go("later")}>{t("Keyinroq")}</Act>
+          {pair && <Act v="yes" kind="goods" k="1" tone="ok" icon={<Check />} onClick={() => go("yes")}>{t("Mos")}</Act>}
+          <Act v="code" kind="goods" k="2" icon={<Search />} onClick={() => setFind(true)}>{t("Boshqa kod")}</Act>
+          <Act v="none" kind="goods" k="3" icon={<X />} onClick={() => go("none")}>{t("DMS'da yo'q")}</Act>
+          <Act v="later" kind="goods" k="4" tone="quiet" icon={<Clock />} onClick={() => go("later")}>{t("Keyinroq")}</Act>
           <Reopen item={item} decide={decide} />
         </Actions>
       )}
@@ -282,10 +293,10 @@ function DmsCard({ item, decide, edit }: CardProps) {
       <Comment value={c} onChange={setC} disabled={!edit} />
       {edit && (
         <Actions>
-          <Act k="1" tone="ok" icon={<Search />} onClick={() => setFind(true)}>{t("Бух kodi")}</Act>
-          <Act k="2" icon={<Plus />} onClick={() => go("create")}>{t("Бух'da yaratish")}</Act>
-          <Act k="3" icon={<X />} onClick={() => go("skip")}>{t("Бух'da kerak emas")}</Act>
-          <Act k="4" tone="quiet" icon={<Clock />} onClick={() => go("later")}>{t("Keyinroq")}</Act>
+          <Act v="code" kind="dms" k="1" tone="ok" icon={<Search />} onClick={() => setFind(true)}>{t("Бух kodi")}</Act>
+          <Act v="create" kind="dms" k="2" icon={<Plus />} onClick={() => go("create")}>{t("Бух'da yaratish")}</Act>
+          <Act v="skip" kind="dms" k="3" icon={<X />} onClick={() => go("skip")}>{t("Бух'da kerak emas")}</Act>
+          <Act v="later" kind="dms" k="4" tone="quiet" icon={<Clock />} onClick={() => go("later")}>{t("Keyinroq")}</Act>
           <Reopen item={item} decide={decide} />
         </Actions>
       )}
@@ -335,9 +346,10 @@ function DupGroup({ item, decide, edit }: CardProps) {
           return (
             <div key={x.code} className={cn("flex flex-col rounded-xl border bg-card p-4 transition-all", isMain && "border-primary ring-2 ring-primary/25", isOut && "border-dashed opacity-60")}>
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                {isMain ? <Badge className="gap-1"><Star className="size-3" />{t("Asosiy")}</Badge>
+                {isMain ? <><Badge className="gap-1"><Star className="size-3" />{t("Asosiy")}</Badge><InfoTip k="main" /></>
                   : <Badge variant="outline" className="text-muted-foreground">{t(isOut ? "Guruhdan chiqarilgan" : "Nofaol bo'ladi")}</Badge>}
                 {x.suggest && <Badge variant="outline" className="border-success/40 text-success">{t("Taklif")}</Badge>}
+                {x.suggest && <InfoTip k="suggest" />}
               </div>
               <div className="text-sm font-medium leading-snug">{isMain || !names0 ? x.name : <DiffText text={x.name} other={names0} />}</div>
               <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -350,7 +362,7 @@ function DupGroup({ item, decide, edit }: CardProps) {
                 {!isMain && names0 && <Field label={t("Asosiyga o'xshashligi")} tone={similarity(x.name, names0) >= 0.95 ? "ok" : similarity(x.name, names0) < 0.6 ? "bad" : undefined}><span className="font-mono">{Math.round(similarity(x.name, names0) * 100)}%</span></Field>}
               </div>
               {differs && edit && (
-                <label className="mt-3 block text-xs text-muted-foreground">{t("Koeffitsient: 1 {a} = ? {b}", { a: x.unit, b: mainCard!.unit })}
+                <label className="mt-3 block text-xs text-muted-foreground">{t("Koeffitsient: 1 {a} = ? {b}", { a: x.unit, b: mainCard!.unit })}<InfoTip k="coef" className="ml-1" />
                   <Input inputMode="decimal" value={coef[x.code] ?? ""} onChange={(e) => setCoef({ ...coef, [x.code]: e.target.value })} className="mt-1 h-10 font-mono text-base text-foreground sm:text-sm" />
                 </label>
               )}
@@ -358,6 +370,7 @@ function DupGroup({ item, decide, edit }: CardProps) {
                 <div className="mt-auto flex gap-2 pt-3">
                   {!isMain && <Button type="button" variant="outline" className="h-10 flex-1 sm:h-8" onClick={() => { setMain(x.code); setOut(out.filter((y) => y !== x.code)); }}>{t("Asosiy qilish")}</Button>}
                   {!isMain && <Button type="button" variant="ghost" className="h-10 sm:h-8" onClick={() => setOut(isOut ? out.filter((y) => y !== x.code) : [...out, x.code])}>{t(isOut ? "Guruhga qaytarish" : "Guruhdan chiqarish")}</Button>}
+                  {!isMain && <InfoTip k="out" className="self-center" side="top" />}
                 </div>
               )}
             </div>
@@ -372,12 +385,12 @@ function DupGroup({ item, decide, edit }: CardProps) {
         ))}
         {edit && (
           <button type="button" onClick={() => setFind(true)} className="grid min-h-24 place-items-center rounded-xl border border-dashed text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground">
-            <span className="flex items-center gap-2"><Plus className="size-4" />{t("Karta qo'shish")}</span>
+            <span className="grid justify-items-center gap-1 px-4 text-center"><span className="flex items-center gap-2"><Plus className="size-4" />{t("Karta qo'shish")}</span><AddHint /></span>
           </button>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg bg-muted px-4 py-3 text-sm">
-        <span className="font-medium">{t("Natija")}</span>
+        <span className="inline-flex items-center font-medium">{t("Natija")}<InfoTip k="result" side="top" /></span>
         {main ? <span className="font-mono">{main}</span> : <span className="text-warning">{t("Asosiy kartani tanlang")}</span>}
         <span className="text-muted-foreground">{t("Yakuniy qoldiq")}: <b className="font-mono text-foreground">{fmtNum(total, 3)}</b></span>
         <span className="text-muted-foreground">{t("{n} ta karta nofaol bo'ladi", { n: Math.max(0, keep.length + added.length - (main ? 1 : 0)) })}</span>
@@ -385,9 +398,9 @@ function DupGroup({ item, decide, edit }: CardProps) {
       <Comment value={c} onChange={setC} disabled={!edit} />
       {edit && (
         <Actions>
-          <Act k="1" tone="ok" icon={<Check />} disabled={!valid} onClick={merge}>{t("Birlashtirish")}</Act>
-          <Act k="2" icon={<X />} onClick={() => decide("notdup", {}, c)}>{t("Dubl emas")}</Act>
-          <Act k="4" tone="quiet" icon={<Clock />} onClick={() => decide("later", {}, c)}>{t("Keyinroq")}</Act>
+          <Act v="merge" kind="dup" why={t("Avval asosiy kartani tanlang")} k="1" tone="ok" icon={<Check />} disabled={!valid} onClick={merge}>{t("Birlashtirish")}</Act>
+          <Act v="notdup" kind="dup" k="2" icon={<X />} onClick={() => decide("notdup", {}, c)}>{t("Dubl emas")}</Act>
+          <Act v="later" kind="dup" k="4" tone="quiet" icon={<Clock />} onClick={() => decide("later", {}, c)}>{t("Keyinroq")}</Act>
           <Reopen item={item} decide={decide} />
         </Actions>
       )}
@@ -395,6 +408,10 @@ function DupGroup({ item, decide, edit }: CardProps) {
         onPick={(r) => { if (!cards.some((x) => x.code === r.code) && !added.includes(r.code)) { setAdded([...added, r.code]); setNames({ ...names, [r.code]: r.name }); } }} />
     </>
   );
+}
+function AddHint() {
+  const tip = useTip();
+  return <span className="text-[11px] leading-snug">{tip("add")}</span>;
 }
 function IssueChip({ item }: { item: Item }) {
   const lang = useLang();
@@ -445,9 +462,9 @@ function UnitCard({ item, decide, edit }: CardProps) {
       <Comment value={c} onChange={setC} disabled={!edit} />
       {edit && (
         <Actions>
-          <Act k="1" tone="ok" icon={<Check />} disabled={!(num > 0)} onClick={save}>{t("Saqlash")}</Act>
-          {nx && <Act k="2" icon={<TriangleAlert />} onClick={() => decide("stock", {}, c)}>{t("Qoldiq xatosi")}</Act>}
-          <Act k="4" tone="quiet" icon={<Clock />} onClick={() => decide("later", {}, c)}>{t("Keyinroq")}</Act>
+          <Act v="coef" kind={nx ? "nx" : "units"} why={t("Avval sonni kiriting")} k="1" tone="ok" icon={<Check />} disabled={!(num > 0)} onClick={save}>{t("Saqlash")}</Act>
+          {nx && <Act v="stock" kind={nx ? "nx" : "units"} k="2" icon={<TriangleAlert />} onClick={() => decide("stock", {}, c)}>{t("Qoldiq xatosi")}</Act>}
+          <Act v="later" kind={nx ? "nx" : "units"} k="4" tone="quiet" icon={<Clock />} onClick={() => decide("later", {}, c)}>{t("Keyinroq")}</Act>
           <Reopen item={item} decide={decide} />
         </Actions>
       )}
@@ -472,7 +489,7 @@ function WhCard({ item, decide, edit }: CardProps) {
   useKeys({ "1": ok ? save : undefined, "4": () => decide("later", {}, c) }, edit && !find);
   const pick = (k: "wh" | "dep", v: string, set: (x: string) => void, label: string) => (
     <div className="min-w-0">
-      <div className="mb-1 text-[11px] text-muted-foreground">{label}</div>
+      <div className="mb-1 flex items-center text-[11px] text-muted-foreground">{label}<InfoTip k="whs" /></div>
       <div className="flex gap-1.5">
         <Button type="button" variant="outline" disabled={!edit} className="h-11 min-w-0 flex-1 justify-start" onClick={() => setFind(k)}><Search /><span className="truncate">{v || (cur ? t("Hozirgidek qolsin") : t("Tanlash"))}</span></Button>
         {v && edit && <Button type="button" variant="ghost" size="icon" className="size-11" onClick={() => set("")} aria-label={t("Tozalash")}><X /></Button>}
@@ -491,7 +508,7 @@ function WhCard({ item, decide, edit }: CardProps) {
       </Panel>
       <Card className="gap-4 p-4 sm:p-5">
         <div>
-          <div className="mb-2 text-sm font-medium">{t("Qayerga ketadi")}</div>
+          <div className="mb-2 flex items-center text-sm font-medium">{t("Qayerga ketadi")}<InfoTip k="dest" /></div>
           <div className="grid gap-2 sm:grid-cols-3">
             {([["STAR", star], ["SUPP", supp], ["никуда", ""]] as const).map(([k, now]) => (
               <button key={k} type="button" disabled={!edit} onClick={() => { setDest(k); setWh(""); setDep(""); }}
@@ -506,8 +523,8 @@ function WhCard({ item, decide, edit }: CardProps) {
       <Comment value={c} onChange={setC} disabled={!edit} />
       {edit && (
         <Actions>
-          <Act k="1" tone="ok" icon={<Check />} disabled={!ok} onClick={save}>{t("Saqlash")}</Act>
-          <Act k="4" tone="quiet" icon={<Clock />} onClick={() => decide("later", {}, c)}>{t("Keyinroq")}</Act>
+          <Act v="dest" kind="wh" why={t("Avval bazani tanlang")} k="1" tone="ok" icon={<Check />} disabled={!ok} onClick={save}>{t("Saqlash")}</Act>
+          <Act v="later" kind="wh" k="4" tone="quiet" icon={<Clock />} onClick={() => decide("later", {}, c)}>{t("Keyinroq")}</Act>
           <Reopen item={item} decide={decide} />
         </Actions>
       )}

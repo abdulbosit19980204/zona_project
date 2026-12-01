@@ -13,7 +13,12 @@ const RU: Record<string, string> = {
   "Tovarlar": "Пары товаров", "Dubllar": "Дубли",
   "{n} guruh": "групп: {n}", "{n} karta": "карточек: {n}", "{n} ta bir xil karta": "одинаковых карточек: {n}", "Bir xil «Товар ДМС (код)» — bitta guruh": "Одинаковый «Товар ДМС (код)» — одна группа",
   "Bir xil «Артикул бух.» — bitta guruh": "Одинаковый «Артикул бух.» — одна группа", "Dubl guruhidagi kartalar bu yerda takrorlanmaydi": "Карточки из групп дублей здесь не повторяются",
-  "Asosiyga o'xshashligi": "Сходство с основной", "4-fayl": "Файл 4", "2-fayl": "Файл 2", "3-fayl": "Файл 3", "1-fayl": "Файл 1",
+  "Asosiyga o'xshashligi": "Сходство с основной",   "Yo'riqnoma": "Инструкция", "Tugmalar nima qiladi": "Что делают кнопки", "Excel'ga": "В Excel", "Tushundim, bu amalni boshqa so'ramang": "Понятно, больше не спрашивать",
+  "Yo'q, qaytish": "Нет, вернуться", "Ha, saqlash": "Да, сохранить", "Nomlar juda farq qiladi ({n}%). Bitta tovar ekaniga ishonchingiz komilmi?": "Названия сильно отличаются ({n}%). Вы уверены, что это один товар?",
+  "Artikullari har xil. Bitta tovar ekaniga ishonchingiz komilmi?": "Артикулы разные. Вы уверены, что это один товар?",
+  "Har qarorni keyin qaytarish mumkin: xabardagi «Bekor qilish» yoki Tarix. 1C ga hech narsa yozilmaydi.": "Любое решение можно отменить: «Отменить» в уведомлении или в Истории. В 1С ничего не записывается.",
+  "Avval asosiy kartani tanlang": "Сначала выберите основную", "Avval sonni kiriting": "Сначала введите число", "Avval bazani tanlang": "Сначала выберите базу",
+  "4-fayl": "Файл 4", "2-fayl": "Файл 2", "3-fayl": "Файл 3", "1-fayl": "Файл 1",
   "4-faylda yo'q takror": "Нет в файле 4", "Birliklar": "Единицы", "Omborlar": "Склады",
   "Qilinmagan": "Не сделано", "Qilingan": "Сделано", "Keyinroq": "Отложено", "Qayta ko'rish": "На пересмотр", "Hammasi": "Все",
   "Karta": "Карточка", "Ro'yxat": "Список", "Qidirish: kod, nom, artikul": "Поиск: код, название, артикул", "Barcha brendlar": "Все бренды",
@@ -61,7 +66,8 @@ const RU: Record<string, string> = {
 };
 
 export type T = (text: string, vars?: Record<string, string | number>) => string;
-export function useLang(): "uz" | "ru" {
+export type Lang = "uz" | "ru";
+export function useLang(): Lang {
   return useUI((s) => (s.locale === "ru" ? "ru" : "uz"));
 }
 export function useT(): T {
