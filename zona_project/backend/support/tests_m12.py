@@ -1,16 +1,18 @@
 """M12 (PM 01.12 15:20), 28831: kadr almashuvi e'loni savol emas; AI bajarilmagan ishni «tasdiqlandi / nazoratga olindi» demaydi —
 javob o'rniga mas'ulga."""
 import json
+from datetime import timedelta
 from types import SimpleNamespace as Row
 from unittest import mock
 
 from django.core.cache import cache
 from django.test import TestCase
+from django.utils import timezone
 
 from zona.models import Department, Member, TeamContact
 
-from . import engine, levels
-from .models import Entry, Message, Settings, SupportTask
+from . import control_report, conversation, engine, levels
+from .models import Entry, Message, Settings, SupportTask, TgUser
 from .tests import group_msg
 from .tests_v21 import ThreadBase
 
@@ -25,7 +27,9 @@ class AnnouncementTests(TestCase):
     def test_announcements(self):
         for t in (T28831, "Ma'lumot uchun: Dilmurod ishdan ketdi, o'rniga Ahmadjon tayinlandi", "Коллеги, вместо него приступает Ахмадалиев Ахмаджон",
                   "Маълумот учун Зокиров ишдан кетди, ўрнига Ахмаджон ишга кирди", "Сообщаем, что 8 декабря выходной день",
-                  "Assalomu alaykum hammaga, Aliyev Vali ishdan bo'shadi"):
+                  "Assalomu alaykum hammaga, Aliyev Vali ishdan bo'shadi", "Коллеги, доводим до сведения: с 1 декабря оператор Nonfood — Ахмаджон",
+                  "Сообщаем, что с 01.12 изменился график отгрузки", "Karimov Vali ishdan bo'shadi, o'rniga Aliyev Ali ishga kirdi",
+                  "Сообщаю, что я в отпуске до 10 декабря, вместо меня Сардор"):
             self.assertTrue(engine.announcement(t), t)
             self.assertFalse(engine.is_question(t), t)
             self.assertFalse(engine.is_question(t, has_photo=True), t)
@@ -37,7 +41,13 @@ class AnnouncementTests(TestCase):
                   "Мени пиратаргетимде доконларим орнига бошка вилоят доконлар турипти Ким тогрилаберади",
                   "@IT_StarGroup Aliyev ishdan ketdi bilib qo'yinglar", "Ishdan ketgan agentning klientlari menga o'tmayapti",
                   "вместо скидки 10% работает 5%", "Printer ishdan chiqdi Samarqand ofisda", "Приложение завершило работу само",
-                  "Aksiya haqida ma'lumot uchun kimga yozaman", "Сообщаю о проблеме с заказом в 1С, заказ завис"):
+                  "Aksiya haqida ma'lumot uchun kimga yozaman", "Сообщаю о проблеме с заказом в 1С, заказ завис",
+                  # PM 16:37 — muammo xabari e'lon deb izsiz yo'qolmasin
+                  "Довожу до вашего сведения: скидка не применяется в заказе", "Довожу до сведения, что в базе Nonfood выходят заказы всех регионов",
+                  "Ma'lumot uchun, aksiya 10% emas 5% chiqyapti", "Сообщаем, что отчет выходит пустой", "Информирую вас, что заказ 254966 завис",
+                  "Сообщаем, что цены в 1С старые", "Довожу до сведения: остатки по складу неправильные",
+                  "Ишдан кетди бу агент, ПРБСда турибди хали хам", "Vali ishdan ketdi, lekin Pro targetda hali aktiv turibdi",
+                  "Vali ishdan bo'shadi, klientlari Aliga o'tishi lozim edi", "Сообщаем, что отгрузка не началась"):
             self.assertFalse(engine.announcement(t), t)
             self.assertTrue(engine.is_question(t), t)
 
@@ -52,6 +62,12 @@ class ClaimTests(TestCase):
                      ("Взято на контроль", ""), ("Мы исправили ошибку, попробуйте снова.", "ошибка"), ("Promo tasdiqlandi.", "Promo tasdiqlab bering"),
                      ("So'rovingiz Saidabrorga yuborildi.", ""), ("Доступ открыт, клиент добавлен.", "добавьте клиента")):
             self.assertTrue(engine.claims_done(t, q), t)
+        for t in ("Dostup berildi", "Скидка включена", "Geoteg tozalandi", "Xatolik bartaraf etildi", "Доступ предоставлен", "Заявка одобрена",
+                  "Пароль сброшен", "Limit oshirildi", "Agent bloklandi", "So'rovingiz qayd etildi", "Aksiya ishga tushirildi",
+                  "Muammo mutaxassisga yuborildi", "Маълумотлар янгиланди", "Узгартириш киритилди",  # PM 16:37 — 14 ta
+                  "Geotegni tozaladik", "Мы проверили вашу точку, всё в порядке", "Лимит увеличен", "Акцию привязали", "Точка разблокирована",
+                  "Muammo hal bo'ldi", "Не переживайте, доступ открыт", "Aksiya yoqildi, boshqa klientlar uchun ham", "Вы можете работать, доступ открыт"):
+            self.assertTrue(engine.claims_done(t), t)
 
     def test_explanations_are_not_claims(self):
         for t, q in (("Если точка добавлена — синхронизируйте.", ""), ("Данные будут обновлены после проверки.", ""),
@@ -60,6 +76,12 @@ class ClaimTests(TestCase):
                      ("Клиент не добавлен в маршрут.", ""), ("Aksiya tasdiqlandi deb chiqsa, zakaz bering.", ""), ("Saidabror aksiyani yoqadi.", ""),
                      ("Клиент должен быть добавлен в 1С.", "")):
             self.assertEqual(engine.claims_done(t, q), "", t)
+        for t in ("Точка привязана к другому агенту", "Bu klient boshqa agentga biriktirilgan", "Zakaz qabul qilinmagan bo'lsa qayta yuboring",
+                  "Точка отправлена на модерацию — это нормально", "Клиент закреплён за другим агентом", "Проверьте, что включена геолокация",
+                  "Возможно, координаты точки внесены неверно", "Закрыта — точку уберут из маршрута", "Mas'ul xodim ko'rib chiqadi",
+                  "Он проверит, правильно ли акция привязана к клиенту", "Не привязана — Saidabror; привязана, но не работает — Разработчики",
+                  "Ошибка означает, что клиент уже создан в 1С", "Вы уже отправили заявку — ждите ответ", "Для этого необходим код клиента"):
+            self.assertEqual(engine.claims_done(t), "", t)
 
     def test_approved_entry_text_is_allowed(self):
         txt = "Arizangiz qabul qilindi: moderatorlar navbat bilan tekshiradi, natija ilovada bildirishnoma bo'lib keladi va saqlanadi."
@@ -78,13 +100,38 @@ class FlowTests(ThreadBase):
         TeamContact.objects.create(member=it, name="STAR GROUP | IT SUPPORT", telegram="IT_StarGroup", operator=self.xus)
         Settings.objects.update(tasks_enabled=True, task_mode="api", task_all_escalated=True, ai_enabled=True, ai_primary=True)
 
-    def test_28831_is_not_stored_and_not_answered(self):
+    def test_28831_is_kept_silently_and_listed(self):
         n, sent = self.questions(), len(self.tg.sent)
         with mock.patch.object(engine, "ai_answer") as ai:
             self.h().handle(group_msg(600, 1, T28831))
+            self.h().handle(group_msg(600, 1, T28831))                          # takroriy yangilanish
         self.assertFalse(ai.called)
         self.assertEqual((self.questions(), len(self.tg.sent)), (n, sent))
-        self.assertFalse(Message.objects.filter(message_id=600).exists())
+        m = Message.objects.get(message_id=600)
+        self.assertEqual((m.kind, m.status, m.stage, m.question_id), (Message.INFO, Message.CLOSED, Message.ANNOUNCE, None))
+        start, end = timezone.now() - timedelta(hours=1), timezone.now() + timedelta(minutes=1)
+        lines = control_report._announce_lines(start, end)
+        self.assertIn("E'lon deb olindi (bot jim):</b> 1", lines[0])
+        self.assertIn("Довожу до вашего сведения", lines[1])
+        m.group.is_test = True
+        m.group.save()
+        self.assertEqual(control_report._announce_lines(start, end), [])
+
+    def test_replies_to_announcement_and_open_case_survive(self):
+        q = self.escalated(605, uid=5)
+        Message.objects.create(bot=q.bot, group=q.group, chat_id=q.chat_id, message_id=606, user=q.user, kind=Message.INFO, text=T28831,
+                               status=Message.CLOSED, stage=Message.ANNOUNCE)
+        self.assertEqual(conversation.open_root(q.bot, q.chat_id, q.user, 15), q)   # e'lon ochiq suhbatni yopib qo'ymaydi
+        TgUser.objects.create(tg_id=8300, name="IT", username="IT_StarGroup", contact=TeamContact.objects.get(telegram="IT_StarGroup"))
+        self.h().handle(group_msg(607, 8300, "Tushunarli, rahmat", "IT_StarGroup", reply_to=606))
+        self.h().handle(group_msg(608, 6, "Bu operatorga klient qo'shishda STIR xato deb chiqyapti", reply_to=606))
+        self.assertEqual(Message.objects.get(message_id=608).kind, Message.QUESTION)
+
+    def test_problem_in_official_style_is_question(self):
+        with mock.patch.object(engine, "ai_answer", return_value=None):
+            self.h().handle(group_msg(609, 7, "Довожу до сведения, что в базе Nonfood выходят заказы всех регионов"))
+        q = Message.objects.get(message_id=609)
+        self.assertEqual((q.kind, q.status), (Message.QUESTION, Message.ESCALATED))
 
     def run_ai(self, mid, text, answer, conf=0.95):
         data = {"answer": answer, "confidence": conf, "needs_human": False, "reason": "aniq"}

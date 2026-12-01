@@ -359,6 +359,7 @@ class Message(models.Model):
 
     QUESTION, STAFF, CLARIFY, INFO, OTHER = "question", "staff", "clarify", "info", "other"
     FEEDBACK = "feedback"  # savol egasining "rahmat / готово / ishlamadi" xabari
+    ANNOUNCE = "elon"  # stage: e'lon / ma'lumot xabari (M12) — INFO, savolga bog'lanmagan
     YES, NO, ASKED = "yes", "no", "asked"  # resolution: hal bo'ldi / bo'lmadi / tasdiq so'raldi ("" — noma'lum)
     WORK = "work"  # xodim "⏳ jarayonda" deb belgiladi
     NEW, ANSWERED, DRAFTED, ESCALATED, IGNORED, CLOSED = "new", "answered", "drafted", "escalated", "ignored", "closed"

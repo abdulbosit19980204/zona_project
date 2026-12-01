@@ -144,6 +144,7 @@ def build(now=None, day=None):
     lines += _protarget_lines(start, end)
     lines += _closed_reply_lines(start, end)
     lines += _taskless_lines(start, end)  # AN9 (d)
+    lines += _announce_lines(start, end)  # M12 (b)
 
     pr = _prbc_rows(now)
     if pr is not None:
@@ -203,6 +204,24 @@ def _taskless_lines(start, end, limit=5):
         title = esc((q.text or q.ocr_text or "(rasm)").strip().replace("\n", " ")[:60])
         lines.append(f'• <a href="{esc(link)}">#{q.pk}</a> {esc(who)} — {title}' if link else f"• #{q.pk} {esc(who)} — {title}")
     return lines
+
+
+def announcements(start, end):
+    """Kun davomida e'lon deb olingan (bot javob bermagan) xabarlar — test guruhlarsiz."""
+    return (Message.objects.filter(kind=Message.INFO, stage=Message.ANNOUNCE, created_at__gte=start, created_at__lt=end)
+            .exclude(group__is_test=True).select_related("group").order_by("created_at"))
+
+
+def _announce_lines(start, end, limit=5):
+    rows = list(announcements(start, end))
+    if not rows:
+        return []
+    out = [f"\n<b>E'lon deb olindi (bot jim):</b> {len(rows)} — so'rov bo'lsa, xodim javob bersin"]
+    for m in rows[:limit]:
+        link = m.group.message_link(m.message_id) if m.group_id and m.group else ""
+        what = esc(" ".join((m.text or "(rasm)").split())[:70])
+        out.append(f'• <a href="{esc(link)}">{what}</a>' if link else f"• {what}")
+    return out
 
 
 def _closed_reply_lines(start, end, limit=5):

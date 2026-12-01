@@ -250,7 +250,7 @@ def root_of(q, window, memo, depth=0):
             last = (Message.objects.filter(bot_id=q.bot_id, chat_id=q.chat_id, user_id=q.user_id,
                                            kind__in=[Message.QUESTION, Message.INFO], created_at__lt=q.created_at,
                                            created_at__gte=q.created_at - timedelta(minutes=window))
-                    .exclude(pk=q.pk).select_related("question").order_by("-created_at").first())
+                    .exclude(pk=q.pk).exclude(stage=Message.ANNOUNCE).select_related("question").order_by("-created_at").first())
             base = None if last is None else (last if last.kind == Message.QUESTION else last.question)
             if base is not None and base.status != Message.IGNORED and base.user_id == q.user_id:
                 cand = _ancestor(base, window, memo, depth)

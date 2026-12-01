@@ -530,8 +530,10 @@ class Handler:
             return None  # suhbatsiz yolg'iz lokatsiya — savol emas
         if fresh and orig is not None and not engine.is_question(text, bool(photo)):
             return self.on_info(msg, group, user, text, photo, orig, mode)  # yangi savol emas — yo'qolmasin (PM 16:45)
+        if not self.history and engine.announcement(text):
+            return self._announce(msg, group, user, text, photo, reply_to)
         if not engine.is_question(text, bool(photo)):
-            if text and not photo and not self.history and not engine.announcement(text):
+            if text and not photo and not self.history:
                 Handler._recent_text[(chat["id"], user.pk)] = (time.time(), text)  # keyingi rasmga izoh bo'lishi mumkin
             return None
         if photo and not text and not self.history:
@@ -715,6 +717,10 @@ class Handler:
             m = user.member if user.member_id else None
             it = bool(user.contact_id and user.contact.operator_id)
             if self._bare(q):
+                from . import levels
+                left = re.sub(r"\w*(?:tushund|тушунд|понял)\w*", " ", levels.THANKS_RX.sub(" ", text))
+                if engine.greeting_only(text) or len(re.findall(r"[^\W\d_]", left)) < 4:
+                    return None  # «rahmat», «Salom», «tushundim» — ish emas
                 p = m or (user.contact.member if user.contact_id else None)
                 if not it and (p is None or p.level == "EXT"):
                     return None
@@ -864,6 +870,16 @@ class Handler:
             return False
         return not (engine.is_question(t, False) and engine.learnable_question(t)) and not (
             case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}"))
+
+    def _announce(self, msg, group, user, text, photo, reply_to):
+        """E'lon (M12): bot jim, lekin xabar bazada qoladi (info, yopiq, stage «elon») — xato bo'lsa ertalabki nazoratda ko'rinadi."""
+        a, created = Message.objects.get_or_create(
+            bot=self.bot, chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+            defaults={"group": group, "user": user, "text": text[:4000], "photo_file_id": photo or "", "kind": Message.INFO,
+                      "status": Message.CLOSED, "stage": Message.ANNOUNCE, "reply_to_id": reply_to, "problem": "e'lon — savol emas"})
+        if created:
+            self._stamp(a, msg)
+        return a
 
     def on_info(self, msg, group, user, text, photo, q, mode):  # noqa: C901
         """Savol egasi so'ralgan ma'lumotni yubordi: zanjirga qo'shiladi; bot o'zi so'ragan bo'lsa — qayta javob beradi."""

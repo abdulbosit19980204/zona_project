@@ -683,9 +683,10 @@ PROMISE_RX = re.compile(
 # «hozir», «kuting», «5-10 минут», «keyinroq» — faqat qisqa xabarda (tushuntirish ichidagi «сейчас» va'da emas)
 WAIT_RX = re.compile(
     r"(?i)(?<!\w)(?:сейчас|щас|ща|hozir|xozir|ҳозир|хозир|keyinroq|кейинрок|кейинроқ|позже|попозже)(?!\w)|"
-    r"kuting|kutib\s+tur|кутинг|кутиб\s+тур|подожд|минут(?:у|очку)|\d+\s*(?:минут|мин|minut|min|daqiqa|дақиқа|дакика)")
+    r"kuting|kutib\s+tur|кутинг|кутиб\s+тур|подожд|(?<!\w)жд(?:[её]м|ите)(?!\w)|через\s+(?:\w+\s+)?час|минут(?:у|очку)|\d+\s*(?:минут|мин|minut|min|daqiqa|дақиқа|дакика)")
+PENDING_RX = re.compile(r"(?i)(?<!\w)(?:kutyap|kutayap|кутяп|кутаяп)\w+|(?<!\w)жд[её]м(?:\s+(?:ответ|решен)\w*)?(?!\w)")
 WAIT_MAX = 60
-_WAIT_WORDS = re.compile(r"(?i)(?:kut|кут)\w*(?:\s+(?:tur|тур)\w*)?|подожд\w*")
+_WAIT_WORDS = re.compile(r"(?i)(?:kut|кут)\w*(?:\s+(?:tur|тур)\w*)?|подожд\w*|ждите")
 PAST_RX = re.compile(
     r"(?i)(?<!\w)\w{2,}(?:dim|dik|ildi|ingan|ilgan|дим|дик|илди|инган|илган)(?!\w)|сделал|исправил|добавил|включил|открыл|решил|готово|"
     r"(?:tayyor|тайёр|таёр)(?!\s+[bб][ouоуў](?!l?ld|л?лд))|bo.?ldi|бўлди|болди")
@@ -699,7 +700,9 @@ GUIDE_RX = re.compile(r"(?i)(?<!\w)\w{2,}(?:asiz|ysiz|асиз|йсиз)(?!\w)|\
 def promise(text):
     """Xodim xabari va'da / jarayonmi (bajarilgani aytilmagan)."""
     t = APOS_RX.sub("", text or "")
-    if PAST_RX.search(t):
+    if PENDING_RX.search(t):
+        return True  # «yubordim, javob kutyapmiz» — natija hali yo'q
+    if PAST_RX.search(re.sub(r"(?i)буд[еу]т?\s+готов\w*", " ", t)):
         return False
     rest = _WAIT_WORDS.sub(" ", t)
     if PROMISE_RX.search(t):

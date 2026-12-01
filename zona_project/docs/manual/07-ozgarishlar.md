@@ -5,10 +5,11 @@
 ## 2026-12-01
 
 - **E'lon — savol emas (M12).** Kadr almashuvi yoki ma'lumot xabariga («довожу до вашего сведения», «сообщаем, что…», «ishdan ketdi»,
-  «вместо него приступает») bot javob bermaydi va savol ochmaydi. Xabarda so'rov, muammo, «?», @xodim, login / dostup yoki agent / nuqta
-  kodi bo'lsa — odatdagi savol. Panelda «savol emas» soniga kiradi.
-- **Bot bajarilmagan ishni tasdiqlamaydi (M12).** AI javobida «tasdiqlandi», «nazoratga olindi», «o'zgartirildi», «qabul qilindi»,
-  «изменения внесены», «запрос передан» bo'lsa — javob yuborilmaydi, savol mas'ulga o'tadi (egasi topilmasa — IT support operatori).
+  «вместо него приступает») bot javob bermaydi va savol ochmaydi. Xabarda so'rov, muammo («завис», «пустой», «hali ham turibdi»), «?»,
+  @xodim, login / dostup, agent / nuqta kodi yoki ish mavzusi (zakaz, narx, aksiya, qoldiq, hisobot) bo'lsa — odatdagi savol. E'lon
+  bazada qoladi va ertalabki nazorat hisobotida soni, havolasi bilan ko'rinadi — xato bo'lsa, xodim javob beradi.
+- **Bot bajarilmagan ishni tasdiqlamaydi (M12).** AI javobida o'tgan zamondagi har qanday bajarilgan fe'l («tasdiqlandi», «dostup
+  berildi», «tozaladik», «скидка включена», «доступ предоставлен», «мы исправили») bo'lsa — javob yuborilmaydi, savol mas'ulga o'tadi (egasi topilmasa — IT support operatori).
   Tasdiqlangan yozuv matni, agentning o'zi aytgan holat va qo'shtirnoqdagi ekran matni — mumkin.
 - **Toifasiz savol ham vazifasiz qolmaydi (AN17 d).** Toifasi ham, yozuvi ham yo'q savolga («Новая чихмаяпти») ichki xodim yoki IT support
   guruhda reply qilib mazmunli javob bersa — hisob uchun vazifa ochilib, javob izohi bilan Done. Egasi — savolni aniqlashtirgan ichki

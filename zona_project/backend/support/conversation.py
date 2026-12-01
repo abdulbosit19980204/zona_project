@@ -50,7 +50,7 @@ def open_root(bot, chat_id, user, window_min, now=None):
     now = now or timezone.now()
     last = (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind__in=[Message.QUESTION, Message.INFO],
                                    created_at__gte=now - timezone.timedelta(minutes=window_min), created_at__lte=now)
-            .select_related("question").order_by("-created_at").first())
+            .exclude(stage=Message.ANNOUNCE).select_related("question").order_by("-created_at").first())
     if last is None:
         return None
     root = _root(last if last.kind == Message.QUESTION else last.question)

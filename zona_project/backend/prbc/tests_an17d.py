@@ -72,7 +72,8 @@ class BareTaskTests(Team, FixBase):
         self.assertEqual(self.reply(q, self.u_it, "Endi qayta kirib ko'ring").reason, "answered:Xusniddin")
 
     def test_ext_clarify_short_closed_test_group_do_not_open(self):
-        for user, text in ((self.u_eldar, "Вы фотографируете дорогу, переснимите"), (self.u_it, "ok"), (self.u_it, "Qaysi nuqta?")):
+        for user, text in ((self.u_eldar, "Вы фотографируете дорогу, переснимите"), (self.u_it, "ok"), (self.u_it, "Qaysi nuqta?"),
+                           (self.u_it, "rahmat"), (self.u_it, "Спасибо"), (self.u_it, "Salom"), (self.u_it, "tushundim")):
             q = self.question("savol " + text[:10])
             self.assertIsNone(self.reply(q, user, text), text)
         q = self.question("hal bo'lgan savol")
@@ -175,7 +176,8 @@ class PromiseWordsTests(SimpleTestCase):
     def test_promise(self):
         for t in ("tekshirib ko'ramiz", "to'g'rilab qo'yaman", "to‘g‘rilab qo‘yaman", "tekshiryapman", "текширяпман", "Tawiman keyinroq",
                   "tayyor bolishi bilan sizga yozib yuboraman", "5-10 минут", "5 minutda tayyor bo'ladi", "Подождите 5 минут", "Kuting",
-                  "Skrinshot yuboring, hozir tekshiraman", "Skrinshot tashlaysiz, hozir tekshiramiz", "Сейчас исправим", "Hozir to'g'rilab qo'yaman, kuting"):
+                  "Skrinshot yuboring, hozir tekshiraman", "Skrinshot tashlaysiz, hozir tekshiramiz", "Сейчас исправим", "Hozir to'g'rilab qo'yaman, kuting",
+                  "Ждите", "Через час будет готово", "Передал разработчикам, ждём", "Pro-targetga yubordim, javob kutyapmiz"):
             self.assertTrue(tasks.promise(t), t)
 
     def test_answer_is_not_promise(self):

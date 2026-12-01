@@ -98,39 +98,57 @@ def lang_for(q):
 REPORT_START = re.compile(r"^\s*(✅|☑️|🌅|📊|📅|📌|📢|🔔|⚡|🟢|🔴|#)")
 
 
-# M12 (28831): kadr almashuvi / ma'lumot xabari — «довожу до вашего сведения», «ishdan ketdi», «вместо него … приступает»
-ANNOUNCE_RX = re.compile(
+# M12 (28831): e'lon / ma'lumot xabari. Ikki tur: rasmiy kirish formulasi («довожу до вашего сведения», «сообщаем, что») va kadr
+# almashuvi («вместо него … приступает», «ishdan ketdi»). Yo'qotilgan so'rov — e'londan yomon: shubha bo'lsa — savol
+FORMULA_RX = re.compile(
     r"(?i)дово(?:жу|дим)\s+до\s+(?:\w+\s+)?сведени\w*|(?<!\w)(?:к|для)\s+(?:вашему\s+|вашей\s+|общей\s+)?(?:сведению|информации)(?!\w)|"
     r"(?<!\w)(?:информиру|сообща|уведомля)(?:ю|ем)(?:\s+(?:вас|вам|всех|всем))?\s*,?\s+(?:что|о|об)(?!\w)|"
-    r"завершил[аи]?\s+(?:свою\s+)?(?:трудовую\s+)?деятельность|приступа(?:ет|ют|ю)(?!\w)|приступил\w*\s+к|"
-    r"(?<!\w)увол(?:ился|илась|ился|илися|ены?|ена)(?!\w)|больше\s+не\s+работа(?:ет|ют)\s+(?:у\s+нас|в\s+(?:нашей\s+)?компании)|"
+    r"(?:ma.?lumot|маълумот)(?:ingiz|lar|ингиз)?\s+(?:uchun|учун)(?!\w)|(?:ma.?lum|маълум)\s+(?:qila|қила|кила)\w+|"
+    r"(?:e.?tibor|эътибор)(?:ingiz|ингиз)ga|эътиборингизга")
+STAFF_CHANGE_RX = re.compile(
+    r"(?i)завершил[аи]?\s+(?:свою\s+)?(?:трудовую\s+)?деятельность|приступа(?:ет|ют|ю)(?!\w)|приступил\w*\s+к|"
+    r"(?<!\w)увол(?:ился|илась|илися|ены?|ена)(?!\w)|больше\s+не\s+работа(?:ет|ют)\s+(?:у\s+нас|в\s+(?:нашей\s+)?компании)|"
     r"(?:перевед[её]н\w*|назначен\w*)\s+(?:на\s+(?:\w+\s+)?должность|операт\w+|супервайзер\w*|менеджер\w*)|"
     r"вместо\s+(?:него|не[её]|них|сотрудника|оператора|агента|супервайзера)[\s\S]{0,80}?(?:приступ|назначен|будет|работает)|"
     r"(?:ishdan|ишдан)\s+(?:ket|bosha|кет|бўша|буша|боша)\w*|"
-    r"(?:ma.?lumot|маълумот)(?:ingiz|lar|ингиз)?\s+(?:uchun|учун)(?!\w)|(?:ma.?lum|маълум)\s+(?:qila|қила|кила)\w+|"
-    r"(?:e.?tibor|эътибор)(?:ingiz|ингиз)ga|эътиборингизга|"
     r"(?:orniga|ўрнига|урнига|орнига)[\s\S]{0,80}?(?:tayinlan|тайинлан|ishga\s+(?:kir|chiq|olin)|ишга\s+(?:кир|чиқ|чик|олин)|"
     r"ish\s+boshla|иш\s+бошла)\w*")
 # murojaat formulasi — so'rov emas: «По всем вопросам вы можете обращаться ко мне», «savollar bo'yicha … murojaat qiling»
 _CONTACT_LINE = re.compile(r"(?i)[^.!?\n]*(?:по\s+(?:всем|любым|данным)?\s*вопрос\w+|обраща\w+|savol\w*\s+boyicha|савол\w*\s+бўйича|murojaat|мурожаат)[^.!?\n]*")
-# e'lon ichida ham so'rov / muammo / obyekt bo'lsa — savol bo'lib qoladi (yo'qotilgan so'rov — e'londan yomon)
+# so'rov / savol / kod / kirish
 _ANNOUNCE_VETO = re.compile(
     r"(?i)\?|@\w|прошу|просьба|просим|пожалуйста|iltimos|илтимос|(?<!\w)(?:kerak|керак|надо|нужн\w+|необходим\w+)|доступ|dostup|парол|parol|логин|login|"
-    r"удал|отключ|заблок|подключ|ochir|ўчир|учир|blokla|блокла|(?<!\w)не\s+(?:работа|мо[гж]|получ|выход|откр|видн|появ|груз|проход|захо|отобр)|"
+    r"удал|отключ|заблок|подключ|ochir|ўчир|учир|blokla|блокла|"
     r"(?<!\w)(?:kim|кто|ком[уа]|ким)(?:ga|dan|ni|га|дан|ни)?(?!\w)|qayer|каер|қаер|(?<!\w)(?:куда|где|как\w*|сколько|почему|зачем|qaysi|кайси|қайси|nima\w*|нима\w*|nega|нега|qan\w+|қан\w+)(?!\w)|"
-    r"проблем|muammo|муаммо|жалоб|сбой|buzil|бузил|сломал|ошибк|xato|хато|oshibk|(?:ma|ма)(?:yap|yab|япт|ябд)|(?<!\w)(?:sr|ср|tp|тп|mr|мр|k|к)[-\s.]?\d+|(?<!\w)(?:uz|уз)[-\s]?\d{4,}")
+    r"(?<!\w)(?:sr|ср|tp|тп|mr|мр|k|к)[-\s.]?\d+|(?<!\w)(?:uz|уз)[-\s]?\d{4,}")
+# holat-muammo: «завис», «пустой», «неправильные», «старые», «не применяется», «hali ham turibdi» (PM 16:37)
+_ANNOUNCE_STATE = re.compile(
+    r"(?i)проблем|muammo|муаммо|жалоб|сбой|buzil|бузил|сломал|ошиб|xato|хато|oshibk|(?:ma|ма)(?:yap|yab|япт|ябд|йди|ydi)|завис|пуст(?:ой|ая|ое|ые|о|а|ы)?(?!\w)|"
+    r"неправильн|неверн|некоррект|(?<!\w)стар(?:ый|ые|ая|ое|ую|ых)(?!\w)|устаре|(?<!\w)не(?:т|ту)?\s+(?!позднее|позже|более|менее|только)|задво|дубл|двоит|пропал|исчез|потер|лишн|"
+    r"(?:turibdi|turipti|турибди|турипти|турупти)|(?<!\w)(?:hali|xali|haliyam|xaliyam|хали|ҳали|халиям|ҳалиям|emas|эмас|yoq|йўқ|йук|йок)(?!\w)|noto.?gri|нотўғри|нотугри|(?<!\w)(?:eski|эски)(?!\w)|"
+    r"всё\s+ещ|все\s+ещ|до\s+сих\s+пор|числит|висит|остал(?:ся|ась|ись)")
+_SYSTEM_RX = re.compile(r"(?i)(?<!\w)1\s?[сc](?!\w)|prbc|прбс|пирбиси|pro[-\s]?target|про[-\s]?таргет|пира?таргет")
+_ACTIVE_RX = re.compile(r"(?i)aktiv|актив|korin|кўрин|курин|qolgan|колган|қолган|ishlay|ишлай|ишлая|работает|видн|доступн")
 
 
 def announcement(text):
-    """E'lon / ma'lumot xabari (M12, 28831): so'rov, muammo, obyekt kodi yo'q — savol emas, bot javob bermaydi."""
+    """E'lon / ma'lumot xabari (M12): so'rov, savol, obyekt kodi, muammo yo'q; formulali xabarda ish toifasi (zakaz, narx, aksiya…) ham
+    yo'q — savol emas, bot javob bermaydi (bazada «e'lon» bo'lib qoladi: runner._announce)."""
     t = re.sub(r"['`´‘’ʻʼ]", "", text or "").strip()
-    if len(t) < 25 or not ANNOUNCE_RX.search(t):
+    staff = bool(STAFF_CHANGE_RX.search(t))
+    if len(t) < 25 or not (staff or FORMULA_RX.search(t)):
         return False
     from . import levels, systems
     if systems.NEW_AGENT_RX.search(t):
         return False  # «новый агент … номер / доступ» — ruxsat so'rovi (28657)
-    rest = _CONTACT_LINE.sub(" ", ANNOUNCE_RX.sub(" ", t))
-    return not (_ANNOUNCE_VETO.search(rest) or levels.asks(rest))
+    rest = _CONTACT_LINE.sub(" ", STAFF_CHANGE_RX.sub(" ", FORMULA_RX.sub(" ", t)))
+    if _ANNOUNCE_VETO.search(rest) or _ANNOUNCE_STATE.search(rest) or levels.asks(rest):
+        return False
+    d = systems.detect(rest)
+    if not staff:
+        return not (d["category"] or d["app"])  # «Сообщаем, что цены в 1С старые» — ish xabari, kadr emas
+    # kadr xabari: tizimda qolib ketgan («Pro targetda aktiv») yoki ish obyekti (klientlari, marshruti) — savol
+    return not (_SYSTEM_RX.search(rest) and _ACTIVE_RX.search(rest)) and d["category"] in ("", "network")
 
 
 def is_question(text, has_photo=False, forwarded=False):
@@ -1064,24 +1082,30 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
     return out
 
 
-# M12 (28831): AI e'longa «O'zgarishlar tasdiqlandi va nazoratga olindi» deb javob bergan. O'tgan zamondagi majhul / birinchi shaxs fe'l —
-# bot bajarmagan ish. Matn apostrofsiz ko'riladi
+# M12 (28831): AI e'longa «O'zgarishlar tasdiqlandi va nazoratga olindi» deb javob bergan. Bot hech qachon bajarilmagan ishni tasdiqlamaydi:
+# o'zbekcha o'tgan zamon majhul (…ildi / …indi / …andi) va «…dim / …dik» — har qanday fe'l; ruscha — qisqa sifatdosh va «мы …ли».
+# Matn apostrofsiz ko'riladi
+_RU_EN = (r"включ|повыш|увелич|уменьш|удал|очищ|устран|реш|запущ|перезапущ|восстановл|перенес|назнач|оформл|провер|рассмотр|установл|загруж|сохран|отправл|"
+          r"направл|перенаправл|внес|измен|исправл|добавл|обновл|выполн|подтвержд|подключ|отключ|поставл|прикрепл|закрепл|возвращ|оповещ|уведомл|пополн|расшир|сброш|"
+          r"отмен|учт|предоставл|настро|одобр|провед|смен|замен|размещ|продл")
+_RU_FULL = (r"заблокирован|разблокирован|активирован|деактивирован|зарегистрирован|зафиксирован|создан|закрыт|открыт|выдан|синхронизирован|передан|принят|снят|"
+            r"убран|сформирован|привязан|отвязан|согласован|сделан|отозван|перерегистрирован")
+_RU_PAST = (r"приняли|внесли|изменили|исправили|добавили|удалили|включили|подключили|отключили|отправили|передали|направили|обновили|привязали|отвязали|сбросили|"
+            r"открыли|закрыли|разблокировали|устранили|решили|создали|назначили|перенесли|одобрили")
 CLAIM_RX = re.compile(
-    r"(?i)(?<!\w)(?:tasdiqla(?:ndi|di[mk])|nazoratga\s+(?:olindi|oldi[mk])|(?:ishga|ijroga|hisobga)\s+olindi|ozgartir(?:ildi|di[mk])|"
-    r"qosh(?:ildi|di[mk]|ib\s+qoy(?:ildi|di[mk]))|ochir(?:ildi|di[mk])|yoq(?:ildi|di[mk])|och(?:ildi|di[mk])|tuzat(?:ildi|di[mk])|togrila(?:ndi|di[mk])|"
-    r"bajar(?:ildi|di[mk])|hal\s+qil(?:indi|di[mk])|qabul\s+qil(?:indi|di[mk])|yetkaz(?:ildi|di[mk])|yonaltir(?:ildi|di[mk])|"
-    r"(?:sorov|murojaat|savol|xabar|malumot)\w*\s+(?:\w+\s+)?(?:yuborildi|uzatildi)|yubordi[mk]|uzatdi[mk]|yangila(?:ndi|di[mk])|"
-    r"biriktir(?:ildi|di[mk])|bogla(?:ndi|di[mk])|tikla(?:ndi|di[mk])|"
-    r"тасдикланди|тасдиқланди|назоратга\s+олинди|[уўо]згартирилди|[кқ][уўо]шилди|бажарилди|[кқ]абул\s+[кқ]илинди|[ҳх]ал\s+[кқ]илинди|"
-    r"подтвержд(?:ен[оаы]?|ён)|подтвердил[иа]?|взят[оаы]?\s+(?:на|под|в)\s+(?:контрол\w*|работу)|принят[оаы]?\s+(?:к|в|на)\s+\w+|приняли|измен(?:ен[оаы]|ён|или)|"
-    r"изменения\s+внесены|внесены\s+изменения|внесли|исправ(?:лен[оаы]?|или)|добав(?:лен[оаы]?|или)|удал(?:ен[оаы]|ён|или)|включили|подключили|отправили|"
-    r"(?:запрос|заявк\w|обращение|вопрос|информация|данные)\s+(?:\w+\s+)?(?:отправлен|передан|направлен)[оаы]?|передали|направили|"
-    r"обнов(?:лен[оаы]?|или)|выполнен[оаы]?|решен[оаы]|решён|устранен[оаы]?|привязали)(?!\w)")
-# shart, kelasi zamon, inkor — da'vo emas: «если точка добавлена», «будут обновлены», «должен быть», «qo'shilgach»
-_CLAIM_IF = re.compile(r"(?i)(?<!\w)(?:если|когда|после|пока|чтобы|как\s+только|долж\w+|будет|будут|быть|не|ли|agar|qachon|keyin|bolsa|агар|қачон|кейин)(?!\w)|"
-                       r"(?:gach|ganda|гач|ганда)(?!\w)")
+    r"(?i)(?<!\w)(?:nazoratga\s+(?:olindi|oldi[mk])|(?:ishga|ijroga|hisobga)\s+olindi|назоратга\s+олинди|hal\s+boldi|ҳал\s+бўлди|хал\s+булди|tayyor\s+boldi|"
+    r"\w{2,}(?:ildi|indi|andi|undi|uldi)(?:lar)?|(?!xodim|taqdim|qadim|odim|tushun)\w{2,}(?:dim|dik)|\w{2,}(?:илди|инди|анди|унди|улди)(?:лар)?|"
+    r"взят[оаы]?\s+(?:на|под|в)\s+(?:контрол\w*|работу)|мы\s+(?:уже\s+|вам\s+)?\w{3,}(?:или|али|ели|яли|ыли)|" + _RU_PAST +
+    r"|(?:" + _RU_EN + r")(?:ен|ён)[оаы]?|(?:" + _RU_FULL + r")[оаы]?)(?!\w)")
+# holat tavsifi — bot ishi emas (shu bo'lak ichida): «привязана к другому агенту», «отправлена на модерацию», «boshqa agentga biriktirildi»
+_CLAIM_STATE = re.compile(r"(?i)(?<!\w)(?:к|за|в|на|у)\s+друг\w+|другим|другого|но\s+не\s+работа|модерац|moderats|модератс|(?<!\w)(?:boshqa|бошқа|бошка)(?!\w)")
+# taxmin, sabab, shart, kelasi zamon, inkor — da'vo emas: «возможно, координаты внесены неверно», «если точка добавлена», «будут обновлены»
+_CLAIM_IF = re.compile(r"(?i)(?<!\w)(?:если|когда|после|пока|чтобы|как\s+только|долж\w+|будет|будут|быть|agar|qachon|keyin|bolsa|агар|қачон|кейин|ранее|раньше|"
+                       r"qaysi|кто|какой|какая|где|ли|возможно|вероятно|скорее|обычно|может|могли?|значит|означа\w+|потому\s+что|так\s+как|chunki|чунки|"
+                       r"ehtimol|balki|odatda|одатда|автоматически|avtomatik)(?!\w)|(?<!\w)(?:провер|убед|смотр)\w*,?\s+что(?!\w)|(?:gach|ganda|гач|ганда)(?!\w)|"
+                       r"(?<!\w)не\s+(?:\w+\s+){0,2}$|(?<!\w)вы\s+(?:уже\s+|сами\s+)?$")
 _CLAIM_SAID = re.compile(r"(?i)\s+(?:deb|degan|deya|desa|bolsa|деб|деган|деса)(?!\w)|\s*(?:\?|ли(?!\w))")
-_DONE_END = re.compile(r"(?i)(?:ildi|indi|ndi|di[mk]|ilgan|ingan|ngan|илди|инди|нди|ди[мк]|илган|инган|л[аио]?|лен[оаы]?|ен[оаы]?|ён|ан[оаы]?|ят[оаы]?)$")
+_DONE_END = re.compile(r"(?i)(?:ildi|indi|ndi|di[mk]|ilgan|ingan|ngan|илди|инди|нди|ди[мк]|илган|инган|л[аио]?|лен[оаы]?|ен[оаы]?|ён|ан[оаы]?|[яыу]т[оаы]?)$")
 
 
 def _flat(text):
@@ -1093,12 +1117,18 @@ def claims_done(text, said="", entries=()):
     savol / skrinshot / suhbatning o'zi shu ishni bajarilgan deyapti («добавила на таргет» → «точка добавлена»); qo'shtirnoqdagi ekran matni."""
     t = re.sub(r"«[^»\n]{0,120}»|\"[^\"\n]{0,120}\"|“[^”\n]{0,120}”", " ", text or "")
     t = _flat(t)
-    hits = [m for m in CLAIM_RX.finditer(t)
-            if not _CLAIM_IF.search(re.split(r"[.!?;\n]", t[:m.start()])[-1]) and not _CLAIM_SAID.match(t[m.end():])]
+    hits = []
+    for m in CLAIM_RX.finditer(t):
+        head, tail = re.split(r"[.!?;\n]", t[:m.start()])[-1], re.split(r"[.!?;\n]", t[m.end():])[0]
+        listed = not re.search(r"[^\W\d_]", head) and re.match(r"\s*(?:[—–-]|,?\s*но\s+не)", tail)  # «Закрыта — точку уберут», «Привязан, но не работает»
+        part = re.split(r"[,:—–]", head)[-1] + m.group(0) + re.split(r"[,:—–]", tail)[0]
+        if not (listed or _CLAIM_IF.search(head) or _CLAIM_STATE.search(part) or _CLAIM_SAID.match(t[m.end():])):
+            hits.append(m)
     if not hits:
         return ""
-    src = ai_source(text, list(entries)) if entries else None
-    known = _flat(said) + (f"\n{_flat(src.answer)}\n{_flat(src.answer_ru)}" if src is not None else "")
+    words = _answer_words(text)
+    near = [x for x in entries if len(words) >= SOURCE_MIN_WORDS and answer_overlap(words, x) >= SOURCE_KEEP]  # javob shu yozuvlardan
+    known = _flat(said) + "".join(f"\n{_flat(x.answer)}\n{_flat(x.answer_ru)}" for x in near)
     done = {w for w in re.findall(r"\w+", known) if _DONE_END.search(w)}
     for m in hits:
         word = m.group(0).split()[-1] if not m.group(0).startswith(("nazorat", "назорат", "взят")) else m.group(0).split()[0]

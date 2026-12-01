@@ -154,9 +154,11 @@ faollashadi.
   so'ralgan yoki tanilmagan rasm — qo'shimcha. Ochiq savolda **bot javobiga** reply qilingan shikoyat («2 marta kiritdim, baribir bo'lmadi») — bot
   butun suhbat bilan bir marta qayta javob beradi, bo'lmasa mutaxassisga.
 - **E'lon / ma'lumot xabari (M12)** — kadr almashuvi, «довожу до вашего сведения», «ishdan ketdi», «o'rniga … tayinlandi»: savol emas, bot
-  jim. So'rov, muammo, «?», @xodim, login / dostup, agent yoki nuqta kodi bo'lsa — savol.
-- **AI bajarilmagan ishni tasdiqlamaydi (M12)** — «tasdiqlandi», «nazoratga olindi», «изменения внесены» kabi javob yuborilmaydi, savol
-  mas'ulga (vazifa bilan). Bunday javob kerak bo'lsa — uni tasdiqlangan yozuvga yozing.
+  jim; xabar bazada qoladi, ertalabki nazoratda «E'lon deb olindi: N» (havolalar). So'rov, muammo, «?», @xodim, login / dostup, agent yoki
+  nuqta kodi, ish mavzusi (zakaz, narx, aksiya, qoldiq, hisobot) bo'lsa — savol.
+- **AI bajarilmagan ishni tasdiqlamaydi (M12)** — o'tgan zamondagi bajarilgan fe'l («dostup berildi», «скидка включена», «изменения
+  внесены») bilan javob yuborilmaydi, savol mas'ulga (vazifa bilan). Holat izohi («привязана к другому агенту», «moderatsiyaga
+  yuborildi», «если добавлен…») — mumkin. Bunday javob kerak bo'lsa — uni tasdiqlangan yozuvga yozing.
 - **Xodim guruhda o'zi javob bergan, vazifasi yo'q savol (AN17).** Bot ma'lumot so'ragan savolga mas'ul ichki xodim (yoki IT support) javob
   bersa, yoki **toifasi ham, yozuvi ham yo'q** savolga istalgan ichki xodim reply qilib javob bersa — hisob uchun vazifa ochilib, Done
   bo'ladi. Toifasiz savolda egasi — uni aniqlashtirgan xodim, bo'lmasa IT support operatori. Va'da («Hozir tekshiraman», «5-10 минут») —
