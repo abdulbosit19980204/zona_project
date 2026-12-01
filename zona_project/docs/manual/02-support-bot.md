@@ -153,6 +153,10 @@ faollashadi.
   aksiya — tasdiqlangan yozuv tanisa) yoki rasm bilan shikoyat — **yangi savol** (AN17); ketma-ket rasmlar bitta savol; shu mavzudagi,
   so'ralgan yoki tanilmagan rasm — qo'shimcha. Ochiq savolda **bot javobiga** reply qilingan shikoyat («2 marta kiritdim, baribir bo'lmadi») — bot
   butun suhbat bilan bir marta qayta javob beradi, bo'lmasa mutaxassisga.
+- **Xodim guruhda o'zi javob bergan, vazifasi yo'q savol (AN17).** Bot ma'lumot so'ragan savolga mas'ul ichki xodim (yoki IT support) javob
+  bersa, yoki **toifasi ham, yozuvi ham yo'q** savolga istalgan ichki xodim reply qilib javob bersa — hisob uchun vazifa ochilib, Done
+  bo'ladi. Toifasiz savolda egasi — uni aniqlashtirgan xodim, bo'lmasa IT support operatori. Va'da («Hozir tekshiraman», «5-10 минут») —
+  vazifa ochiq qoladi. AI ishonmagan, lekin qoralamasi tasdiqlangan yozuvdan bo'lgan savol — darhol shu yozuv mas'uliga (vazifa bilan).
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).

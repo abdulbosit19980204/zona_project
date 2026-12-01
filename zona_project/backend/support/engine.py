@@ -40,6 +40,7 @@ class Decision:
     parts: list = field(default_factory=list)  # albomda turli ekranlar: [(rasm_tartibi, yozuv, ishonch)] — alohida javoblar
     owner: bool = False        # mas'ul toifa sozlamasidan (category_owners) — butun tizimda ustun, supervayzer belgilanmaydi
     live: str = ""             # PRBC'dagi jonli holat kartasi (mijoz arizasi) — javob boshida turadi
+    draft: bool = False        # yozuv yuborilmagan AI qoralamasidan (draft_source): egasini aniqlaydi, javob hisoblanmaydi
 
 
 # ------------------------------------------------------------------ yordamchilar
@@ -63,7 +64,7 @@ def detect_lang(text):
 
 UZ_CYR_WORDS = re.compile(
     r"(?<![а-яё])(шу|бу|нима|нимага|учун|керак|йук|йок|эмас|экан|билан|канака|кандай|качон|манга|менга|бизга|сизга|"
-    r"бошка|хам|лекин|агар|ёки|йўк|рахмат|ассалому|алайкум|ака|опа|илтимос|ёрдам|бугун|эртага|кеча|"
+    r"бошка|хам|лекин|агар|ёки|йўк|рахмат|мурожаат|килинг|килиб|ассалому|алайкум|ака|опа|илтимос|ёрдам|бугун|эртага|кеча|"
     r"бор|йўқ|хали|жуда|факат|хаммаси|нега|кимга|каерда|канча|мана|шунака|бундай)(?![а-яё])")
 UZ_CYR_ENDINGS = re.compile(
     r"[а-яё]{2,}(япти|ябди|ябти|маяпти|маябди|маяпди|япман|япмиз|ялмаяпти|ялмаябди|олмаяпман|олмаяпмиз|"
@@ -1524,7 +1525,25 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"
         d.text = ai["text"]  # admin uchun qoralama sifatida ko'rsatiladi
+        src = draft_source(ai, seen_by_ai, qtext, ocr)
+        if src is not None:
+            d.entry, d.responsible, d.draft = src, own(src) or resp, True
     return d
+
+
+def draft_source(ai, candidates, text, ocr=""):
+    """AN17 (d), 28812 «Новая чихмаяпти»: AI ishonchi past — javob YUBORILMAGAN, lekin qoralama tasdiqlangan yozuvdan (#2435, 96%)
+    tuzilgan edi; yozuv yo'qolib, savol toifasiz va egasiz uzatilgan. -> shu yozuv (egasi ichki xodim) yoki None.
+    Toifasi matndan ma'lum savolda (egasi — toifa mas'uli) va mazmunsiz xabarda (clarify so'raydi) — yo'q."""
+    from . import clarify, systems
+    if not ai or not ai.get("text") or clarify.contentless(text, bool(ocr)):
+        return None
+    src = ai_source(ai["text"], candidates)
+    if src is None or src.status != Entry.APPROVED or not src.responsible_id or src.responsible.level == "EXT":
+        return None
+    if systems.detect(text or "", ocr or "")["category"]:
+        return None
+    return src
 
 
 # AN15 (PM 17:25): bazada yo'q xato (28727 «Введённые данные некорректны») — AI «odatda 1C … Saidabror tomonidan hal
@@ -1631,8 +1650,13 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
     if not bad:
         return t
     # savol tili emas, javob matni tili (28160: lang = ru, javob o'zbekcha lotin); lotin ismlar ruscha gapni «uz» qilib qo'ymasin
-    ru = (lang == "ru" and bool(re.search("[а-яё]{4,}", t, re.I))) or (lang != "ru" and detect_lang(t) == "ru" and not re.search("[a-z]{4,}", t, re.I))
+    only_cyr = bool(re.search("[а-яё]{4,}", t, re.I)) and not re.search("[a-z]{4,}", t, re.I)
+    uz_cyr = only_cyr and detect_lang(t) == "uz"  # «Саидаброрга мурожаат килинг»: ruscha savolga o'zbekcha kirill javob ham
+    ru = not uz_cyr and ((lang == "ru" and bool(re.search("[а-яё]{4,}", t, re.I))) or only_cyr)
     base = NEUTRAL["ru" if ru else "uz"]
+    if uz_cyr:
+        from . import translit
+        base = translit.lat2cyr(base)
 
     def put(word, before):
         low = word.lower()
@@ -1778,7 +1802,7 @@ def followup(raw, lang, history, asker="", previous="", ocr=""):
         if src is None and ungrounded_owner(ai["text"], raw, ocr):
             return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)  # 28731
         body = ai["text"] if src else drop_names(ai["text"], lang, raw, ocr, ranked[:6], resp)
-        return Decision("ai", None, ai["confidence"], body, False, resp, note=ai["reason"])
+        return Decision("ai", src, ai["confidence"], body, False, resp, note=ai["reason"])
     d = Decision("", None, 0, "", True, resp)
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"

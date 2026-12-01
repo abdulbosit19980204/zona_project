@@ -4,6 +4,13 @@
 
 ## 2026-12-01
 
+- **Toifasiz savol ham vazifasiz qolmaydi (AN17 d).** Toifasi ham, yozuvi ham yo'q savolga («Новая чихмаяпти») ichki xodim yoki IT support
+  guruhda reply qilib mazmunli javob bersa — hisob uchun vazifa ochilib, javob izohi bilan Done. Egasi — savolni aniqlashtirgan ichki
+  xodim, bo'lmasa IT support operatori. Tashqi jamoa, test guruh, aniqlashtirish, «ok», hal bo'lgan savol — yo'q.
+- **AI qoralamasi yozuvga tayansa — egasi bog'lanadi (AN17 d).** AI javobga ishonmasa (javob yuborilmaydi), lekin qoralamasi tasdiqlangan
+  yozuvdan bo'lsa — savolga o'sha yozuv, toifa va mas'ul yoziladi, vazifa darhol mas'ulga (avval egasiz uzatilardi).
+- **Va'da aniqroq ajratiladi (AN17 b).** «to'g'rilab qo'yaman», «tekshiryapman», «keyinroq», «5-10 минут» — va'da; «Сейчас проверьте»,
+  «Hozir tekshirib ko'ring», «qo'shib qo'ydim», agentga yo'riqnoma — javob. Kirill o'zbekcha AI javobida ism o'rniga «масъул ходим».
 - **Va'da — bajarilgan emas (AN17 b).** Bot ma'lumot so'ragan savolga xodim «Hozir tekshiraman», «сейчас посмотрю», «qo'yaman, kuting»
   desa — vazifa ochiladi va **ochiq** qoladi («javob berdi, natijasi kutilmoqda» izohi); Done — keyingi mazmunli javob yoki «hal bo'ldi»da.
 - **Supervayzerning o'z ishi yutilmaydi (AN19 a).** Boshqa toifa (vizit ≠ klient ham), «У меня тоже…», «Rahmat», «Ok», e'lon — agentining

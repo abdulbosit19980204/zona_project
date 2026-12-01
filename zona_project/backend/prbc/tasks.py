@@ -672,20 +672,39 @@ TIMEOUT_TEXT = {"uz": "⌛ Javob bo'lmadi — vazifa bajarilgan deb yopildi. Hal
 ASK_PREFIX = {"uz": "✅ {code} bajarildi deb belgilandi. ", "ru": "✅ {code} отмечена выполненной. "}
 
 
-# va'da / jarayon: «Hozir tekshiraman», «сейчас посмотрю», «tekshirib koramiz», «qo'yaman, kuting» — ish hali qilinmagan (AN17 b)
+# va'da / jarayon: «Hozir tekshiraman», «сейчас посмотрю», «tekshirib koramiz», «qo'yaman, kuting» — ish hali qilinmagan (AN17 b).
+# Matn apostrofsiz ko'riladi («to'g'rilab qo'yaman» → «togrilab qoyaman»)
+APOS_RX = re.compile("['`´‘’ʻʼ]")
+# men / biz qilaman, qilyapman — aniq va'da
 PROMISE_RX = re.compile(
     r"(?i)(?<!\w)(?:провер|посмотр|сдела|исправ|уточн|добав|решу|реш)(?:ю|у|им|аю|яю)(?!\w)|"
-    r"(?<!\w)\w{2,}(?:aman|amiz|ayman|aymiz|аман|амиз|айман|аймиз)(?!\w)|(?<!\w)(?:сейчас|щас|ща|hozir|xozir|ҳозир|хозир)(?!\w)|"
-    r"kuting|kutib\s+tur|кутинг|кутиб\s+тур|подожд|минут(?:у|очку)")
+    r"(?<!\w)\w{2,}(?:aman|amiz|ayman|aymiz|yap(?:ti)?man|yapmiz|yabman|vomman|vopman|"
+    r"аман|амиз|айман|аймиз|яп(?:ти)?ман|япмиз|вомман|вопман)(?!\w)")
+# «hozir», «kuting», «5-10 минут», «keyinroq» — faqat qisqa xabarda (tushuntirish ichidagi «сейчас» va'da emas)
+WAIT_RX = re.compile(
+    r"(?i)(?<!\w)(?:сейчас|щас|ща|hozir|xozir|ҳозир|хозир|keyinroq|кейинрок|кейинроқ|позже|попозже)(?!\w)|"
+    r"kuting|kutib\s+tur|кутинг|кутиб\s+тур|подожд|минут(?:у|очку)|\d+\s*(?:минут|мин|minut|min|daqiqa|дақиқа|дакика)")
+WAIT_MAX = 60
+_WAIT_WORDS = re.compile(r"(?i)(?:kut|кут)\w*(?:\s+(?:tur|тур)\w*)?|подожд\w*")
 PAST_RX = re.compile(
     r"(?i)(?<!\w)\w{2,}(?:dim|dik|ildi|ingan|ilgan|дим|дик|илди|инган|илган)(?!\w)|сделал|исправил|добавил|включил|открыл|решил|готово|"
-    r"tayyor|тайёр|bo.?ldi|бўлди|болди")
+    r"(?:tayyor|тайёр|таёр)(?!\s+[bб][ouоуў](?!l?ld|л?лд))|bo.?ldi|бўлди|болди")
+# agentga buyruq («Сейчас проверьте», «Hozir tekshirib ko'ring») — natija tayyor; va'da emas
+IMPER_RX = re.compile(r"(?i)(?<!\w)\w{2,}(?:йте|ьте|ите)(?!\w)|(?<!\w)(?:проверить|посмотреть|попробовать)(?!\w)|"
+                      r"(?<!\w)\w+[^\Wnн](?:ing|inglar|инг|инглар)(?!\w)")
+# agentga yo'riqnoma («o'ziz qo'shasiz», «qilsangiz bo'ladi») — izoh, va'da emas
+GUIDE_RX = re.compile(r"(?i)(?<!\w)\w{2,}(?:asiz|ysiz|асиз|йсиз)(?!\w)|\w{2,}(?:sangiz|sez|сангиз|сез)\s+[bб]\w{0,2}[lл][aа]")
 
 
 def promise(text):
     """Xodim xabari va'da / jarayonmi (bajarilgani aytilmagan)."""
-    t = text or ""
-    return bool(PROMISE_RX.search(t)) and not PAST_RX.search(t)
+    t = APOS_RX.sub("", text or "")
+    if PAST_RX.search(t):
+        return False
+    rest = _WAIT_WORDS.sub(" ", t)
+    if PROMISE_RX.search(t):
+        return bool(WAIT_RX.search(t)) or not GUIDE_RX.search(rest)  # «Skrinshot tashlaysiz, hozir tekshiramiz» — va'da
+    return bool(WAIT_RX.search(t)) and len(t.strip()) <= WAIT_MAX and not (IMPER_RX.search(rest) or GUIDE_RX.search(rest))
 
 
 def meaningful(text, refusal_ok=False):

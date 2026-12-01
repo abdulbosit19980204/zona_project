@@ -683,10 +683,29 @@ class Handler:
         finally:
             close_old_connections()
 
+    @staticmethod
+    def _bare(q):
+        """Toifasi ham, yozuvi ham yo'q, hali yopilmagan savol — egasi noma'lum (AN17 d)."""
+        return not q.category and not q.entry_id and q.resolution != Message.YES
+
+    @staticmethod
+    def _bare_owner(q):
+        """AN17 (d): toifasiz savol egasi — uni guruhda aniqlashtirgan ichki xodim (28812: Xusniddin «qaysi region sr nechisiz»),
+        bo'lmasa birinchi liniya — IT support operatori (AN15 standarti)."""
+        for c in (q.staff_replies.filter(kind=Message.CLARIFY, user__isnull=False)
+                  .select_related("user__member", "user__contact__operator").order_by("-created_at")[:10]):
+            u = c.user
+            m = (u.contact.operator if u.contact_id and u.contact.operator_id else None) or (u.member if u.member_id else None)
+            if m is not None and m.level != "EXT" and not m.is_team:
+                return m
+        m = engine.category_owner("other") or engine._first_line()
+        return m if m is not None and getattr(m, "level", "") != "EXT" else None
+
     def _answered_task(self, q, user, text):
         """AN17 (b): bot ma'lumot so'ragan savolga ichki mas'ul (yoki umumiy IT support akkaunti) mazmunli javob berdi, vazifa yo'q —
         hisob uchun vazifa ochiladi va javob izohi bilan Done bo'ladi (prbc.control.push_status, reason «answered:»).
-        EXT javobi, test guruh, aniqlashtirish — yo'q."""
+        (d): toifasiz va yozuvsiz savolga istalgan ichki xodim javob bersa ham — egasi _bare_owner. EXT javobi, test guruh,
+        aniqlashtirish — yo'q."""
         try:
             from prbc.tasks import meaningful
 
@@ -695,6 +714,12 @@ class Handler:
                 return None
             m = user.member if user.member_id else None
             it = bool(user.contact_id and user.contact.operator_id)
+            if self._bare(q):
+                p = m or (user.contact.member if user.contact_id else None)
+                if not it and (p is None or p.level == "EXT"):
+                    return None
+                owner = self._bare_owner(q)
+                return tasks.owner_task(q, owner, f"{tasks.ANSWERED_REASON}{owner.name}", self.tg) if owner is not None else None
             if not it and (m is None or m.level == "EXT" or m.is_team):
                 return None
             owner = q.entry.responsible if q.entry_id and q.entry.responsible_id and q.entry.responsible.level != "EXT" else None
@@ -1040,6 +1065,9 @@ class Handler:
                 Message.objects.filter(pk=root.pk).update(answer_text=d.text, answered_at=timezone.now(), stage="ai",
                                                           bot_reply_id=sent.get("message_id"), confidence=d.confidence,
                                                           reply_html=body, collapsed_at=None)
+                if d.entry is not None and self._bare(root):  # toifasiz ildiz: javob tuzilgan yozuv va uning toifasi (AN17 d)
+                    Message.objects.filter(pk=root.pk).update(entry=d.entry)
+                    systems.apply(root, d.entry, save=True)
             return sent
         # bot yordam bera olmadi — mutaxassis butun suhbatni ko'radi
         Message.objects.filter(pk=root.pk).update(status=Message.ESCALATED)
@@ -1349,7 +1377,7 @@ class Handler:
             d.text, d.live = f"{card}\n\n{d.text}", card
             d.note = (note + ". " + d.note)[:300]
             return d
-        return engine.Decision(stage, d.entry, 100, card, False, list(d.responsible), note=note, live=card)
+        return engine.Decision(stage, None if d.draft else d.entry, 100, card, False, list(d.responsible), note=note, live=card)
 
     def _order_status(self, q, d, skip_ask):
         """«Zakaz №254966 отменен», «359649/1 отклонен» (onec.orders, KOORDINATSIYA 1C-2): 1C'dagi holati. Raqam yo'q —
@@ -1645,7 +1673,8 @@ class Handler:
             if got is not None:
                 return got
         if mode == MODE_LIVE:
-            prev = self._duplicate_of(q, d) or (None if d.parts else self._claim(q, d.entry))
+            # qoralama yozuvi (d.draft) — javob emas: «chiqmayapti baribir» oldingi javobning takrori deb yopilmasin
+            prev = None if d.draft else self._duplicate_of(q, d) or (None if d.parts else self._claim(q, d.entry))
             if prev:
                 self._dup_note(q, prev)
                 q.status, q.stage, q.question = Message.CLOSED, "dup", prev
@@ -1657,7 +1686,7 @@ class Handler:
         systems.apply(q, d.entry)  # ilova / manba / toifa (tez qoidalar; AI tahlili keyin aniqlashtiradi)
         from . import tags as _tags
         _tags.apply(q)  # teglar (savol turlari): aksiya, vizit, PRBC, 1C...
-        if d.entry:
+        if d.entry and not d.draft:
             Entry.objects.filter(pk=d.entry.pk).update(uses=d.entry.uses + 1, last_used_at=timezone.now())
 
         if mode == MODE_COLLECT:
@@ -1841,7 +1870,7 @@ class Handler:
         if q.status != Message.ANSWERED or corrected:
             q.status, q.stage, q.answered_by, q.answered_at = Message.ANSWERED, "staff", staff_name, when
             q.save()
-        if asked and not self.history:
+        if not self.history and (asked or (not loose and self._bare(q))):  # taxminiy bog'langan (reply'siz) javob — (d) ga kirmaydi
             self._answered_task(q, user, text)
         if loose:
             return a  # bog'lanish taxminiy — bilim bazasiga o'rganilmaydi
