@@ -153,6 +153,8 @@ faollashadi.
   aksiya — tasdiqlangan yozuv tanisa) yoki rasm bilan shikoyat — **yangi savol** (AN17); ketma-ket rasmlar bitta savol; shu mavzudagi,
   so'ralgan yoki tanilmagan rasm — qo'shimcha. Ochiq savolda **bot javobiga** reply qilingan shikoyat («2 marta kiritdim, baribir bo'lmadi») — bot
   butun suhbat bilan bir marta qayta javob beradi, bo'lmasa mutaxassisga.
+- **So'ralgan ma'lumot kelmasa (AN21)** — bot so'rovidan 10 daqiqa o'tsa (Sozlamalar → Jonli → «So'ralgan ma'lumot muddati»; ish vaqtidan
+  tashqari — keyingi ish boshida) savol bor ma'lumot bilan mas'ulga va vazifaga o'tadi, qayta so'ralmaydi. Vaqtida javob kelsa — bitta vazifa.
 - **E'lon / ma'lumot xabari (M12)** — kadr almashuvi, «довожу до вашего сведения», «ishdan ketdi», «o'rniga … tayinlandi»: savol emas, bot
   jim; xabar bazada qoladi, ertalabki nazoratda «E'lon deb olindi: N» (havolalar). So'rov, muammo, «?», @xodim, login / dostup, agent yoki
   nuqta kodi, ish mavzusi (zakaz, narx, aksiya, qoldiq, hisobot) bo'lsa — savol.

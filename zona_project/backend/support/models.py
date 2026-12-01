@@ -33,6 +33,10 @@ class Settings(models.Model):
     notify_candidates = models.BooleanField("Yangi javob nomzodini admin chatiga yuborish (✅/❌)", default=True)
     learn_clarifications = models.BooleanField("Xodimning aniqlashtiruvchi savollarini javob deb olmaslik", default=True)
     ask_first_prompt = models.BooleanField("Jonli: kerakli ma'lumot yo'q bo'lsa avval uni so'rash", default=True)
+    ask_timeout = models.PositiveIntegerField("Bot ma'lumot so'ragan savol: agent javob bermasa necha daqiqadan keyin mas'ulga o'tsin", default=10,
+                                              db_default=10)
+    promo_add_short = models.BooleanField("Aksiya / skidka yoqish so'rovi: nuqta va tovar bo'lsa aksiya nomi so'ralmasin", default=False,
+                                          db_default=False)
     mention_asker = models.BooleanField("Jonli: javobda savol beruvchini belgilash", default=True)
     mention_supervisor = models.BooleanField("Jonli: supervayzer harakati kerak bo'lsa — savol beruvchining supervayzerini belgilash", default=True)
     workers = models.PositiveIntegerField("Bir vaqtda qayta ishlanadigan savollar", default=10)

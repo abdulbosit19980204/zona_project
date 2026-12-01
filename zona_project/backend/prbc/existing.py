@@ -48,7 +48,7 @@ def is_question(text, ocr="", entry_title=""):
 
 def tax_ids(text, ocr=""):
     """Faqat STIR (9 raqam) va JShShIR (14 raqam) — lookup UZ-kod bilan ishlamaydi."""
-    return [i for i in find_ids(f"{text or ''}\n{ocr or ''}") if i.isdigit()]
+    return [i for i in find_ids(text or "", ocr or "") if i.isdigit()]
 
 
 def _client():

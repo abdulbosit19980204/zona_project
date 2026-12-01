@@ -120,7 +120,7 @@ ONEC_ERR_RX = re.compile(
     r"(?:документ|справочник|обработка|отчет|общиймодуль)[.\s\"«»]+\w{4,}[.\s\"«»]+форма[.\s\"«»]+форма\w*", re.I)
 NEW_AGENT_RX = re.compile(r"(?i)(нов\w+|yangi|янги)\s+(агент|agent)\w*(?=[\s\S]{0,120}(номер|\+?998|доступ|dostup|регистр|r[ei]gistr|логин|login|парол|parol))")
 # «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
-PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)промо")
+PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)(?:промо|ma(?:x|ks)\s?f[au]n|макс\s?ф[ау]н)")  # «Alpengol maxfan?» (28848)
 
 
 def detect(text="", ocr="", entry_title=""):

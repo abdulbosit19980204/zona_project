@@ -43,7 +43,7 @@ class AdminOnly(IsZonaAdmin):
 SETTINGS_FIELDS = ["api_id", "ai_enabled", "ai_daily_limit", "ai_min_confidence", "faq_threshold", "route_threshold",
                    "learn_from_staff", "ocr_enabled", "media_days", "signature", "drafts_to_admin", "escalation_ack",
                    "mention_responsible", "feedback_buttons", "notify_candidates", "learn_clarifications",
-                   "ask_first_prompt", "history_days", "history_photos", "history_max", "image_match",
+                   "ask_first_prompt", "ask_timeout", "promo_add_short", "history_days", "history_photos", "history_max", "image_match",
                    "history_night_from", "history_night_to",
                    "image_threshold", "image_autolabel", "mention_asker", "mention_supervisor", "workers",
                    "contact_lookup", "ai_primary", "ai_primary_below", "album_window",

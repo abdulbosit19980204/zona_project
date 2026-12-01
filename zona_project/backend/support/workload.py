@@ -77,6 +77,17 @@ def offday_ack(lang, tags=""):
             f"aniq javob topilmadi — {day} kuni ertalab{who} qayta eslataman, savol yo'qolmaydi.")
 
 
+def work_deadline(minutes, now=None):
+    """Ish vaqtida — `minutes` daqiqadan keyin; ish vaqtidan tashqari — keyingi ish boshida (AN21: tunda so'ralgan ma'lumot)."""
+    now = local(now or timezone.now())
+    start, end, days = work_hours()
+    if now.weekday() in days and start <= now.hour < end:
+        return now + timedelta(minutes=minutes)
+    if now.weekday() in days and now.hour < start:
+        return datetime.combine(now.date(), time(start, 5), tzinfo=TZ)
+    return next_work_start(now)
+
+
 def work_secs(a, b, hours=None):
     """Savol va javob orasidagi kutish — faqat ish vaqtida (tun, dam olish kunlari hisoblanmaydi). Kechqurun 21:00 da
     kelib, ertasi 9:10 da javob berilgan savol — 10 daqiqa. Ikkalasi ham ish vaqtidan tashqarida va o'sha oraliqda ish vaqti

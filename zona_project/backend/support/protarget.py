@@ -225,7 +225,8 @@ def on_decision(handler, q, d, prev_stage):
         sent = _send(handler, q, head + esc(prompt))
         if sent:
             q.bot_reply_id = sent.get("message_id")
-    q.stage, q.status, q.answer_text = "ask", Message.NEW, prompt
+    from . import clarify
+    q.stage, q.status, q.answer_text, q.next_ask_at = "ask", Message.NEW, prompt, clarify.ask_deadline()
     q.save()
     return q
 

@@ -25,9 +25,15 @@ NOT_WORK_RX = re.compile(r"chiqma|chikma|ishlama|ishlamay|bermay|bermit|bermat|o
                          r"otklyuch|propal|ne pokaz|ne prixod")
 PERCENT_RX = re.compile(r"\d{1,2}(?:[.,]\d)?\s?%")
 # aksiya turi — lotin va kirill (fold: «стронгу» -> «strongu», «элита» -> «elita», «строн» -> «stron») (T9, 28015)
-KIND_RX = re.compile(r"\b(strong\w*|stron\b|streng\w*|elit\w*|loyal\w*|vip\b|premium\w*|yubiley\w*|max\s?fun)")
+KIND_RX = re.compile(r"\b(strong\w*|stron\b|streng\w*|elit\w*|loyal\w*|vip\b|premium\w*|yubiley\w*|ma(?:x|ks)\s?f[au]n\w*)")
 KIND_NAME = (("stron", "Strong"), ("streng", "Strong"), ("elit", "Elit"), ("loyal", "Loyal"), ("vip", "VIP"),
-             ("premium", "Premium"), ("yubiley", "Yubiley"), ("max", "Max Fun"))
+             ("premium", "Premium"), ("yubiley", "Yubiley"), ("max", "Max Fun"), ("maks", "Max Fun"))
+# tovar / loyiha nomi savol matnida («Johnson масла», «шампунь», «Alpengol maxfan?») — aksiya nomi bo'lmasa ham tovar ma'lum
+PRODUCT_WORD_RX = re.compile(r"\b(johnson\w*|djonson\w*|dzhonson\w*|jonson\w*|shampun\w*|masl(?:a|o|ali)\w*|losyon\w*|prisypk\w*|krem\w*|gel\w{0,3}|"
+                             r"alpen\s?gol\w*|milk[ay]\w*|barn[iy]\w*|oreo\w*|pikni\w*|picnic\w*|shokolad\w*|choko\w*|tuc\b|vitan\w*|heinz\w*|"
+                             r"loreal\w*|garnier\w*|garnye\w*|maybel\w*|schwarz\w*|shvarts\w*|evelin\w*|silver\w*|kofe\w*|coffee\w*)")
+# aksiya tarkibi savoli («Alpengol maxfan?») — mavzu tugmasidan keyin shu matn qo'shiladi («chiqmayapti» emas)
+INFO_EXTRA = {"uz": "Aksiya haqida savol", "ru": "Вопрос по акции"}
 
 
 def kind_name(raw):
@@ -36,14 +42,14 @@ def kind_name(raw):
     return next((name for stem, name in KIND_NAME if r.startswith(stem)), raw)
 QUOTED_RX = re.compile(r"[«\"“]([^»\"”\n]{2,60})[»\"”]")
 TERRITORY_RX = re.compile(r"(?<![\w])(sr|ps|mr|tp|k|jn|nf|f)[\s.\-№]?\d{1,2}(?![\d])")
-PRODUCT_RX = re.compile(r"(?:\bna|\bdlya|\bpo)\s+(?!tochk|tt\b|magaz|klient|kilent|eto|etu|etoy|vse|nix|skid|akts|aktsi|promo)\w{3,}|"
-                        r"\b(?!klient|kilent|klent|nuqta|tochk|dukon|dokon|magaz|skid|aksi|akts|akci|chegir|promo|shu\b|bu\b|"
+PRODUCT_RX = re.compile(r"(?:\bna|\bdlya|\bpo)\s+(?!tochk|tt\b|magaz|aptek|apteek|market|klient|kilent|eto|etu|etoy|vse|nix|skid|akts|aktsi|promo)\w{3,}|"
+                        r"\b(?!klient|kilent|klent|nuqta|tochk|dukon|dokon|magaz|aptek|apteek|dorixon|market|mijoz|filial|skid|aksi|akts|akci|chegir|promo|shu\b|bu\b|"
                         r"men\b|biz\b|agent|sizl|ular)\w{3,}\s?ga\b")
 
 
 @dataclass
 class Info:
-    intent: str = ""                       # "add" — aksiyani yoqish/qo'shish; "broken" — chiqmayapti/ishlamayapti
+    intent: str = ""                       # "add" — aksiyani yoqish/qo'shish; "broken" — chiqmayapti/ishlamayapti; "info" — aksiya bormi
     outlet: str = ""                       # UZ-kod / STIR yoki "skrinshot"
     promo: str = ""                        # «Strong 13%», «Max Fun» ...
     territory: str = ""                    # «Samarqand SR4» yoki kartadagi hudud
@@ -56,6 +62,13 @@ def _region(folded):
     return next((w for w in re.findall(r"[a-z']{4,}", folded) if w.startswith(REGION_STEMS)), "")
 
 
+def info_question(text):
+    """«Alpengol maxfan?» — aksiya bormi / tarkibi degan savol (yoqish yoki «chiqmayapti» emas)."""
+    from .engine import fold
+    t = fold(text or "")
+    return bool("?" in (text or "") and KIND_RX.search(t) and not NOT_WORK_RX.search(t) and not ADD_RX.search(t) and not INFO_RX.search(t))
+
+
 def analyse(text, ocr="", has_photo=False, asker=None):
     """Savol (matn + qo'shimcha xabarlar) va skrinshot matnidan aksiya so'rovining ma'lumotlari, yoki None — bu aksiya
     so'rovi emas (aksiya shartlari, ro'yxati, yangi aksiya taklifi va h.k. — oddiy oqim)."""
@@ -63,14 +76,15 @@ def analyse(text, ocr="", has_photo=False, asker=None):
     from .engine import fold
     t = fold(text or "")
     o = fold(ocr or "")
-    if not PROMO_RX.search(t):
+    ask_info = info_question(text)
+    if not PROMO_RX.search(t) and not ask_info:
         return None
     broken = bool(NOT_WORK_RX.search(t))
     add = bool(ADD_RX.search(t)) and not broken and not INFO_RX.search(t)
-    if not (add or broken):
+    if not (add or broken or ask_info):
         return None
-    info = Info(intent="broken" if broken else "add")
-    ids = find_ids(f"{text or ''}\n{ocr or ''}")
+    info = Info(intent="broken" if broken else "add" if add else "info")
+    ids = find_ids(text or "", ocr or "")
     info.outlet = ", ".join(ids) or ("skrinshot" if has_photo else "")
     m = QUOTED_RX.search(text or "")
     bits = [x.group(0) for x in PERCENT_RX.finditer(t)][:2] + [kind_name(x.group(1)) for x in KIND_RX.finditer(t)][:2]
@@ -84,12 +98,31 @@ def analyse(text, ocr="", has_photo=False, asker=None):
     sp = getattr(asker, "staff_person", None) if asker is not None and getattr(asker, "staff_person_id", None) else None
     if not info.territory and sp is not None and sp.territory and sp.role not in ("SVR", "RSM", "ASM", "ROP"):
         info.territory = sp.territory  # savol beruvchi agentning o'z kartasidagi hudud — so'ralmaydi
-    if info.intent == "broken":
-        p = PRODUCT_RX.search(t)
+    named = PRODUCT_WORD_RX.search(t)
+    if info.intent in ("broken", "info"):
+        p = named or PRODUCT_RX.search(t)
         info.product = p.group(0).strip() if p else ("skrinshot" if has_photo else "")
+    elif named:
+        info.product = named.group(0).strip()  # yoqish so'rovida ham: «аптекага скидка йокиб беринг, Johnson масла» (28851)
     info.missing = [k for k in ("outlet", "promo", "product", "territory")
-                    if not getattr(info, k) and (k != "product" or info.intent == "broken")]
+                    if not getattr(info, k) and (k != "product" or info.intent in ("broken", "info"))]
+    if info.intent == "add" and info.outlet and info.product and "promo" in info.missing and _short_add():
+        info.missing.remove("promo")  # AN21 (c): nuqta + tovar yetadi (sozlama, standart — o'chiq)
     return info
+
+
+def _short_add():
+    from .models import Settings
+    return bool(Settings.load().promo_add_short)
+
+
+def missing_line(info):
+    """Vazifa matniga: nima yetishmadi (o'zbekcha)."""
+    if info is None:
+        return ""
+    if not (info.outlet or info.promo or info.product):
+        return "⚠️ Ma'lumot berilmadi: nuqta, aksiya va tovar yozilmagan — agentdan so'rang."
+    return "Yetishmadi: " + ", ".join(LABEL[k][0].lower() for k in info.missing) if info.missing else ""
 
 
 ASK = {
@@ -118,7 +151,7 @@ def summary_text(info, lang="uz", owner=""):
     shot = "скриншот" if ru else "skrinshot"
     rows = []
     for k in ("outlet", "promo", "product", "territory"):
-        if k == "product" and info.intent != "broken":
+        if k == "product" and info.intent == "add" and not info.product:
             continue
         v = getattr(info, k)
         v = shot if v == "skrinshot" else v

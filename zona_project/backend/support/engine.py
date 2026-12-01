@@ -65,7 +65,7 @@ def detect_lang(text):
 
 UZ_CYR_WORDS = re.compile(
     r"(?<![а-яё])(шу|бу|нима|нимага|учун|керак|йук|йок|эмас|экан|билан|канака|кандай|качон|манга|менга|бизга|сизга|"
-    r"бошка|хам|лекин|агар|ёки|йўк|рахмат|мурожаат|килинг|килиб|ассалому|алайкум|ака|опа|илтимос|ёрдам|бугун|эртага|кеча|"
+    r"бошка|хам|лекин|агар|ёки|йўк|рахмат|мурожаат|килинг|килиб|беринг|беринглар|берила|берилар|берсин|берсинлар|берин|беринчи|берингчи|берворинг|берволинг|берсангиз|берасизми|бервор|беролмайсизми|кушиб|кушип|кошиб|кошип|йокиб|йокип|ёкиб|ёкип|ёкинг|очиб|очип|куйиб|куйип|койиб|койип|тахлаб|тахлап|ташлаб|улаб|улап|утказиб|узгартириб|тугирлаб|тугрилаб|тогрилаб|текшириб|текширинг|куриб|куринг|кирибман|киритиб|киргизиб|чикариб|олиб|олмаяпман|шуни|шунихам|шунга|шунда|шундан|шуларни|шуниям|буни|бунга|бунда|буларни|мани|мани|менга|менда|манда|бизни|бизда|сизни|кайси|нимани|кани|хаммасини|хаммасига|дукон|дуконга|дуконни|клиентга|клиентни|точкага|точкани|аптекага|магазинга|магазинни|визитга|акцияни|скидкани|ассалому|алайкум|ака|опа|илтимос|ёрдам|бугун|эртага|кеча|"
     r"бор|йўқ|хали|жуда|факат|хаммаси|нега|кимга|каерда|канча|мана|шунака|бундай)(?![а-яё])")
 UZ_CYR_ENDINGS = re.compile(
     r"[а-яё]{2,}(япти|ябди|ябти|маяпти|маябди|маяпди|япман|япмиз|ялмаяпти|ялмаябди|олмаяпман|олмаяпмиз|"
@@ -77,12 +77,23 @@ RU_WORDS = re.compile(
     r"заказ|не\s?выходит|выходит|работает|почему-то|теперь|сейчас|мне|нам|вам|его|её|их)(?![а-яё])")
 
 
+# ruscha gap belgilari: yordamchi so'z, fe'l / sifat qo'shimchasi. Faqat ot («Скидка», «Точка», «Локация») — o'zbek agentlar ham yozadi
+_RU_VERBISH = re.compile(r"(?i)[а-яё]{2,}(?:ть|ться|ется|ются|ает|яет|ует|ют|ите|йте|ьте|ался|алась|ились|ла|ли|ый|ая|ое|ого|ему|ыми|ные)(?![а-яё])")
+
+
+def ru_sure(text):
+    """Matn aniq ruschami (yordamchi so'z yoki fe'l / sifat bor), yoki faqat ikkala tilda yoziladigan ot(lar)mi (AN26)."""
+    low = (text or "").lower()
+    func = [w for w in RU_WORDS.findall(low) if w not in ("точка", "точку", "заказ")]
+    return bool(func or _RU_VERBISH.search(low))
+
+
 def lang_for(q):
     """Javob tili: savol matni bo'yicha; matn yo'q yoki juda qisqa bo'lsa («К6 фаргона», faqat skrinshot) — savol
     beruvchining oldingi savollari tili (skrinshotdagi ilova ruscha bo'lgani bilan agent o'zbek bo'lishi mumkin),
     bo'lmasa — o'zbekcha."""
     t = (q.text or "").strip()
-    if len(meaningful(t)) >= 3 or len(t) >= 25:
+    if (len(meaningful(t)) >= 3 or len(t) >= 25) and (detect_lang(t) != "ru" or ru_sure(t)):
         return detect_lang(t)
     if t and UZ_CYR_WORDS.search(t.lower()) and detect_lang(t) == "uz":
         return "uz"  # «Ассалому алайкум» — o'zbekcha kirill (PM 30.11 14:15: 28069, 28046 ga so'rov ruscha chiqqan)
@@ -1254,7 +1265,7 @@ def live_prbc(d, raw, text, ocr, lang):
         return d
     try:
         from prbc import outlets
-        card, ids = outlets.status_for("\n".join(x for x in (text, ocr) if x) or raw, lang)
+        card, ids = outlets.status_for(text or "", lang, ocr=ocr or "") if text or ocr else outlets.status_for(raw, lang)
     except Exception:  # noqa: BLE001 — jonli holat qo'shimcha: xatosi javobni to'xtatmasin
         logging.getLogger("support").exception("PRBC jonli holat")
         return d

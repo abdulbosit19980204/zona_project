@@ -377,6 +377,14 @@ def build_text(q, title, assignee):
     if q.answer_text and (q.status == Message.ANSWERED or q.stage == "promo"):
         # «promo» — bot agentdan yig'gan aksiya ma'lumoti (nuqta, aksiya, tovar, hudud): ijrochi qayta so'ramasin
         lines.append(f"Bot javobi: {q.answer_text[:1500]}")
+    asked = " ".join((getattr(q, "_unanswered", "") or "").split())
+    if asked:  # AN21 a: bot so'ragan, muddatda javob kelmagan
+        lines.append(f"⏳ Bot so'radi, agent javob bermadi: «{asked[:400]}»")
+    if q.stage == "promo" or getattr(q, "_no_data", False) or (asked and q.category == "promo"):
+        from . import promo
+        miss = promo.missing_line(promo.analyse(q.text or "", q.ocr_text or "", bool(q.photo_file_id), q.user))
+        if miss:
+            lines.append(miss)
     if q.answer_text and "📋" in q.answer_text:
         from prbc.outlets import staff_notes
         notes = staff_notes(q.answer_text)  # agentga qisqa yozilgan 1C izohi — ijrochiga to'liq (AN18)

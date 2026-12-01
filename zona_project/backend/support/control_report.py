@@ -177,8 +177,9 @@ def taskless_inner(start, end):
     from .engine import ONEC_SIDE_RX, category_owner, onec_side_owner
     from .tasks import mentioned_internal
     out = []
-    qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO))
-          .exclude(resolution=Message.YES).filter(task__isnull=True).select_related("group", "handler__member", "user"))
+    stuck = Q(stage="ask", status=Message.NEW, created_at__lte=timezone.now() - timedelta(minutes=30))  # bot so'rab, kutib qolgan (AN21 b)
+    qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO) | stuck)
+          .exclude(resolution=Message.YES).filter(task__isnull=True).select_related("group", "handler__member", "user", "entry__responsible"))
     auto = list(auto_closed_mention(start, end))
     for q in sorted([*qs.order_by("created_at")[:200], *auto], key=lambda x: x.created_at):
         m = None
@@ -190,6 +191,8 @@ def taskless_inner(start, end):
             m = onec_side_owner()  # kartada 1C tomoni kamchiligi (28697) — toifadan oldin (AN16), ichki ish
         if m is None and q.category:
             m = category_owner(q.category)
+        if q.stage == "ask" and (m is None or getattr(m, "level", "") == "EXT") and q.entry_id and q.entry.responsible_id:
+            m = q.entry.responsible
         if m is not None and getattr(m, "level", "") != "EXT":
             out.append((q, m.name))
     return out

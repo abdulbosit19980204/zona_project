@@ -933,6 +933,8 @@ class Handler:
         if photo and mode == MODE_LIVE and not self.history and self._reply_other_screen(info, q):
             return self._info_to_question(info, q, mode)
         if q.stage == "ask" and mode == MODE_LIVE:
+            Message.objects.filter(pk=q.pk).update(next_ask_at=None)  # javob keldi — muddat bekor (timeouts ikkinchi marta olmasin)
+            q.next_ask_at = None
             extra = "\n".join(x for x in (info.text, info.ocr_text) if x)
             q.text = (q.text + "\n" + extra).strip()[:4000]
             self.process_question(q, mode, skip_ask=True)
@@ -1295,10 +1297,13 @@ class Handler:
         if r is None:
             return None
         if r.kind == "ask":
+            if self.timed_out:
+                return None  # so'ralgan, muddatda javob yo'q — qayta so'ralmaydi, oddiy oqim (AN21)
             body = engine.to_html(r.text)
             head = engine.mention_html(q.user) + ", " if self.settings.mention_asker and q.user else ""
             sent = self._pg().finish(head + body) or self._safe_send(q.chat_id, head + body, reply_to=q.message_id)
-            q.stage, q.status, q.answer_text = "ask", Message.NEW, r.text
+            from . import clarify
+            q.stage, q.status, q.answer_text, q.next_ask_at = "ask", Message.NEW, r.text, clarify.ask_deadline()
             if sent:
                 q.bot_reply_id = sent.get("message_id")
             q.save()
@@ -1345,7 +1350,9 @@ class Handler:
         head = engine.mention_html(q.user) + ", " if self.settings.mention_asker and q.user else ""
         body = head + engine.to_html(text)
         sent = self._pg().finish(body) or self._safe_send(q.chat_id, body, reply_to=q.message_id)
+        from . import clarify
         q.stage, q.status, q.answer_text, q.entry, q.confidence = "ask", Message.NEW, text, d.entry, d.confidence
+        q.next_ask_at = clarify.ask_deadline()  # agent javob bermasa — bor ma'lumot bilan mas'ulga (AN21 a)
         systems.apply(q, d.entry)
         if sent:
             q.bot_reply_id = sent.get("message_id")
@@ -1512,9 +1519,16 @@ class Handler:
             return None
         if info is None:
             return None
+        if info.intent == "info" and not d.needs_human:
+            return None  # «… maxfan?» — bot javob topgan (yozuv yoki AI): so'rov kerak emas
         owner = d.responsible[0].get("name", "") if d.responsible else ""
         if info.missing and not skip_ask and q.stage != "ask":
             return self._ask_once(q, d, promo.ask_text(info, q.lang, owner))
+        if not (info.outlet or info.promo or info.product):
+            # so'ralgan, lekin nuqta ham, aksiya ham, tovar ham yo'q — bo'sh karta chiqmaydi (28848 → TASK-3450); mas'ulga belgi bilan
+            q._no_data = True
+            return engine.Decision("", d.entry, d.confidence, "", True, list(d.responsible), note="aksiya: ma'lumot berilmadi",
+                                   owner=bool(d.responsible))
         reason = promo.check(info, q.text or "", q.ocr_text or "", q.lang, q.group.title if q.group_id else "")  # 1C: TT yopilgan, TT turi, qoldiq (3c b)
         text = promo.summary_text(info, q.lang, owner) + (f"\n\n{reason}" if reason else "")
         note = "aksiya: " + (("yetishmadi — " + ", ".join(info.missing)) if info.missing else "ma'lumot to'liq")
@@ -1614,14 +1628,22 @@ class Handler:
         from prbc import approvals
         return approvals.execute(self, req_id)
 
-    def _clarify_continue(self, qid):
-        """Aniqlovchi savolga tugma bilan javob keldi yoki 15 daqiqa o'tdi: savol odatdagi yo'ldan qayta ishlanadi (bot
-        javob topsa — javob, topmasa — xodimga). Qayta so'ralmaydi (skip_ask)."""
+    clarified = False  # aniqlovchi savol (mavzu tugmasi) allaqachon berilgan — yana so'ralmaydi
+    timed_out = False  # so'ralgan ma'lumot muddatda kelmadi (AN21 a): qayta so'ralmaydi, bor ma'lumot bilan mas'ulga
+
+    def _clarify_continue(self, qid, timeout=False):
+        """Aniqlovchi savolga tugma bilan javob keldi (timeout=False): mavzu ma'lum — savol odatdagi yo'ldan, kerak bo'lsa promo / 1C
+        o'z so'rovini bir marta beradi (AN22). Muddat o'tdi (timeout=True): bor ma'lumot bilan, qayta so'ralmaydi."""
         q = Message.objects.select_related("user", "group").filter(pk=qid).first()
         if q is None or q.group is None or q.stage != "ask" or q.status != Message.NEW:
             return None  # agent matn bilan javob berib, savol allaqachon qayta ishlangan
-        q.stage = ""
-        return self.process_question(q, q.group.effective_mode(), skip_ask=True)
+        self.clarified, self.timed_out = True, timeout
+        if timeout:
+            q._unanswered = q.answer_text or ""  # vazifa matnida: bot nimani so'ragan edi
+            q.next_ask_at = None
+        else:
+            q.stage = ""
+        return self.process_question(q, q.group.effective_mode(), skip_ask=timeout)
 
     def _bind_continue(self, qid, chat_id):
         """Raqam keldi (yoki urinishlar tugadi): savol guruhda qayta ishlanadi, natija shaxsiy chatga ham."""
@@ -1689,7 +1711,12 @@ class Handler:
         settings = self.settings
         if mode == MODE_LIVE and not self.history:
             from . import protarget
-            got = protarget.on_decision(self, q, d, q.stage)  # Pro-target geoteg: bandlarni yig'ish / paket (N8-1)
+            if self.timed_out:
+                if protarget.kind_of(d.entry) == protarget.GEOTAG:
+                    d.needs_human = True  # bandlar kelmadi — shu standart qayta yuborilmaydi, Pro-target'ga odatdagi uzatish (vazifasiz)
+                got = None
+            else:
+                got = protarget.on_decision(self, q, d, q.stage)  # Pro-target geoteg: bandlarni yig'ish / paket (N8-1)
             if got is not None:
                 return got
         if mode == MODE_LIVE:
@@ -1721,7 +1748,7 @@ class Handler:
             return q
 
         # jonli rejim
-        if d.needs_human and settings.ask_first_prompt and not skip_ask:
+        if d.needs_human and settings.ask_first_prompt and not skip_ask and not self.clarified:
             from . import clarify
             if clarify.needed(q, d):  # noma'lum skrinshot / mazmunsiz xabar — avval bitta aniqlovchi savol (L1-2)
                 return clarify.ask(self, q)
@@ -1732,7 +1759,9 @@ class Handler:
             # xodimlar odatda avval so'raydigan ma'lumotni bot o'zi so'raydi; javob kelgach qayta ishlanadi
             ask_html = engine.to_html(self._script(q, ask))
             sent = self._pg().finish(ask_html) or self._safe_send(q.chat_id, ask_html, reply_to=q.message_id)
-            q.stage, q.status = "ask", Message.NEW
+            from . import clarify
+            q.stage, q.status, q.next_ask_at = "ask", Message.NEW, clarify.ask_deadline()
+            q.answer_text = ask
             if sent:
                 q.bot_reply_id = sent.get("message_id")
             q.save()

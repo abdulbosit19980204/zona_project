@@ -25,18 +25,27 @@ _cache: dict = {}
 _lock = threading.Lock()
 
 # ------------------------------------------------------------------ identifikatorlar
-_INN = re.compile(r"(?<![\d+])(\d{3})[ \-]?(\d{3})[ \-]?(\d{3})(?![\d])")
-_PINFL = re.compile(r"(?<![\d+])(\d{14})(?![\d])")
+# STIR / JShShIR 0 va 1 bilan boshlanmaydi (kalendar «1.12 2.12 3.12» → 112212342, klaviatura → 112131415, tovar kodi 000001360; AN25)
+_INN = re.compile(r"(?<![\d+_])(\d{3})[ \-]?(\d{3})[ \-]?(\d{3})(?![\d])")
+_PINFL = re.compile(r"(?<![\d+_])(\d{14})(?![\d])")
+# skrinshotda bo'lingan raqam («138 560 125» — summa) faqat yonida shu belgilardan biri bo'lsa STIR
+_INN_NEAR = re.compile(r"(?i)инн|uhh|(?<![a-z])inn|стир|stir|пинфл|pinfl|жшшир|jshsh|ishshr|soliq|identifik|идентифик")
 _CODE = re.compile(r"(?<![\w])(?:UZ|УЗ)[ \-]?(\d{4,9})(?![\d])", re.I)  # NONFOOD — 9 raqam: UZ-000010703
 _PHONE_BEFORE = re.compile(r"(\+?998|tel|тел|phone|nomer|номер)[\s:.\-]*$", re.I)
 _MONEY_AFTER = re.compile(r"^\s*(so.?m|сум|sum|uzs)", re.I)
 
 
-def find_ids(text):
-    """Matndan STIR / JShShIR / 1C kodlari (tartib bilan, takrorsiz). Telefon va summa raqamlari olinmaydi."""
-    text = text or ""
+def find_ids(text, ocr=""):
+    """Matndan va skrinshot matnidan (ocr) STIR / JShShIR / 1C kodlari (tartib bilan, takrorsiz). Telefon va summa raqamlari olinmaydi;
+    skrinshotda bo'lingan raqam — faqat «ИНН / STIR / ПИНФЛ …» yonida (AN25)."""
     out = []
+    _scan(text or "", out, False)
+    if ocr:
+        _scan(ocr, out, True)
+    return out[:MAX_IDS]
 
+
+def _scan(text, out, screen):
     def add(v):
         if v not in out:
             out.append(v)
@@ -46,15 +55,18 @@ def find_ids(text):
         add("UZ-" + m.group(1).zfill(8))
         spans.append(m.span())
     inside = lambda m: any(a <= m.start() < b for a, b in spans)  # noqa: E731 — UZ-kod ichidagi raqam STIR emas
+    near = lambda m: bool(_INN_NEAR.search(text[max(0, m.start() - 40):m.start()] + " " + text[m.end():m.end() + 25]))  # noqa: E731
+    fake = lambda m: m.group(0)[0] in "01" and (screen or not near(m))  # noqa: E731 — matnda «INN 123456789» deb yozilgani — avvalgidek
     for m in _PINFL.finditer(text):
-        if not inside(m):
+        if not inside(m) and not fake(m):
             add(m.group(1))
     for m in _INN.finditer(text):
         before, after = text[max(0, m.start() - 12):m.start()], text[m.end():m.end() + 6]
         if inside(m) or _PHONE_BEFORE.search(before) or _MONEY_AFTER.match(after):
             continue
+        if fake(m) or (screen and len(m.group(0)) > 9 and not near(m)):
+            continue
         add("".join(m.groups()))
-    return out[:MAX_IDS]
 
 
 # PRBC «Заявка на точку» ekrani (skrinshot OCR): «1c DMS nonfood · #3862 версия 1 · Создана в1С», «Отправлена в 1С»,
@@ -528,11 +540,11 @@ def refresh(found, client):
     return n
 
 
-def status_for(text, lang="uz", client=None):
+def status_for(text, lang="uz", client=None, ocr=""):
     """Matn/skrinshot matnidan identifikator topib, PRBC holati kartasini qaytaradi ("" — yo'q yoki o'chiq).
     PRBC ariza ekrani skrinshotidagi raqam (#3862) ham identifikator."""
-    ids = find_ids(text)
-    ids += [x for x in request_ids(text) if x not in ids]
+    ids = find_ids(text, ocr)
+    ids += [x for x in request_ids("\n".join(x for x in (text, ocr) if x)) if x not in ids]
     if not ids:
         return "", []
     if client is None:

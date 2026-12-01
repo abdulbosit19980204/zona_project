@@ -4,6 +4,15 @@
 
 ## 2026-12-01
 
+- **Bot so'ragan ma'lumotga muddat (AN21).** Bot aksiya nomi, STIR, zakaz raqami va h.k. so'rasa va agent javob bermasa — 10 daqiqadan keyin
+  (sozlama «So'ralgan ma'lumot muddati», ish vaqtidan tashqari — keyingi ish boshida) savol bor ma'lumot bilan mas'ulga o'tadi: vazifada
+  nima so'ralgani va nima yetishmagani yoziladi. Tashqi jamoa mas'ul bo'lsa — vazifasiz uzatish. 30 daqiqadan eski, javobsiz so'rovlar
+  nazorat hisobotida «Vazifasiz ichki ish»da. Sozlama «Aksiya yoqish: nuqta + tovar yetadi» (standart o'chiq).
+- **Mavzu tugmasidan keyin ma'lumot so'raladi (AN22).** «Aksiya / skidka» tugmasidan keyin nuqta / aksiya / tovar bir marta so'raladi; hammasi
+  bo'sh karta chiqmaydi va bo'sh vazifa ochilmaydi. «Maxfan», «макс фан» — Max Fun; «Alpengol maxfan?» — aksiya bormi degan savol.
+- **Skrinshotdan soxta STIR olinmaydi (AN25)** — kalendar, klaviatura, summa, tovar kodi; «aptekaga» — tovar emas.
+- **O'zbekcha kirill — o'zbekcha javob (AN26)** — «кушиб беринг», «шуни куриб берила», «йокиб беринг». Faqat ot («Скидка», «Локация») yozilgan
+  xabarda agentning oldingi xabarlari tili olinadi.
 - **👍 — xato emas (AN23).** Agent 👍 bosgan javob endi «bot hal qilmagan», «Xato», shikoyat va kunlik audit hisobiga tushmaydi; panelda
   alohida «👍 tekshirilmagan: N». 👍 holatni o'zi «hal qildi» qilmaydi: vazifa, xodim javobi, 👎 va qayta shikoyat («Yana shuqa bo'lyapti»)
   qoidalari kuchda. Faqat «salom + hudud» xabari («Ассалому алайкум. Самарканд к33.») savol hisoblanmaydi.

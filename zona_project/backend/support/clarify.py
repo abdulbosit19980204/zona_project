@@ -129,27 +129,39 @@ def on_button(handler, cb, q, key, user):
     if key == "other":
         return tg.answer_callback(cb["id"], OTHER[lang][:190])  # yozib yuborsa — odatdagi «ask» davomi
     extra = topic[3] if lang == "uz" else topic[4]
+    if key == "promo":
+        from . import promo
+        if promo.info_question(q.text):  # «Alpengol maxfan?» — aksiya bormi degan savol, «chiqmayapti» emas (28848)
+            extra = promo.INFO_EXTRA["ru" if lang == "ru" else "uz"]
     Message.objects.filter(pk=q.pk).update(text=((q.text or "") + "\n" + extra).strip()[:4000], next_ask_at=None)
     tg.answer_callback(cb["id"], "Rahmat!" if lang == "uz" else "Спасибо!")
     handler._bg("_clarify_continue", q.pk)
     return None
 
 
+def ask_deadline(now=None):
+    """Bot ma'lumot so'ragan (promo, 1C, PRBC, ask_first) savolning muddati: Settings.ask_timeout daqiqa; ish vaqtidan tashqari — keyingi
+    ish boshi (AN21 a: 28851 — muddatsiz `ask` da vazifa ham, eslatma ham yo'q edi)."""
+    from .models import Settings
+    from .workload import work_deadline
+    return work_deadline(max(1, Settings.load().ask_timeout or TIMEOUT_MIN), now)
+
+
 def due(now=None, bot_id=None):
-    """Muddati o'tgan aniqlovchi savollar (javob kelmagan): «ask» bosqichi, holat yangi, next_ask_at o'tgan, hal holati bo'sh."""
+    """Muddati o'tgan so'rovlar (javob kelmagan): «ask» bosqichi, holat yangi, next_ask_at oxirgi sutkada o'tgan, hal holati bo'sh."""
     now = now or timezone.now()
     qs = Message.objects.filter(kind=Message.QUESTION, stage="ask", status=Message.NEW, resolution="",
-                                next_ask_at__isnull=False, next_ask_at__lte=now,
-                                created_at__gte=now - timezone.timedelta(days=1))
+                                next_ask_at__isnull=False, next_ask_at__lte=now, next_ask_at__gte=now - timezone.timedelta(days=1),
+                                created_at__gte=now - timezone.timedelta(days=5))
     return qs.filter(bot_id=bot_id) if bot_id else qs
 
 
 def timeouts(handler, now=None, limit=20):
-    """TIMEOUT_MIN (10) daqiqada javob bo'lmadi — savol odatdagi yo'l bilan xodimga uzatiladi. -> soni."""
+    """Muddatda javob bo'lmadi (aniqlovchi savol yoki ma'lumot so'rovi) — savol bor ma'lumot bilan qayta ishlanadi. -> soni."""
     n = 0
     for q in due(now, handler.bot.pk)[:limit]:
         if not Message.objects.filter(pk=q.pk, next_ask_at=q.next_ask_at).update(next_ask_at=None):
             continue  # boshqa jarayon olib bo'ldi
-        handler._bg("_clarify_continue", q.pk)
+        handler._bg("_clarify_continue", q.pk, True)
         n += 1
     return n
