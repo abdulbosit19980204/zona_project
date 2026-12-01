@@ -146,6 +146,7 @@ def build(now=None, day=None):
     lines += _taskless_lines(start, end)  # AN9 (d)
     lines += _announce_lines(start, end)  # M12 (b)
     lines += _claim_lines(qs)  # M12 (c)
+    lines += _unbound_lines(start, end)  # AN24 (2)
 
     pr = _prbc_rows(now)
     if pr is not None:
@@ -226,6 +227,21 @@ def _announce_lines(start, end, limit=5):
         what = esc(" ".join((m.text or "(rasm)").split())[:70])
         out.append(f'• <a href="{esc(link)}">{what}</a>' if link else f"• {what}")
     return out
+
+
+def _unbound_lines(start, end):
+    """AN24: support tanlagan, lekin PRBC'da bog'lanmagan ijrochilar (vazifa boshqa odamga tushgan) — egasi moslashga qo'shsin."""
+    try:
+        from prbc.models import Task
+    except Exception:  # noqa: BLE001
+        return []
+    rows = Counter()
+    for sync in Task.objects.filter(support_task__created_at__gte=start, support_task__created_at__lt=end).values_list("sync", flat=True):
+        if (sync or {}).get("unbound"):
+            rows[sync["unbound"]] += 1
+    if not rows:
+        return []
+    return ["\n<b>PRBC'da bog'lanmagan ijrochi:</b> " + ", ".join(f"@{esc(u)} — {n} vazifa" for u, n in rows.most_common(5))]
 
 
 def _claim_lines(qs, limit=5):

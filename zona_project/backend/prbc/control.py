@@ -127,6 +127,20 @@ def set_status(conn, client, t, category, note=""):
 
 
 # ------------------------------------------------------------------ savol -> vazifa holati
+def _started_by(q, t):
+    """Ishni boshlagan ICHKI xodim nomi: mazmunli javob yozgan / qabul qilgan; tashqi jamoa (Eldar, Guzel) nomi yozilmaydi (AN27)."""
+    from support.models import Message
+
+    from .tasks import meaningful
+    for m in (Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__member")
+              .order_by("created_at")[:20]):
+        if m.user_id and not _external(m.user) and meaningful(m.text):
+            return m.user.staff_name()
+    if q.handler_id and q.handler.is_staff and not _external(q.handler):
+        return q.handler.staff_name()
+    return t.assignee or "xodim"
+
+
 def _staff_touched(q):
     """Ichki xodim savolga MAZMUNLI javob yozdimi / reaksiya bilan qabul qildimi / "jarayonda" belgiladimi. Bot javobi va
     faqat @belgi («@StargroupSaid») — yo'q (AN12: TASK-3330, 3354 — 25 s da «Ish boshlandi: bot …»). Ichki xodimni @ bilan
@@ -228,8 +242,7 @@ def push_status(conn=None, client=None, limit=40):
                     sync = {**sync, "reassigned": -1}
                     Task.objects.filter(pk=t.pk).update(sync=sync)
         if t.status_category == "new" and _staff_touched(q) and sync.get("pushed") != "in_progress":
-            who = (q.answered_by if q.answered_by and q.answered_by != "bot" else "") or (
-                q.handler.staff_name() if q.handler_id and q.handler.is_staff else "xodim")
+            who = _started_by(q, t)
             if set_status(conn, client, t, "in_progress", f"⏳ Ish boshlandi: {who} savolga javob yozdi ({_when(timezone.now())})."):
                 Task.objects.filter(pk=t.pk).update(sync={**sync, "pushed": "in_progress"})
                 n += 1
@@ -633,7 +646,35 @@ def staff_route(conn, q, limit=10):
     return out
 
 
+def unbound(conn, st):
+    """Support tanlagan ijrochining Telegram'i PRBC'da bog'lanmagan bo'lsa — uning username'i, aks holda "" (AN24: 28819 →
+    @stargroupUlugbek jim «standart ijrochi»ga tushgan)."""
+    from .tasks import assignee_ids_for
+    u = (st.assignee or "").lstrip("@") if st is not None else ""
+    return u if u and u.lower() not in GENERIC and not assignee_ids_for(u, conn) else ""
+
+
+def person_tg(pid):
+    """PRBC user id -> Telegram username (bog'langan mas'ul / kontakt / bot foydalanuvchisi) yoki ""."""
+    from .models import Person
+    p = Person.objects.filter(prbc_user=pid).select_related("member", "staff_person", "tg_user").first() if pid else None
+    if p is None:
+        return ""
+    for u in ((p.member.telegram if p.member_id else ""), (p.staff_person.telegram if p.staff_person_id else ""),
+              (p.tg_user.username if p.tg_user_id else "")):
+        if u:
+            return u.lstrip("@")
+    return ""
+
+
 def pick_assignees(conn, st, q, route=None):
+    """(PRBC id'lar, sabab) — _pick_assignees; support tanlagan ijrochi PRBC'ga bog'lanmagan bo'lsa sababda aytiladi (jim o'tmaydi)."""
+    ids, why = _pick_assignees(conn, st, q, route)
+    miss = unbound(conn, st)
+    return ids, f"{why} (tanlangan @{miss} PRBC'da bog'lanmagan)" if miss else why
+
+
+def _pick_assignees(conn, st, q, route=None):
     """Vazifa kimga tegishli — (PRBC id'lar, sabab). Tartib (KOORDINATSIYA 0p, 2026-11-28):
     1) support qarori — SupportTask.assignee (support/tasks.decide_task: toifa egasi, mavzu mas'uli, @belgilangan xodim);
     2) savolga o'zi javob yozgan ichki xodim (faqat @belgi, «manga emas», «guruhga yozing» — javob emas);

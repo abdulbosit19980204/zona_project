@@ -452,6 +452,8 @@ def process_support_queue(conn=None, client=None, limit=10):
             st.save(update_fields=["attempts", "status", "error"])
             continue
         ids, why = pick_assignees(conn, st, q, route)
+        from .control import person_tg, unbound
+        lost = unbound(conn, st)  # support tanlagan ijrochi PRBC'ga bog'lanmagan (AN24)
         body = "\n".join(line for line in (st.text or "").splitlines() if not line.startswith("/vazifa")).strip()
         title = st.title or "Savol"
         if q is not None:
@@ -463,6 +465,8 @@ def process_support_queue(conn=None, client=None, limit=10):
         test = bool(q is not None and q.group_id and q.group.is_test)
         start, due = sla_window(conn, at=st.created_at)  # me'yor: ish vaqtida sla_minutes daqiqa (standart 10)
         body += f"\n\n👤 Ijrochi tanlandi: {why}."
+        if lost:
+            body += f"\n⚠️ @{lost} PRBC'da bog'lanmagan — vazifa unga tushmadi. Egasi: PRBC → Sozlamalar → ijrochi moslashiga qo'shing."
         if test:
             # test guruh (egasining sinovi): vazifa ochiladi, lekin muddat, eslatma va eskalatsiyasiz — shovqin bo'lmasin (T1)
             title = ("[TEST] " + title)[:300]
@@ -501,13 +505,19 @@ def process_support_queue(conn=None, client=None, limit=10):
             files, _ = sync_question(conn, client, t, st)
         except Exception:  # noqa: BLE001 — fayl xatosi vazifani bekor qilmaydi
             log.exception("files for %s", t.prbc_id)
-        Task.objects.filter(pk=t.pk).update(sync={**(t.sync or {}), "assignee_why": why})
-        t.sync = {**(t.sync or {}), "assignee_why": why}
+        t.sync = {**(t.sync or {}), "assignee_why": why, **({"unbound": lost} if lost else {})}
+        Task.objects.filter(pk=t.pk).update(sync=t.sync)
         st.status, st.sent_at, st.error = SupportTask.SENT, timezone.now(), ""
+        if lost:  # SupportTask ijrochisi PRBC'dagi haqiqiy ijrochi bilan bir xil bo'lsin
+            real = person_tg(ids[0]) if ids else ""
+            if real and real.lower() != lost.lower():
+                st.assignee = real
+                st.save(update_fields=["assignee"])
         st.reply = (f"{t.code} yaratildi: {task_url(conn, t)}\nMas'ul: {t.assignee or '—'}"
                     + (f" · Kuzatuvchi: {t.watchers}" if t.watchers else "")
                     + (f" · {files} ta fayl biriktirildi" if files else "")
-                    + ("" if ids else " (ijrochi PRBC'da topilmadi — standart ijrochi qo'yildi)"))
+                    + ("" if ids else " (ijrochi PRBC'da topilmadi — standart ijrochi qo'yildi)")
+                    + (f" ⚠️ @{lost} PRBC'da bog'lanmagan" if lost else ""))
         st.save(update_fields=["attempts", "status", "sent_at", "error", "reply"])
         if conn.notify_created and q is not None and notify_group(st, created_text(t, q.lang)):
             Task.objects.filter(pk=t.pk).update(sync={**t.sync, "notified": ["created"]})

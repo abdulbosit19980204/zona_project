@@ -519,6 +519,12 @@ class Handler:
                 act = conversation.action(root, text, photo, use_ai=not self.history)
                 if act:
                     return self.on_followup(msg, group, user, text, photo, root, act, mode)
+        if not fresh and not reply_other and not self.history and mode == MODE_LIVE and not loc:
+            root = conversation.same_case_root(self.bot, chat["id"], user, text, bool(photo))
+            if root is not None:  # AN27: «Тушунмадим?» (yopilgan savol), «Новая чихмаяпти» (ochiq savolning takrori) — o'sha holat
+                act = conversation.REOPEN if root.resolution == Message.YES else (
+                    conversation.action(root, text, photo, use_ai=False, force=True) or conversation.ATTACH)
+                return self.on_followup(msg, group, user, text, photo, root, act, mode)
         if not fresh and not self.history and mode == MODE_LIVE and not loc:
             root = conversation.colleague_root(self.bot, chat["id"], user, text)
             if root is not None:  # AN19 a: supervayzer / hamkasb shu ish haqida yozdi — o'sha holatga (vazifaga izoh bo'ladi)
@@ -532,6 +538,13 @@ class Handler:
             return self.on_info(msg, group, user, text, photo, orig, mode)  # yangi savol emas — yo'qolmasin (PM 16:45)
         if not self.history and engine.announcement(text):
             return self._announce(msg, group, user, text, photo, reply_to)
+        if not self.history and mode == MODE_LIVE:
+            held = self._take_fragment(chat["id"], user)
+            if held and held not in text:
+                text = (held + "\n" + text).strip()  # «Ассалому алайкум. Самарканд к33.» + keyingi xabar — bitta savol (AN28)
+            elif (text and not photo and not fresh and not reply_to and (self.settings.merge_window or 0)
+                  and not getattr(self, "fragment_due", False) and engine.GREETING_ANY_RX.search(text) and engine.greet_region(text)):
+                return self._hold_fragment({"message": msg}, chat["id"], user, text)
         if not engine.is_question(text, bool(photo)):
             if text and not photo and not self.history:
                 Handler._recent_text[(chat["id"], user.pk)] = (time.time(), text)  # keyingi rasmga izoh bo'lishi mumkin
@@ -741,7 +754,7 @@ class Handler:
         try:
             from . import tasks
             from . import levels
-            m = tasks.mentioned_internal(text)
+            m = tasks.mentioned_person(text)
             thanks = levels.THANKS_RX.search(text or "") and not (levels.asks(text) or levels.PROBLEM_RX.search(text or ""))
             if m is not None and not thanks:  # «@StargroupSaid rahmat» — uzatish emas
                 tasks.owner_task(q, m, f"staff-mention:{m.name}", self.tg)
@@ -871,6 +884,43 @@ class Handler:
         return not (engine.is_question(t, False) and engine.learnable_question(t)) and not (
             case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}"))
 
+    # AN28: salom + hudud bo'lagi — FRAGMENT_SEC kutiladi: shu odamning keyingi xabari bilan bitta savol; kelmasa — odatdagi yo'l (clarify)
+    FRAGMENT_SEC = 60
+    _fragments: dict = {}
+    _fragments_lock = threading.Lock()
+
+    def _take_fragment(self, chat_id, user):
+        with Handler._fragments_lock:
+            got = Handler._fragments.pop((chat_id, user.pk), None)
+        return got["text"] if got and time.time() - got["at"] <= self.FRAGMENT_SEC + 5 else ""
+
+    def _hold_fragment(self, upd, chat_id, user, text):
+        key, at = (chat_id, user.pk), time.time()
+        with Handler._fragments_lock:
+            Handler._fragments[key] = {"at": at, "text": text}
+        if self.executor is not None:
+            t = threading.Timer(self.FRAGMENT_SEC, self._fragment_timeout, args=(key, at, upd))
+            t.daemon = True
+            t.start()
+        return None
+
+    def _fragment_timeout(self, key, at, upd):
+        """Keyingi xabar kelmadi — bo'lak o'zi savol sifatida ishlanadi (bot aniqlovchi savol beradi)."""
+        with Handler._fragments_lock:
+            got = Handler._fragments.get(key)
+            if not got or got["at"] != at:
+                return  # keyingi xabarga qo'shilgan
+            Handler._fragments.pop(key, None)
+        close_old_connections()
+        try:
+            h = Handler(self.bot, self.tg, executor=self.executor)
+            h.fragment_due = True
+            h.handle(upd)
+        except Exception:  # noqa: BLE001 — bo'lak yo'qolmasin
+            log.exception("fragment timeout")
+        finally:
+            close_old_connections()
+
     def _announce(self, msg, group, user, text, photo, reply_to):
         """E'lon (M12): bot jim, lekin xabar bazada qoladi (info, yopiq, stage «elon») — xato bo'lsa ertalabki nazoratda ko'rinadi."""
         a, created = Message.objects.get_or_create(
@@ -935,8 +985,9 @@ class Handler:
         if q.stage == "ask" and mode == MODE_LIVE:
             Message.objects.filter(pk=q.pk).update(next_ask_at=None)  # javob keldi — muddat bekor (timeouts ikkinchi marta olmasin)
             q.next_ask_at = None
-            extra = "\n".join(x for x in (info.text, info.ocr_text) if x)
-            q.text = (q.text + "\n" + extra).strip()[:4000]
+            q.text = (q.text + "\n" + (info.text or "")).strip()[:4000]
+            if info.ocr_text:  # skrinshot matni — matnga emas (sarlavhaga brauzer OCR'i va pochta tushardi: TASK-3449)
+                q.ocr_text = ((q.ocr_text or "") + "\n" + info.ocr_text).strip()
             self.process_question(q, mode, skip_ask=True)
 
     # bot javobiga reply qilingan boshqa ekran: klient / vizit / marshrut mavzusidagi savolga — zakaz, yetkazish, to'lov, aksiya ekrani
@@ -1072,7 +1123,7 @@ class Handler:
             self.tg.typing(root.chat_id)
             raw = "\n".join(x for x in (root.text, info.text) if x)
             d = engine.followup(raw, lang, conversation.context(root), asker=_asker(root), previous=root.answer_text,
-                                ocr="\n".join(x for x in (root.ocr_text, info.ocr_text) if x))
+                                ocr="\n".join(x for x in (root.ocr_text, info.ocr_text) if x), entry=root.entry)
         if d is not None and not d.needs_human and d.text and engine.allowed(d, settings):
             body = engine.to_html(self._script(root, d.text), "" if settings.answer_test_note else settings.signature)
             if settings.answer_test_note:

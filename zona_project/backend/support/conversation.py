@@ -245,6 +245,43 @@ def _same_work(text, q):
     return e is None or e.pk == q.entry_id
 
 
+SAME_CASE_HOURS = 2
+SAME_CASE_IDLE_MIN = 60
+# tushunmadi / yo'l so'radi: oldingi javob haqida (AN27: 28838 → 28843 «Тушунмадим?»)
+CONFUSED_RX = re.compile(r"(?i)tushun(?:ma|olma)\w*|тушун(?:ма|олма)\w*|не\s+понял\w*|не\s+понятно")
+# «qanday?», «qaerdan» — faqat juda qisqa va yopilgan savoldan keyin («parolni unutdim qanday tiklayman» — yangi savol)
+WHERE_HOW_RX = re.compile(r"(?i)^\W*(?:qanday|қандай|кандай|qanaqa|канака|қанақа|qa(?:y|e)?erdan|қаердан|каердан|qayerda|qaerda|қаерда|каерда|откуда|где\s+это|куда\s+наж\w+|как\s+это)"
+                          r"(?:\s+\w+)?\W*$")
+
+
+def same_case_root(bot, chat_id, user, text, photo=False, now=None):
+    """Shu odamning shu guruhdagi yaqin (2 soat) savoli, yangi xabar — o'sha holat: (a) yopilgan («hal bo'ldi») savoldan keyin qisqa
+    «Тушунмадим?», «qanday?» — yangi obyektsiz; (b) ochiq savolda qisqa, rasmsiz takror («+новая не выходит» → «Новая чихмаяпти», 28812)."""
+    t = (text or "").strip()
+    if user is None or not t or len(t) > 60:
+        return None
+    from . import levels
+    from .tasks import case_keys
+    now = now or timezone.now()
+    q = (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind=Message.QUESTION, created_at__lt=now,
+                                created_at__gte=now - timezone.timedelta(hours=SAME_CASE_HOURS))
+         .exclude(stage="dup").exclude(status=Message.IGNORED).order_by("-created_at").first())
+    if q is None or q.status in (Message.NEW, Message.CLOSED) or (case_keys(t) - root_keys(q)):
+        return None
+    if (CONFUSED_RX.search(t) and len(re.findall(r"\w+", t)) <= 6) or (q.resolution == Message.YES and WHERE_HOW_RX.match(t)):
+        return q
+    if q.resolution == Message.YES or photo or len(re.findall(r"\w+", t)) > 5 or not (levels.PROBLEM_RX.search(t)):
+        return None
+    rows = list(q.staff_replies.order_by("-created_at").values_list("kind", "user_id", "text", "created_at")[:20])
+    last = max([q.created_at, *[r[3] for r in rows]])
+    if now - last > timezone.timedelta(minutes=SAME_CASE_IDLE_MIN):
+        return None
+    mine = {w[:5] for w in engine.toks(t) if len(w) >= 5 and not levels.PROBLEM_RX.search(w)}
+    said = " ".join(r[2] or "" for r in rows if r[0] == Message.INFO and r[1] == user.pk)
+    theirs = {w[:5] for w in engine.toks(f"{q.text or ''} {said}") if len(w) >= 5}
+    return q if mine & theirs else None
+
+
 def colleague_root(bot, chat_id, user, text, now=None, open_only=True):
     """AN19 (a): yozgan odam shu guruhdagi ochiq savol egasining supervayzeri (o'sha ish haqida) yoki matnda savol egasining ismi-
     familiyasi bor (28763 → 28750) — o'sha savol; aks holda None."""

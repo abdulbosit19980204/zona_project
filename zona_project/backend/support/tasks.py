@@ -216,6 +216,29 @@ def _keys_of(m):
     return ks
 
 
+SECOND_SCREEN_MIN = 30
+
+
+def _second_screen(q):
+    """Shu odam shu guruhda SECOND_SCREEN_MIN ichida shu toifada (yoki toifasiz) yozgan, vazifasi bor savol; obyekt kalitlari zid emas."""
+    if not q.pk or not q.user_id or q.kind != Message.QUESTION or hasattr(q, "task"):
+        return None
+    since = (q.created_at or timezone.now()) - timezone.timedelta(minutes=SECOND_SCREEN_MIN)
+    mine = _keys_of(q)
+    for t in (SupportTask.objects.filter(message__user=q.user, message__chat_id=q.chat_id, message__created_at__gte=since)
+              .exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED]).select_related("message").order_by("-created_at")[:5]):
+        m = t.message
+        if m.pk == q.pk or q.pk in (t.duplicates or []) or m.resolution == Message.YES:
+            continue
+        if q.category and m.category and q.category != m.category:
+            continue
+        theirs = _keys_of(m)
+        if mine and theirs and not mine & theirs:
+            continue
+        return t
+    return None
+
+
 def _same_topic(q, d):
     """Shu odamning 24 soat ichidagi SHU HOLATI bo'yicha vazifasi (mavjud vazifaga izoh) yoki None (yangi vazifa).
 
@@ -404,6 +427,21 @@ def mentioned_internal(text):
     return inner[0] if len(inner) == 1 and len(found) == 1 else None
 
 
+def mentioned_person(text):
+    """Xodim @ bilan ko'rsatgan odamning O'ZI: jamoa a'zosi bo'lsa — o'sha kontakt (ContactOwner), jamoaning birinchi a'zosi emas
+    (28819: «@Alisher_1c_prog» → @stargroupUlugbek → standart ijrochi Xusniddin; AN24)."""
+    m = mentioned_internal(text)
+    if m is None or not m.is_team:
+        return m
+    from zona.models import TeamContact
+
+    from .engine import ContactOwner, _norm_username
+    names = {_norm_username(u) for u in re.findall(r"@(\w+)", text or "")}
+    c = next((c for c in TeamContact.objects.filter(member=m).exclude(telegram="").select_related("member", "operator")
+              if _norm_username(c.telegram) in names), None)
+    return ContactOwner(c) if c is not None else m
+
+
 def mentions_internal(text):
     """Matnda kamida bitta ichki xodim @ bilan ko'rsatilganmi (uzatish: «@StargroupSaid Bir korib berasizmi»)."""
     from .engine import _norm_username, _people_index
@@ -455,6 +493,11 @@ def maybe_create(q, d, tg=None, force=None):
                 return prev
         need, assignee, reason = force or decide_task(q, d)
         if not need:
+            prev = _second_screen(q)
+            if prev:
+                # vazifa kerak emas (mas'ul topilmadi / EXT), lekin shu odamning shu muammosi bo'yicha vazifa hozirgina ochilgan —
+                # ikkinchi skrinshot o'sha vazifaga izoh va fayl (28824 → TASK-3434, AN24)
+                SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*prev.duplicates, q.pk][-50:])
             return None
         assignee = operator_tg(assignee)  # umumiy akkaunt (@IT_StarGroup) — ijrochi uning asosiy operatori
         if not assignee:
@@ -510,11 +553,14 @@ def strip_greeting(text):
     return text
 
 
+MAIL_RX = re.compile(r"\S+@\S+\.\w+|https?://\S+|\b(?:\w+\.)+(?:uz|ru|com)/\S*")  # sarlavhaga pochta manzili / havola tushmasin
+
+
 def problem_text(q, title, entry=None):
     """Vazifa sarlavhasi: aniq yozilgan savol matni; bo'lmasa — tanilgan holat nomi (xom OCR emas). Oxirida — kimdan,
     rasmda topilgan UZ-kod va zakaz raqami (ijrochi tez topishi uchun)."""
     from .engine import learnable_question
-    text = strip_greeting(" ".join(CMD_RE.sub("", (q.text or "").strip()).split()))
+    text = strip_greeting(" ".join(MAIL_RX.sub(" ", CMD_RE.sub("", (q.text or "").strip())).split()))
     if not learnable_question(text):
         # «Добрый день», «Кушиб беринг», «Nma boldi» — sarlavha emas: savol egasining keyingi mazmunli xabari yoki
         # skrinshotdagi asosiy xato

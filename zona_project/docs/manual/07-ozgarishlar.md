@@ -7,6 +7,13 @@
 - **Yangi modul: NSI tozalash (`/nsi`).** Бух ↔ ДМС tovarlari, dubllari, birliklari va omborlarini solishtirish: 10 ta alohida bo'lim, har biriga alohida dostup
   («Faqat NSI» roli), javobgarlik ogohlantirishi, to'plam bilan saqlash va bekor qilish, jonli yangilanish, tarix, analitika, 4 ta Excel faylning importi va
   asl ko'rinishda eksporti, telefon ko'rinishi. 1C ga yozmaydi. Yo'riqnoma: «NSI tozalash» bobi.
+- **Xodim @ bilan ko'rsatgan odamning o'zi ijrochi (AN24).** «@Alisher_1c_prog» — jamoaning birinchi a'zosi emas, aynan u. Tanlangan ijrochi
+  PRBC'da bog'lanmagan bo'lsa — vazifada «⚠️ @x PRBC'da bog'lanmagan», nazorat hisobotida ro'yxati; SupportTask ijrochisi haqiqiy ijrochi
+  bilan bir xil. Shu odamning 30 daqiqadagi ikkinchi skrinshoti (vazifasi kerak bo'lmasa) — birinchi vazifaga izoh va fayl.
+- **«Тушунмадим?» yangi vazifa ochmaydi (AN27).** Yopilgan savoldan keyin 2 soatda qisqa «tushunmadim / qanday / qaerdan» — o'sha savol va
+  vazifasi qayta ochiladi; ochiq savolning qisqa takrori («+новая не выходит» → «Новая чихмаяпти») — qo'shimcha. Davom javobi birinchi
+  yozuvni ko'rib yoziladi; «Ish boshlandi»da tashqi jamoa ismi, sarlavhada pochta / brauzer matni yo'q.
+- **Salom + hudud bo'lagi (AN28)** — «Ассалому алайкум. Самарканд к33.» 60 soniya kutiladi va shu odamning keyingi xabariga qo'shiladi.
 - **Bot so'ragan ma'lumotga muddat (AN21).** Bot aksiya nomi, STIR, zakaz raqami va h.k. so'rasa va agent javob bermasa — 10 daqiqadan keyin
   (sozlama «So'ralgan ma'lumot muddati», ish vaqtidan tashqari — keyingi ish boshida) savol bor ma'lumot bilan mas'ulga o'tadi: vazifada
   nima so'ralgani va nima yetishmagani yoziladi. Tashqi jamoa mas'ul bo'lsa — vazifasiz uzatish. 30 daqiqadan eski, javobsiz so'rovlar

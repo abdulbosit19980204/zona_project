@@ -207,6 +207,7 @@ def greeting_only(text):
     return bool(words) and len(words) <= 6 and all(w.startswith(_GREET_PREFIX) or w in GREETING for w in words)
 
 
+GREETING_ANY_RX = re.compile(r"(?i)(?<!\w)(?:salom|assal\w*|asal\w*|ассал\w*|асал\w*|салом\w*|здравствуй\w*|добр\w+\s+(?:день|утро|вечер)|привет|hayrli|xayrli)")
 _PLACE_WORDS = ("region", "filial", "shahar", "gorod", "viloyat", "oblast", "tuman", "rayon", "sr", "tp", "mr", "svr", "agent")
 _POZIVNOY_RX = re.compile(r"(?i)(?<![\w-])[кkдdсsrртtмm][а-яa-z]{0,2}\s?[-№.]?\s?\d{1,3}(?![\w])")
 
@@ -1931,7 +1932,7 @@ def semantic_decision(qtext, lang, entries, settings, own):
                     note=f"semantik o'xshashlik {sim:.2f} (farq {gap:.2f})")
 
 
-def followup(raw, lang, history, asker="", previous="", ocr=""):
+def followup(raw, lang, history, asker="", previous="", ocr="", entry=None):
     """Bitta mavzu bo'yicha davom xabari (bot javob bergan, odam yana yozdi): shablon/baza o'sha javobni takrorlaydi —
     shuning uchun to'g'ridan-to'g'ri AI, butun suhbat bilan. AI ishonmasa — odamga (needs_human)."""
     settings = Settings.load()
@@ -1940,6 +1941,8 @@ def followup(raw, lang, history, asker="", previous="", ocr=""):
     raw_t = list(dict.fromkeys(toks(raw)))[:MAX_TOKENS]
     index = _entry_tokens(faqs)
     ranked = sorted(faqs, key=lambda x: -max((_dice(raw_t, qt) for qt in index.get(x.pk) or []), default=0))
+    if entry is not None and entry.status == Entry.APPROVED:  # birinchi javob shu yozuvdan — davom javobi ham uni ko'rsin (AN27: ikki xil yo'l)
+        ranked = [entry, *[x for x in ranked if x.pk != entry.pk]]
     task, _rc, resp = rule_answer(raw.strip()[:200], lang) if raw.strip() else (None, 0, [])
     if _rc < settings.route_threshold:
         resp = []
