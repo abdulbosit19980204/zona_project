@@ -145,6 +145,7 @@ def build(now=None, day=None):
     lines += _closed_reply_lines(start, end)
     lines += _taskless_lines(start, end)  # AN9 (d)
     lines += _announce_lines(start, end)  # M12 (b)
+    lines += _claim_lines(qs)  # M12 (c)
 
     pr = _prbc_rows(now)
     if pr is not None:
@@ -220,6 +221,19 @@ def _announce_lines(start, end, limit=5):
     for m in rows[:limit]:
         link = m.group.message_link(m.message_id) if m.group_id and m.group else ""
         what = esc(" ".join((m.text or "(rasm)").split())[:70])
+        out.append(f'• <a href="{esc(link)}">{what}</a>' if link else f"• {what}")
+    return out
+
+
+def _claim_lines(qs, limit=5):
+    """M12 (c): AI javobi bajarilmagan ishni tasdiqlagani uchun yuborilmagan (odamga uzatilgan) savollar — ortiqcha to'silsa ko'rinsin."""
+    rows = list(qs.filter(timing__has_key="claim").select_related("group").order_by("created_at"))
+    if not rows:
+        return []
+    out = [f"\n<b>Da'vo sabab uzatildi (AI «bajarildi» degan, javob yuborilmadi):</b> {len(rows)}"]
+    for q in rows[:limit]:
+        link = q.group.message_link(q.message_id) if q.group_id and q.group else ""
+        what = esc(" ".join((q.text or q.ocr_text or "(rasm)").split())[:60])
         out.append(f'• <a href="{esc(link)}">{what}</a>' if link else f"• {what}")
     return out
 

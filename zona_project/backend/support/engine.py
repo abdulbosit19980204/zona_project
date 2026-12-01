@@ -40,6 +40,7 @@ class Decision:
     parts: list = field(default_factory=list)  # albomda turli ekranlar: [(rasm_tartibi, yozuv, ishonch)] — alohida javoblar
     owner: bool = False        # mas'ul toifa sozlamasidan (category_owners) — butun tizimda ustun, supervayzer belgilanmaydi
     live: str = ""             # PRBC'dagi jonli holat kartasi (mijoz arizasi) — javob boshida turadi
+    claim: bool = False        # AI javobi «bajarildi» dagani uchun yuborilmadi (M12 c) — ertalabki hisobotda soni
     draft: bool = False        # yozuv yuborilmagan AI qoralamasidan (draft_source): egasini aniqlaydi, javob hisoblanmaydi
 
 
@@ -193,6 +194,22 @@ def greeting_only(text):
     t = re.sub(r"@\w+", " ", text or "")
     words = [w for w in toks(t) if not w.isdigit()]
     return bool(words) and len(words) <= 6 and all(w.startswith(_GREET_PREFIX) or w in GREETING for w in words)
+
+
+_PLACE_WORDS = ("region", "filial", "shahar", "gorod", "viloyat", "oblast", "tuman", "rayon", "sr", "tp", "mr", "svr", "agent")
+_POZIVNOY_RX = re.compile(r"(?i)(?<![\w-])[кkдdсsrртtмm][а-яa-z]{0,2}\s?[-№.]?\s?\d{1,3}(?![\w])")
+
+
+def greet_region(text):
+    """Faqat salom + hudud / pozivnoy («Ассалому алайкум. Самарканд к33.», 28825) — savol emas, keyingi xabarning boshi (AN28)."""
+    t = re.sub(r"@\w+", " ", text or "")
+    if not t.strip() or "?" in t or len(t) > 80:
+        return False
+    code = _POZIVNOY_RX.search(t)
+    words = [w for w in toks(_POZIVNOY_RX.sub(" ", t)) if not w.isdigit()]
+    place = [w for w in words if w.startswith(REGION_STEMS)]
+    rest = [w for w in words if not (w.startswith(REGION_STEMS) or w.startswith(_LEAD_GREET) or w in GREETING or w.startswith(_PLACE_WORDS))]
+    return bool(code or place) and not rest
 
 
 CLARIFY_WORDS = re.compile(
@@ -1648,6 +1665,7 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
             d.entry, d.responsible, d.draft = src, own(src) or resp, True
         elif ai.get("claim") and not d.responsible:
             d.responsible = unknown_owner(settings)  # M12: bajarilmagan ishni tasdiqlagan javob o'rniga — mas'ulga
+        d.claim = bool(ai.get("claim"))
     return d
 
 
@@ -1929,6 +1947,7 @@ def followup(raw, lang, history, asker="", previous="", ocr=""):
         d.text = ai["text"]
         if ai.get("claim") and not d.responsible:
             d.responsible = unknown_owner(settings)
+        d.claim = bool(ai.get("claim"))
     return d
 
 

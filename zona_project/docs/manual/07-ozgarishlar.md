@@ -4,6 +4,10 @@
 
 ## 2026-12-01
 
+- **👍 — xato emas (AN23).** Agent 👍 bosgan javob endi «bot hal qilmagan», «Xato», shikoyat va kunlik audit hisobiga tushmaydi; panelda
+  alohida «👍 tekshirilmagan: N». 👍 holatni o'zi «hal qildi» qilmaydi: vazifa, xodim javobi, 👎 va qayta shikoyat («Yana shuqa bo'lyapti»)
+  qoidalari kuchda. Faqat «salom + hudud» xabari («Ассалому алайкум. Самарканд к33.») savol hisoblanmaydi.
+- **Nazorat hisobotida «Da'vo sabab uzatildi: N» (M12 c)** — AI «bajarildi» degani uchun yuborilmagan javoblar soni va havolalari.
 - **E'lon — savol emas (M12).** Kadr almashuvi yoki ma'lumot xabariga («довожу до вашего сведения», «сообщаем, что…», «ishdan ketdi»,
   «вместо него приступает») bot javob bermaydi va savol ochmaydi. Xabarda so'rov, muammo («завис», «пустой», «hali ham turibdi»), «?»,
   @xodim, login / dostup, agent / nuqta kodi yoki ish mavzusi (zakaz, narx, aksiya, qoldiq, hisobot) bo'lsa — odatdagi savol. E'lon

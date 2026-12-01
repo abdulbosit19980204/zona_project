@@ -121,6 +121,9 @@ def not_question(q):
     from .engine import announcement
     if t and announcement(t):
         return "e'lon"  # M12: kadr almashuvi / ma'lumot xabari (28831)
+    from .engine import greet_region
+    if t and not getattr(q, "photo_file_id", "") and GREETING_RX.search(t) and greet_region(t):
+        return "bo'lak"  # «Ассалому алайкум. Самарканд к33.» — keyingi savolning boshi (28825 → 28826, AN28); yakka «Sr-7» — avvalgidek
     body = _MENTION.sub("", t).strip()
     words = re.findall(r"\w+", body)
     real = PROBLEM_RX.search(body) or ASK_ACTION_RX.search(t) or CASE_RX.search(body) or REQUEST_RX.search(body)

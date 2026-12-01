@@ -1092,6 +1092,8 @@ class Handler:
             ack = ("Понятно — специалист посмотрит 🙌" if lang == "ru" else "Tushunarli — mutaxassis ko'rib chiqadi 🙌")
             self._safe_send(root.chat_id, engine.html.escape(ack), reply_to=info.message_id)
         d = d or engine.Decision("", None, 0, "", True, [])
+        if d.claim:
+            Message.objects.filter(pk=root.pk).update(timing={**(root.timing or {}), "claim": 1})
         if settings.drafts_to_admin:
             self._send_draft(root, d, escalated=True)
         try:
@@ -1248,6 +1250,8 @@ class Handler:
                     d = acc
             if mode == MODE_LIVE and not self.history:
                 d = repeat_complaint(q, d)  # «Yana shuqa bo'lyapti» — bir xil standart qayta: mas'ulga (28652 → 28675)
+            if d.claim and d.needs_human:
+                marks["claim"] = 1  # AI bajarilmagan ishni tasdiqlagan — javob o'rniga odamga (ertalabki hisobotda soni)
             res = self._respond(q, d, mode, skip_ask)
             if getattr(self, "_t_reply", None):
                 marks["reply"] = int((self._t_reply - t_start) * 1000)  # qayta ishlash boshidan guruhga javob ketguncha

@@ -505,7 +505,7 @@ def complained(q):
     """Ma'lumot xabariga (masalan, «moderatsiyaga yuborildi») shikoyat bormi: 👎 / «noto'g'ri» belgisi, xodim aralashgan
     (har qanday xabari — «@StargroupSaid» ham, 28738), yoki shu agent COMPLAIN_HOURS ichida shu standart / toifa oilasida
     (client / visit / route — bitta oila) yana yozgan (28719, 28628 → 28652 → 28675, 28687 → 28688, 28701)."""
-    if q.review in ("wrong", "check") or getattr(q, "feedback", 0) == -1 or q.stage == "staff":
+    if q.review == "wrong" or getattr(q, "feedback", 0) == -1 or q.stage == "staff":  # 👍 («check») — shikoyat emas (AN23)
         return True
     if Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).exists():
         return True

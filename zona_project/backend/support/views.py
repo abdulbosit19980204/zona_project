@@ -941,7 +941,8 @@ def stats(request):
              "prev_total": prev_qs.count(),
              "prev_bot": prev_qs.filter(stage__in=bot_stages).exclude(status=Message.ESCALATED).count(),
              "escalated_by_owner": [{"name": n, "count": c} for n, c in owners.most_common(4)],
-             "wrong": qs.filter(review__in=["wrong", "check"]).count()}
+             "wrong": qs.filter(review="wrong").count(),       # ⚠️ / 👎; 👍 — xato emas, alohida (AN23)
+             "liked": qs.filter(review="check").count()}
     from . import evaluate
     panel["eval"] = evaluate.latest()  # oxirgi support_eval: «hammasi» va «mustaqil savollar» (T6)
     from django.core.cache import cache

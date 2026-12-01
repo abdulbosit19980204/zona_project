@@ -101,7 +101,7 @@ function StatusPanel({ t, total, bot, panel, escalated, queue, onEscalated }: {
       <Link href="/support/review?view=answers" className={cn(card, "hover:border-primary/40")}>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><ThumbsDown className="size-3.5 text-destructive" />{t("kpiWrong")}</span>
         <b className={cn("text-2xl tabular-nums", (panel?.wrong ?? 0) > 0 && "text-destructive")}>{panel?.wrong ?? 0}</b>
-        <span className="text-[11px] text-muted-foreground">{t("kpiWrongHint")}</span>
+        <span className="text-[11px] text-muted-foreground">{t("kpiWrongHint")}{panel?.liked ? ` · ${t("kpiLiked", { n: panel.liked })}` : ""}</span>
       </Link>
       <Link href="/support/review" className={cn(card, "hover:border-primary/40")}>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><CheckCheck className="size-3.5" />{t("kpiQueue")}</span>

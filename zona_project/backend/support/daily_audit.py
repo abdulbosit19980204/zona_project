@@ -77,7 +77,7 @@ def flags(q):
             break
     if back:
         out["back"] = "; ".join(back)
-    if q.review in ("wrong", "check"):
+    if q.review == "wrong":  # 👍 («check») — xato emas (AN23)
         out["bad"] = q.review
     if engine._BOT_HANDOFF_RX.search(q.answer_text or ""):
         out["handoff"] = "bot faqat mas'ulga uzatdi"

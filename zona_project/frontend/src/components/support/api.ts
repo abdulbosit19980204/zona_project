@@ -252,6 +252,8 @@ export interface SupportStats {
   /** Holat paneli: bot hal qilgan, o'tgan davr, kimga uzatilgan, xato javoblar. */
   panel?: {
     bot: number; prev_total: number; prev_bot: number; escalated_by_owner: { name: string; count: number }[]; wrong: number;
+    /** 👍 bosilgan, admin hali tekshirmagan javoblar — xato emas (AN23) */
+    liked?: number;
     /** mustaqil holatlar (bir agentning bitta muammosi; davom va 30 daqiqadagi bir oila xabarlari bitta) — ertalabki hisobot bilan bir xil */
     cases?: { total: number; bot: number } | null;  // fonda hisoblanadi — birinchi so'rovda null bo'lishi mumkin
     /** oxirgi support_eval (AI'siz): «hammasi» va «mustaqil savollar» (davom xabarlari ildiz bilan bitta holat) */

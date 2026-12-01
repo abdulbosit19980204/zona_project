@@ -153,6 +153,14 @@ def staff_answer(kind, text):
     return kind == Message.STAFF or not engine.is_clarifying(text)
 
 
+def _asked_again(c):
+    """Bir holatda agent bot javobidan keyin yana shu shikoyatni yozgan («Yana shuqa bolyapti», «Nimaga shuqa kop») — 28625 → 28628 →
+    28652 → 28675: birinchi javobga 👍 bosgan bo'lsa ham bot hal qilmagan."""
+    from . import levels
+    first = min((q.answered_at for q in c if q.answered_at), default=None)
+    return first is not None and any(q.created_at > first and levels.REPEAT_COMPLAINT_RX.search(q.text or "") for q in c)
+
+
 def _complained_after(c):
     """Bot javobidan keyin agent shu holatga yana muammo yozgan (28643 → 28644 «клиенты исчезли… не появились»)."""
     from . import levels
@@ -201,8 +209,10 @@ def solved(c, staff=None, tasked=None):
         return False
     if any(q.resolution == Message.NO for q in c):
         return False
-    if any(q.review in ("wrong", "check") or q.feedback == -1 for q in c):
-        return False  # 28723
+    if any(q.review == "wrong" or q.feedback == -1 for q in c):
+        return False  # 28723; 👍 («check» — tekshirish navbati) xato emas (AN23)
+    if _asked_again(c):
+        return False
     if (tasked if tasked is not None else tasked_ids([q.pk for q in c])) & {q.pk for q in c}:
         return False  # odamga PRBC vazifasi ochilgan (28657 → TASK-3319, 28660 → TASK-3318)
     rows = staff if staff is not None else list(Message.objects.filter(
