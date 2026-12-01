@@ -4,6 +4,8 @@
 
 ## 2026-12-01
 
+- **NSI: bir xil tovar bitta bo'lib chiqadi.** Dubl guruhidagi kartalar «Tovarlar» da takrorlanmaydi (STAR 8 323 → 6 665, SUPP 4 961 → 4 122), menyuda fayllar ajratildi
+  (Dubllar birinchi), guruhda o'xshashlik foizi va artikul ko'rinadi.
 - **Guruh profili: agentlar / 1C operatorlari (O1).** Sozlamalar → Guruhlar'da guruh nomi ostida. Operatorlar guruhida Pro-target hech qachon
   mas'ul emas; toifa mas'ullari alohida (Sozlamalar → Mas'ullar → «Operatorlar guruhi mas'ullari»); yozuvda «Qaysi guruhlarda» (hamma /
   agentlar / operatorlar). Agentlar guruhlarida hech narsa o'zgarmaydi.

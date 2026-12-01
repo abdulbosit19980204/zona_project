@@ -10,7 +10,11 @@ import type { Section, Status } from "./api";
 const RU: Record<string, string> = {
   "NSI tozalash": "Очистка НСИ", "Umumiy": "Обзор", "Analitika": "Аналитика", "Tarix": "История", "Import / Eksport": "Импорт / Экспорт", "Dostup": "Доступ",
   "Boshqaruv": "Управление", "Tahlil": "Анализ", "Platformaga qaytish": "Вернуться на платформу", "Chiqish": "Выйти", "Menyu": "Меню",
-  "Tovarlar": "Товары", "Dubllar": "Дубли", "Birliklar": "Единицы", "Omborlar": "Склады",
+  "Tovarlar": "Пары товаров", "Dubllar": "Дубли",
+  "{n} guruh": "групп: {n}", "{n} karta": "карточек: {n}", "{n} ta bir xil karta": "одинаковых карточек: {n}", "Bir xil «Товар ДМС (код)» — bitta guruh": "Одинаковый «Товар ДМС (код)» — одна группа",
+  "Bir xil «Артикул бух.» — bitta guruh": "Одинаковый «Артикул бух.» — одна группа", "Dubl guruhidagi kartalar bu yerda takrorlanmaydi": "Карточки из групп дублей здесь не повторяются",
+  "Asosiyga o'xshashligi": "Сходство с основной", "4-fayl": "Файл 4", "2-fayl": "Файл 2", "3-fayl": "Файл 3", "1-fayl": "Файл 1",
+  "4-faylda yo'q takror": "Нет в файле 4", "Birliklar": "Единицы", "Omborlar": "Склады",
   "Qilinmagan": "Не сделано", "Qilingan": "Сделано", "Keyinroq": "Отложено", "Qayta ko'rish": "На пересмотр", "Hammasi": "Все",
   "Karta": "Карточка", "Ro'yxat": "Список", "Qidirish: kod, nom, artikul": "Поиск: код, название, артикул", "Barcha brendlar": "Все бренды",
   "Barcha turlar": "Все типы", "Faqat qoldig'i bor": "Только с остатком", "Men qilganlar": "Сделано мной", "Navbat bo'yicha": "По очереди", "Nomi bo'yicha": "По названию",
@@ -71,15 +75,22 @@ export function useT(): T {
 
 /** Bo'lim nomlari — fayldagi varaqlar kabi (hamma tilda bir xil taniladi). */
 export const SEC: Record<Section, string> = {
-  goods_star: "Бух STAR", goods_supp: "Бух SUPP", goods_dms: "ДМС без пары", dup_star: "Бух STAR", dup_supp: "Бух SUPP", dup_food: "ДМС Food",
+  goods_star: "STAR ↔ ДМС", goods_supp: "SUPP ↔ ДМС", goods_dms: "ДМС без пары", dup_star: "Бух STAR", dup_supp: "Бух SUPP", dup_food: "ДМС Food",
   dup_nonfood: "ДМС NonFood", units_pairs: "Пары единиц", units_nx: "Остаток в N раз", wh: "Склады",
 };
 export const GROUPS: { key: string; sections: Section[] }[] = [
-  { key: "Tovarlar", sections: ["goods_star", "goods_supp", "goods_dms"] },
   { key: "Dubllar", sections: ["dup_star", "dup_supp", "dup_food", "dup_nonfood"] },
+  { key: "Tovarlar", sections: ["goods_star", "goods_supp", "goods_dms"] },
   { key: "Birliklar", sections: ["units_pairs", "units_nx"] },
   { key: "Omborlar", sections: ["wh"] },
 ];
+/** Guruh qaysi Excel faylidan va bir xillik nima bo'yicha aniqlanadi. */
+export const FILE_OF: Record<string, string> = { Dubllar: "4-fayl", Tovarlar: "2-fayl", Birliklar: "3-fayl", Omborlar: "1-fayl" };
+export const RULE: Partial<Record<Section, string>> = {
+  dup_star: "Bir xil «Товар ДМС (код)» — bitta guruh", dup_supp: "Bir xil «Товар ДМС (код)» — bitta guruh",
+  dup_food: "Bir xil «Артикул бух.» — bitta guruh", dup_nonfood: "Bir xil «Артикул бух.» — bitta guruh",
+  goods_star: "Dubl guruhidagi kartalar bu yerda takrorlanmaydi", goods_supp: "Dubl guruhidagi kartalar bu yerda takrorlanmaydi",
+};
 export const groupOfSection = (s: Section) => GROUPS.find((g) => g.sections.includes(s))!.key;
 
 export const STATUS: Record<Status, string> = { open: "Qilinmagan", done: "Qilingan", later: "Keyinroq", recheck: "Qayta ko'rish" };
@@ -87,7 +98,7 @@ export const STATUS: Record<Status, string> = { open: "Qilinmagan", done: "Qilin
 const ISSUES: Record<string, [string, string]> = {
   "": ["Izohsiz", "Без замечаний"], dup: ["Бух'da dubl", "Дубль в Бух"], name: ["Nomlar juda farq qiladi", "Названия сильно отличаются"], nopair: ["Juftligi yo'q", "Нет пары"],
   barcode: ["Shtrixkod bo'yicha", "По штрихкоду"], plu: ["Faqat PLU bo'yicha", "Только по PLU"], article: ["Artikul bir necha tovarda", "Артикул у нескольких"], both: ["Ikkala Бух'da", "В обеих Бух"],
-  nowhere: ["Qoldiq bor, Бух'ga ketmaydi", "Есть остаток, в Бух не уходит"], units: ["Birliklar har xil", "Разные единицы"], nocoef: ["Taklif yo'q", "Нет предложения"],
+  nowhere: ["Qoldiq bor, Бух'ga ketmaydi", "Есть остаток, в Бух не уходит"], units: ["Birliklar har xil", "Разные единицы"], same: ["Nomlar bir xil", "Названия одинаковые"], close: ["Nomlar yaqin", "Названия близкие"], far: ["Nomlar farqli", "Названия отличаются"], nocoef: ["Taklif yo'q", "Нет предложения"],
   exact: ["Aniq N marta", "Ровно в N раз"], inexact: ["Aniq emas", "Не ровно"], huge: ["100 martadan ko'p", "Больше 100 раз"], zero: ["Qoldiq nol", "Нулевой остаток"], other: ["Boshqa", "Другое"],
 };
 export const issueLabel = (code: string, lang: "uz" | "ru") => ISSUES[code]?.[lang === "ru" ? 1 : 0] ?? code;

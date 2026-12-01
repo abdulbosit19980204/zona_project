@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from . import realtime
 from .models import History, Item, Ref
-from .xls import num, snapshot, txt
+from .xls import num, snapshot, txt, unit_key
 
 DESTS = ("STAR", "SUPP", "никуда")
 VERDICTS = {
@@ -28,8 +28,10 @@ def clean(it, verdict, answer, comment):
     """(answer, comment) yoki Bad."""
     section, a = it.section, answer if isinstance(answer, dict) else {}
     comment = txt(comment)[:500]
-    if verdict not in VERDICTS[section]:
+    if verdict not in (("merge", "notdup") if is_group(it) else VERDICTS[section]):
         raise Bad("Bu bo'lim uchun noto'g'ri qaror.")
+    if verdict == "notdup":
+        return {}, comment
     if verdict == "yes":
         if not it.data.get("Код ДМС"):
             raise Bad("DMS juftligi yo'q — «Boshqa kod» yoki «DMS'da yo'q» ni tanlang.")
@@ -76,7 +78,7 @@ def clean(it, verdict, answer, comment):
         mybase = section[4:] if section in ("dup_food", "dup_nonfood") else ""
         for code in a.get("added") or []:
             code = txt(code)
-            kind = {"dup_star": ["star"], "dup_supp": ["supp"]}.get(section, ["dms"])
+            kind = [GOODS_OF[section][6:]] if section in GOODS_OF else ["dms"]
             refs = [r for r in Ref.objects.filter(kind__in=kind, code=code) if not mybase or r.extra.get("base", mybase) == mybase]
             want = txt((a.get("names") or {}).get(code)) if isinstance(a.get("names"), dict) else ""
             ref = next((r for r in refs if r.name == want), refs[0] if refs else None)
@@ -100,9 +102,9 @@ def clean(it, verdict, answer, comment):
                 if not k or k <= 0:
                     raise Bad("Koeffitsient 0 dan katta son bo'lsin.")
                 coef[code] = int(k) if float(k).is_integer() else round(k, 6)
-        if section in ("dup_star", "dup_supp") and main in cards:
+        if section in GOODS_OF and main in cards:
             for code, c in cards.items():
-                if code not in out and code != main and c["stock"] and c["unit"] and cards[main]["unit"] and c["unit"] != cards[main]["unit"] and code not in coef:
+                if code not in out and code != main and c["stock"] and c["unit"] and cards[main]["unit"] and unit_key(c["unit"]) != unit_key(cards[main]["unit"]) and code not in coef:
                     raise Bad(f"{code}: birligi asosiy kartadan farq qiladi ({c['unit']} / {cards[main]['unit']}) — koeffitsientni kiriting.")
         return {"main": main, "out": out, "added": added, "names": names, "coef": coef}, comment
     return {}, comment
@@ -138,6 +140,7 @@ def decide(pk, user, verdict, answer=None, comment="", version=None, action="dec
         it = locked(pk, version)
         if verdict == "later":
             apply(it, user, Item.LATER, "", {}, txt(comment)[:500], action, bulk)
+            unlink(it, user)
         elif verdict == "reopen":
             apply(it, user, Item.OPEN, "", {}, txt(comment)[:500], action, bulk)
             unlink(it, user)
@@ -148,33 +151,99 @@ def decide(pk, user, verdict, answer=None, comment="", version=None, action="dec
         return it
 
 
-# ------------------------------------------------------------------ dubl guruhi ↔ tovar qatori
-def _goods(it):
-    section = {"dup_star": "goods_star", "dup_supp": "goods_supp"}.get(it.section)
+# ------------------------------------------------------------------ guruh (bir xil DMS tovari) ↔ tovar qatorlari
+GOODS_OF = {"dup_star": "goods_star", "dup_supp": "goods_supp", "goods_star": "goods_star", "goods_supp": "goods_supp"}
+
+
+def is_group(it):
+    return "cards" in it.data
+
+
+def _rows(it):
+    section = GOODS_OF.get(it.section) if is_group(it) else None
     if not section:
         return Item.objects.none()
-    return Item.objects.filter(section=section, active=True, key__in=[c["code"] for c in it.data["cards"]], issue="dup")
+    return Item.objects.filter(section=section, active=True, key__in=[c["code"] for c in it.data["cards"]])
+
+
+def _released(it):
+    """Guruhdan chiqqan kartalar: ular alohida tovar sifatida yana ko'rib chiqiladi."""
+    codes = {c["code"] for c in it.data["cards"]}
+    if it.status != Item.DONE:
+        return set()
+    return codes if it.verdict == "notdup" else set(it.answer.get("out") or []) & codes
 
 
 def link(it, user):
-    """Dubl guruhi hal bo'ldi: guruhda qolgan kartalarning «дубль в Бух» qatori (o'sha DMS kodi) «Mos» bo'lib yopiladi;
-    qaror o'zgarib guruhdan chiqqan karta yana ochiladi."""
-    if it.section not in ("dup_star", "dup_supp"):
+    """Guruh saqlandi: ichida qolgan kartalar «Mos» bo'lib yopiladi, chiqarilganlari tovarlar ro'yxatiga qaytadi."""
+    if not is_group(it):
         return
-    keep = {c["code"] for c in it.data["cards"]} - set(it.answer.get("out") or []) if it.verdict == "merge" else set()
-    for g in _goods(it):
+    out = _released(it)
+    for g in _rows(it):
         mine = g.answer.get("by_group") == it.pk
-        if g.key in keep and (txt(g.data.get("Код ДМС")), txt(g.data.get("Наименование ДМС"))) == (it.data["ref"], it.data["ref_name"]):
-            if g.status in (Item.OPEN, Item.LATER):
+        if g.key in out:
+            if mine:
+                apply(g, user, Item.OPEN, "", {}, g.comment, "auto", f"g{it.pk}")
+            Item.objects.filter(pk=g.pk).update(covered=False)
+        else:
+            if it.status == Item.DONE and g.status in (Item.OPEN, Item.LATER):
                 apply(g, user, Item.DONE, "yes", {"by_group": it.pk}, g.comment, "auto", f"g{it.pk}")
-        elif mine:
-            apply(g, user, Item.OPEN, "", {}, g.comment, "auto", f"g{it.pk}")
+            Item.objects.filter(pk=g.pk).update(covered=True)
 
 
 def unlink(it, user):
-    for g in _goods(it):
+    """Guruh qayta ochildi: kartalar yana faqat guruh ichida ko'rinadi (xodim alohida hal qilgani o'zgarmaydi)."""
+    for g in _rows(it):
         if g.answer.get("by_group") == it.pk:
             apply(g, user, Item.OPEN, "", {}, g.comment, "auto", f"g{it.pk}")
+            g.refresh_from_db()
+        Item.objects.filter(pk=g.pk).update(covered=g.status == Item.OPEN)
+
+
+def recluster():
+    """Importdan keyin: bir xil DMS tovari (kod + nom) bitta bo'lib chiqsin.
+    4-fayldagi guruh kartalari tovarlar ro'yxatidan yashiriladi; 4-faylda yo'q takrorlar bitta guruh yozuviga yig'iladi."""
+    from .xls import dup_issue, low, name_sim
+    for base in ("star", "supp"):
+        section = f"goods_{base}"
+        rows = {i.key: i for i in Item.objects.filter(section=section, active=True).exclude(key__startswith="grp|")}
+        covered, groups = {}, list(Item.objects.filter(section=f"dup_{base}", active=True))
+        for g in groups:
+            for c in g.data["cards"]:
+                r = rows.get(c["code"])
+                if r is not None:
+                    covered[r.key] = g
+                    c.update(art=txt(r.data.get("Артикул Бух")), brand=r.brand, dms_art=txt(r.data.get("Артикул ДМС")))
+            g.search = low(g.search, *[c.get("art") for c in g.data["cards"]])
+        Item.objects.bulk_update(groups, ["data", "search"], batch_size=100)
+        clusters = {}
+        for r in rows.values():
+            code = txt(r.data.get("Код ДМС"))
+            if code and r.key not in covered:
+                clusters.setdefault((code, txt(r.data.get("Наименование ДМС"))), []).append(r)
+        old = {i.key: i for i in Item.objects.filter(section=section, key__startswith="grp|")}
+        for (code, name), rs in clusters.items():
+            if len(rs) < 2:
+                continue
+            key = f"grp|{code}|{name}"[:160]
+            it = old.pop(key, None) or Item(section=section, key=key)
+            best = max(rs, key=lambda r: (num(r.data.get("Остаток Бух 01.11")) or 0))
+            cards = [{"code": r.key, "name": r.title, "row": r.row, "unit": txt(r.data.get("Ед. Бух")), "stock": num(r.data.get("Остаток Бух 01.11")) or 0, "moved": "",
+                      "suggest": r is best, "plu": "", "brand": r.brand, "art": txt(r.data.get("Артикул Бух")), "dms_art": txt(r.data.get("Артикул ДМС"))} for r in rs]
+            fresh = {"ref": code, "ref_name": name, "cards": cards, "sim": name_sim([c["name"] for c in cards]), "src": 2}
+            if it.pk and it.status == Item.DONE and {c["code"] for c in it.data["cards"]} != {c["code"] for c in cards}:
+                it.status, it.version = Item.RECHECK, it.version + 1
+            it.data, it.title, it.brand, it.issue, it.need, it.active, it.cards = fresh, name[:300], best.brand, dup_issue(cards), True, True, len(cards)
+            it.weight, it.row = sum(abs(c["stock"]) for c in cards), min(c["row"] for c in cards)
+            it.search = low(code, name, *[v for c in cards for v in (c["code"], c["name"], c["art"])])
+            it.save()
+            for r in rs:
+                covered[r.key] = it
+        Item.objects.filter(pk__in=[i.pk for i in old.values()]).update(active=False)
+        hide = [r.pk for r in rows.values() if r.key in covered and r.key not in _released(covered[r.key]) and (r.status == Item.OPEN or r.answer.get("by_group"))]
+        Item.objects.filter(section=section).update(covered=False)
+        for n in range(0, len(hide), 500):
+            Item.objects.filter(pk__in=hide[n:n + 500]).update(covered=True)
 
 
 def undo(h, user):

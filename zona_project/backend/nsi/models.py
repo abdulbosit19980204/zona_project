@@ -34,6 +34,8 @@ class Item(models.Model):
     weight = models.FloatField(default=0)  # qoldiq: kattasi birinchi
     row = models.PositiveIntegerField(default=0)
     active = models.BooleanField(default=True)  # oxirgi importda bor
+    covered = models.BooleanField(default=False, db_default=False)  # dubl guruhi ichida ko'rsatiladi — alohida chiqmaydi
+    cards = models.PositiveSmallIntegerField(default=1, db_default=1)  # nechta kartani birlashtiradi
     status = models.CharField(max_length=8, choices=STATUSES, default=OPEN)
     verdict = models.CharField(max_length=16, blank=True)
     answer = models.JSONField(default=dict)

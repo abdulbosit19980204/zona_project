@@ -4,21 +4,21 @@ import { api } from "@/lib/api/client";
 export type Section = "goods_star" | "goods_supp" | "goods_dms" | "dup_star" | "dup_supp" | "dup_food" | "dup_nonfood" | "units_pairs" | "units_nx" | "wh";
 export type Status = "open" | "done" | "later" | "recheck";
 export type Level = "manager" | "editor" | "viewer";
-export interface Counts { total: number; open: number; done: number; later: number; recheck: number; need: number }
+export interface Counts { total: number; open: number; done: number; later: number; recheck: number; need: number; cards: number }
 export interface Boot {
   me: { id: number; name: string; level: Level; sections: Section[]; edit: Section[]; restricted: boolean; acked: boolean };
   warning: { version: number; uz: string; ru: string };
   counts: Record<Section, Counts>;
   today: number;
 }
-export interface DupCard { code: string; name: string; row: number; unit: string; stock: number; moved: string; suggest: boolean; plu: string; brand: string }
+export interface DupCard { code: string; name: string; row: number; unit: string; stock: number; moved: string; suggest: boolean; plu: string; brand: string; art?: string; dms_art?: string }
 export interface Answer {
   code?: string; name?: string; main?: string; out?: string[]; added?: string[]; names?: Record<string, string>; base?: string; coef?: number | Record<string, number>;
   dest?: string; wh?: string; dep?: string; by_group?: number;
 }
 export type Data = Record<string, string | number | boolean | null | undefined> & { cards?: never };
 export interface Item {
-  id: number; section: Section; key: string; title: string; brand: string; issue: string; need: boolean; weight: number; status: Status;
+  id: number; section: Section; key: string; title: string; brand: string; issue: string; need: boolean; weight: number; cards: number; status: Status;
   verdict: string; answer: Answer; comment: string; version: number; by: string; at: string | null;
   data: Record<string, unknown>;
 }

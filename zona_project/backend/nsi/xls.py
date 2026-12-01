@@ -131,7 +131,7 @@ def parse(wb, kind):
 
 def base(section, row, key, data, **kw):
     return {"section": section, "row": row, "key": key[:160], "data": data, "title": "", "brand": "", "issue": "", "need": True,
-            "weight": 0, "status": Item.OPEN, "verdict": "", "answer": {}, "comment": "", **kw}
+            "weight": 0, "status": Item.OPEN, "verdict": "", "answer": {}, "comment": "", "cards": 1, **kw}
 
 
 def _wh(section, rows, warn):
@@ -214,6 +214,31 @@ def _units(section, rows, warn):
     return out
 
 
+def unit_key(u):
+    """Bir xil birlik: «шт», «шт.», «туба=1 шт.» — bitta; «пачка=5 шт.» — boshqa."""
+    k = re.sub(r"[\s.]", "", low(u))
+    m = re.fullmatch(r"[^=]*=1(\D+)", k)
+    return m.group(1) if m else k
+
+
+def name_sim(names):
+    """Guruhdagi eng uzoq ikki nom o'xshashligi, % (so'zlar bo'yicha; raqam va hajm ham so'z)."""
+    sets = [set(re.findall(r"[\w.,%]+", low(x))) for x in names]
+    worst = 1.0
+    for i, a in enumerate(sets):
+        for b in sets[i + 1:]:
+            worst = min(worst, 2 * len(a & b) / (len(a) + len(b)) if a or b else 1.0)
+    return round(worst * 100)
+
+
+def dup_issue(cards):
+    """Guruh turi: birlik har xil / nomlar bir xil / yaqin / farqli."""
+    if len({unit_key(c["unit"]) for c in cards if c["unit"]}) > 1:
+        return "units"
+    s = name_sim([c["name"] for c in cards])
+    return "same" if s >= 95 else "close" if s >= 60 else "far"
+
+
 def _dup(section, rows, warn):
     bux = section in ("dup_star", "dup_supp")
     groups = collections.OrderedDict()
@@ -230,13 +255,13 @@ def _dup(section, rows, warn):
             cc.append({"code": code, "name": txt(d.get("Наименование Бух" if bux else "Наименование")), "row": n, "unit": txt(d.get("Ед. Бух")),
                        "stock": num(d.get("Остаток Бух 01.11" if bux else "Остаток ДМС 01.11")) or 0, "moved": txt(d.get("Последнее движение"))[:10],
                        "suggest": yes(d.get("Предлагаем основную")), "plu": txt(d.get("PLU")), "brand": txt(d.get("Торговая марка"))})
-        units = {c["unit"] for c in cc if c["unit"]}
+        units = {unit_key(c["unit"]) for c in cc if c["unit"]}
         mixed += bux and len(units) > 1
         main = [c["code"] for c, (_, _, a) in zip(cc, cards) if yes(a.get("Основная"))]
         outs = [c["code"] for c, (_, _, a) in zip(cc, cards) if (NOT_DUP in low(a.get("Комментарий"))) or low(a.get("Дубль?")) == "нет"]
         title = txt(first.get("Наименование ДМС")) if bux else cc[0]["name"]
-        x = base(section, cards[0][0], key, {"group": g, "ref": key, "ref_name": title, "cards": cc}, title=title[:300], brand=cc[0]["brand"][:120],
-                 issue="units" if bux and len(units) > 1 else "", weight=sum(abs(c["stock"]) for c in cc),
+        x = base(section, cards[0][0], key, {"group": g, "ref": key, "ref_name": title, "cards": cc, "sim": name_sim([c["name"] for c in cc])}, title=title[:300], brand=cc[0]["brand"][:120],
+                 issue=dup_issue(cc), cards=len(cc), weight=sum(abs(c["stock"]) for c in cc),
                  comment="; ".join(txt(a.get("Комментарий")) for _, _, a in cards if txt(a.get("Комментарий")) and NOT_DUP not in low(a.get("Комментарий")))[:500])
         if len(main) == 1:
             x.update(status=Item.DONE, verdict="merge", answer={"main": main[0], "out": [c for c in outs if c != main[0]], "added": []})
@@ -315,12 +340,12 @@ def run_import(path, filename, user=None, apply=False):
     now = timezone.now()
     with transaction.atomic() if apply else nullcontext():
         for section, items in parsed.items():
-            old = {i.key: i for i in Item.objects.filter(section=section)}
+            old = {i.key: i for i in Item.objects.filter(section=section).exclude(key__startswith="grp|")}
             new, upd, hist = [], [], []
             st = {"rows": len(items), "new": 0, "changed": 0, "recheck": 0, "missing": 0, "decisions": 0}
             for x in items:
                 it = old.pop(x["key"], None)
-                fresh = {k: x[k] for k in ("title", "data", "brand", "issue", "need", "weight", "row")}
+                fresh = {k: x[k] for k in ("title", "data", "brand", "issue", "need", "weight", "row", "cards")}
                 fresh["search"] = search_of(x)
                 if it is None and partial:
                     continue
@@ -355,7 +380,7 @@ def run_import(path, filename, user=None, apply=False):
             report["sections"][section] = st
             if apply:
                 Item.objects.bulk_create(new, batch_size=300)
-                Item.objects.bulk_update(upd, ["title", "data", "brand", "issue", "need", "weight", "row", "search", "active", "status", "verdict",
+                Item.objects.bulk_update(upd, ["title", "data", "brand", "issue", "need", "weight", "row", "cards", "search", "active", "status", "verdict",
                                                "answer", "comment", "version", "decided_by", "decided_at"], batch_size=100)
                 for n in range(0, len(gone), 500):
                     Item.objects.filter(pk__in=[i.pk for i in gone[n:n + 500]]).update(active=False)
@@ -363,6 +388,8 @@ def run_import(path, filename, user=None, apply=False):
         if apply:
             if partial:
                 return report
+            from .services import recluster
+            recluster()
             have = set(Ref.objects.values_list("kind", "code", "name"))
             Ref.objects.bulk_create([r for r in refs if (r.kind, r.code, r.name) not in have], batch_size=300, ignore_conflicts=True)
             Batch.objects.create(kind=kind, filename=filename[:200], path=str(path), stats=report["sections"], user=user)
@@ -386,6 +413,14 @@ def fill(ws, pen, section, it):
             ws.cell(row, pen[name]).value = safe(value)
     done, a = it.status == Item.DONE, it.answer or {}
     note = it.comment
+    if "cards" in it.data and not section.startswith("dup_"):  # 4-faylda yo'q takror (2-fayl): izoh ustuniga
+        for c in it.data["cards"]:
+            if done:
+                out = it.verdict == "notdup" or c["code"] in (a.get("out") or [])
+                k = (a.get("coef") or {}).get(c["code"])
+                put(c["row"], "Комментарий", "; ".join(x for x in (
+                    NOT_DUP if out else "основная карточка" if c["code"] == a.get("main") else f"дубль, основная {a.get('main')}", f"коэф. {k}" if k else "", note) if x))
+        return
     if section.startswith("dup_"):
         bux = section in ("dup_star", "dup_supp")
         for c in it.data["cards"]:
@@ -453,7 +488,7 @@ def run_export(kind, sections, out):
         for r in range(hr + 1, ws.max_row + 1):  # eski ✎ qiymatlar emas — bazadagi holat
             for c in pen.values():
                 ws.cell(r, c).value = None
-        for it in Item.objects.filter(section=section, active=True).select_related("decided_by").iterator(chunk_size=2000):
+        for it in Item.objects.filter(section=section, active=True).select_related("decided_by").order_by("id").iterator(chunk_size=2000):
             fill(ws, pen, section, it)
             if it.status != Item.OPEN:
                 u = it.decided_by

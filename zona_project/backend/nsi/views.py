@@ -12,7 +12,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Max, Min, Q
+from django.db.models import Count, Max, Min, Q, Sum
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
@@ -67,7 +67,7 @@ def media_dir():
 
 
 def payload(it, full=True):
-    d = {"id": it.pk, "section": it.section, "key": it.key, "title": it.title, "brand": it.brand, "issue": it.issue, "need": it.need,
+    d = {"id": it.pk, "section": it.section, "key": it.key, "title": it.title, "brand": it.brand, "issue": it.issue, "need": it.need, "cards": it.cards,
          "weight": it.weight, "status": it.status, "verdict": it.verdict, "answer": it.answer, "comment": it.comment, "version": it.version,
          "by": name_of(it.decided_by), "at": it.decided_at}
     if full:
@@ -77,11 +77,12 @@ def payload(it, full=True):
 
 # ------------------------------------------------------------------ kirish
 def counts(sections):
-    out = {s: {"total": 0, "open": 0, "done": 0, "later": 0, "recheck": 0, "need": 0} for s in sections}
-    for r in Item.objects.filter(section__in=sections, active=True).values("section", "status").annotate(n=Count("id"), need=Count("id", filter=Q(need=True))).order_by():
+    out = {s: {"total": 0, "open": 0, "done": 0, "later": 0, "recheck": 0, "need": 0, "cards": 0} for s in sections}
+    for r in Item.objects.filter(section__in=sections, active=True, covered=False).values("section", "status").annotate(n=Count("id"), k=Sum("cards"), need=Count("id", filter=Q(need=True))).order_by():
         c = out[r["section"]]
         c[r["status"]] += r["n"]
         c["total"] += r["n"]
+        c["cards"] += r["k"]
         if r["status"] != Item.DONE:
             c["need"] += r["need"]
     return out
@@ -117,7 +118,7 @@ ORDERS = {"queue": ["-need", "-weight", "id"], "name": ["title", "id"], "row": [
 
 def filtered(request, section, params=None):
     p = params if params is not None else request.query_params
-    qs = Item.objects.filter(section=section, active=True)
+    qs = Item.objects.filter(section=section, active=True, covered=False)
     st = p.get("status") or ""
     if st == "todo":
         qs = qs.filter(status__in=[Item.OPEN, Item.RECHECK])
@@ -162,7 +163,7 @@ def facets(request, section):
     """Filtrlar soni: holat, muammo turi, brend."""
     if not guard(request, section):
         return bad(request, "Bu bo'limga ruxsatingiz yo'q.", 403)
-    qs = Item.objects.filter(section=section, active=True)
+    qs = Item.objects.filter(section=section, active=True, covered=False)
     brands = list(qs.exclude(brand="").values("brand").annotate(n=Count("id"), done=Count("id", filter=Q(status=Item.DONE))).order_by("brand"))
     issues = list(qs.values("issue").annotate(n=Count("id"), done=Count("id", filter=Q(status=Item.DONE))).order_by("-n"))
     return Response({"counts": counts([section])[section], "brands": brands, "issues": issues,
@@ -246,7 +247,7 @@ def bulk(request, section):
             if not it:
                 continue
             answer = {}
-            if verdict == "merge":  # taklif qilingan asosiy karta
+            if verdict == "merge" and "cards" in it.data:  # taklif qilingan asosiy karta
                 main = [c["code"] for c in it.data["cards"] if c.get("suggest")]
                 answer = {"main": main[0] if len(main) == 1 else ""}
             elif verdict == "coef":
@@ -345,7 +346,7 @@ def stats(request):
     work = History.objects.filter(section__in=secs, action__in=("decide", "bulk"))
     daily = {str(r["d"]): r["n"] for r in work.filter(undone=False, at__gte=today - timedelta(days=29)).annotate(d=TruncDate("at")).values("d").annotate(n=Count("id")).order_by()}
     days = [(today - timedelta(days=29 - i)).date() for i in range(30)]
-    done = Item.objects.filter(section__in=secs, active=True, status=Item.DONE)
+    done = Item.objects.filter(section__in=secs, active=True, covered=False, status=Item.DONE)
     by_item = {r["decided_by"]: r["n"] for r in done.values("decided_by").annotate(n=Count("id")).order_by()}
     people = []
     users = {u.pk: u for u in User.objects.filter(Q(pk__in=work.values("user_id")) | Q(nsi_access__isnull=False))}
@@ -368,7 +369,7 @@ def stats(request):
     speed = round(sum(active_days[-7:]) / len(active_days[-7:]), 1) if active_days else 0
     return Response({"counts": cnt, "left": left, "speed": speed, "forecast_days": -(-left // int(speed)) if speed >= 1 else None,
                      "daily": [{"d": str(d), "n": daily.get(str(d), 0)} for d in days], "people": people,
-                     "issues": list(Item.objects.filter(section__in=secs, active=True).exclude(issue="").values("section", "issue")
+                     "issues": list(Item.objects.filter(section__in=secs, active=True, covered=False).exclude(issue="").values("section", "issue")
                                     .annotate(n=Count("id"), done=Count("id", filter=Q(status=Item.DONE))).order_by("section", "-n"))})
 
 

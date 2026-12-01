@@ -168,11 +168,56 @@ class NsiTests(TestCase):
         self.assertEqual(self.dec(self.star, g, "reopen").status_code, 200)
         self.assertEqual(self.it("goods_star", "001").status, "open")
 
+    def test_same_product_shown_once(self):
+        c = self.api(self.star).get("/api/nsi/bootstrap/").data["counts"]
+        self.assertEqual((c["goods_star"]["total"], c["dup_star"]["total"], c["dup_star"]["cards"]), (2, 2, 4))
+        g = self.it("dup_star", "D1")
+        self.assertEqual([x["art"] for x in g.data["cards"]], ["A1", "A1"])
+        self.dec(self.star, g, "merge", {"main": "001", "out": []})
+        self.assertTrue(self.it("goods_star", "002").covered)
+        g.refresh_from_db()
+        self.dec(self.star, g, "notdup")  # dubl emas — kartalar alohida ko'rib chiqiladi
+        for k in ("001", "002"):
+            x = self.it("goods_star", k)
+            self.assertEqual((x.covered, x.status), (False, "open"))
+        self.dec(self.star, self.it("goods_star", "001"), "yes")
+        g.refresh_from_db()
+        self.dec(self.star, g, "reopen")
+        self.assertEqual((self.it("goods_star", "001").covered, self.it("goods_star", "002").covered), (False, True))
+
+    def test_cluster_missing_in_file4(self):
+        wb = load_workbook(self.g)
+        wb["Бух STAR"].append(["C", "005", "Крем 2", "A4", "шт", 7, "D4", "Крем", "A4", "шт."])
+        wb["Бух STAR"].append(["C", "006", "Тушь", "A4", "шт", 7, "D4", "Тушь NF", "A4", "шт."])  # kod bir xil, tovar boshqa
+        wb.save(self.dir / "g3.xlsx")
+        xls.run_import(str(self.dir / "g3.xlsx"), "g.xlsx", apply=True)
+        grp = Item.objects.get(section="goods_star", key__startswith="grp|", active=True)
+        self.assertEqual(sorted(x["code"] for x in grp.data["cards"]), ["004", "005"])
+        self.assertEqual(self.api(self.star).get("/api/nsi/s/goods_star/").data["count"], 3)  # 003, 006, guruh
+        self.assertEqual(self.dec(self.star, grp, "yes").status_code, 400)
+        self.assertEqual(self.dec(self.star, grp, "merge", {"main": "005"}).status_code, 200)
+        self.assertEqual(self.it("goods_star", "004").verdict, "yes")
+        r = self.api(self.star).get("/api/nsi/export/goods/")
+        p = self.dir / "o3.xlsx"
+        p.write_bytes(r.content)
+        ws = load_workbook(p)["Бух STAR"]
+        self.assertEqual([ws.cell(r_, 14).value for r_ in (10, 11)], ["дубль, основная 005", "основная карточка"])
+        xls.run_import(str(self.dir / "g3.xlsx"), "g.xlsx", apply=True)  # qayta import qarorni buzmaydi
+        grp.refresh_from_db()
+        self.assertEqual((grp.status, grp.active), ("done", True))
+        self.assertTrue(self.it("goods_star", "004").covered)
+
     def test_dup_undo_reopens_goods(self):
         g = self.it("dup_star", "D1")
         r = self.dec(self.star, g, "merge", {"main": "001"})
         self.api(self.star).post("/api/nsi/undo/", {"history": r.data["history"]}, format="json")
         self.assertEqual(self.it("goods_star", "002").status, "open")
+
+    def test_unit_key(self):
+        self.assertEqual({xls.unit_key(u) for u in ("шт", "шт.", "Туба=1 шт.", "пачка=1 шт")}, {"шт"})
+        self.assertNotEqual(xls.unit_key("пачка=5 шт."), "шт")
+        self.assertNotEqual(xls.unit_key("пачка=10 шт."), xls.unit_key("шт"))
+        self.assertNotEqual(xls.unit_key("пачка=0.08 килограмм"), "килограмм")
 
     def test_dup_units_need_coef(self):
         g = self.it("dup_star", "D4")
@@ -202,8 +247,8 @@ class NsiTests(TestCase):
         self.dec(self.star, self.it("goods_star", "004"), "yes")
         c = self.api(self.star)
         self.assertEqual(c.get("/api/nsi/s/goods_star/?status=done").data["count"], 1)
-        self.assertEqual(c.get("/api/nsi/s/goods_star/?status=todo").data["count"], 3)
-        self.assertEqual(c.get("/api/nsi/s/goods_star/?q=ШАМПУНЬ 400мл").data["count"], 1)
+        self.assertEqual(c.get("/api/nsi/s/goods_star/?status=todo").data["count"], 1)  # 001 va 002 dubl guruhida — takrorlanmaydi
+        self.assertEqual(c.get("/api/nsi/s/goods_star/?q=МЫЛО").data["count"], 1)
         self.assertEqual(c.get("/api/nsi/s/goods_star/?issue=none").data["count"], 1)
         self.assertEqual(c.get("/api/nsi/s/goods_star/?brand=C").data["count"], 1)
         self.assertEqual(c.get("/api/nsi/s/goods_star/?mine=1").data["count"], 1)
@@ -233,7 +278,7 @@ class NsiTests(TestCase):
         ws = wb["Бух STAR"]
         self.assertEqual([ws.cell(10, c).value for c in (12, 14)], ["да", "'=1+1"])
         self.assertEqual([ws.cell(9, c).value for c in (12, 13, 14)], ["нет", "D9", "Тушь"])
-        self.assertEqual(ws.cell(7, 12).value, "да")  # dubl guruhidan
+        self.assertEqual(ws.cell(7, 12).value, "да")  # dubl guruhidan (qator yashirin bo'lsa ham faylga yoziladi)
         r = self.api(self.star).get("/api/nsi/export/dups/")
         p.write_bytes(r.content)
         ws = load_workbook(p)["Бух STAR"]

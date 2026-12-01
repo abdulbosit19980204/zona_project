@@ -22,6 +22,11 @@ const n = (v: unknown) => (typeof v === "number" ? v : Number(s(v).replace(",", 
 
 /* ------------------------------------------------------------------ matn farqi */
 const norm = (w: string) => w.toLowerCase().replace(/ё/g, "е").replace(/[«»"'`.,;:()]/g, "");
+/** «шт», «шт.», «туба=1 шт.» — bitta birlik (server bilan bir xil qoida: unit_key). */
+function unitKey(u: string) {
+  const k = u.toLowerCase().replace(/[\s.]/g, "");
+  return /^[^=]*=1(\D+)$/.exec(k)?.[1] ?? k;
+}
 const words = (t: string) => t.split(/(\s+)/);
 function keySet(t: string) {
   return new Set(words(t).map(norm).filter(Boolean));
@@ -198,7 +203,7 @@ function GoodsCard({ item, decide, edit }: CardProps) {
   const uB = s(d["Ед. ДМС"]);
   const pair = !!s(d["Код ДМС"]);
   const artOk = !!artA && artA.toLowerCase() === artB.toLowerCase();
-  const unitOk = norm(uA) === norm(uB);
+  const unitOk = unitKey(uA) === unitKey(uB);
   const sim = Math.round(similarity(nameA, nameB) * 100);
   const go = (v: string, a: Answer = {}) => decide(v, a, c);
   useKeys({ "1": pair ? () => go("yes") : undefined, "2": () => setFind(true), "3": () => go("none"), "4": () => go("later") }, edit && !find);
@@ -294,7 +299,8 @@ function DupGroup({ item, decide, edit }: CardProps) {
   const t = useT();
   const cards = item.data.cards as DupCard[];
   const a = item.answer;
-  const bux = item.section === "dup_star" || item.section === "dup_supp";
+  const bux = item.section !== "dup_food" && item.section !== "dup_nonfood";
+  const star = item.section.endsWith("_star");
   const [main, setMain] = useState(a.main ?? cards.find((x) => x.suggest)?.code ?? "");
   const [out, setOut] = useState<string[]>(a.out ?? []);
   const [added, setAdded] = useState<string[]>(a.added ?? []);
@@ -305,7 +311,7 @@ function DupGroup({ item, decide, edit }: CardProps) {
   const mainCard = cards.find((x) => x.code === main);
   const keep = cards.filter((x) => !out.includes(x.code));
   const total = keep.reduce((sum, x) => {
-    const differs = x.code !== main && mainCard?.unit && x.unit && x.unit !== mainCard.unit;
+    const differs = x.code !== main && mainCard?.unit && x.unit && unitKey(x.unit) !== unitKey(mainCard.unit);
     return sum + x.stock * (differs ? Number(coef[x.code]?.replace(",", ".")) || 0 : 1);
   }, 0);
   const valid = !!main && keep.length + added.length > 1;
@@ -315,14 +321,17 @@ function DupGroup({ item, decide, edit }: CardProps) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <span className="font-mono text-muted-foreground">{s(item.data.ref)}</span><span className="font-medium">{s(item.data.ref_name)}</span>
+        <span className="rounded-md bg-violet/12 px-2 py-1 text-violet"><span className="text-xs">{bux ? "Товар ДМС" : "Артикул бух."}</span> <CopyCode code={s(item.data.ref)} /></span>
+        <span className="text-base font-medium">{s(item.data.ref_name)}</span>
+        <Badge variant="secondary">{t("{n} ta bir xil karta", { n: cards.length })}</Badge>
         <IssueChip item={item} />
+        {item.data.src === 2 && <Badge variant="outline">{t("4-faylda yo'q takror")}</Badge>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((x) => {
           const isMain = x.code === main;
           const isOut = out.includes(x.code);
-          const differs = !!mainCard && !isMain && !isOut && !!x.unit && !!mainCard.unit && x.unit !== mainCard.unit;
+          const differs = !!mainCard && !isMain && !isOut && !!x.unit && !!mainCard.unit && unitKey(x.unit) !== unitKey(mainCard.unit);
           return (
             <div key={x.code} className={cn("flex flex-col rounded-xl border bg-card p-4 transition-all", isMain && "border-primary ring-2 ring-primary/25", isOut && "border-dashed opacity-60")}>
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -335,7 +344,10 @@ function DupGroup({ item, decide, edit }: CardProps) {
                 <Field label={t("Kod")}><CopyCode code={x.code} /></Field>
                 <Field label={t("Qoldiq")}><span className="font-mono">{fmtNum(x.stock, 3)}</span></Field>
                 {bux ? <Field label={t("Birlik")} tone={differs ? "bad" : undefined}>{x.unit || "—"}</Field> : <Field label="PLU">{x.plu || "—"}</Field>}
-                {bux ? <Field label={t("Oxirgi harakat")}>{x.moved || "—"}</Field> : <Field label={t("Brend")}>{x.brand || "—"}</Field>}
+                {bux && <Field label={t("Artikul")} tone={x.art && x.dms_art && x.art !== x.dms_art ? "bad" : undefined}>{x.art || "—"}</Field>}
+                {bux && <Field label={t("Oxirgi harakat")}>{x.moved || "—"}</Field>}
+                <Field label={t("Brend")}>{x.brand || "—"}</Field>
+                {!isMain && names0 && <Field label={t("Asosiyga o'xshashligi")} tone={similarity(x.name, names0) >= 0.95 ? "ok" : similarity(x.name, names0) < 0.6 ? "bad" : undefined}><span className="font-mono">{Math.round(similarity(x.name, names0) * 100)}%</span></Field>}
               </div>
               {differs && edit && (
                 <label className="mt-3 block text-xs text-muted-foreground">{t("Koeffitsient: 1 {a} = ? {b}", { a: x.unit, b: mainCard!.unit })}
@@ -379,14 +391,14 @@ function DupGroup({ item, decide, edit }: CardProps) {
           <Reopen item={item} decide={decide} />
         </Actions>
       )}
-      <Lookup open={find} onOpenChange={setFind} kind={item.section === "dup_star" ? "star" : item.section === "dup_supp" ? "supp" : "dms"} base={item.section === "dup_food" ? "food" : item.section === "dup_nonfood" ? "nonfood" : ""} title={t("Karta qo'shish")}
+      <Lookup open={find} onOpenChange={setFind} kind={!bux ? "dms" : star ? "star" : "supp"} base={item.section === "dup_food" ? "food" : item.section === "dup_nonfood" ? "nonfood" : ""} title={t("Karta qo'shish")}
         onPick={(r) => { if (!cards.some((x) => x.code === r.code) && !added.includes(r.code)) { setAdded([...added, r.code]); setNames({ ...names, [r.code]: r.name }); } }} />
     </>
   );
 }
 function IssueChip({ item }: { item: Item }) {
   const lang = useLang();
-  return item.issue ? <Badge variant="outline" className="border-transparent bg-warning/15 text-warning">{issueLabel(item.issue, lang)}</Badge> : null;
+  return item.issue ? <Badge variant="outline" className={cn("border-transparent", item.issue === "same" ? "bg-success/12 text-success" : "bg-warning/15 text-warning")}>{issueLabel(item.issue, lang)}</Badge> : null;
 }
 
 /* ------------------------------------------------------------------ birliklar */
@@ -555,7 +567,7 @@ export function Extra({ item, open }: { item: Item; open: (section: Item["sectio
 }
 
 export function ItemCard(p: CardProps) {
-  if (p.item.section.startsWith("dup_")) return <DupGroup {...p} />;
+  if (p.item.data.cards) return <DupGroup {...p} />;
   if (p.item.section === "goods_dms") return <DmsCard {...p} />;
   if (p.item.section.startsWith("goods_")) return <GoodsCard {...p} />;
   if (p.item.section === "wh") return <WhCard {...p} />;

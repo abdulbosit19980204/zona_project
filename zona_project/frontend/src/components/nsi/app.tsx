@@ -25,7 +25,7 @@ import { useUI } from "@/stores/ui";
 
 import { AccessView, ExchangeView, HistoryView, StatsView } from "./admin";
 import { nsi, type Boot, type Section } from "./api";
-import { GROUPS, LEVELS, SEC, groupOfSection, useLang, useT } from "./i18n";
+import { FILE_OF, GROUPS, LEVELS, SEC, groupOfSection, useLang, useT } from "./i18n";
 import { useLive, useNsiLive } from "./live";
 import { WarningStrip, WorkPage } from "./work";
 
@@ -72,7 +72,7 @@ function Nav({ boot, tab, go }: { boot: Boot; tab: string; go: (t: string) => vo
           const Icon = ICON[g.key];
           return (
             <div key={g.key} className="mt-2">
-              <div className="flex items-center gap-2 px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80"><Icon className="size-3.5" />{t(g.key)}</div>
+              <div className="flex items-center gap-2 px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/80"><Icon className="size-3.5" />{t(g.key)}<span className="ml-auto font-normal normal-case tracking-normal">{t(FILE_OF[g.key])}</span></div>
               <div className="ml-3 border-l pl-2">{list.map((s) => <NavBtn key={s} active={tab === s} n={boot.counts[s].total - boot.counts[s].done} onClick={() => go(s)}>{SEC[s]}</NavBtn>)}</div>
             </div>
           );
@@ -157,7 +157,7 @@ function Home({ boot, go }: { boot: Boot; go: (t: string) => void }) {
         const Icon = ICON[g.key];
         return (
           <section key={g.key} className="mt-6">
-            <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold"><Icon className="size-4 text-primary" />{t(g.key)}</h2>
+            <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold"><Icon className="size-4 text-primary" />{t(g.key)}<span className="text-xs font-normal text-muted-foreground">{t(FILE_OF[g.key])}</span></h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {list.map((s, i) => {
                 const c = boot.counts[s];
@@ -168,7 +168,7 @@ function Home({ boot, go }: { boot: Boot; go: (t: string) => void }) {
                     <div className="flex items-center justify-between gap-2"><span className="font-semibold">{SEC[s]}</span><span className="font-mono text-sm text-muted-foreground">{Math.floor(p * 100)}%</span></div>
                     <div className="mt-3 h-1.5 shrink-0 overflow-hidden rounded-full bg-muted"><motion.div initial={{ width: 0 }} animate={{ width: `${p * 100}%` }} className="h-full rounded-full bg-success" /></div>
                     <div className="mt-auto flex items-end justify-between gap-2 pt-3 text-xs text-muted-foreground">
-                      <span>{fmtNum(c.done)} / {fmtNum(c.total)}{c.need > 0 && <><br /><span className="text-warning">{t("Qo'lda ko'rish shart")}: {fmtNum(c.need)}</span></>}</span>
+                      <span>{fmtNum(c.done)} / {fmtNum(c.total)}{c.cards > c.total && <> · {t("{n} karta", { n: fmtNum(c.cards) })}</>}{c.need > 0 && <><br /><span className="text-warning">{t("Qo'lda ko'rish shart")}: {fmtNum(c.need)}</span></>}</span>
                       <span className="inline-flex items-center gap-1 font-medium text-primary">{t(!boot.me.edit.includes(s) ? "Ko'rish" : c.done ? "Davom ettirish" : "Boshlash")}<ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
                     </div>
                   </motion.button>

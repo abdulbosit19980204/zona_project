@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 import { nsi, type Answer, type Boot, type Filters, type Item, type Page, type Section } from "./api";
 import { Extra, ItemCard, StatusBadge } from "./cards";
-import { SEC, groupOfSection, issueLabel, useLang, useT, verdictKey } from "./i18n";
+import { RULE, SEC, groupOfSection, issueLabel, useLang, useT, verdictKey } from "./i18n";
 import { sendFocus, useLive, usePatchItem } from "./live";
 
 const EMPTY: Filters = { status: "todo", issue: "", brand: "", q: "", order: "", stock: "", mine: "" };
@@ -153,7 +153,7 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
         action: r.history ? { label: t("Bekor qilish"), onClick: () => void undo({ history: r.history! }) } : undefined,
       });
       refresh();
-      if (before.section.startsWith("dup_")) void qc.invalidateQueries({ queryKey: ["nsi", "items", before.section === "dup_star" ? "goods_star" : "goods_supp"] });
+      if (before.data.cards) void qc.invalidateQueries({ queryKey: ["nsi", "items", before.section.endsWith("_star") ? "goods_star" : "goods_supp"], refetchType: before.section.startsWith("goods") ? "active" : "none" });
     } catch (e) {
       if (axios.isAxiosError(e) && e.response?.status === 409 && e.response.data?.item) patch(e.response.data.item as Item);
       toast.error(t("Saqlanmadi"), { description: errorMessage(e) });
@@ -210,7 +210,8 @@ export function WorkPage({ section, boot, openId, go }: { section: Section; boot
         <Ring value={c.total ? c.done / c.total : 0} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold tracking-tight">{SEC[section]}<span className="ml-2 text-sm font-normal text-muted-foreground">{t(groupOfSection(section))}</span></h1>
-          <p className="truncate text-sm text-muted-foreground">{fmtNum(c.done)} / {fmtNum(c.total)} · {t("{n} qoldi", { n: fmtNum(c.total - c.done) })} · {t("Bugun: {n}", { n: boot.today })}{saving > 0 && ` · ${t("Saqlanmoqda…")}`}</p>
+          <p className="truncate text-sm text-muted-foreground">{fmtNum(c.done)} / {c.cards > c.total ? t("{n} guruh", { n: fmtNum(c.total) }) : fmtNum(c.total)}{c.cards > c.total && ` (${t("{n} karta", { n: fmtNum(c.cards) })})`} · {t("{n} qoldi", { n: fmtNum(c.total - c.done) })} · {t("Bugun: {n}", { n: boot.today })}{saving > 0 && ` · ${t("Saqlanmoqda…")}`}</p>
+          {RULE[section] && <p className="truncate text-xs text-muted-foreground" title={t(RULE[section]!)}>{t(RULE[section]!)}</p>}
         </div>
         {!boot.me.edit.includes(section) && <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex"><Eye className="size-4" />{t("Faqat ko'rish")}</span>}
         <div className="flex rounded-lg border p-0.5">
@@ -337,14 +338,14 @@ function Row({ item, edit, checked, onCheck, onOpen }: { item: Item; edit: boole
   const t = useT();
   const lang = useLang();
   const d = item.data;
-  const second = item.section.startsWith("dup_") ? `${(d.cards as unknown[]).length} × ${String(d.ref)}`
+  const second = item.data.cards ? `${(d.cards as unknown[]).length} × ${String(d.ref)}`
     : [String(d["Наименование ДМС"] ?? "") !== item.title ? d["Наименование ДМС"] : "", d["Ед. Бух"], d["Ед. ДМС"]].filter(Boolean).join(" · ");
   return (
     <div className={cn("flex items-center gap-3 border-b px-3 py-2.5 last:border-0 hover:bg-muted/50 [contain-intrinsic-size:auto_64px] [content-visibility:auto]", checked && "bg-primary/6")}>
       {edit && <label className="-m-2 grid size-10 shrink-0 place-items-center"><Checkbox checked={checked} onCheckedChange={onCheck} aria-label={item.title} /></label>}
       <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
         <div className="truncate text-sm font-medium">{item.title}</div>
-        <div className="truncate text-xs text-muted-foreground"><span className="font-mono">{item.section.startsWith("goods") ? item.key : ""}</span> {second}</div>
+        <div className="truncate text-xs text-muted-foreground"><span className="font-mono">{item.section.startsWith("goods") && !item.data.cards ? item.key : ""}</span> {second}</div>
       </button>
       {item.issue && <span className="hidden shrink-0 text-xs text-warning lg:block">{issueLabel(item.issue, lang)}</span>}
       <span className="hidden w-24 shrink-0 text-right font-mono text-xs text-muted-foreground sm:block">{fmtNum(item.weight)}</span>

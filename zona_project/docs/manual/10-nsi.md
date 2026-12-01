@@ -23,6 +23,11 @@ Ogohlantirish har ish ekranida va to'plam bilan saqlashda ko'rinib turadi.
 - Saqlangandan keyin «Bekor qilish» chiqadi; keyin ham **Tarix** bo'limidan qaytarish mumkin.
 
 ## 3. Dublni birlashtirish
+Bir xil tovar bitta ekranda chiqadi: STAR va SUPP da «Товар ДМС (код)», Food va NonFood da «Артикул бух.» bo'yicha (4-fayldagi guruhlar aynan o'zi).
+Guruhdagi kartalar «Tovarlar» ro'yxatida takrorlanmaydi; 4-faylda yo'q, lekin 2-faylda bir xil DMS tovariga bog'langan kartalar ham bitta guruh bo'lib chiqadi.
+Guruh turi bo'yicha filtr: nomlar bir xil / yaqin / farqli, birliklar har xil. «шт», «шт.», «туба=1 шт.» — bitta birlik deb olinadi.
+Guruhdan chiqarilgan karta tovarlar ro'yxatiga alohida qaytadi.
+
 Asosiy kartani tanlang; boshqa tovar bo'lsa «Guruhdan chiqarish»; yetishmasa «Karta qo'shish». Birlik har xil va qoldiq bor bo'lsa koeffitsient
 so'raladi. Guruh saqlangach, shu kartalarning «Дубль в Бух» tovar qatorlari avtomatik «Mos» bo'ladi; bekor qilinsa — qayta ochiladi.
 
