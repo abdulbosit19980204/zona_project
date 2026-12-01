@@ -96,6 +96,9 @@ class Settings(models.Model):
     category_owners = models.JSONField("Toifa bo'yicha mas'ul", null=True, blank=True)
     # zaxira mas'ul (aralash ishlar, masalan aksiya): javobda asosiy bilan birga belgilanadi, PRBC'da hamijrochi
     category_backups = models.JSONField("Toifa bo'yicha zaxira mas'ul", null=True, blank=True)
+    # operatorlar guruhi (Group.profile = operators): toifa mas'uli va zaxirasi; yo'q bo'lsa — yuqoridagi (tashqi jamoa — hech qachon)
+    operator_owners = models.JSONField("Operatorlar guruhi: toifa mas'uli", null=True, blank=True)
+    operator_backups = models.JSONField("Operatorlar guruhi: zaxira mas'ul", null=True, blank=True)
     # AI'siz semantik qidiruv (support.semantic): FAQ topilmasa — eng yaqin yozuv, o'xshashlik chegaradan yuqori bo'lsa
     semantic_enabled = models.BooleanField("Semantik qidiruv (AI'siz)", default=False, db_default=False)
     semantic_threshold = models.PositiveSmallIntegerField("Semantik qidiruv chegarasi (%)", default=90, db_default=90)
@@ -180,6 +183,8 @@ class Group(models.Model):
     """Bot qo'shilgan Telegram guruh. Rejim guruh bo'yicha alohida (standart — bot rejimi)."""
 
     INHERIT = "inherit"
+    AGENTS, OPERATORS = "agents", "operators"
+    PROFILES = [(AGENTS, "Savdo agentlari"), (OPERATORS, "1C operatorlari (ofis)")]
     bot = models.ForeignKey(Bot, on_delete=models.CASCADE, related_name="groups")
     chat_id = models.BigIntegerField()
     title = models.CharField(max_length=200, blank=True)
@@ -193,6 +198,8 @@ class Group(models.Model):
     # o'rganish va «hal bo'ldimi» eslatmalaridan chiqariladi; PRBC vazifasi «[TEST]», muddat/eskalatsiyasiz (T1)
     is_test = models.BooleanField("Test guruh", default=False, db_default=False)
     creates_tasks = models.BooleanField("Savollardan PRBC vazifa ochiladi", default=True, db_default=True)
+    # profil (O1): operatorlar guruhida tashqi jamoa (Pro-target) mas'ul emas, toifa mas'ullari va yozuvlar alohida
+    profile = models.CharField("Guruh profili", max_length=10, choices=PROFILES, default=AGENTS, db_default=AGENTS)
     # eski guruh: savollarga javob berilmaydi — yozgan odamga "savolingizni yangi guruhga yozing" (havola bilan)
     redirect_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="redirected_from")
     invite_link = models.CharField("Guruhga taklif havolasi", max_length=200, blank=True, default="", db_default="")
@@ -256,6 +263,8 @@ class Entry(models.Model):
                                   db_default="", choices=[("", "Umumiy"), ("file", "Fayl"), ("photo", "Rasm"), ("off", "Yo'q")])
     # qaysi savollardan o'rganilgan (Message id) — tasdiqlashda savol matni va barcha fayllari ko'rsatiladi
     sources = models.JSONField("Manba savollar (Message id)", null=True, blank=True)
+    audience = models.CharField("Qaysi guruhlarda: '' — hamma, agents — savdo agentlari, operators — 1C operatorlari", max_length=10,
+                                blank=True, default="", db_default="")
     answer_mode = models.CharField("Chatda javob: '' — umumiy sozlama, on — har doim, off — faqat o'rganish",
                                    max_length=3, blank=True, default="", db_default="")
     variants = models.JSONField("Javobning qayta yozilgan variantlari (AI, mazmuni bir xil)", null=True, blank=True)

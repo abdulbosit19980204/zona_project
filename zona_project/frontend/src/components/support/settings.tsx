@@ -229,6 +229,12 @@ function GroupRow({ g, list, t, onSave, pending, onLeave }: {
             {g.last_message_at && <span>· {fmtDate(g.last_message_at)}</span>}
             {g.is_test && <span className="rounded bg-warning/15 px-1 font-medium text-warning">{t("grpTestBadge")}</span>}
           </div>
+          <select className="mt-1 h-7 rounded-md border bg-background px-1 text-[11px]" value={g.profile ?? "agents"} disabled={pending}
+            aria-label={t("grpProfile")} title={t("grpProfileHint")}
+            onChange={(e) => onSave({ profile: e.target.value as SupportGroup["profile"] })}>
+            <option value="agents">{t("grpProfAgents")}</option>
+            <option value="operators">{t("grpProfOperators")}</option>
+          </select>
         </td>
         <td className="px-2 py-2 text-right tabular-nums">{g.questions_7d}</td>
         <td className="px-2 py-2">
@@ -402,6 +408,11 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
           <CategoryOwners t={t} value={f.category_owners} backups={f.category_backups}
             onSave={(v) => { setF({ ...f, category_owners: v }); toggle.mutate({ category_owners: v }); }}
             onSaveBackup={(v) => { setF({ ...f, category_backups: v }); toggle.mutate({ category_backups: v }); }} />
+        </Section>
+        <Section title={t("t_opOwners")} hint={t("t_opOwnersHint")}>
+          <CategoryOwners t={t} value={f.operator_owners} backups={f.operator_backups}
+            onSave={(v) => { setF({ ...f, operator_owners: v }); toggle.mutate({ operator_owners: v }); }}
+            onSaveBackup={(v) => { setF({ ...f, operator_backups: v }); toggle.mutate({ operator_backups: v }); }} />
         </Section>
       </div>
     );

@@ -4,6 +4,12 @@
 
 ## 2026-12-01
 
+- **Guruh profili: agentlar / 1C operatorlari (O1).** Sozlamalar → Guruhlar'da guruh nomi ostida. Operatorlar guruhida Pro-target hech qachon
+  mas'ul emas; toifa mas'ullari alohida (Sozlamalar → Mas'ullar → «Operatorlar guruhi mas'ullari»); yozuvda «Qaysi guruhlarda» (hamma /
+  agentlar / operatorlar). Agentlar guruhlarida hech narsa o'zgarmaydi.
+- **Operatorlar guruhi: bitta holat (O3) va ommaviy nosozlik (O4).** «FOOD», «+», filial nomi, AnyDesk raqami, izohsiz rasm — oldingi
+  murojaatga qo'shimcha; boshqa filialning «+» / «bizda ham» xabari — o'sha nosozlikka. 15 daqiqada 3 xodim «1C ishlamayapti» desa — bitta
+  karta («Internet / tarmoq» mas'uli va zaxirasi) va bitta vazifa, har biriga alohida javob emas.
 - **Parol saqlanmaydi (O5).** Guruh xabari va skrinshotdagi «Parol: …» qiymati bazaga yozilishdan oldin «•••» bo'ladi; AI va o'rganishga
   berilmaydi. «Parol ishlamayapti» kabi savollar o'zgarmaydi.
 - **Va'da — yechim emas (O2).** PRBC'da Done bo'lsa ham xodim guruhda faqat «ok tekshirib ko'ramiz» degan bo'lsa — savol yopilmaydi,

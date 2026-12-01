@@ -21,12 +21,12 @@ import { useSt, type SKey } from "./i18n";
 
 interface Draft {
   kind: EntryKind; title: string; questions: string; triggers: string; extract: string; answer: string; answer_ru: string;
-  ask_first: string; creates_task: boolean; task_assignee: string; answer_mode: "" | "on" | "off"; responsible: number | null;
+  ask_first: string; creates_task: boolean; task_assignee: string; answer_mode: "" | "on" | "off"; audience: "" | "agents" | "operators"; responsible: number | null;
   auto_close: number;
 }
 
 const blank: Draft = { kind: "faq", title: "", questions: "", triggers: "", extract: "", answer: "", answer_ru: "", ask_first: "",
-  creates_task: false, task_assignee: "", answer_mode: "", responsible: null, auto_close: 0 };
+  creates_task: false, task_assignee: "", answer_mode: "", audience: "", responsible: null, auto_close: 0 };
 
 function toDraft(e?: Entry): Draft {
   if (!e) return blank;
@@ -35,7 +35,7 @@ function toDraft(e?: Entry): Draft {
     kind: e.kind, title: p.title ?? e.title, questions: unlines(p.questions ?? e.questions), triggers: unlines(p.triggers ?? e.triggers),
     extract: unlines(p.extract ?? e.extract), answer: p.answer ?? e.answer, answer_ru: p.answer_ru ?? e.answer_ru,
     ask_first: (p as { ask_first?: string }).ask_first ?? e.ask_first ?? "",
-    creates_task: !!e.creates_task, task_assignee: e.task_assignee ?? "", answer_mode: e.answer_mode ?? "",
+    creates_task: !!e.creates_task, task_assignee: e.task_assignee ?? "", answer_mode: e.answer_mode ?? "", audience: e.audience ?? "",
     responsible: e.responsible ?? null, auto_close: e.auto_close ?? 0,
   };
 }
@@ -73,7 +73,7 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
   const body = () => ({
     kind: d.kind, title: d.title.trim(), questions: lines(d.questions), triggers: lines(d.triggers), extract: lines(d.extract),
     answer: d.answer.trim(), answer_ru: d.answer_ru.trim(), ask_first: d.ask_first.trim(),
-    creates_task: d.creates_task, task_assignee: d.task_assignee.trim().replace(/^@/, ""), answer_mode: d.answer_mode,
+    creates_task: d.creates_task, task_assignee: d.task_assignee.trim().replace(/^@/, ""), answer_mode: d.answer_mode, audience: d.audience,
     attachments: files.map((f) => f.id), media_drafts: drafts.filter((i) => files.some((f) => f.id === i)), media_mode: mediaMode,
     responsible: d.responsible, auto_close: Math.max(0, Math.min(1440, d.auto_close || 0)),
   });
@@ -152,6 +152,11 @@ function EditorBody({ e, initial, onOpenChange }: { e?: Entry; initial: Draft; o
               <Segmented size="sm" value={d.answer_mode || "auto"} onChange={(v) => setD({ ...d, answer_mode: v === "auto" ? "" : v as "on" | "off" })}
                 options={[{ value: "auto", label: t("mode_auto") }, { value: "on", label: t("mode_on") }, { value: "off", label: t("mode_offL") }]} />
               <p className="text-xs text-muted-foreground">{t("modeHint3")}</p>
+            </div>
+            <div className="grid gap-2 rounded-lg border p-3">
+              <div className="text-sm font-medium">{t("audTitle")}</div>
+              <Segmented size="sm" value={d.audience || "all"} onChange={(v) => setD({ ...d, audience: v === "all" ? "" : v as "agents" | "operators" })}
+                options={[{ value: "all", label: t("audAll") }, { value: "agents", label: t("grpProfAgents") }, { value: "operators", label: t("grpProfOperators") }]} />
             </div>
             {e && <Variants e={e} />}
             <div className={cn("grid gap-2 rounded-lg border p-3", d.creates_task && "border-primary/40 bg-primary/[0.04]")}>

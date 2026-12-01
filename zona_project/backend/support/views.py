@@ -51,7 +51,7 @@ SETTINGS_FIELDS = ["api_id", "ai_enabled", "ai_daily_limit", "ai_min_confidence"
                    "task_daily_limit", "task_gap", "task_attach", "task_mode", "task_remind_group", "task_remind_dm",
                    "merge_window", "self_learning", "auto_approve_level", "answer_variety",
                    "progress_messages", "answer_policy", "confirm_resolution", "confirm_after", "thanks_reaction",
-                   "thread_window", "category_owners", "category_backups", "semantic_enabled", "semantic_threshold", "answer_keep_days", "answer_test_note", "review_button",
+                   "thread_window", "category_owners", "category_backups", "operator_owners", "operator_backups", "semantic_enabled", "semantic_threshold", "answer_keep_days", "answer_test_note", "review_button",
                    "react_accept", "ask_staff_after", "reask_after", "remind_max", "collapse_after",
                    "media_full_days", "work_from", "work_to", "work_days", "hour_cost", "media_mode", "media_max", "media_repeat_hours"]
 
@@ -84,7 +84,7 @@ def settings_view(request):
             s.api_hash_enc = encrypt(str(data["api_hash"]).strip())
         if data.get("api_hash") == "" and data.get("clear_api_hash"):
             s.api_hash_enc = ""
-        for fld in ("category_owners", "category_backups"):  # {"promo": member_id | "c:34"} — asosiy va zaxira
+        for fld in ("category_owners", "category_backups", "operator_owners", "operator_backups"):  # {"promo": member_id | "c:34"} — asosiy va zaxira
             if fld not in data:
                 continue
             from zona.models import Member, TeamContact
@@ -177,7 +177,7 @@ class GroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = Group
         fields = ["id", "bot", "bot_name", "chat_id", "title", "mode", "effective_mode", "is_active", "is_admin",
-                  "in_analytics", "is_test", "creates_tasks", "joined_at", "last_message_at", "questions_7d", "redirect_to", "invite_link", "link",
+                  "in_analytics", "is_test", "creates_tasks", "profile", "joined_at", "last_message_at", "questions_7d", "redirect_to", "invite_link", "link",
                   "redirect_count", "sees_all"]
         read_only_fields = ["bot", "chat_id", "title", "is_admin", "joined_at", "last_message_at", "redirect_count"]
 
@@ -327,7 +327,7 @@ class EntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = Entry
         fields = ["id", "kind", "title", "questions", "triggers", "extract", "answer", "answer_ru", "ask_first",
-                  "attachments", "media_drafts", "media_mode", "attachments_info", "image_examples_count", "sources_info", "zone", "zone_name", "creates_task", "task_assignee", "variants", "answer_mode",
+                  "attachments", "media_drafts", "media_mode", "attachments_info", "image_examples_count", "sources_info", "zone", "zone_name", "creates_task", "task_assignee", "variants", "answer_mode", "audience",
                   "responsible", "responsible_name", "responsible_tg", "status", "source", "priority", "pending", "author",
                   "claude_kind", "claude_note", "claude_target", "claude_target_title", "claude_covers_count", "auto_close",
                   "approved_by", "approved_at", "uses", "likes", "dislikes", "last_used_at", "created_at", "updated_at"]
@@ -931,11 +931,11 @@ def stats(request):
 
     from .engine import category_owner
     owners, cat_owner = Counter(), {}
-    for cat, resp_name in qs.filter(status=Message.ESCALATED).values_list("category", "entry__responsible__name"):
-        if cat not in cat_owner:
-            o = category_owner(cat) if cat else None
-            cat_owner[cat] = getattr(o, "name", "") if o is not None else ""
-        owners[cat_owner[cat] or resp_name or "—"] += 1
+    for cat, resp_name, prof in qs.filter(status=Message.ESCALATED).values_list("category", "entry__responsible__name", "group__profile"):
+        if (cat, prof) not in cat_owner:
+            o = category_owner(cat, group=Group(profile=prof or Group.AGENTS)) if cat else None
+            cat_owner[cat, prof] = getattr(o, "name", "") if o is not None else ""
+        owners[cat_owner[cat, prof] or resp_name or "—"] += 1
     # «bot hal qildi» = levels.bot_solved: bot javob bergan bosqich VA xodimga uzatilmagan (bosh sahifa, Tahlil bilan bir xil — H-q)
     panel = {"bot": qs.filter(stage__in=bot_stages).exclude(status=Message.ESCALATED).count(),
              "prev_total": prev_qs.count(),

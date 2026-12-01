@@ -24,7 +24,7 @@ def _titles(keys):
 def _owner(q):
     """Mas'ul (Member / jamoa a'zosi): savol toifasi mas'uli, bo'lmasa tanilgan yozuv mas'uli."""
     from support import engine
-    m = engine.category_owner(q.category) if q.category else None
+    m = engine.category_owner(q.category, group=q.group if q.group_id else None) if q.category else None
     if m is None and q.entry_id and q.entry is not None and q.entry.responsible_id:
         m = q.entry.responsible
     return m

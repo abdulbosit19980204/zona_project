@@ -90,7 +90,7 @@ def not_solved_task(q, tg=None):
         if member is None and engine.ONEC_SIDE_RX.search(q.answer_text or ""):
             member = engine.onec_side_owner()  # kartada 1C tomoni kamchiligi — toifadan oldin (AN16)
         if member is None and q.category:
-            member = engine.category_owner(q.category)
+            member = engine.category_owner(q.category, group=q.group if q.group_id else None)
         if member is None or getattr(member, "level", "") == "EXT" or getattr(member, "is_team", False) and not member.telegram:
             return None
         return tasks.owner_task(q, member, f"not-solved:{member.name}", tg)
@@ -350,6 +350,11 @@ class Handler:
 
     # ---------------------------------------------------------------- guruh xabari
     def on_group(self, msg):
+        g = Group.objects.filter(bot=self.bot, chat_id=msg["chat"]["id"]).only("id", "profile").first()
+        with engine.group_profile(g):  # toifa mas'uli, yozuvlar va EXT qoidasi — guruh profili bo'yicha (O1)
+            return self._on_group(msg)
+
+    def _on_group(self, msg):
         chat, sender = msg["chat"], msg["from"]
         group, created = Group.objects.get_or_create(bot=self.bot, chat_id=chat["id"],
                                                      defaults={"title": chat.get("title", "")})
@@ -525,6 +530,11 @@ class Handler:
                 act = conversation.action(root, text, photo, use_ai=not self.history)
                 if act:
                     return self.on_followup(msg, group, user, text, photo, root, act, mode)
+        if group.profile == Group.OPERATORS and not fresh and not self.history and mode != MODE_COLLECT and not loc:
+            from . import operators
+            got = operators.handle(self, msg, group, user, text, photo, mode)
+            if got is not None:  # davom xabari yoki ommaviy nosozlik — alohida savol emas (O3, O4)
+                return got
         if not fresh and not reply_other and not self.history and mode == MODE_LIVE and not loc:
             root = conversation.same_case_root(self.bot, chat["id"], user, text, bool(photo))
             if root is not None:  # AN27: «Тушунмадим?» (yopilgan savol), «Новая чихмаяпти» (ochiq savolning takrori) — o'sha holat
@@ -719,7 +729,7 @@ class Handler:
             m = (u.contact.operator if u.contact_id and u.contact.operator_id else None) or (u.member if u.member_id else None)
             if m is not None and m.level != "EXT" and not m.is_team:
                 return m
-        m = engine.category_owner("other") or engine._first_line()
+        m = engine.category_owner("other", group=q.group if q.group_id else None) or engine._first_line()
         return m if m is not None and getattr(m, "level", "") != "EXT" else None
 
     @staticmethod
@@ -764,7 +774,7 @@ class Handler:
             if not it and (m is None or m.level == "EXT" or m.is_team):
                 return None
             owner = q.entry.responsible if q.entry_id and q.entry.responsible_id and q.entry.responsible.level != "EXT" else None
-            owner = owner or (engine.category_owner(q.category) if q.category else None)
+            owner = owner or (engine.category_owner(q.category, group=q.group if q.group_id else None) if q.category else None)
             if owner is None or getattr(owner, "level", "") == "EXT" or not (it or getattr(owner, "pk", None) == m.pk):
                 return None
             return tasks.owner_task(q, owner, f"{tasks.ANSWERED_REASON}{owner.name}", self.tg)
@@ -1124,9 +1134,12 @@ class Handler:
         try:
             from . import tasks
             root = Message.objects.select_related("group", "entry").get(pk=root_id)
-            d = engine.Decision("", root.entry, 0, "", True, [])
-            engine.apply_owner(d, root.text or "", root.ocr_text or "")
-            tasks.maybe_create(root, d, self.tg)
+            with engine.group_profile(root.group if root.group_id else None):
+                d = engine.Decision("", root.entry, 0, "", True, [])
+                engine.apply_owner(d, root.text or "", root.ocr_text or "")
+                if engine.operators_now():
+                    engine._no_ext(d, root.text or "", root.ocr_text or "")
+                tasks.maybe_create(root, d, self.tg)
         except Exception:  # noqa: BLE001 — vazifa xatosi suhbatni to'xtatmasin
             log.exception("reopen task failed")
 
@@ -1134,6 +1147,10 @@ class Handler:
         """Bot javobidan keyin odam davom etdi ("нету его, там только 400"): butun suhbat bilan AI qayta javob beradi.
         Bir savolga bir marta; AI ishonmasa yoki yana yozilsa — savol mutaxassisga o'tadi."""
         root = Message.objects.select_related("user", "group").get(pk=root_id)
+        with engine.group_profile(root.group if root.group_id else None):
+            return self._reanswer_in(root, info_id)
+
+    def _reanswer_in(self, root, info_id):
         info = Message.objects.get(pk=info_id)
         settings = self.settings
         if root.status != Message.ANSWERED or root.answered_by != "bot":
@@ -1185,7 +1202,8 @@ class Handler:
         from prbc import actions as prbc_actions
         try:
             # PRBC amallari: guruh cheklovi va jurnal shu savol bo'yicha (prbc.actions.context, L2-1)
-            with prbc_actions.context(question=q.pk, group=q.group_id) as act_ctx, stopwatch.collect() as spans:
+            with engine.group_profile(q.group if q.group_id else None), \
+                    prbc_actions.context(question=q.pk, group=q.group_id) as act_ctx, stopwatch.collect() as spans:
                 try:
                     res = self._process_question(q, mode, skip_ask, marks)
                 finally:
@@ -1232,7 +1250,7 @@ class Handler:
             best = None
             for idx, m in enumerate(photos):
                 entry, dist, _ex = vision.match(m, settings.image_threshold, include_unapproved=unapproved)
-                if entry:
+                if entry and engine.visible(entry):
                     images.append((entry, vision.confidence(dist), idx))
                     if best is None or dist < best[1]:
                         best, media = (entry, dist), m
@@ -2562,7 +2580,8 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
         # salomlashuv / "Нукус к3" / "тоже самое" (rasmsiz) yoki "Готово ✅", "Bu so'rovni X bajaradi" — bilim emas.
         # Rasmli savolda savol — ekranning o'zi (izoh "bu nima" bo'lsa ham ekran o'rganiladi)
         return None, False
-    pool = list(Entry.objects.filter(kind=Entry.FAQ, status__in=[Entry.NEW, Entry.REVIEW, Entry.APPROVED]))
+    with engine.group_profile(q.group if q.group_id else None):
+        pool = [e for e in Entry.objects.filter(kind=Entry.FAQ, status__in=[Entry.NEW, Entry.REVIEW, Entry.APPROVED]) if engine.visible(e)]
     match, score = engine.match_faq(question, pool)
     if match and score >= 88:
         if match.status == Entry.APPROVED and not priority:
@@ -2581,6 +2600,7 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
             return match, False
     title = question.splitlines()[0][:190]
     return Entry.objects.create(kind=Entry.FAQ, title=title, questions=[question[:1000]], answer=answer.strip(),
+                                audience="operators" if q.group_id and q.group.profile == Group.OPERATORS else "",
                                 answer_ru=(answer_ru or "").strip(), ask_first=ask_first[:1000], status=Entry.NEW,
                                 source=source, author=staff_name, priority=priority, sources=_add_source(None, q),
                                 responsible=responsible or learn_owner(question)), True

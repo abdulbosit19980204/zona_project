@@ -66,7 +66,7 @@ def open_root(bot, chat_id, user, window_min, now=None):
 def topic_entry(text):
     """Matn bazadagi qaysi mavzuga aniq mos keladi (shablon yoki savol-javob), yoki None."""
     s = Settings.load()
-    entries = list(Entry.objects.filter(status=Entry.APPROVED))
+    entries = [e for e in Entry.objects.filter(status=Entry.APPROVED) if engine.visible(e)]
     templates = [e for e in entries if e.kind == Entry.TEMPLATE]
     e, _fields, _conf = engine.match_template(text, templates)
     if e:

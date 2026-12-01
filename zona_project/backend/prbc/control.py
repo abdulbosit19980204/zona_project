@@ -697,7 +697,7 @@ def _pick_assignees(conn, st, q, route=None):
         if ids:
             return ids, f"mavzu mas'uli: {st.entry.responsible.name}"
     if q is not None and q.category:
-        owner = category_owner(q.category)
+        owner = category_owner(q.category, group=q.group if q.group_id else None)
         ids = _member_ids(owner, conn) if owner is not None else []  # xodim (Member) yoki jamoa a'zosi (ContactOwner)
         if ids:
             return ids, f"toifa mas'uli ({q.category}): {getattr(owner, 'name', '')}"
@@ -714,7 +714,7 @@ def backup_ids(conn, q):
     if q is None or not q.category:
         return []
     from support.engine import category_backup
-    b = category_backup(q.category)
+    b = category_backup(q.category, group=q.group if q.group_id else None)
     return _member_ids(b, conn) if b is not None else []
 
 

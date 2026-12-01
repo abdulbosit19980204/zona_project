@@ -27,6 +27,8 @@ export interface SupportGroup {
   id: number; bot: number; bot_name: string; chat_id: number; title: string; mode: Mode | "inherit";
   effective_mode: Mode; is_active: boolean; is_admin: boolean; joined_at: string; last_message_at: string | null;
   questions_7d: number; in_analytics: boolean; creates_tasks: boolean;
+  /** agents — savdo agentlari; operators — 1C operatorlari (Pro-target mas'ul emas, mas'ullar va yozuvlar alohida) */
+  profile: "agents" | "operators";
   /** test guruh (egasining sinovi): bot javob beradi, lekin statistika/eval/o'rganish/eslatmalarsiz; PRBC vazifa «[TEST]» */
   is_test: boolean;
   /** eski guruh: savollar shu guruhga yo'naltiriladi (bot javob bermaydi, havola yuboradi) */
@@ -43,7 +45,7 @@ export interface PendingEdit {
 /** Bilim bazasi kartasi uchun yengil yozuv (to'liq maydonlar — EntryEditor ochilganda) */
 export interface EntryLite {
   id: number; kind: EntryKind; status: EntryStatus; title: string; answer: string; pending: boolean;
-  answer_mode?: "" | "on" | "off"; creates_task: boolean; priority: boolean; attachments_count: number; media_off?: number;
+  answer_mode?: "" | "on" | "off"; audience?: "" | "agents" | "operators"; creates_task: boolean; priority: boolean; attachments_count: number; media_off?: number;
   image_examples_count: number; ask_first: boolean; variants_count: number; author: string; updated_at: string;
   uses: number; likes: number; dislikes: number; responsible: number | null; responsible_name: string; zone_name: string;
 }
@@ -55,7 +57,7 @@ export interface Entry {
   id: number; kind: EntryKind; title: string; questions: string[]; triggers: string[]; extract: string[];
   answer: string; answer_ru: string; ask_first: string; attachments: number[]; attachments_info?: MediaInfo[];
   media_drafts?: number[] | null; media_mode?: "" | "file" | "photo" | "off";
-  answer_mode?: "" | "on" | "off";
+  answer_mode?: "" | "on" | "off"; audience?: "" | "agents" | "operators";
   creates_task?: boolean; task_assignee?: string; variants?: { uz: string; ru: string }[] | null;
   image_examples_count?: number; zone: number | null; zone_name: string; responsible: number | null;
   responsible_name: string; responsible_tg?: string[]; status: EntryStatus;
@@ -116,6 +118,7 @@ export interface SupportSettings {
   ai_ready: boolean; ai_quota_left: number;
   drafts_to_admin: boolean; escalation_ack: boolean; mention_responsible: boolean; feedback_buttons: boolean;
   notify_candidates: boolean; learn_clarifications: boolean; ask_first_prompt: boolean; ask_timeout: number; promo_add_short: boolean;
+  operator_owners: Record<string, number | string> | null; operator_backups: Record<string, number | string> | null;
   history_days: number; history_photos: boolean; history_max: number; history_night_from: number; history_night_to: number;
   mtproto_available: boolean; mtproto_connected: boolean; mtproto_user: string; mtproto_pending: boolean;
   mtproto_need_password: boolean; mtproto_phone: string;

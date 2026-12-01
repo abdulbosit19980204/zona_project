@@ -333,7 +333,7 @@ def staff_mentions(q, limit=2):
             add("@" + html.escape(task.assignee.lstrip("@")))
     if not out:
         from .engine import category_owner
-        add(_member_mention(category_owner(q.category)))
+        add(_member_mention(category_owner(q.category, group=q.group if q.group_id else None)))
     if not out and q.entry_id and q.entry.responsible_id:
         add(_member_mention(q.entry.responsible))
     return out[:limit]

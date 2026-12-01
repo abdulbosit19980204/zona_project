@@ -126,6 +126,7 @@ Botlar va sozlamalar → **Guruhlar**. Har guruh uchun:
 | **Tahlilga qo'shish** | O'chiq bo'lsa — guruh savollari statistikaga kirmaydi (masalan, VAZIFALAR — test guruhi) |
 | **PRBC vazifa** | O'chiq bo'lsa — bu guruh savollaridan vazifa ochilmaydi (ROP guruhlari — yoqiq) |
 | **Test guruh** (qatordagi ⌄ → «Test guruh») | Egasi botni real sinaydigan guruh (VAZIFALAR). Bot jonli rejimdagidek javob beradi va PRBC vazifa ochadi, lekin: savollar holat paneli, «Tahlil», xodim yuklamasi, baholash (`support_eval`), smoke va nazorat hisoblariga kirmaydi; xodim javoblari bilim bazasiga o'rganilmaydi; «hal bo'ldimi?» so'rovlari va eslatmalar yuborilmaydi. PRBC vazifa sarlavhasi **«[TEST] …»**, muddat (SLA), «muddat o'tdi» eslatmasi va eskalatsiyasiz. Ro'yxatda guruh nomi yonida **TEST** belgisi |
+| **Guruh profili** | «Agentlar» (standart) yoki «1C operatorlari»: operatorlar guruhida Pro-target mas'ul emas, toifa mas'ullari va yozuvlar alohida, qisqa xabarlar bitta holatga yig'iladi, 15 daqiqada 3 xodim «ishlamayapti» desa — bitta ommaviy karta |
 | **Eski guruhni yo'naltirish** | Eski guruhda bot savolga javob bermaydi, yozgan odamni yangi guruh havolasiga yo'naltiradi. Eski guruhdan **vazifa ochilmaydi** |
 
 Bot guruhda **admin** bo'lishi kerak (yoki BotFather'da privacy o'chiq) — aks holda barcha xabarlarni ko'rmaydi.

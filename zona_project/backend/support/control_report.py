@@ -62,7 +62,7 @@ class _Owners:
     def category(self, cat):
         from .engine import category_owner
         if cat not in self.cat:
-            o = category_owner(cat, self.s) if cat else None
+            o = category_owner(cat, self.s, group=q.group if q.group_id else None) if cat else None
             self.cat[cat] = getattr(o, "name", "") if o is not None else ""
         return self.cat[cat]
 
@@ -191,7 +191,7 @@ def taskless_inner(start, end):
         if (m is None or getattr(m, "level", "") == "EXT") and ONEC_SIDE_RX.search(q.answer_text or ""):
             m = onec_side_owner()  # kartada 1C tomoni kamchiligi (28697) — toifadan oldin (AN16), ichki ish
         if m is None and q.category:
-            m = category_owner(q.category)
+            m = category_owner(q.category, group=q.group)
         if q.stage == "ask" and (m is None or getattr(m, "level", "") == "EXT") and q.entry_id and q.entry.responsible_id:
             m = q.entry.responsible
         if m is not None and getattr(m, "level", "") != "EXT":

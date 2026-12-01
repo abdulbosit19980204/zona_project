@@ -8,6 +8,7 @@ Bu modul Telegram'dan mustaqil: kirish — matn, chiqish — Decision. Shu sabab
 """
 import html
 import re
+import threading
 from dataclasses import dataclass, field
 
 from django.db.models import Q
@@ -1090,6 +1091,9 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
         message += "\n\n" + owner
     if asker:
         message += f"\n\nSAVOL BERUVCHI: {asker}"
+    if operators_now():
+        message += ("\n\nGURUH: 1C OPERATORLARI (ofis), savdo agenti emas. Bu guruhda Pro-target (Guzel, Eldar) MAS'UL EMAS — unga yo'naltirma; "
+                    "ProTarget ilovasidagi agent qadamlarini yozma. Bilmasang — needs_human=true.")
     if examples:
         message += ("\n\nXODIMLARIMIZNING O'XSHASH SAVOLLARGA BERGAN HAQIQIY JAVOBLARI (uslub va mazmun uchun namuna; "
                     "kompaniya amaliyotini shulardan o'rgan):\n" + "\n".join(f"- SAVOL: {q}\n  XODIM JAVOBI: {a}" for q, a in examples))
@@ -1200,7 +1204,28 @@ def decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr=""
         # "Проверьте", "qayta tekshiring" — agentga javob emas: so'rovni bajaradigan mas'ulga uzatiladi (belgilanadi)
         d.needs_human, d.note = True, ("javob faqat holat xabari — mas'ulga uzatildi. " + d.note)[:300]
     apply_owner(d, text if text is not None else raw, ocr)
+    if operators_now():
+        _no_ext(d, text if text is not None else raw, ocr)
     return live_prbc(d, raw, text, ocr, lang) if live else d
+
+
+EXT_NAME_RX = re.compile(r"(?i)pro[-\s]?target|про[-\s]?таргет|протаргет|guzel|гузел|eldar|эльдар|элдар")
+
+
+def _no_ext(d, text, ocr=""):
+    """Operatorlar guruhi: tashqi jamoa (Pro-target) mas'ul bo'lmaydi; AI / qoida javobi unga yo'naltirsa — odamga (ichki mas'ul)."""
+    from .systems import detect
+    if d.stage in ("ai", "rule") and d.entry is None and EXT_NAME_RX.search(d.text or ""):
+        d.needs_human, d.note = True, ("operatorlar guruhi: Pro-target'ga yo'naltirgan javob berilmadi. " + d.note)[:300]
+    inner = [r for r in d.responsible if r.get("level") != "EXT"]
+    ext_entry = d.entry is not None and d.entry.responsible_id and d.entry.responsible.level == "EXT"
+    if len(inner) == len(d.responsible) and not ext_entry:
+        return d
+    if not inner:
+        m = category_owner(detect(text or "", ocr or "")["category"] or "other")
+        inner = [_person(m)] if m is not None else []
+    d.responsible, d.owner = inner, bool(inner)
+    return d
 
 
 # PRBC ariza holati kartasi faqat mijoz/nuqta/ariza holati savoliga javob. Savol matni boshqa ish haqida bo'lsa
@@ -1350,6 +1375,45 @@ class ContactOwner:
         return hash(("contact", self.contact_id))
 
 
+# ------------------------------------------------------------------ guruh profili (O1): agentlar / operatorlar
+_PROFILE = threading.local()
+
+
+class group_profile:
+    """with group_profile(q.group): — shu oqimda toifa mas'uli, yozuvlar va EXT qoidasi guruh profili bo'yicha."""
+
+    def __init__(self, group):
+        self.p = getattr(group, "profile", "") or "agents"
+
+    def __enter__(self):
+        self.old = getattr(_PROFILE, "p", "")
+        _PROFILE.p = self.p
+        return self
+
+    def __exit__(self, *a):
+        _PROFILE.p = self.old
+
+
+def operators_now(group=None):
+    return (getattr(group, "profile", "") if group is not None else getattr(_PROFILE, "p", "")) == "operators"
+
+
+def visible(e):
+    """Yozuv shu guruh profilida ishlatiladimi (Entry.audience: '' — hamma)."""
+    return e is None or not e.audience or e.audience == ("operators" if operators_now() else "agents")
+
+
+def _operator_owner(category, s):
+    """Operatorlar guruhi: avval operator_owners, keyin umumiy toifa mas'uli; tashqi jamoa (EXT) — hech qachon (birinchi liniya)."""
+    if not category:
+        return None
+    own = s.operator_owners or {}
+    m = owner_of(own.get(category)) or (owner_of((s.category_owners or {}).get(category)) if category != "onec_error" else None)
+    if m is None or getattr(m, "level", "") == "EXT":
+        m = owner_of(own.get("other"))
+    return m if m is not None and getattr(m, "level", "") != "EXT" else _first_line()
+
+
 def owner_of(value):
     """Settings.category_owners qiymati: 12 (xodim) yoki "c:34" (jamoa a'zosi) -> Member / ContactOwner / None."""
     from zona.models import TeamContact
@@ -1361,9 +1425,12 @@ def owner_of(value):
     return None
 
 
-def category_owner(category, settings=None):
-    """Toifa uchun belgilangan mas'ul (Settings.category_owners: {"promo": 12 yoki "c:34"}) yoki None."""
+def category_owner(category, settings=None, group=None):
+    """Toifa uchun belgilangan mas'ul (Settings.category_owners: {"promo": 12 yoki "c:34"}) yoki None. Operatorlar guruhida (group yoki
+    joriy profil) — operator_owners, EXT hech qachon (O1)."""
     s = settings or Settings.load()
+    if operators_now(group):
+        return _operator_owner(category, s)
     raw = (s.category_owners or {}).get(category or "")
     if category == "onec_error" and not raw:
         return _first_line()  # 1C dastur xatosi: egasi tanlanmaguncha — IT support (AN20); operator (Saidabror) emas
@@ -1377,9 +1444,13 @@ def _first_line():
     return c.operator if c is not None else None
 
 
-def category_backup(category, settings=None):
+def category_backup(category, settings=None, group=None):
     """Toifaning zaxira mas'uli (Settings.category_backups) — asosiy bilan bir xil bo'lsa None."""
     s = settings or Settings.load()
+    if operators_now(group):
+        b = owner_of((s.operator_backups or {}).get(category or ""))
+        o = _operator_owner(category, s)
+        return None if b is None or getattr(b, "level", "") == "EXT" or (o is not None and o == b) else b
     raw = (s.category_backups or {}).get(category or "")
     if not raw or raw == (s.category_owners or {}).get(category or ""):
         return None
@@ -1531,7 +1602,7 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     strong_text = substantive(text)
     imgs = list(images or ([(image[0], image[1], 0)] if image and image[0] is not None else []))
     statuses = [Entry.APPROVED, Entry.REVIEW, Entry.NEW] if allow_unapproved else [Entry.APPROVED]
-    entries = list(Entry.objects.filter(status__in=statuses))
+    entries = [e for e in Entry.objects.filter(status__in=statuses) if visible(e)]  # guruh profili bo'yicha (O1)
     templates = [e for e in entries if e.kind == Entry.TEMPLATE]
     # standart holatlar savol ko'rinishlari bo'yicha ham topiladi (shartlari bo'lmasa ham)
     faqs = [e for e in entries if e.kind == Entry.FAQ or (e.kind == Entry.TEMPLATE and e.questions)]
@@ -1930,7 +2001,9 @@ def semantic_decision(qtext, lang, entries, settings, own):
         return None
     threshold = forced or settings.semantic_threshold
     try:  # baholashda (forced) savolning o'z matni indeksda bo'lsa — hisobga olinmaydi (holdout)
-        top = semantic.search(qtext, k=2, block=bool(forced), exclude=[semantic.clean(qtext)] if forced else None)
+        top = semantic.search(qtext, k=8, block=bool(forced), exclude=[semantic.clean(qtext)] if forced else None)
+        shown = {x.pk for x in entries}
+        top = [x for x in top if x[0] in shown][:2]  # boshqa profil yozuvlari (audience) hisobga olinmaydi
     except Exception:  # noqa: BLE001 — model xatosi javobni to'xtatmasin
         import logging
         logging.getLogger("support").exception("semantic search")
@@ -1951,7 +2024,7 @@ def followup(raw, lang, history, asker="", previous="", ocr="", entry=None):
     shuning uchun to'g'ridan-to'g'ri AI, butun suhbat bilan. AI ishonmasa — odamga (needs_human)."""
     settings = Settings.load()
     faqs = [e for e in Entry.objects.filter(status=Entry.APPROVED)
-            if e.kind == Entry.FAQ or (e.kind == Entry.TEMPLATE and e.questions)]
+            if visible(e) and (e.kind == Entry.FAQ or (e.kind == Entry.TEMPLATE and e.questions))]
     raw_t = list(dict.fromkeys(toks(raw)))[:MAX_TOKENS]
     index = _entry_tokens(faqs)
     ranked = sorted(faqs, key=lambda x: -max((_dice(raw_t, qt) for qt in index.get(x.pk) or []), default=0))
