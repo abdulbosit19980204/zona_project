@@ -103,9 +103,44 @@ REPEAT_SHORT = {"uz": "ℹ️ Bu — yuqoridagi holatning o'zi ({at} dagi javob)
                 "ru": "ℹ️ Это та же ситуация, что и выше (ответ в {at}): {line}\nЕсли повторится — передам ответственному."}
 
 
+CARD_LINE_RX = re.compile(r"(🏪[^\n]+|(?:Ariza|Заявка|Marshrut|Маршрут|ProTarget|Bo'linma|Подразделение): \*\*[^*\n]+\*\*)")
+
+
+def card_sig(text):
+    """Jonli PRBC kartasining mazmuni (nuqta va holatlar; vaqt va izohsiz) — «karta o'zgardimi» solishtiruvi."""
+    return tuple(CARD_LINE_RX.findall(text or "")) if "📋" in (text or "") else ()
+
+
+def repeat_card(q, d):
+    """AN18 / M8: shu odam 24 soatda aynan shu kartani olgan (nuqta va holatlar bir xil) — karta takrorlanmaydi: 1-takror qisqa
+    holat, 2-takror mas'ulga (28746 → 28748: 4 daqiqada 25 qatorli karta qayta). -> True — o'zgartirildi."""
+    sig = card_sig(d.live)
+    if not sig or not q.user_id or d.needs_human:
+        return False
+    line = " · ".join(sig[:3])[:300]  # qisqa holat qatori (shu qator bilan berilgan oldingi qisqa javob ham takror)
+    at = q.created_at or timezone.now()
+    prev = [x for x in Message.objects.filter(user_id=q.user_id, chat_id=q.chat_id, kind=Message.QUESTION, answered_by__startswith="bot",
+                                              created_at__gte=at - timezone.timedelta(hours=REPEAT_COMPLAINT_HOURS), created_at__lt=at)
+            .exclude(pk=q.pk).exclude(stage="dup").order_by("-created_at")[:8]
+            if card_sig(x.answer_text) == sig or line in (x.answer_text or "")]
+    if not prev:
+        return False
+    when = timezone.localtime(prev[0].created_at).strftime("%H:%M")
+    if len(prev) >= 2:
+        d.needs_human = True
+        d.note = f"takroriy: shu karta 24 soatda {len(prev)} marta berilgan — mas'ulga. {d.note or ''}"[:300]
+        return True
+    d.text = REPEAT_SHORT["ru" if q.lang == "ru" else "uz"].format(at=when, line=line)
+    d.live, d.repeat = "", 1
+    d.note = f"takroriy: shu karta #{prev[0].pk} ({when}) da berilgan — qisqa holat. {d.note or ''}"[:300]
+    return True
+
+
 def repeat_complaint(q, d):
     """M8: shu agentga shu standart 24 soatda necha marta berilgan: 1 — qisqa holat (jonli karta bo'lsa — o'zgarmaydi,
     karta yangi ma'lumot), ≥ 2 — mas'ulga (needs_human). Asl javob bilan bir xil matn uchinchi marta yuborilmaydi."""
+    if d is not None and q.stage != "ask" and d.live and repeat_card(q, d):
+        return d
     if d is None or d.needs_human or d.entry is None or not q.user_id or q.stage == "ask":
         return d
     at = q.created_at or timezone.now()

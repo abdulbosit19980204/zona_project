@@ -74,6 +74,8 @@ class SlaTests(TestCase):
 
 class Base(TestCase):
     def setUp(self):
+        from support import engine
+        engine._PEOPLE_IDX.update(at=0.0, rows=[])  # jarayon keshi — boshqa testning xodimlari qolmasin
         self.conn = Connection.get()
         self.conn.enabled, self.conn.phone, self.conn.password_enc = True, "998900000000", encrypt("x")
         self.conn.task_project, self.conn.task_default_assignees = 15, [167]

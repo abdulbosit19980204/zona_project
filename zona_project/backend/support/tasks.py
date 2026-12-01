@@ -377,6 +377,11 @@ def build_text(q, title, assignee):
     if q.answer_text and (q.status == Message.ANSWERED or q.stage == "promo"):
         # «promo» — bot agentdan yig'gan aksiya ma'lumoti (nuqta, aksiya, tovar, hudud): ijrochi qayta so'ramasin
         lines.append(f"Bot javobi: {q.answer_text[:1500]}")
+    if q.answer_text and "📋" in q.answer_text:
+        from prbc.outlets import staff_notes
+        notes = staff_notes(q.answer_text)  # agentga qisqa yozilgan 1C izohi — ijrochiga to'liq (AN18)
+        if notes:
+            lines += ["1C izohi (to'liq):", *(f"• {x}" for x in notes)]
     return "\n".join(lines)[:3900], link
 
 

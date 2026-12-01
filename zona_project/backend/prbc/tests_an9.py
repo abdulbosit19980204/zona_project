@@ -67,7 +67,8 @@ class AN9Tests(Base):
         with mock.patch("prbc.outlets.Client", lambda conn: FakeOutlets([SENT])):
             d = engine.decide("309035202 В программе это точка не появилось?", "ru",
                               text="309035202 В программе это точка не появилось?", live=True)
-        self.assertIn("СоответствиеТиповТРТ", d.text)
+        self.assertNotIn("СоответствиеТиповТРТ", d.text)  # 1C ichki matni agentga ketmaydi (AN18) — vazifada to'liq
+        self.assertIn("(сторона 1С)", d.text)
         self.assertNotIn("Проверит **Pro-target**", d.text)
         self.assertEqual(d.responsible[0]["name"], "Saidabror")
         self.assertTrue(d.needs_human)

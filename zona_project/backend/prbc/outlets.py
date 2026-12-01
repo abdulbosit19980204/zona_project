@@ -285,6 +285,42 @@ def mask_pinfl(v):
     return f"{v[:4]}…{v[-4:]}" if len(v) >= 12 else v
 
 
+# 1C ichki matni («Нет кода в СоответствиеТиповТРТ_Протаргет…», «Строк ТЧ «Протаргет» без кода типа ProTarget: 3») agentga qisqa
+# yoziladi; to'liq matn — vazifada (staff_notes, AN18). «(1C tomoni)» / «(сторона 1С)» belgisi saqlanadi (engine.ONEC_SIDE_RX).
+_PT_SHORT = (
+    (re.compile(r"СоответствиеТипов|без кода типа|не получит тип|кода типа", re.I),
+     "nuqta turi 1C'da to'liq belgilanmagan (1C tomoni)", "тип точки не полностью задан в 1С (сторона 1С)"),
+    (re.compile(r"договор", re.I), "shartnoma 1C'da to'liq emas (1C tomoni)", "договор в 1С заполнен не полностью (сторона 1С)"),
+)
+
+
+def short_note(text, lang="uz"):
+    for rx, uz, ru in _PT_SHORT:
+        if rx.search(text or ""):
+            return _t(lang, uz, ru)
+    return _t(lang, "kartada kamchilik bor (1C tomoni)", "есть замечание по карточке (сторона 1С)")
+
+
+def staff_notes(text, client=None, limit=3):
+    """Vazifa / xodim uchun: bot javobidagi karta (📋 … PRBC) nuqtalari bo'yicha 1C'ning TO'LIQ izohi. [] — karta emas / izoh yo'q."""
+    if "📋" not in (text or "") or "PRBC" not in text:
+        return []
+    ids = [x for x in find_ids(text) if x.startswith("UZ-")][:limit]
+    if not ids:
+        return []
+    out = []
+    try:
+        for res in lookup(ids, client=client).values():
+            for row in (res.get("requests") or [])[:1]:
+                for key in ("protarget", "subdivision", "route"):
+                    note = _notes(row).get(key)
+                    if note and key != "route":
+                        out.append(f"{row.get('dms_outlet_code') or row.get('outlet_name') or ''}: {str(note)[:400]}")
+    except Exception:  # noqa: BLE001 — izoh qo'shimcha: xatosi vazifani to'xtatmasin
+        log.exception("PRBC xodim izohi")
+    return out
+
+
 def describe_request(row, lang="uz"):
     st = row.get("status") or ""
     icon, uz, ru = STATUS.get(st, ("⚪", st, st))
@@ -328,7 +364,7 @@ def describe_request(row, lang="uz"):
             if ic != "🟢" and note:
                 todo.append(f"{label}: {note}")
             if key == "protarget_state" and v in ("incomplete", "failed") and notes.get("protarget"):
-                lines.append(f"   1C: {str(notes['protarget'])[:180]}")
+                lines.append("   " + short_note(str(notes["protarget"]), lang))
             if key == "subdivision_state" and v in ("differs", "error") and notes.get("subdivision"):
                 lines.append(f"   1C: {str(notes['subdivision'])[:180]}")
         if st == "sent" and not todo:

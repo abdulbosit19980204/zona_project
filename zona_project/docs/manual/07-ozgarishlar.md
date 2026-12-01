@@ -4,6 +4,10 @@
 
 ## 2026-12-01
 
+- **Begona nuqtalar kartasi chiqmaydi (AN18).** ProTarget «отправлена на модерацию / moderatsiyaga yuborildi» skrinshotiga PRBC kartasi faqat
+  skrinshotdagi nuqta agentning o'z arizasiga mos kelsa va faqat o'sha nuqta bo'yicha beriladi; mos kelmasa — oddiy moderatsiya javobi.
+  Karta savoli endi savol matnidan (skrinshotdan — faqat PRBC ekrani: «Ожидает проверки», ariza raqami). 1C ichki izohi agentga qisqa,
+  to'liq matni — vazifada. Aynan shu karta 24 soatda qayta so'ralsa — qisqa holat, 3-marta — mas'ulga.
 - **AI javobidagi ism toifa egasiga zid bo'lsa (AN15).** Bazadagi yozuvga tayanmagan AI javobida toifa egasidan boshqa odam aytilsa
   («Saidabror hal qiladi» — klient savoli Pro-target'niki), ism «mas'ul xodim» ga almashadi; ism AI ko'rgan mos yozuvda bo'lsa — qoladi.
   Bot javobiga reply qilingan «baribir bo'lmadi» — qayta javob beriladi (avval jim qo'shimcha edi). «Новый агент + номер / доступ» — Kirish.
