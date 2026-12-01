@@ -7,6 +7,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/home/", support_views.home_view, name="home"),  # bosh sahifa — butun tizim tahlili (H)
     path("api/support/", include("support.urls")),
+    path("api/nsi/", include("nsi.urls")),
     path("api/inventory/", include("inventory.urls")),
     path("api/prbc/", include("prbc.urls")),
     path("api/onec/", include("onec.urls")),

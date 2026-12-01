@@ -1,0 +1,101 @@
+"use client";
+
+import { useCallback } from "react";
+
+import { useUI } from "@/stores/ui";
+
+import type { Section, Status } from "./api";
+
+/** NSI matnlari: kalit — o'zbekcha matn; «ru» tilida — ruscha, boshqa tillarda o'zbekcha. */
+const RU: Record<string, string> = {
+  "NSI tozalash": "Очистка НСИ", "Umumiy": "Обзор", "Analitika": "Аналитика", "Tarix": "История", "Import / Eksport": "Импорт / Экспорт", "Dostup": "Доступ",
+  "Boshqaruv": "Управление", "Tahlil": "Анализ", "Platformaga qaytish": "Вернуться на платформу", "Chiqish": "Выйти", "Menyu": "Меню",
+  "Tovarlar": "Товары", "Dubllar": "Дубли", "Birliklar": "Единицы", "Omborlar": "Склады",
+  "Qilinmagan": "Не сделано", "Qilingan": "Сделано", "Keyinroq": "Отложено", "Qayta ko'rish": "На пересмотр", "Hammasi": "Все",
+  "Karta": "Карточка", "Ro'yxat": "Список", "Qidirish: kod, nom, artikul": "Поиск: код, название, артикул", "Barcha brendlar": "Все бренды",
+  "Barcha turlar": "Все типы", "Faqat qoldig'i bor": "Только с остатком", "Men qilganlar": "Сделано мной", "Navbat bo'yicha": "По очереди", "Nomi bo'yicha": "По названию",
+  "Fayl tartibida": "Как в файле", "Oxirgi qarorlar": "Последние решения", "Filtrlar": "Фильтры", "Tozalash": "Сбросить",
+  "Mos": "Верно", "Mos emas": "Неверно", "Boshqa kod": "Другой код", "DMS'da yo'q": "Нет в ДМС", "Бух kodi": "Код Бух", "Бух'da yaratish": "Создать в Бух",
+  "Бух'da kerak emas": "Не нужен в Бух", "Birlashtirish": "Объединить", "Dubl emas": "Не дубль", "Saqlash": "Сохранить", "Qoldiq xatosi": "Ошибка остатка",
+  "Qaytadan ochish": "Открыть заново", "Oldingi": "Назад", "Keyingi": "Далее", "Bekor qilish": "Отменить", "Yopish": "Закрыть", "Tanlash": "Выбрать",
+  "Izoh": "Комментарий", "Izoh (ixtiyoriy)": "Комментарий (необязательно)", "Barcha ma'lumotlar": "Все данные", "O'zgarishlar tarixi": "История изменений",
+  "Artikul bir xil": "Артикул совпадает", "Artikul farq qiladi": "Артикул отличается", "Birlik bir xil": "Единица совпадает", "Birlik farq qiladi": "Единица отличается",
+  "Nom o'xshashligi": "Сходство названий", "DMS juftligi yo'q": "Пары в ДМС нет", "Dubl guruhida": "В группе дублей", "Qoldiq N marta farq": "Остаток отличается в N раз",
+  "Kod": "Код", "Artikul": "Артикул", "Birlik": "Единица", "Qoldiq": "Остаток", "Brend": "Бренд", "Oxirgi harakat": "Последнее движение",
+  "Asosiy": "Основная", "Asosiy qilish": "Сделать основной", "Taklif": "Предлагаем", "Nofaol bo'ladi": "Станет неактивной", "Guruhdan chiqarilgan": "Исключена из группы",
+  "Guruhdan chiqarish": "Исключить", "Guruhga qaytarish": "Вернуть в группу", "Karta qo'shish": "Добавить карточку", "Qo'shilgan": "Добавлена",
+  "Asosiy kartaga o'tadigan qoldiq": "Остаток перейдёт на основную", "Koeffitsient: 1 {a} = ? {b}": "Коэффициент: 1 {a} = ? {b}", "{n} ta karta nofaol bo'ladi": "{n} карт. станут неактивными",
+  "Yakuniy qoldiq": "Итоговый остаток", "Natija": "Результат", "Asosiy kartani tanlang": "Выберите основную карточку",
+  "1 {a} ichida nechta {b}?": "Сколько {b} в 1 {a}?", "Taklifni olish": "Взять предложенное", "Tovarlar soni": "Товаров", "Misol": "Пример", "Farq": "Разница",
+  "Qayerga ketadi": "Куда уходит", "Бух ombori": "Склад Бух", "Бух bo'linmasi": "Подразделение Бух", "Hozir": "Сейчас", "Hozirgidek qolsin": "Оставить как сейчас",
+  "To'g'ri DMS kodini toping": "Найдите правильный код ДМС", "Бух tovarini toping": "Найдите товар Бух", "Kod, nom yoki artikul": "Код, название или артикул", "Topilmadi": "Не найдено",
+  "Hammasi bajarildi": "Всё сделано", "Bu filtr bo'yicha yozuv qolmadi": "По этому фильтру записей не осталось", "Filtrni tozalash": "Сбросить фильтр",
+  "Bugun: {n}": "Сегодня: {n}", "{n} qoldi": "осталось {n}", "{a} / {b}": "{a} / {b}", "Jami": "Всего", "Qo'lda ko'rish shart": "Проверить обязательно", "Bajarildi": "Выполнено", "Qolgan": "Осталось",
+  "{n} ta tanlandi": "Выбрано: {n}", "Ko'ringanlarini tanlash": "Выбрать показанные", "Hammasini «Mos» deb belgilash": "Отметить все «Верно»", "Taklif bo'yicha birlashtirish": "Объединить по предложению",
+  "Taklif qilingan koeffitsientni qo'yish": "Поставить предложенный коэффициент", "Hozirgi bazada qoldirish": "Оставить текущую базу", "Keyinroqqa": "Отложить",
+  "{n} ta saqlandi": "Сохранено: {n}", "{n} ta o'tkazib yuborildi": "Пропущено: {n}", "Saqlandi": "Сохранено", "Qaytarildi": "Отменено", "Saqlanmadi": "Не сохранено",
+  "To'plam bilan saqlash": "Сохранить списком", "{n} ta yozuvga «{v}» qo'yiladi. Har birini ko'rib chiqqaningizni tasdiqlaysizmi?": "К {n} записям будет применено «{v}». Подтверждаете, что проверили каждую?",
+  "Ha, tasdiqlayman": "Да, подтверждаю", "Yana ko'rsatish": "Показать ещё", "Ko'ryapti: {n}": "Смотрит: {n}", "Boshqa xodim o'zgartirdi": "Изменил другой сотрудник",
+  "Javobgarlik haqida ogohlantirish": "Предупреждение об ответственности", "Ogohlantirish": "Внимание", "O'qidim va javobgarlikni qabul qilaman": "Прочитал(а) и принимаю ответственность",
+  "Ishni boshlash": "Начать работу", "Faqat ko'rish": "Только просмотр", "Jonli": "Онлайн", "Ulanmoqda": "Подключение", "Aloqa yo'q": "Нет связи",
+  "Boshlash": "Начать", "Davom ettirish": "Продолжить", "Ko'rish": "Смотреть", "Bo'limlar": "Разделы", "Salom, {n}": "Здравствуйте, {n}",
+  "Bo'limni tanlang va davom eting": "Выберите раздел и продолжайте", "Sizga hali bo'lim biriktirilmagan": "Вам ещё не назначены разделы", "Bo'lim yopiq": "Раздел закрыт",
+  "Kunlik sur'at": "Темп в день", "Tugash prognozi": "Прогноз завершения", "{n} kun": "{n} дн.", "Xodimlar": "Сотрудники", "Xodim": "Сотрудник", "Bo'lim": "Раздел", "Qarorlar": "Решений", "Birma-bir": "По одной",
+  "Bugun": "Сегодня", "7 kun": "7 дней", "Kuniga": "В день", "Qaytarilgan": "Отменено", "Oxirgi faollik": "Активность", "30 kunlik qarorlar": "Решения за 30 дней", "Bo'limlar holati": "Состояние разделов",
+  "Muammo turlari": "Типы проблем", "Barcha bo'limlar": "Все разделы", "Barcha amallar": "Все действия", "Barcha xodimlar": "Все сотрудники",
+  "Qaror": "Решение", "To'plam": "Списком", "Avtomatik": "Автоматически", "Qaytarish": "Отмена", "Import": "Импорт", "Qaytarilgan yozuv": "Отменённая запись", "Yozuvlar yo'q": "Записей нет",
+  "Fayl tanlash": "Выбрать файл", "Excel faylni yuklang": "Загрузите файл Excel", "4 ta fayldan biri: omborlar, tovarlar, birliklar yoki dubllar. Avval tekshiriladi, keyin siz tasdiqlaysiz.": "Один из 4 файлов: склады, товары, единицы или дубли. Сначала проверка, затем ваше подтверждение.",
+  "Tekshirilmoqda…": "Проверяется…", "Yozish": "Записать", "Yangi": "Новых", "O'zgargan": "Изменено", "Qayta ko'riladi": "На пересмотр", "Faylda yo'q": "Нет в файле", "Qarorlar (faylda)": "Решений в файле", "Qatorlar": "Строк",
+  "Yuklandi": "Загружено", "Eksport": "Экспорт", "Yuklab olish": "Скачать", "Fayl": "Файл", "Yuklanmagan": "Не загружен", "Asl fayl ko'rinishida, ✎ ustunlari to'ldirilgan; «Журнал» varag'ida kim va qachon.": "В исходном виде, столбцы ✎ заполнены; на листе «Журнал» — кто и когда.",
+  "Foydalanuvchi qo'shish": "Добавить пользователя", "Yangi login": "Новый логин", "Mavjud login": "Существующий логин", "Login": "Логин", "Ism": "Имя", "Familiya": "Фамилия", "Daraja": "Уровень",
+  "Boshqaruvchi": "Управляющий", "Tozalovchi": "Исполнитель", "Kuzatuvchi": "Наблюдатель", "Ko'rinadigan bo'limlar": "Доступные разделы", "Vaqtinchalik parol (bir marta ko'rsatiladi)": "Временный пароль (показывается один раз)",
+  "Nusxa olish": "Копировать", "Nusxa olindi": "Скопировано", "Yangi parol": "Новый пароль", "Bloklash": "Заблокировать", "Ochish": "Открыть", "Ruxsatni olish": "Убрать доступ", "Bloklangan": "Заблокирован",
+  "Ogohlantirishni qabul qilgan": "Принял предупреждение", "Qabul qilmagan": "Не принял", "Yuklanmadi": "Не загрузилось", "Qayta urinish": "Повторить", "Saqlanmoqda…": "Сохраняется…",
+  "Ajoyib! Bugun {n} ta": "Отлично! Сегодня {n}", "Klaviatura": "Клавиатура", "Ha": "Да", "Yo'q": "Нет", "Guruh": "Группа", "Qidirish": "Поиск", "Tahrirlash": "Изменить", "Til": "Язык", "Mavzu": "Тема", "Juftlik": "Пара",
+  "Yozilganidan keyin ham qarorlar saqlanadi; manbasi o'zgargan qaror «Qayta ko'rish» ga tushadi.": "Решения сохраняются; если источник изменился, решение попадёт в «На пересмотр».",
+  "1C ga hech narsa yozilmaydi — natija Excel'ga chiqadi.": "В 1С ничего не записывается — результат выгружается в Excel.",
+};
+
+export type T = (text: string, vars?: Record<string, string | number>) => string;
+export function useLang(): "uz" | "ru" {
+  return useUI((s) => (s.locale === "ru" ? "ru" : "uz"));
+}
+export function useT(): T {
+  const lang = useLang();
+  return useCallback<T>((text, vars) => {
+    let s = lang === "ru" ? RU[text] ?? text : text;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+    return s;
+  }, [lang]);
+}
+
+/** Bo'lim nomlari — fayldagi varaqlar kabi (hamma tilda bir xil taniladi). */
+export const SEC: Record<Section, string> = {
+  goods_star: "Бух STAR", goods_supp: "Бух SUPP", goods_dms: "ДМС без пары", dup_star: "Бух STAR", dup_supp: "Бух SUPP", dup_food: "ДМС Food",
+  dup_nonfood: "ДМС NonFood", units_pairs: "Пары единиц", units_nx: "Остаток в N раз", wh: "Склады",
+};
+export const GROUPS: { key: string; sections: Section[] }[] = [
+  { key: "Tovarlar", sections: ["goods_star", "goods_supp", "goods_dms"] },
+  { key: "Dubllar", sections: ["dup_star", "dup_supp", "dup_food", "dup_nonfood"] },
+  { key: "Birliklar", sections: ["units_pairs", "units_nx"] },
+  { key: "Omborlar", sections: ["wh"] },
+];
+export const groupOfSection = (s: Section) => GROUPS.find((g) => g.sections.includes(s))!.key;
+
+export const STATUS: Record<Status, string> = { open: "Qilinmagan", done: "Qilingan", later: "Keyinroq", recheck: "Qayta ko'rish" };
+
+const ISSUES: Record<string, [string, string]> = {
+  "": ["Izohsiz", "Без замечаний"], dup: ["Бух'da dubl", "Дубль в Бух"], name: ["Nomlar juda farq qiladi", "Названия сильно отличаются"], nopair: ["Juftligi yo'q", "Нет пары"],
+  barcode: ["Shtrixkod bo'yicha", "По штрихкоду"], plu: ["Faqat PLU bo'yicha", "Только по PLU"], article: ["Artikul bir necha tovarda", "Артикул у нескольких"], both: ["Ikkala Бух'da", "В обеих Бух"],
+  nowhere: ["Qoldiq bor, Бух'ga ketmaydi", "Есть остаток, в Бух не уходит"], units: ["Birliklar har xil", "Разные единицы"], nocoef: ["Taklif yo'q", "Нет предложения"],
+  exact: ["Aniq N marta", "Ровно в N раз"], inexact: ["Aniq emas", "Не ровно"], huge: ["100 martadan ko'p", "Больше 100 раз"], zero: ["Qoldiq nol", "Нулевой остаток"], other: ["Boshqa", "Другое"],
+};
+export const issueLabel = (code: string, lang: "uz" | "ru") => ISSUES[code]?.[lang === "ru" ? 1 : 0] ?? code;
+
+const VERDICT: Record<string, string> = {
+  yes: "Mos", code: "Boshqa kod", none: "DMS'da yo'q", create: "Бух'da yaratish", skip: "Бух'da kerak emas", merge: "Birlashtirish", notdup: "Dubl emas", coef: "Koeffitsient",
+  stock: "Qoldiq xatosi", dest: "Qayerga ketadi",
+};
+export const verdictKey = (v: string) => VERDICT[v] ?? v;
+export const ACTIONS: Record<string, string> = { decide: "Qaror", bulk: "To'plam", auto: "Avtomatik", undo: "Qaytarish", import: "Import" };
+export const LEVELS: Record<string, string> = { manager: "Boshqaruvchi", editor: "Tozalovchi", viewer: "Kuzatuvchi" };

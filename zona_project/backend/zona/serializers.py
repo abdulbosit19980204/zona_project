@@ -393,8 +393,17 @@ def user_payload(user):
         **{f: getattr(profile, f) for f in PROFILE_FIELDS},
         "last_login": user.last_login, "date_joined": user.date_joined,
         "can": {"edit": role in (Profile.ADMIN, Profile.EDITOR), "admin": role == Profile.ADMIN},
-        "inventory": _inventory_level(user),
+        "inventory": _inventory_level(user), "nsi": _nsi_level(user),
     }
+
+
+def _nsi_level(user):
+    """NSI tozalash moduliga kirish darajasi (ruxsat yo'q bo'lsa — None)."""
+    from django.apps import apps
+    if not apps.is_installed("nsi"):
+        return None
+    from nsi.access import level_of
+    return level_of(user)
 
 
 def _inventory_level(user):

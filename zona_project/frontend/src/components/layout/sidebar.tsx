@@ -214,7 +214,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   return (
     <>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
-        {MODULES.filter((m) => m.key !== "inventory" || (model?.state.me && !model.state.me.anonymous && model.state.me.inventory))
+        {MODULES.filter((m) => m.key !== "nsi" || (model?.state.me && !model.state.me.anonymous && model.state.me.nsi)).filter((m) => m.key !== "inventory" || (model?.state.me && !model.state.me.anonymous && model.state.me.inventory))
           .map((m) => <ModuleSection key={m.key} module={m} counts={counts} down={down[m.key]} collapsed={collapsed} />)}
       </nav>
       <ControlCenterLink collapsed={collapsed} />

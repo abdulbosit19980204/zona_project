@@ -1,0 +1,43 @@
+# NSI tozalash
+> Бух ↔ ДМС ma'lumotnomalarini tozalash: tovarlar, dubllar, birliklar, omborlar. Har bo'lim alohida xodimlarga ochiladi.
+
+Manzil: chap menyu → **NSI tozalash** (`/nsi`). «Faqat NSI» loginlari boshqa sahifalarga kira olmaydi.
+
+## 1. Javobgarlik ogohlantirishi
+Baza tozalovi shu yerda belgilangan qarorlar bo'yicha amalga oshiriladi; keyingi xatolar uchun qarorni belgilagan xodim javobgar.
+Birinchi kirishda xodim buni o'qib, rozilik beradi (kim, qachon, qaysi matn — saqlanadi). Roziliksiz qaror qabul qilinmaydi.
+Ogohlantirish har ish ekranida va to'plam bilan saqlashda ko'rinib turadi.
+
+## 2. Bo'limlar
+| Guruh | Bo'lim | Qaror |
+|---|---|---|
+| Tovarlar | Бух STAR, Бух SUPP | Mos / Boshqa kod / DMS'da yo'q |
+| Tovarlar | ДМС без пары | Бух kodi / Бух'da yaratish / Бух'da kerak emas (sababi bilan) |
+| Dubllar | Бух STAR, Бух SUPP, ДМС Food, ДМС NonFood | Birlashtirish (asosiy karta) / Dubl emas |
+| Birliklar | Пары единиц, Остаток в N раз | Koeffitsient / Qoldiq xatosi |
+| Omborlar | Склады | STAR / SUPP / никуда, ombor va bo'linma |
+
+- Filtrlar: Qilinmagan, Qilingan, Keyinroq, Qayta ko'rish, Hammasi; muammo turi, brend, qoldig'i bor, men qilganlar, qidiruv.
+- Ko'rinish: **Karta** (birma-bir, keyingisi o'zi ochiladi) va **Ro'yxat** (belgilab, 500 tagacha to'plam bilan saqlash).
+- Klaviatura: 1–4 — amallar, ← → — oldingi / keyingi. Telefonda tugmalar ekran pastida.
+- Saqlangandan keyin «Bekor qilish» chiqadi; keyin ham **Tarix** bo'limidan qaytarish mumkin.
+
+## 3. Dublni birlashtirish
+Asosiy kartani tanlang; boshqa tovar bo'lsa «Guruhdan chiqarish»; yetishmasa «Karta qo'shish». Birlik har xil va qoldiq bor bo'lsa koeffitsient
+so'raladi. Guruh saqlangach, shu kartalarning «Дубль в Бух» tovar qatorlari avtomatik «Mos» bo'ladi; bekor qilinsa — qayta ochiladi.
+
+## 4. Import va eksport
+- Import (boshqaruvchi): 4 ta fayl formati (.xlsx, 12 MB gacha) → tekshirish hisoboti → «Yozish». Qayta importda qarorlar saqlanadi; manbasi o'zgargan
+  qaror «Qayta ko'rish» ga tushadi (qoldiq va sana o'zgarishi hisoblanmaydi). Bitta bo'lim eksporti yuklansa — faqat qarorlari olinadi.
+- Eksport: asl fayl ko'rinishida, ✎ ustunlari to'ldirilgan, «Журнал» varag'i bilan. Xodim faqat o'z bo'limlari varaqlarini oladi.
+- DMS kodi Food va NonFood'da bir xil bo'lishi mumkin — «Boshqa kod» da nom ham saqlanadi va izoh ustuniga yoziladi.
+- 1C ga hech narsa yozilmaydi.
+
+## 5. Dostup
+NSI → **Dostup** (boshqaruvchi yoki platforma administratori): yangi login yoki mavjud login, daraja (Boshqaruvchi / Tozalovchi / Kuzatuvchi) va bo'limlar.
+Vaqtinchalik parol bir marta ko'rsatiladi va saqlanmaydi; unutilsa — «Yangi parol».
+
+## 6. Jonli rejim va muammolar
+- Boshqa xodim qarori darhol ko'rinadi; kim qaysi yozuvni ochgani yoziladi. Bir vaqtda saqlansa, ikkinchisiga «boshqa xodim o'zgartirdi» chiqadi.
+- «Aloqa yo'q» — internet uzilgan; ulangach ma'lumot o'zi yangilanadi. Saqlanmagan qaror haqida xabar chiqadi — qayta bosing.
+- Fayllar: baza yonidagi `nsi-files` papkasi (`ZONA_NSI_FILES`).

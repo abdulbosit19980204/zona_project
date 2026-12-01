@@ -4,6 +4,9 @@
 
 ## 2026-12-01
 
+- **Yangi modul: NSI tozalash (`/nsi`).** Бух ↔ ДМС tovarlari, dubllari, birliklari va omborlarini solishtirish: 10 ta alohida bo'lim, har biriga alohida dostup
+  («Faqat NSI» roli), javobgarlik ogohlantirishi, to'plam bilan saqlash va bekor qilish, jonli yangilanish, tarix, analitika, 4 ta Excel faylning importi va
+  asl ko'rinishda eksporti, telefon ko'rinishi. 1C ga yozmaydi. Yo'riqnoma: «NSI tozalash» bobi.
 - **Bot so'ragan ma'lumotga muddat (AN21).** Bot aksiya nomi, STIR, zakaz raqami va h.k. so'rasa va agent javob bermasa — 10 daqiqadan keyin
   (sozlama «So'ralgan ma'lumot muddati», ish vaqtidan tashqari — keyingi ish boshida) savol bor ma'lumot bilan mas'ulga o'tadi: vazifada
   nima so'ralgani va nima yetishmagani yoziladi. Tashqi jamoa mas'ul bo'lsa — vazifasiz uzatish. 30 daqiqadan eski, javobsiz so'rovlar

@@ -36,6 +36,7 @@
       "supHome": "Основное",
       "supAnalytics": "Аналитика",
       "invManage": "Управление",
+      "nsiMain": "Раздел",
       "invAnalytics": "Аналитика",
       "qrManage": "Управление"
     },
@@ -56,6 +57,7 @@
       "qrdrive": "QR Drive",
       "support": "Support бот",
       "inventory": "ИТ-инвентаризация",
+      "nsi": "Очистка НСИ",
       "docs": "Руководство"
     },
     "serviceDown": "Сервис недоступен",
@@ -70,6 +72,7 @@
     "supExplore": "Конструктор",
     "supImages": "Типы изображений",
     "aiHistory": "AI-анализы",
+    "nsiOpen": "Открыть",
     "invOverview": "Итоги и аналитика",
     "invItems": "Устройства",
     "invEmployees": "Сотрудники",
@@ -89,6 +92,7 @@
     "docsSupport": "Support bot",
     "docsPrbc": "PRBC и задачи",
     "docsInventory": "IT инвентаризация",
+    "docsNsi": "Очистка НСИ",
     "docsZona": "Платформа ответственности",
     "docsTech": "Сервер и техника",
     "docsChanges": "История изменений",
@@ -168,7 +172,8 @@
     "admin": "Администратор",
     "editor": "Редактор",
     "viewer": "Наблюдатель",
-    "inventory": "Только инвентаризация"
+    "inventory": "Только инвентаризация",
+    "nsi": "Только очистка НСИ"
   },
   "login": {
     "title": "Вход в систему",

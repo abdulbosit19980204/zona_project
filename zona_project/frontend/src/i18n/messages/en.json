@@ -36,6 +36,7 @@
       "supHome": "Main",
       "supAnalytics": "Analytics",
       "invManage": "Management",
+      "nsiMain": "Section",
       "invAnalytics": "Analytics",
       "qrManage": "Management"
     },
@@ -56,6 +57,7 @@
       "qrdrive": "QR Drive",
       "support": "Support bot",
       "inventory": "IT inventory",
+      "nsi": "NSI cleaning",
       "docs": "Manual"
     },
     "serviceDown": "Service unavailable",
@@ -70,6 +72,7 @@
     "supExplore": "Report builder",
     "supImages": "Image types",
     "aiHistory": "AI analyses",
+    "nsiOpen": "Open",
     "invOverview": "Results & analytics",
     "invItems": "Devices",
     "invEmployees": "Employees",
@@ -89,6 +92,7 @@
     "docsSupport": "Support bot",
     "docsPrbc": "PRBC and tasks",
     "docsInventory": "IT inventory",
+    "docsNsi": "NSI cleaning",
     "docsZona": "Responsibility platform",
     "docsTech": "Server and technical",
     "docsChanges": "Change history",
@@ -168,7 +172,8 @@
     "admin": "Administrator",
     "editor": "Editor",
     "viewer": "Viewer",
-    "inventory": "Inventory only"
+    "inventory": "Inventory only",
+    "nsi": "NSI cleaning only"
   },
   "login": {
     "title": "Sign in",

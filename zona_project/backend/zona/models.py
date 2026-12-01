@@ -348,10 +348,10 @@ class Synonym(models.Model):
 class Profile(models.Model):
     """Saytdagi foydalanuvchi: roli va aloqa ma'lumotlari."""
 
-    ADMIN, EDITOR, VIEWER, INVENTORY = "admin", "editor", "viewer", "inventory"
+    ADMIN, EDITOR, VIEWER, INVENTORY, NSI = "admin", "editor", "viewer", "inventory", "nsi"
     # INVENTORY — faqat IT inventarizatsiya moduli (filial xodimlari): platformaning boshqa sahifalari yopiq
     ROLES = [(ADMIN, "Administrator"), (EDITOR, "Muharrir"), (VIEWER, "Kuzatuvchi"),
-             (INVENTORY, "Faqat inventarizatsiya")]
+             (INVENTORY, "Faqat inventarizatsiya"), (NSI, "Faqat NSI tozalash")]
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="zona_profile")
     role = models.CharField("Rol", max_length=10, choices=ROLES, default=VIEWER)

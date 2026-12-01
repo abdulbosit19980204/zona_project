@@ -152,6 +152,11 @@ export const INVENTORY_NAV: NavGroup[] = [
   },
 ];
 
+/** NSI tozalash: mustaqil sahifa (/nsi) — faqat ruxsati borlarga ko'rinadi. */
+export const NSI_NAV: NavGroup[] = [
+  { key: "nsiMain", items: [{ href: "/nsi", key: "nsiOpen", icon: Sparkles }] },
+];
+
 /** Qo'llanma: butun tizimning yo'riqnomasi (docs/manual/*.md) — har bob alohida. */
 export const DOCS_NAV: NavGroup[] = [
   {
@@ -162,6 +167,7 @@ export const DOCS_NAV: NavGroup[] = [
       { href: "/docs/prbc", key: "docsPrbc", icon: RefreshCcwDot },
       { href: "/docs/1c", key: "docsOnec", icon: Database },
       { href: "/docs/inventarizatsiya", key: "docsInventory", icon: ClipboardCheck },
+      { href: "/docs/nsi", key: "docsNsi", icon: Sparkles },
       { href: "/docs/zona", key: "docsZona", icon: Orbit },
       { href: "/docs/sozlamalar", key: "docsSettings", icon: SlidersHorizontal },
       { href: "/docs/texnik", key: "docsTech", icon: Settings },
@@ -171,7 +177,7 @@ export const DOCS_NAV: NavGroup[] = [
 ];
 
 export interface NavModule {
-  key: "zona" | "qrdrive" | "support" | "inventory" | "docs"; // nav.modules.<key>
+  key: "zona" | "qrdrive" | "support" | "inventory" | "nsi" | "docs"; // nav.modules.<key>
   icon: LucideIcon;
   groups: NavGroup[];
 }
@@ -182,6 +188,7 @@ export const MODULES: NavModule[] = [
   { key: "zona", icon: Orbit, groups: NAV },
   { key: "qrdrive", icon: QrCode, groups: QR_NAV },
   { key: "inventory", icon: ClipboardCheck, groups: INVENTORY_NAV },
+  { key: "nsi", icon: Sparkles, groups: NSI_NAV },
   { key: "docs", icon: BookOpen, groups: DOCS_NAV },
 ];
 

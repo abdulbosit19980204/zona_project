@@ -27,6 +27,7 @@ type Values = z.infer<typeof schema>;
 
 /** Kirgandan keyin: faqat inventarizatsiya logini — o'z moduliga; ?next= bo'lsa — o'sha sahifaga. */
 function home(role?: string) {
+  if (role === "nsi") return "/nsi";
   if (role === "inventory") return "/inventory";
   const next = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("next") : null;
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";

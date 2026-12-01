@@ -36,6 +36,7 @@
       "supHome": "Asosiy",
       "supAnalytics": "Tahlil",
       "invManage": "Boshqaruv",
+      "nsiMain": "Bo'lim",
       "invAnalytics": "Tahlil",
       "qrManage": "Boshqaruv"
     },
@@ -56,6 +57,7 @@
       "qrdrive": "QR Drive",
       "support": "Support bot",
       "inventory": "IT inventarizatsiya",
+      "nsi": "NSI tozalash",
       "docs": "Qo'llanma"
     },
     "serviceDown": "Servis ishlamayapti",
@@ -70,6 +72,7 @@
     "supExplore": "Konstruktor",
     "supImages": "Rasm turlari",
     "aiHistory": "AI tahlillar",
+    "nsiOpen": "Ochish",
     "invOverview": "Natijalar va analitika",
     "invItems": "Qurilmalar",
     "invEmployees": "Xodimlar",
@@ -89,6 +92,7 @@
     "docsSupport": "Support bot",
     "docsPrbc": "PRBC va vazifalar",
     "docsInventory": "IT inventarizatsiya",
+    "docsNsi": "NSI tozalash",
     "docsZona": "Mas'uliyat platformasi",
     "docsTech": "Server va texnik",
     "docsChanges": "O'zgarishlar tarixi",
@@ -168,7 +172,8 @@
     "admin": "Administrator",
     "editor": "Muharrir",
     "viewer": "Kuzatuvchi",
-    "inventory": "Faqat inventarizatsiya"
+    "inventory": "Faqat inventarizatsiya",
+    "nsi": "Faqat NSI tozalash"
   },
   "login": {
     "title": "Tizimga kirish",
