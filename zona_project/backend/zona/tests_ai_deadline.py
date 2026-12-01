@@ -77,3 +77,40 @@ class LiveDeadlineTests(TestCase):
                     self.assertLessEqual(providers.time_left(), 2)
             with providers.deadline(25, per_call=8):
                 self.assertLessEqual(providers._timeout(), 8)
+
+
+class QuotaAndSlowTests(LiveDeadlineTests):
+    """AN10 qo'shimcha (PM 01.12): 429 kalit kvota tiklanguncha chetda (hamma jarayonlar, ketma-ket — ikki baravar); p90 > 5 s model
+    jonli rejimda oxirda, ommaviy ishda — sozlamadagi tartib."""
+
+    def chain(self):
+        return [m for _p, m in service._chain(AITaskConfig.objects.get(task=AITaskConfig.SUPPORT))][:2]
+
+    def test_quota_is_shared_and_doubles(self):
+        e = providers.AIError("So'rovlar limiti yoki balans tugagan: quota")
+        e.status = 429
+
+        def call(provider, model, *a, **k):
+            if model == "slow":
+                raise e
+            return providers.Result(text="ok", input_tokens=1, output_tokens=1)
+        with mock.patch("zona.ai.providers.call", side_effect=call):
+            service.run(AITaskConfig.SUPPORT, None, "t", "sys", "msg", None)
+        service._cool.clear()  # boshqa jarayon / restart
+        self.assertEqual(self.chain()[0], "fast")
+        self.assertTrue(cache.get(f"ai:coolq:{self.p.id}:slow"))
+        with mock.patch("django.core.cache.cache.set") as st:
+            service._quota(self.p, "slow")
+        self.assertEqual(st.call_args[0][2], 2 * service.QUOTA_COOLDOWN)  # 2-marta ketma-ket — 1 soat
+        service._fast(self.p, "slow")
+        self.assertIsNone(cache.get(f"ai:quota:{self.p.id}:slow"))  # muvaffaqiyat — qaytadan 30 daqiqadan
+
+    def test_slow_p90_goes_last_only_in_live(self):
+        for i in range(6):
+            AIUsage.objects.create(task=AITaskConfig.SUPPORT, provider="G", model="slow", ok=i < 4, latency_ms=8000 if i > 3 else 6500,
+                                   error="" if i < 4 else "Provayder javob bermadi (vaqt tugadi)", prompt="savol")
+            AIUsage.objects.create(task=AITaskConfig.SUPPORT, provider="G", model="fast", ok=True, latency_ms=30000,
+                                   prompt="Support: bilim bazasi tahlili")  # ommaviy ish — hisobga olinmaydi
+        self.assertEqual(self.chain()[0], "slow")  # ommaviy ish: sozlamadagi tartib
+        with providers.deadline(10):
+            self.assertEqual(self.chain()[0], "fast")

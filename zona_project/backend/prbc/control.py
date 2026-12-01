@@ -159,6 +159,7 @@ def _when(dt):
 def push_status(conn=None, client=None, limit=40):
     """Biz yaratgan vazifalar: savol holati PRBC'ga. Qaytaradi: o'zgartirilgan vazifalar soni."""
     from support.models import Message
+    from support.tasks import ANSWERED_REASON
     conn = conn or Connection.get()
     if not conn.sync_status:
         return 0
@@ -169,6 +170,16 @@ def push_status(conn=None, client=None, limit=40):
     for t in qs.filter(status_category__in=OPEN)[:limit]:
         q = t.support_task.message
         sync = dict(t.sync or {})
+        if (t.support_task.reason or "").startswith(ANSWERED_REASON) and not sync.get("answered_done") and q.resolution != Message.NO:
+            # AN17 b: ichki mas'ul guruhda javob bergan (28743) — hisob vazifasi javob izohi bilan yopiladi (bir marta)
+            a = Message.objects.filter(question=q, kind=Message.STAFF).select_related("user").order_by("created_at").first()
+            note = (f"✅ {a.user.staff_name() if a and a.user_id else 'Xodim'} guruhda javob berdi"
+                    + (f" ({_when(a.created_at)}): «{(a.text or '')[:500]}»" if a else "") + ". Vazifa hisob uchun ochildi va yopildi.")
+            if set_status(conn, client, t, "done", note):
+                Task.objects.filter(pk=t.pk).update(sync={**sync, "answered_done": True, "pushed": "done",
+                                                          "pushed_at": timezone.now().isoformat()})
+                n += 1
+            continue
         solved_q = _solved_question(t, q, sync)
         if solved_q is not None:
             who = solved_q.resolved_by or "savol egasi"

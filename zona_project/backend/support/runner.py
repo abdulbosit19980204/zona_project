@@ -18,7 +18,7 @@ from django.utils import timezone
 from zona import conf
 from zona.crypto import decrypt
 
-from . import contacts, conversation, engine, ocr, resolution, review, slim, systems, translit, vision
+from . import contacts, conversation, engine, ocr, resolution, review, slim, stopwatch, systems, translit, vision
 from .levels import REPEAT_COMPLAINT_RX
 from .models import (MODE_COLLECT, MODE_LIVE, MODE_OFF, MODE_SHADOW, Bot, Entry, EntryVersion, Group, HistoryJob,
                      Media, Message, Settings, TgUser)
@@ -456,6 +456,8 @@ class Handler:
                     # «Чикмаяпти», «не выходит», «iwlamadi» — yangi savol emas, shu savol qayta ochiladi (PM 30.11 23:00)
                     return self.on_followup(msg, group, user, text, photo, q, conversation.REOPEN, mode)
                 q, fresh, orig = None, True, q
+            if q and not parent and photo and self._bot_reply_complaint(q, text, None, mode) and engine.learnable_question(text or ""):
+                q, fresh, orig = None, True, q  # 3636: bot javobiga rasm + «не выходит …» — yangi ekran, o'z javobi (jim qo'shimcha emas)
             if q and not parent and self._bot_reply_complaint(q, text, photo, mode):
                 act = conversation.action(q, text, photo, use_ai=False, force=True)
                 if act:
@@ -475,6 +477,10 @@ class Handler:
                     act = conversation.action(root, text, photo, use_ai=False, force=True) if root is not None else ""
                     if act:
                         return self.on_followup(msg, group, user, text, photo, root, act, mode)
+            if parent and parent.kind == Message.QUESTION and parent.user_id == user.pk and photo and not self.history:
+                from django.core.cache import cache
+                if cache.get(f"support:newscreen:{chat['id']}:{user.pk}") == parent.pk:
+                    return self.on_info(msg, group, user, text, photo, parent, mode)  # AN17 a: 28740 → 28739
             if parent and parent.kind == Message.QUESTION and parent.user_id != user.pk:
                 reply_other = True  # boshqa odamning savoliga reply — bu odamning o'z suhbati emas
             elif parent and parent.kind == Message.QUESTION and parent.user_id == user.pk:
@@ -666,6 +672,29 @@ class Handler:
         finally:
             close_old_connections()
 
+    def _answered_task(self, q, user, text):
+        """AN17 (b): bot ma'lumot so'ragan savolga ichki mas'ul (yoki umumiy IT support akkaunti) mazmunli javob berdi, vazifa yo'q —
+        hisob uchun vazifa ochiladi va javob izohi bilan Done bo'ladi (prbc.control.push_status, reason «answered:»).
+        EXT javobi, test guruh, aniqlashtirish — yo'q."""
+        try:
+            from prbc.tasks import meaningful
+
+            from . import tasks
+            if not meaningful(text):
+                return None
+            m = user.member if user.member_id else None
+            it = bool(user.contact_id and user.contact.operator_id)
+            if not it and (m is None or m.level == "EXT" or m.is_team):
+                return None
+            owner = q.entry.responsible if q.entry_id and q.entry.responsible_id and q.entry.responsible.level != "EXT" else None
+            owner = owner or (engine.category_owner(q.category) if q.category else None)
+            if owner is None or getattr(owner, "level", "") == "EXT" or not (it or getattr(owner, "pk", None) == m.pk):
+                return None
+            return tasks.owner_task(q, owner, f"{tasks.ANSWERED_REASON}{owner.name}", self.tg)
+        except Exception:  # noqa: BLE001 — hisob vazifasi xodim javobini to'xtatmasin
+            log.exception("answered task failed")
+            return None
+
     def _mention_task(self, q, text):
         try:
             from . import tasks
@@ -849,10 +878,52 @@ class Handler:
             if m and m.kind == Media.PHOTO and self.settings.ocr_enabled:
                 self._ocr(info, m)
             info.save(update_fields=["photo_path", "ocr_text", "error"])
+        if photo and mode == MODE_LIVE and not self.history and self._reply_other_screen(info, q):
+            return self._info_to_question(info, q, mode)
         if q.stage == "ask" and mode == MODE_LIVE:
             extra = "\n".join(x for x in (info.text, info.ocr_text) if x)
             q.text = (q.text + "\n" + extra).strip()[:4000]
             self.process_question(q, mode, skip_ask=True)
+
+    # bot javobiga reply qilingan boshqa ekran: klient / vizit / marshrut mavzusidagi savolga — zakaz, yetkazish, to'lov, aksiya ekrani
+    SCREEN_CATS = ("order", "delivery", "payment", "promo", "price", "stock", "product")
+
+    def _reply_other_screen(self, info, q):
+        """AN17 (a): ochiq savolda botning javobiga reply qilingan rasm (28739: moderatsiya javobiga «Для данной ТТ не найдены
+        активные маршруты доставки») boshqa TASDIQLANGAN yozuvga mos va toifa oilasi boshqa — bu yangi savol (muallif boshqa
+        odam bo'lsa ham). Bot so'ragan rasm (ask), geoteg paketi, shu mavzudagi rasm — qo'shimcha."""
+        from . import cases
+        if (q.stage == "ask" or not q.bot_reply_id or info.reply_to_id != q.bot_reply_id or not (info.ocr_text or "").strip()
+                or not (q.answered_by or "").startswith("bot") or q.status != Message.ANSWERED):
+            return False
+        if cases._fam(cases._cat(q)) != "cvr":
+            return False
+        raw = "\n".join(x for x in (info.text, info.ocr_text) if x)
+        try:
+            with engine.no_ai():
+                d = engine.decide(raw, q.lang or "uz", text=info.text or "", ocr=info.ocr_text or "", fast=True)
+        except Exception:  # noqa: BLE001 — tanish xatosi xabarni yo'qotmasin: odatdagi qo'shimcha
+            log.exception("other screen")
+            return False
+        if d is None or d.needs_human or d.entry is None or d.entry.pk == q.entry_id or d.entry.status != Entry.APPROVED \
+                or d.stage not in ("template", "image", "faq"):
+            return False
+        return systems.detect(info.text or "", info.ocr_text or "", d.entry.title)["category"] in self.SCREEN_CATS
+
+    def _info_to_question(self, info, q, mode):
+        """Qo'shimcha xabar yangi savolga aylanadi (odatdagi yo'l: standart + mas'ul + vazifa). Shu odamning 10 daqiqadagi keyingi
+        rasmlari (28740, 28741) shu savolga qo'shiladi — ketma-ket 3 rasm bitta savol."""
+        from django.core.cache import cache
+        key = f"support:newscreen:{info.chat_id}:{info.user_id}"
+        if not cache.add(key, info.pk, 600):
+            root = Message.objects.filter(pk=cache.get(key) or 0, kind=Message.QUESTION).first()
+            if root is not None and root.pk != info.pk:
+                Message.objects.filter(pk=info.pk).update(question=root)
+                return root
+        Message.objects.filter(pk=info.pk).update(kind=Message.QUESTION, question=None, status=Message.NEW, stage="")
+        info.refresh_from_db()
+        log.info("info %s -> yangi savol (boshqa ekran), ildiz %s", info.pk, q.pk)
+        return self.process_question(info, mode)
 
     def _bg(self, method, *args):
         """Og'ir ish (tarmoq, OCR, AI) — worker'da, alohida Handler bilan (holat aralashmasin). Testda/tarixda — darhol."""
@@ -981,8 +1052,11 @@ class Handler:
         from prbc import actions as prbc_actions
         try:
             # PRBC amallari: guruh cheklovi va jurnal shu savol bo'yicha (prbc.actions.context, L2-1)
-            with prbc_actions.context(question=q.pk, group=q.group_id) as act_ctx:
-                res = self._process_question(q, mode, skip_ask, marks)
+            with prbc_actions.context(question=q.pk, group=q.group_id) as act_ctx, stopwatch.collect() as spans:
+                try:
+                    res = self._process_question(q, mode, skip_ask, marks)
+                finally:
+                    marks.update({f"d_{k}": v for k, v in spans.items()})  # decide ichidagi bosqichlar (AN10)
                 if act_ctx["want"] and mode == MODE_LIVE and not self.history:
                     self._propose_actions(q, act_ctx["want"])
                 return res
@@ -1736,10 +1810,13 @@ class Handler:
         if not self.history:
             # xodim javob berdi — savolni qabul qilgan; "hal bo'lmadi" / "jarayonda" bo'lsa — savol egasidan qayta so'raladi
             resolution.accept(q, user, now=when)
+        asked = q.stage == "ask"  # bot ma'lumot so'ragan, agent javobidan oldin xodim o'zi javob berdi (28743)
         corrected = q.status == Message.ANSWERED and q.answered_by == "bot"
         if q.status != Message.ANSWERED or corrected:
             q.status, q.stage, q.answered_by, q.answered_at = Message.ANSWERED, "staff", staff_name, when
             q.save()
+        if asked and not self.history:
+            self._answered_task(q, user, text)
         if loose:
             return a  # bog'lanish taxminiy — bilim bazasiga o'rganilmaydi
         if settings.learn_from_staff and corrected and q.entry_id and not self.history and len(text.strip()) >= 15:
@@ -1995,8 +2072,18 @@ class Handler:
         data = self._media_bytes(q, media)
         if not data:
             return
-        with _OCR_SLOTS:
-            q.alert_text = ocr.red_text(data)
+
+        def run():
+            with _OCR_SLOTS:
+                return ocr.red_text(data, timeout=ALERT_SECONDS)
+        if self.executor is None:
+            q.alert_text = run()
+            return
+        try:  # qizil yozuv — qo'shimcha belgi: javobni ALERT_SECONDS dan ortiq kutdirmaydi (28788: 15,5 s, AN10)
+            q.alert_text = _OCR_POOL.submit(run).result(timeout=ALERT_SECONDS) or ""
+        except Exception:  # noqa: BLE001 — ulgurmadi / pool yopilgan: qizil yozuvsiz davom etiladi
+            q.alert_text = ""
+            self.timing = {**getattr(self, "timing", {}), "alert_late": 1}
 
     def _autolabel(self, media, d):
         """Ishonchli moslik (tasdiqlangan shablon/javob, ≥90%) — rasmni shu yozuvning namunasi qilib o'rganadi."""
@@ -2610,6 +2697,7 @@ class Progress:
 
 
 _OCR_SLOTS = threading.BoundedSemaphore(max(2, (os.cpu_count() or 4) - 2))
+ALERT_SECONDS = 5  # qizil xato yozuvini o'qish chegarasi (AN10)
 _OCR_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="support-ocr")
 
 

@@ -19,6 +19,7 @@ from zona.search.normalize import fold, tokens
 
 from .models import Entry, Message, Settings, TgUser
 from .ocr import fix_homoglyphs
+from .stopwatch import timed
 
 GREETING = {"salom", "assalomu", "alaykum", "rahmat", "raxmat", "spasibo", "privet", "zdravstvuyte", "ok", "okey",
             "xop", "xo'p", "xorosho", "yaxshi", "tushunarli", "ponyatno", "ha", "yoq", "da", "net", "+", "👍"}
@@ -731,6 +732,7 @@ def query_core(text):
     return [w for w in dict.fromkeys(words[i:]) if w not in _POLITE and not w.startswith(REGION_STEMS)][:MAX_TOKENS]
 
 
+@timed("faq")
 def match_faq(raw, entries):
     """Eng o'xshash yozuv. Teng ballda — savolga so'zma-so'z mos ko'rinish, keyin umumiy so'zlari ko'pi ustun.
     Ball — to'liq matn va savol yadrosi (query_core: salom, hudud, iltimos so'zlarisiz) o'xshashligining kattasi."""
@@ -754,6 +756,7 @@ def match_faq(raw, entries):
 
 
 # ------------------------------------------------------------------ 3. mavjud qoidalar
+@timed("rule")
 def rule_answer(raw, lang):
     # faqat agentlarga oid mas'uliyatlar: ofis ichki IT jarayonlari (printer, server) agent savoliga mas'ul bo'lmaydi (0i C)
     res = run_search(raw[:500], 3, lang, audience="agent")
@@ -958,6 +961,7 @@ class no_ai:
         return False
 
 
+@timed("ai")
 def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_entries=(), asker="", history="", alert=""):
     """AI javobi o'zimizning ma'lumotlarga tayanadi: bilim bazasidagi eng yaqin javoblar, rasmdan tanilgan ekranlar,
     xodimlarning o'xshash savollarga bergan haqiqiy javoblari (misol sifatida) va qoida."""
@@ -1093,6 +1097,7 @@ def _onec_side(dd, text, lang):
     return dd
 
 
+@timed("prbc")
 def live_prbc(d, raw, text, ocr, lang):
     """Savolda/skrinshotda mijozning STIR, JShShIR yoki 1C kodi bo'lsa — arizaning PRBC'dagi haqiqiy holati (prbc.outlets).
 
@@ -1553,6 +1558,13 @@ def _names_person(text):
 NEUTRAL = {"uz": "mas'ul xodim", "ru": "ответственный сотрудник"}
 _RU_DAT, _RU_GEN, _RU_INS = "ответственному сотруднику", "ответственного сотрудника", "ответственным сотрудником"
 _RU_CASE = (("у", _RU_DAT), ("ю", _RU_DAT), ("ом", _RU_INS), ("а", _RU_GEN), ("я", _RU_GEN))
+# dativ talab qiladigan fe'l / ot («передадим информацию X», «напишите X») — predlogsiz lotin ism oldida
+_RU_DAT_RX = re.compile(r"(переда\w+|сообщ\w+|напиш\w+|скаж\w+|позвон\w+|информаци\w+|запрос\w*|вопрос\w*)[\s*«(]*$", re.I)
+# yonida shu so'zlar bo'lsa — bu odam emas, nuqta nomi («Saidabror market», «ЯТТ Xusniddin Savdo»; PM 01.12 11:52)
+_OUTLET_NEAR = re.compile(r"(?i)^(ятт|yatt|ип|мчж|mchj|ооо|ooo|хк|xk|market|маркет|savdo|савдо|do.?kon|дўкон|дукон|магазин|magazin|shop|"
+                          r"supermarket|супермаркет|servis|trade|оптовик|optovik|аптека|apteka|bozor)$")
+# xodimga murojaat: «Saidabror aka …», «Саидаброр, …» — nuqta nomi emas
+_ADDRESS_RX = r"(?i)(?:^|[\s@,.!]){name}\w*\s*(?:,|:|aka|opa|ака|опа|брат|brat|домла|domla)"
 _RU_PREP = {"к": _RU_DAT, "ко": _RU_DAT, "с": _RU_INS, "со": _RU_INS, "через": _RU_GEN, "у": _RU_GEN, "от": _RU_GEN, "для": _RU_GEN}
 
 
@@ -1597,7 +1609,13 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
             bad[key] = [_first_key(w) for w in name.split()[1:]]
             if tg:
                 tags[tg] = key
-    bad = {k: v for k, v in bad.items() if k not in fine}
+    # ism savol matni / skrinshotda ham bor (murojaat va @belgi emas) — nuqta nomi, tegilmaydi
+    src = re.sub(r"@\w+", " ", f"{qtext or ''}\n{ocr or ''}")
+    asked = set()
+    for w in re.findall(r"[\w'ʻʼ‘’`]+", src):
+        if _first_key(w) in bad and not re.search(_ADDRESS_RX.format(name=re.escape(w)), src):
+            asked.add(_first_key(w))
+    bad = {k: v for k, v in bad.items() if k not in fine and k not in asked}
     tags = {t_ for t_, k in tags.items() if k in bad}
     if not bad:
         return t
@@ -1609,7 +1627,7 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
         if ru:
             got = next((v for e, v in _RU_CASE if re.search("[а-яё]", low) and low.endswith(e)), None)
             prep = re.search(r"(\w+)[\s*«(]*$", before.lower())  # lotincha ism o'zgarmaydi: kelishik predlogdan («к Saidabror»)
-            return got or (_RU_PREP.get(prep.group(1), base) if prep else base)
+            return got or (_RU_PREP.get(prep.group(1)) if prep else None) or (_RU_DAT if _RU_DAT_RX.search(before) else base)
         m = re.search(r"(ga|dan|ni|ning|da|га|дан|ни|нинг|да)$", low)
         return base + (m.group(1) if m and len(low) - len(m.group(1)) >= 4 else "")
 
@@ -1625,6 +1643,10 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
         if not hit:
             continue
         end = m.end()
+        prv, aft = re.search(r"([\w'ʻʼ‘’`]+)[\s«\"“]*$", t[:m.start()]), re.match(r"[\s»\"”]*([\w'ʻʼ‘’`]+)", t[end:])
+        if not w.startswith("@") and (any(x and _OUTLET_NEAR.match(x.group(1)) for x in (prv, aft))
+                                      or (t[m.start() - 1:m.start()] in "«\"“" and m.start())):
+            continue  # nuqta nomi: «Saidabror market», «ЯТТ Xusniddin Savdo», «"Eldar"»
         if not w.startswith("@"):
             nxt = re.match(r"\s+([\w'ʻʼ‘’`]+)", t[end:])  # familiyasi bilan: «Guzel Taipova»
             if nxt and _first_key(nxt.group(1)) in bad[_first_key(w)]:
@@ -1638,7 +1660,9 @@ def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
     res = re.sub(rf"({esc}\**)\s+(ga|dan|ni|ning|da)(?!\w)", r"\1\2", res)  # «@StargroupSaid ga» -> «mas'ul xodimga»
     res = re.sub(rf"(?i)(ответственн\w+|mas'ul)\s*:\s*\**{esc}\**\.?", "", res).rstrip()  # «Ответственный: X» — butun ibora
     res = re.sub(rf"\s*\(\**{esc}\w*\**\)", "", res)  # «IT-специалисту (Хусниддин)» -> «IT-специалисту»
-    res = re.sub(rf"({esc}\w*\**)(\s*(?:,|yoki|va|или|и)\s*\**{esc}\w*)+", r"\1", res)  # ikki ism — bir marta
+    any_ = rf"{esc}\w*" if not ru else r"ответственн\w+\s+сотрудник\w*"
+    res = re.sub(rf"({any_}\**)(\s*(?:,|yoki|va|или|и)\s*\**{any_}\**)+", r"\1", res)  # ikki ism — bir marta
+    res = re.sub(rf"({any_}\**)\s+(?:aka|opa|ака|опа)(?!\w)", r"\1", res)  # «mas'ul xodim aka»
     return res
 
 
@@ -1697,6 +1721,7 @@ def ai_source(text, candidates, keep=None):
     return next(x for s, x in scored if s >= top - SOURCE_TIE)
 
 
+@timed("sem")
 def semantic_decision(qtext, lang, entries, settings, own):
     """AI'siz semantik qidiruv (support.semantic): FAQ o'xshashligi topmagan savolga eng yaqin tasdiqlangan yozuv,
     o'xshashlik chegaradan (Settings.semantic_threshold, %) yuqori va 2-o'rindagi yozuvdan aniq ajralib turgan

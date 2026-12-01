@@ -154,6 +154,21 @@ def build(now=None, day=None):
     return "\n".join(lines)
 
 
+def auto_closed_mention(start, end):
+    """AN17 (c): avto-yopilgan («avto: …») savol, ichida xodim ichki xodimni @ bilan ko'rsatgan va shundan keyin hech bir xodim
+    mazmunli javob yozmagan, vazifa yo'q (28738: IT SUPPORT «@StargroupSaid») — ro'yxatdan tushib qolmasin."""
+    from prbc.tasks import meaningful
+
+    from .tasks import mentioned_internal
+    for q in (questions(start, end).filter(resolution=Message.YES, resolved_by__startswith="avto", task__isnull=True)
+              .select_related("group", "handler__member", "user").order_by("created_at")[:200]):
+        rows = list(Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).order_by("created_at")
+                    .values_list("text", flat=True)[:20])
+        last = max((i for i, t in enumerate(rows) if mentioned_internal(t)), default=None)
+        if last is not None and not any(meaningful(t, refusal_ok=True) for t in rows[last + 1:]):
+            yield q
+
+
 def taskless_inner(start, end):
     """AN9 (d): vazifasiz ichki ish — odamga uzatilgan / «hal bo'lmadi», PRBC vazifasi yo'q, mas'uli ichki xodim (toifa
     egasi, handler yoki xodim @ bilan ko'rsatgan), tashqi jamoa (EXT) emas. -> [(savol, mas'ul nomi)]."""
@@ -162,7 +177,8 @@ def taskless_inner(start, end):
     out = []
     qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO))
           .exclude(resolution=Message.YES).filter(task__isnull=True).select_related("group", "handler__member", "user"))
-    for q in qs.order_by("created_at")[:200]:
+    auto = list(auto_closed_mention(start, end))
+    for q in sorted([*qs.order_by("created_at")[:200], *auto], key=lambda x: x.created_at):
         m = None
         for t in Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10]:
             m = mentioned_internal(t) or m

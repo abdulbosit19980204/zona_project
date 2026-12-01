@@ -614,3 +614,39 @@ class PM0941Tests(ThreadBase):
             h.handle(group_msg(6003, 900, "Sr navoi 2", reply_to=6001))  # ma'lumot — avvalgidek qo'shimcha
         self.assertEqual(re_.call_count, 0)
         self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=6003, question=q).exists())
+
+
+class PM1152Tests(ThreadBase):
+    """PM 01.12 11:52: AN15 mayda — nuqta nomi xodim ismi bilan bir xil, kelishik; 3636 — rasmli shikoyat bot javobiga reply."""
+
+    team, ai = PM2300Tests.team, PM2300Tests.ai
+
+    def test_outlet_named_like_staff_is_kept(self):
+        from . import engine
+        self.team()
+        q = "Yangi klient ProTarget'da chiqmayapti"
+        for t in ("Saidabror market nuqtasi moderatsiyada, kuting", "ЯТТ Xusniddin Savdo hali tasdiqlanmagan", "«Saidabror» nuqtasi yo'q"):
+            self.assertEqual(engine.drop_names(t, "uz", q), t)
+        kept = "Saidabror nuqtasi moderatsiyada"
+        self.assertEqual(engine.drop_names(kept, "uz", "Saidabror degan klient chiqmayapti"), kept)          # ism savolda — nuqta
+        self.assertEqual(engine.drop_names(kept, "uz", q, "Торговая точка SAIDABROR отправлена"), kept)      # ism OCR'da
+        for asked in ("Saidabror aka klient chiqmayapti", "@StargroupSaid klient chiqmayapti"):              # murojaat — nuqta emas
+            self.assertNotIn("Saidabror", engine.drop_names("Saidabror tekshiradi", "uz", asked), asked)
+
+    def test_russian_cases_and_aka(self):
+        from . import engine
+        self.team()
+        for src, want in (
+                ("обратитесь к Xusniddin или Guzel Taipova", "обратитесь к ответственному сотруднику"),
+                ("Мы передадим информацию **Xusniddin**.", "Мы передадим информацию **ответственному сотруднику**.")):
+            self.assertEqual(engine.drop_names(src, "ru", "скидка не выходит"), want)
+        self.assertEqual(engine.drop_names("Xusniddin aka tekshiradi", "uz", "skidka chiqmayapti"), "mas'ul xodim tekshiradi")
+
+    def test_photo_complaint_reply_to_bot_is_new_question(self):
+        q = self.escalated(7000, uid=950)
+        Message.objects.filter(pk=q.pk).update(status=Message.ANSWERED, answered_by="bot", stage="ai", category="promo", bot_reply_id=7001,
+                                               answered_at=timezone.now(), resolution="", next_ask_at=None)
+        self.h().handle(group_msg(7002, 950, "При оформлении заказа в т.т. не выходит скидка на шампуни", reply_to=7001, photo=True))
+        self.assertTrue(Message.objects.filter(kind=Message.QUESTION, message_id=7002).exists())  # 3636
+        self.h().handle(group_msg(7003, 950, "", reply_to=7001, photo=True))
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=7003).exists())      # izohsiz rasm — qo'shimcha

@@ -277,6 +277,12 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 - PRBC akkaunti / profil tasdig'i haqidagi savol («hisobim tasdiq kutilmoqda») bu emas — u «Yangi tochka ruxsatlari»
   bo'limida. Savolda kod bo'lsa — kod bo'yicha karta (yuqorida).
 
+**ProTarget moderatsiya skrinshotida (AN18):** «Торговая точка … отправлена на модерацию / moderatsiyaga yuborildi» ekranida karta faqat
+**skrinshotdagi nuqta** agentning 14 kunlik arizalaridan biriga mos kelsa (kirill / lotin farqsiz, ≥ 75% so'z) va faqat o'sha nuqta
+bo'yicha beriladi; mos kelmasa — oddiy moderatsiya javobi. Savol belgisi **matndan**; skrinshotdan — faqat PRBC ekrani («Ожидает
+проверки», «Заявка № …»). 1C ichki izohi agentga qisqa («nuqta turi 1C'da to'liq belgilanmagan (1C tomoni)»), to'liq matn — PRBC
+vazifasida. Aynan shu karta 24 soatda qayta — qisqa holat, 3-marta — mas'ulga; holat o'zgargan bo'lsa — to'liq karta.
+
 ### «Agentda 19 nuqta o'rniga 4», «marshrut tugagan» — 1C marshrut muddati
 
 - Savol matnida marshrut va muammo bo'lsa («marshrutda nuqtalar kam chiqyapti», «маршрут не отображается», «marshrut

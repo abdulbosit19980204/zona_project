@@ -149,7 +149,9 @@ faollashadi.
   matn, yangi kod (UZ-…, zakaz, STIR) yoki rasm bo'lsa — bu **yangi savol** (avval jim qo'shilib ketardi). Botning o'zi so'ragan
   ma'lumotga javob va «Ҳал қилдик, раҳмат!» kabi yopuvchi gap — avvalgidek eski savolga qo'shiladi. Yopilgan savolda xodim javobiga yoki
   aniqlashtirishiga qisqa shikoyat yoki so'rov («Чикмаяпти», «не выходит», «Спасибо, удалите», «Rahmat, parol yuboring») — o'sha savol
-  qayta ochiladi («hal bo'lmadi»). Ochiq savolda **bot javobiga** reply qilingan shikoyat («2 marta kiritdim, baribir bo'lmadi») — bot
+  qayta ochiladi («hal bo'lmadi»). Ochiq klient / vizit savolida bot javobiga reply qilingan **boshqa ekran** (zakaz, yetkazish, to'lov,
+  aksiya — tasdiqlangan yozuv tanisa) yoki rasm bilan shikoyat — **yangi savol** (AN17); ketma-ket rasmlar bitta savol; shu mavzudagi,
+  so'ralgan yoki tanilmagan rasm — qo'shimcha. Ochiq savolda **bot javobiga** reply qilingan shikoyat («2 marta kiritdim, baribir bo'lmadi») — bot
   butun suhbat bilan bir marta qayta javob beradi, bo'lmasa mutaxassisga.
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
@@ -194,12 +196,6 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   standart takrorlanmaydi — savol mas'ulga uzatiladi (28628 → 28652 → 28675). Faqat **xuddi shu nuqta** (skrinshotdagi nom /
   UZ-kod) yoki shikoyat so'zi («yana», «nega ko'p», «опять») bo'lsa: kuniga 3 ta nuqta qo'shgan agentning har bir yangi nuqtasi
   oddiy standart javob oladi.
-- **Agentning o'z arizalari (PRBC kartasi).** Kodsiz «ariza qachon o'tadi?», «заявка когда пройдёт?» — agentning 14 kundagi oxirgi 3
-  arizasi holati (agent PRBC'ga bog'langan bo'lsa). Belgi **savol matnidan**; skrinshotdan — faqat PRBC ekrani («Ожидает проверки», «Заявка
-  № …»). ProTarget moderatsiya skrinshotida («Торговая точка … отправлена на модерацию») karta faqat **skrinshotdagi nuqta** agentning
-  arizasiga mos kelsa (kirill / lotin farqsiz) va faqat o'sha nuqta bo'yicha; aks holda — oddiy moderatsiya javobi (AN18). 1C ichki izohi
-  agentga qisqa («nuqta turi 1C'da to'liq belgilanmagan (1C tomoni)»), to'liq matn — PRBC vazifasida. Aynan shu karta 24 soatda qayta —
-  qisqa holat, 3-marta — mas'ulga; holat o'zgargan bo'lsa — to'liq karta.
 - **Javob kutayotgan agent eslatmasi (M9).** Odamga uzatilgan, hal bo'lmagan savolga agent «Ответьте пожалуйста … до сих пор»,
   «жду», «kutyapman», «javob bering» deb yozsa — bot guruhda mas'ulni belgilab eslatadi («⏰ @… — agent javob kutyapti: savol
   45 daqiqa oldin yozilgan»), bir savolga 30 daqiqada bir marta. Test guruhda — yo'q.

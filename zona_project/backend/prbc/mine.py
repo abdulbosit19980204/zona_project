@@ -62,11 +62,18 @@ def _words(name):
 def same_name(a, b):
     """Nuqta nomlari bitta joymi: kirill / lotin va yuridik shakldan qat'i nazar; biri ikkinchisining ichida bo'lsa —
     kamida 2 so'z («Komilova Zumrad» ⊂ «KOMILOVA ZUMRAD ISOYEVNA») va umumiy so'zdan boshqasi ham bo'lishi shart."""
+    from support.engine import _damerau1
     x, y = _words(a), _words(b)
     if not x or not y:
         return False
-    small = x if len(x) <= len(y) else y
-    return bool(small - _GENERIC) and (x == y or (len(small) >= 2 and (x <= y or y <= x)))
+    small, big = (x, y) if len(x) <= len(y) else (y, x)
+    if not small - _GENERIC:
+        return False
+    # skrinshot xato o'qilishi mumkin («CHINPOʻLAT ОС» = «CHINPO‘LAT O‘G‘LI»): so'zlarning ≥ 75% i mos, 1 harf farq — shu so'z
+    common = {w for w in small if any(w == v or (min(len(w), len(v)) >= 5 and _damerau1(w, v)) for v in big)}
+    if len(small) == 1:
+        return x == y
+    return len(common) >= 2 and bool(common - _GENERIC) and len(common) >= 0.75 * len(small)
 
 
 def rows_for(rows, name):

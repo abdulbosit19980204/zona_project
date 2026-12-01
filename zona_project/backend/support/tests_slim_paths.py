@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from unittest import mock
 
-from . import adminmsg, mining, slim
+from . import adminmsg, mining, runner, slim
 from .models import Entry, Media, Message
 from .telegram import TelegramError
 from .tests_controls import ControlsBase
@@ -48,7 +48,7 @@ class SlimPathTests(ControlsBase):
             h._ocr(q, part)
             h._alert(q, part)
         rt.assert_called_once_with(PART)
-        red.assert_called_once_with(PART)
+        red.assert_called_once_with(PART, timeout=runner.ALERT_SECONDS)
         self.assertEqual(h.tg.download.call_count, 1)  # qizil yozuv qayta yuklamadi (baytlar obyektda)
 
     def test_thumbnailed_photo_reads_the_telegram_original_then_falls_back_to_thumb(self):

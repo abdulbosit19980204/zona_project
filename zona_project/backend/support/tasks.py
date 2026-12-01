@@ -406,6 +406,9 @@ def mentions_internal(text):
     return False
 
 
+ANSWERED_REASON = "answered:"  # AN17 b: xodim javob bergan savol — vazifa hisob uchun ochilib, javob izohi bilan Done
+
+
 def owner_task(q, member, reason, tg=None):
     """AN9 (b): vazifasiz savol — ichki xodimga vazifa (xodim uni @ bilan ko'rsatgan yoki agent «hal bo'lmadi» bosgan).
     Tashqi jamoa (EXT) — yo'q; vazifa allaqachon bor — yo'q; guruh vazifa ochmaydi (test / eski) — yo'q."""

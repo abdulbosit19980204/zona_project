@@ -4,6 +4,15 @@
 
 ## 2026-12-01
 
+- **Vazifasiz ish qolmasin (AN17).** Ochiq savolda botning javobiga reply qilingan **boshqa mavzudagi skrinshot** (moderatsiya javobiga
+  «не найдены активные маршруты доставки») — yangi savol: standart, mas'ul va vazifa odatdagidek; ketma-ket 3 rasm — bitta savol; muallif
+  boshqa odam bo'lsa ham. Bot javobiga rasm bilan «не выходит …» — yangi savol. Bot ma'lumot so'ragan savolga ichki mas'ul (yoki IT support)
+  o'zi javob bersa — vazifa ochilib, javob izohi bilan Done. «Vazifasiz ichki ish»da avto-yopilgan, ichida «@xodim» bor, javobsiz savol ham.
+- **Javob tezligi (AN10).** Skrinshotdagi qizil yozuvni o'qish javobni 5 soniyadan ortiq to'smaydi. 429 (kvota) bergan AI kaliti hamma
+  jarayonlarda chetda: 30 daqiqa → 1 → 2 → 4 soat (muvaffaqiyatdan keyin qaytadan). Oxirgi 24 soatda p90 > 5 s model jonli javobda tezlaridan
+  keyin sinaladi (Claude — sozlamadagi tartibda). Savol vaqtida bosqichlar alohida: `d_faq`, `d_sem`, `d_ai`, `d_prbc`, `d_rule`.
+- **AI javobidagi ism (AN15):** savoldagi / skrinshotdagi yoki «market, savdo, ЯТТ…» yonidagi ism — nuqta nomi, tegilmaydi; ruscha kelishik
+  va «mas'ul xodim aka» tuzatildi. **AN18:** skrinshotdagi nuqta nomi xato o'qilsa ham (≥ 75% so'z mos, 1 harf farq) topiladi.
 - **Begona nuqtalar kartasi chiqmaydi (AN18).** ProTarget «отправлена на модерацию / moderatsiyaga yuborildi» skrinshotiga PRBC kartasi faqat
   skrinshotdagi nuqta agentning o'z arizasiga mos kelsa va faqat o'sha nuqta bo'yicha beriladi; mos kelmasa — oddiy moderatsiya javobi.
   Karta savoli endi savol matnidan (skrinshotdan — faqat PRBC ekrani: «Ожидает проверки», ariza raqami). 1C ichki izohi agentga qisqa,

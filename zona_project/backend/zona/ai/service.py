@@ -110,9 +110,54 @@ def _shared_cool(keys):
     """Redis (django cache) dagi sekin modellar — barcha jarayonlar uchun (bot, backend, worker)."""
     try:
         from django.core.cache import cache
-        got = cache.get_many([f"ai:cool:{kind}:{m}" for kind, m in keys])
-        return {k for k in keys if got.get(f"ai:cool:{k[0]}:{k[1]}")}
+        got = cache.get_many([f"ai:cool:{p.kind}:{m}" for p, m in keys] + [f"ai:coolq:{p.id}:{m}" for p, m in keys])
+        return {(p.id, m) for p, m in keys if got.get(f"ai:cool:{p.kind}:{m}") or got.get(f"ai:coolq:{p.id}:{m}")}
     except Exception:  # noqa: BLE001 — kesh ishlamasa ham AI ishlasin
+        return set()
+
+
+QUOTA_MAX = 4 * 3600  # ketma-ket 429: 30 daqiqa → 1 soat → 2 soat → 4 soat (kvota tiklanguncha chetda, AN10)
+
+
+def _quota(provider, model):
+    """429 / balans: kalit + model chetda — hamma jarayonlarda (restart ham), ketma-ket takrorlansa muddat ikki baravar."""
+    try:
+        from django.core.cache import cache
+        key = f"ai:quota:{provider.id}:{model}"
+        cache.add(key, 0, 24 * 3600)
+        n = cache.incr(key)
+        sec = min(QUOTA_COOLDOWN * 2 ** (n - 1), QUOTA_MAX)
+        cache.set(f"ai:coolq:{provider.id}:{model}", 1, sec)
+        _cool[(provider.id, model)] = time.monotonic() + sec
+    except Exception:  # noqa: BLE001 — kesh ishlamasa — jarayon ichida 30 daqiqa
+        _cool[(provider.id, model)] = time.monotonic() + QUOTA_COOLDOWN
+
+
+SLOW_P90_MS, SLOW_MIN_N = 5000, 5
+
+
+def _slow_p90(task):
+    """Jonli rejim: oxirgi 24 soatda p90 > 5 s bo'lgan (provayder, model) lar — zanjir oxiriga (AN10 qo'shimcha). Ommaviy ishlar
+    («Support: …» — bilim bazasi tahlili, belgilash) hisobga olinmaydi; 429 xatolari ham (ular — kvota). 2 daqiqa kesh."""
+    try:
+        from datetime import timedelta
+
+        from django.core.cache import cache
+        from django.utils import timezone
+        key = f"ai:p90:{task}"
+        hit = cache.get(key)
+        if hit is not None:
+            return {tuple(x) for x in hit}
+        lat = defaultdict(list)
+        for prov, model, ms, ok, err in (AIUsage.objects.filter(task=task, at__gte=timezone.now() - timedelta(hours=24))
+                                         .exclude(prompt__startswith="Support:").order_by("-id")
+                                         .values_list("provider", "model", "latency_ms", "ok", "error")[:600]):
+            if ok or "vaqt tugadi" in (err or "") or "timed out" in (err or ""):
+                lat[(prov, model)].append(ms or 0)
+        out = [k for k, v in lat.items() if len(v) >= SLOW_MIN_N and sorted(v)[int(0.9 * (len(v) - 1) + 0.5)] > SLOW_P90_MS]
+        cache.set(key, out, 120)
+        return set(out)
+    except Exception:  # noqa: BLE001
         return set()
 
 
@@ -134,7 +179,7 @@ def _slow(provider, model):
 def _fast(provider, model):
     try:
         from django.core.cache import cache
-        cache.delete(f"ai:slow:{provider.kind}:{model}")
+        cache.delete_many([f"ai:slow:{provider.kind}:{model}", f"ai:quota:{provider.id}:{model}"])
     except Exception:  # noqa: BLE001
         pass
 
@@ -186,11 +231,17 @@ def _chain(cfg):
         for model in _free_models(p):
             add(p, model)
     now = time.monotonic()
-    shared = _shared_cool([(p.kind, m) for p, m in chain])
+    shared = _shared_cool(chain)
 
     def cooled(x):
-        return _cool.get((x[0].id, x[1]), 0) > now or (x[0].kind, x[1]) in shared
-    return [x for x in chain if not cooled(x)] + [x for x in chain if cooled(x)]
+        return _cool.get((x[0].id, x[1]), 0) > now or (x[0].id, x[1]) in shared
+    # jonli rejim (muddat bor): p90 > 5 s model tezlaridan keyin; Claude — sifat uchun tanlangan, tartibi sozlamadagidek
+    lazy = _slow_p90(cfg.task) if providers.time_left() is not None else set()
+
+    def slow(x):
+        return x[0].kind != "anthropic" and (x[0].name, x[1]) in lazy
+    ok = [x for x in chain if not cooled(x)]
+    return [x for x in ok if not slow(x)] + [x for x in ok if slow(x)] + [x for x in chain if cooled(x)]
 
 
 def run(task, user, label, system, message, schema):
@@ -234,11 +285,14 @@ def run(task, user, label, system, message, schema):
             tried.append(f"{provider.name}/{model}")
             if GONE_RX.search(str(e)):  # eskirgan model — har so'rovda qayta urinmaslik (javob kechikadi)
                 _cool[(provider.id, model)] = time.monotonic() + GONE_COOLDOWN
-            elif CREDIT_RX.search(str(e)):  # balans tugagan (masalan Claude 400 «credit balance») — 30 daqiqa
-                _cool[(provider.id, model)] = time.monotonic() + QUOTA_COOLDOWN
+            elif CREDIT_RX.search(str(e)):  # balans tugagan (masalan Claude 400 «credit balance»)
+                _quota(provider, model)
             elif getattr(e, "status", None) in providers.RETRY_STATUS or "vaqt tugadi" in str(e) or "ulanib" in str(e):
                 quota = getattr(e, "status", None) == 429 or "quota" in str(e).lower() or "limit" in str(e).lower()
-                _cool[(provider.id, model)] = time.monotonic() + (QUOTA_COOLDOWN if quota else COOLDOWN)  # oxirga suriladi
+                if quota:
+                    _quota(provider, model)  # 429 — kvota tiklanguncha chetda (hamma jarayonlar, ketma-ket bo'lsa uzoqroq)
+                else:
+                    _cool[(provider.id, model)] = time.monotonic() + COOLDOWN  # oxirga suriladi
                 if ("vaqt tugadi" in str(e) or "timed out" in str(e)) and not quota:
                     hung.add((provider.kind, model))
                     _slow(provider, model)  # 2 marta ketma-ket — 20 daqiqa oxirga, hamma jarayonlarda
