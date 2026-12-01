@@ -68,7 +68,15 @@ ASK_RX = re.compile(
     r"tiklang|тикланг|yoqib\s+ber(ing|inglar|ila)?\b|ёқиб\s+бер(инг|ила)?\b|(надо|нужно|kerak|керак)\s+(?!emas|эмас|не\b)\w+|"
     r"\b(nma|nima|нма|нима)\s+bo.?ldi|что\s+случилось|почему)")
 # umumiy buyruq fe'li (PM 30.11 23:00): «добавьте», «скиньте», «yuboring», «tasdiqlang», «қўшиб қўйинг» va «qachon / qanday»
-IMPER_RX = re.compile(r"(?i)(?<!\w)(\w{2,}(?:йте|ите|ьте)(?:сь)?|\w{2,}(?:ng|нг)(?:lar|лар)?)(?!\w)")
+IMPER_RX = re.compile(r"(?i)(?<!\w)(\w{2,}(?:йте|ите|ьте)(?:сь)?|\w{2,}(?:ing|ang|инг|анг)(?:lar|лар)?)(?!\w)")
+# iltimos shakli: «yana qo'shib bersangiz», «юборсангиз» (PM 01.12) — «bo'lsangiz» kabi oddiy shart emas
+PLEASE_RX = re.compile(r"(?i)(?<!\w)(?:ber|yubor|qoy|qil|och|qosh|tasdiqla|tekshir|ozgartir|yoq|tashla|бер|юбор|қўй|куй|кўй|қил|кил|оч|"
+                       r"қўш|куш|кўш|тасдикла|тасдиқла|текшир|ўзгартир|узгартир|ёқ|ёк|ташла)(?:sangiz|sanglar|sangizlar|sez|сангиз|санглар|"
+                       r"сангизлар|сез)(?!\w)")
+# «поняла как добавить», «получилось как вы сказали» — tushungan / minnatdor, savol emas (PM 01.12)
+KNOWS_RX = re.compile(r"(?i)(понял\w*|знаю|разобрал\w*|научил\w*|объяснил\w*|показал\w*|подсказал\w*|узнал\w*|tushundi\w*|тушунди\w*|"
+                      r"bilib\s+oldi\w*|билиб\s+олди\w*)\W+(?:\w+\W+)?(как|когда|qanday|қандай|кандай|qachon|қачон|качон)(?!\w)|"
+                      r"(?<!\w)как\s+(?:вы|ты|он|она|они|мне|нам)?\s*(?:сказал|говорил|писал|объяснил|показал|просил|посоветовал)\w*")
 # buyruq shaklidagi minnatdorchilik / kechirim va boshqa so'zlar («sog' bo'ling», «baraka toping», «ming rahmat», «извините»),
 # qaratqich («aksiyaning»), o'tgan zamon («qilding»), shart («bo'lsang»), «на сайте / в визите»
 IMPER_SKIP = re.compile(
@@ -76,7 +84,7 @@ IMPER_SKIP = re.compile(
     r"сайте|визите|лимите|кредите|аудите|не(пережив|волну|беспоко)\w+|"
     r"(bo|бў|бу|бо)(l|л)(ing|инг|mang|манг)(lar|лар)?|topin?g(lar)?|топинг(лар)?|yasha\w+|яша\w+|charcha\w+|чарча\w+|"
     r"qoling(lar)?|[кқ]олинг(лар)?|yuring(lar)?|юринг(лар)?|kechir\w+|кечир\w+|uzr\w*|"
-    r"ming|минг|eng|энг|keng|кенг|teng|тенг|song|сўнг|сунг|tong|тонг|rang|ранг|"
+    r"ming|минг|rang|ранг|yang|янг|parking|marketing|meeting|shopping|holding|trening|training|styling|ping|king|ring|"
     r"\w*(ning|нинг|ding|динг|sang|санг)(lar|лар)?)$")
 IMPER_PHRASE = re.compile(r"(?i)не\s+(переживайте|волнуйтесь|беспокойтесь)|(dam|дам)\s+(oling|олинг)|(salom|салом)\s+(ayting|айтинг)")
 WHEN_HOW_RX = re.compile(
@@ -87,11 +95,11 @@ WHEN_HOW_RX = re.compile(
 
 def asks(text):
     """Xabarda so'rov bormi: buyruq fe'li (ro'yxat va umumiy shakl) yoki «qachon / qanday» savoli — «rahmat» bilan birga kelsa ham."""
-    t = text or ""
+    t = KNOWS_RX.sub(" ", text or "")
     if ASK_RX.search(t) or WHEN_HOW_RX.search(t):
         return True
     t = IMPER_PHRASE.sub(" ", re.sub(r"['ʻʼ‘’`]", "", t))
-    return any(not IMPER_SKIP.match(m.group(1)) for m in IMPER_RX.finditer(t))
+    return bool(PLEASE_RX.search(t)) or any(not IMPER_SKIP.match(m.group(1)) for m in IMPER_RX.finditer(t))
 
 
 # bir xil standart javobdan keyin norozilik («yana», «nega ko'p», «опять») — M8 (runner) va AN11 (cases)

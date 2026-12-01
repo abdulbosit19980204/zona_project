@@ -518,3 +518,99 @@ class PM2300Tests(ThreadBase):
         self.assertEqual(systems.detect(t)["category"], "promo")  # 28648
         self.assertFalse(engine.ungrounded_owner("Saidabror проверит лимит", t))
         self.assertNotEqual(systems.detect("", "Каталог Промо Корзина Заказ")["category"], "promo")  # skrinshotdagi bo'lim nomi
+
+
+class PM0941Tests(ThreadBase):
+    """PM 01.12 09:41: AN2 (a) yopilgan savolda xodimga reply; AN15 ism toifa egasiga zid, bot javobiga reply qilingan shikoyat."""
+
+    staff_user = ThanksAndStaffReplyTests.staff_user
+    closed_with = PM2002NextTests.closed_with
+    team, ai = PM2300Tests.team, PM2300Tests.ai
+
+    ASKS = ("Спасибо, добавьте ещё одну точку", "Спасибо, удалите", "Спасибо, скиньте пароль", "Спасибо, подтвердите вторую точку",
+            "Спасибо, перенесите", "Спасибо, когда привезут", "Спасибо, как добавить", "Рахмат, буни ҳам қўшиб қўйинг",
+            "Rahmat, parol yuboring", "Rahmat, yana bitta nuqtani tasdiqlang", "Rahmat, lokatsiyani o'zgartiring",
+            "Rahmat, qanday qo'shaman", "Рахмат, скидка қачон чиқади")
+
+    def test_request_reply_to_staff_on_closed_question_is_not_swallowed(self):
+        n = 2000
+        for kind in (Message.STAFF, Message.CLARIFY):
+            for text in self.ASKS:
+                n += 10
+                q = self.closed_with(n, 5000 + n, kind=kind)
+                self.h().handle(group_msg(n + 2, 5000 + n, text, reply_to=n + 1))
+                q.refresh_from_db()
+                fresh = Message.objects.filter(kind=Message.QUESTION, message_id=n + 2).exists()
+                self.assertTrue(fresh or (q.status, q.resolution) == (Message.ESCALATED, Message.NO), (kind, text, q.status, q.resolution))
+
+    def test_thanks_reply_to_staff_keeps_closed(self):
+        n = 4000
+        for kind in (Message.STAFF, Message.CLARIFY):
+            for text in ("Рахмат", "Спасибо, доступ открыли", "Rahmat parol keldi", "Rahmat, sog' bo'ling", "Хозир текшираман",
+                         "Спасибо, поняла как добавить", "Спасибо, получилось как вы сказали", "Спасибо, Samsung заработал"):
+                n += 10
+                q = self.closed_with(n, 5000 + n, kind=kind)
+                self.h().handle(group_msg(n + 2, 5000 + n, text, reply_to=n + 1))
+                q.refresh_from_db()
+                self.assertEqual(q.resolution, Message.YES, (kind, text))
+                self.assertFalse(Message.objects.filter(kind=Message.QUESTION, message_id=n + 2).exists(), (kind, text))
+
+    def test_polite_request_is_not_yes(self):
+        from . import resolution
+        for t in ("Rahmat, yana qo'shib bersangiz", "Рахмат, паролни юборсангиз"):
+            self.assertNotEqual(resolution.feedback_kind(t), "yes", t)
+        for t in ("Спасибо, поняла как добавить", "Спасибо, получилось как вы сказали", "Rahmat Samsung ishladi"):
+            self.assertEqual(resolution.feedback_kind(t), "yes", t)
+
+    def test_ai_name_against_category_owner_is_neutral(self):
+        from unittest import mock
+
+        from . import engine
+        from .models import Entry
+        self.team()
+        q = "Yangi klient ProTarget'da chiqmayapti"
+        self.assertEqual(systems.detect(q)["category"], "client")  # egasi — Pro-target
+        txt = "Nuqta kodini yozing. Bu masalani **Saidabror** hal qiladi, @StargroupSaid ga ham yozing yoki Xusniddinga murojaat qiling."
+        with mock.patch.object(engine, "ai_answer", return_value=self.ai(txt)):
+            d = engine.decide(q, "uz", text=q)
+        self.assertEqual(d.stage, "ai")
+        for w in ("Saidabror", "StargroupSaid", "Xusniddin"):
+            self.assertNotIn(w, d.text)
+        self.assertIn("**mas'ul xodim** hal qiladi", d.text)
+        self.assertIn("mas'ul xodimga murojaat", d.text)
+        self.assertIn("mas'ul xodimga ham yozing", d.text)  # «@StargroupSaid ga»
+        self.assertEqual(d.responsible[0]["name"], "Pro-target")      # ish toifa egasida — Saidabror'ga vazifa ochilmaydi
+        ru = engine.drop_names("Этот вопрос решает **Guzel Taipova**. Напишите IT-специалисту (Хусниддин) и Саидаброру.", "ru", "скидка не выходит")
+        self.assertEqual(ru, "Этот вопрос решает **ответственный сотрудник**. Напишите IT-специалисту и Саидаброру.")  # promo — Saidabror egasi
+        for src, want in (
+                ("Пожалуйста, обратитесь к **Xusniddin**, описав ситуацию", "Пожалуйста, обратитесь к **ответственному сотруднику**, описав ситуацию"),
+                ("определить причину через Xusniddin или команду Pro-target", "определить причину через ответственного сотрудника или команду Pro-target"),
+                ("Передаёт Разработчикам. Ответственный: **Xusniddin**", "Передаёт Разработчикам.")):
+            self.assertEqual(engine.drop_names(src, "ru", "скидка не выходит"), want)
+        # ism AI ko'rgan, javobga mos yozuvda bor — qoladi (28657: yangi agent — Xusniddin)
+        e = Entry.objects.create(kind=Entry.FAQ, status=Entry.APPROVED, title="Yangi agent",
+                                 answer="Yangi agent uchun ismi, filiali va telefon raqamini yozing — Xusniddin dostup ochadi.")
+        ok = "Yangi agent uchun ismi va filiali, telefon raqamini yozing, Xusniddin dostup ochadi va klient chiqadi."
+        self.assertEqual(engine.drop_names(ok, "uz", q, "", [e]), ok)
+        self.assertNotIn("Xusniddin", engine.drop_names(ok, "uz", q, "", []))
+
+    def test_new_agent_access_is_login(self):
+        """28657 / 24250: yangi agentga ruxsat — login (Xusniddin), «подключать точки» bo'lsa ham; oddiy savol o'zgarmaydi."""
+        self.assertEqual(systems.detect("Здравствуйте. Д4 новый агент +998 50 107 57 40 ее номер она не может подключать точки")["category"], "login")
+        self.assertEqual(systems.detect("Assalomu alaykum man yangi agentiman do'kon qo'shish uchun registratsiya qilib bering")["category"], "login")
+        self.assertEqual(systems.detect("Новый агент не видит точку")["category"], "client")
+
+    def test_complaint_reply_to_bot_answer_is_reanswered(self):
+        from unittest import mock
+        q = self.escalated(6000, uid=900)
+        Message.objects.filter(pk=q.pk).update(status=Message.ANSWERED, answered_by="bot", stage="ai", answer_text="INN ni tekshiring",
+                                               answered_at=timezone.now(), bot_reply_id=6001, resolution="", next_ask_at=None)
+        h = self.h()
+        with mock.patch.object(type(h), "_reanswer") as re_:
+            h.handle(group_msg(6002, 900, "2marta yekshirib qayta kiritim barbir ham bolmadi", reply_to=6001))
+        self.assertEqual(re_.call_count, 1)
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=6002, question=q).exists())
+        with mock.patch.object(type(h), "_reanswer") as re_:
+            h.handle(group_msg(6003, 900, "Sr navoi 2", reply_to=6001))  # ma'lumot — avvalgidek qo'shimcha
+        self.assertEqual(re_.call_count, 0)
+        self.assertTrue(Message.objects.filter(kind=Message.INFO, message_id=6003, question=q).exists())

@@ -20,7 +20,14 @@ NUM = r"(?<![\d:])(\d{1,3})\s*(?:[–—-]\s*(\d{1,3}))?\s*"
 MIN_RX = re.compile(rf"(?i){NUM}(daqiqa\w*|daq\b|дақиқа\w*|дакика\w*|даққа\w*|минут\w*|min\b|minut\w*|мин\b)")
 HOUR_RX = re.compile(rf"(?i){NUM}(soat\w*|соат\w*|час\w*)")
 DAY_RX = re.compile(rf"(?i){NUM}(kun(?!da\s+bir)\w*|кун\w*|дн(?:я|ей|ю)\b|день\b|сут(?:ки|ок)\b)")
-HALF_RX = re.compile(r"(?i)yarim\s+soat|ярим\s+соат|полчаса|пол[-\s]часа")
+HALF_RX = re.compile(r"(?i)yarim\s+(?:soat|kun)|ярим\s+(?:соат|кун)|полчаса|пол[-\s]часа|полдня")
+# so'z bilan yozilgan muddat: «bir kun», «ikki soat», «два часа», «сутки», «в течение дня» («bir soat / один час» — to'g'ri)
+WORD_RX = re.compile(
+    r"(?i)(?<!\w)(?:(?:ikki|uch|to.?rt|besh|bir\s*necha|икки|уч|тўрт|беш|бир\s*неча|два|две|три|четыре|пять|пару|несколько)\s+"
+    r"(?:soat|соат|час|kun|кун|дн|день|сут)\w*|(?:bir|бир|один|одного|целый)\s+(?:kun|кун|день|дня|сут)\w*|сутки|суток|"
+    r"в\s+течени[ие]\s+(?:дня|суток)|(?:kun|кун)\s+(?:davomida|давомида)|за\s+день)(?!\w)")
+# moderatsiyadan boshqa mavzudagi gap («Vizit 30 daqiqadan keyin boshlanadi») — muddati tekshirilmaydi
+OTHER_RX = re.compile(r"(?i)vizit|визит|tashrif|zakaz|заказ|sinxron|синхрон|aksiya|акци|skidk|скидк|dostav|достав|yetkaz|етказ")
 # «… dan keyin ham chiqmasa yozing», «если больше 30 минут — напишите»: muddat emas, qachon yozish — faqat to'g'ri muddat ham bo'lsa
 AFTER_RX = re.compile(r"(?i)^\s*(?:dan|дан)?\s*(keyin|so.?ng|o.?tib|o.?tsa|osh\w*|ko.?p|ortiq|кейин|сўнг|ўтса|ошса|кўп)")
 BEFORE_RX = re.compile(r"(?i)(больше|более|дольше|через|после|спустя|прошл[оаи]|прошло)\s*$")
@@ -28,6 +35,8 @@ COND_RX = re.compile(r"(?i)\w{2,}(sa|са)(?!\w)|агар|agar|если|yozing|�
 PASS_RX = re.compile(r"(?i)parol|парол|пароль")
 GROUP_RX = re.compile(r"(?i)guruh|гуруҳ|гурух|групп|gruppa|(?:bu|shu|ushbu|шу|бу|ушбу)\s+(?:yer|ер|chat|чат)\w*|"
                       r"(?:эт\w+|наш\w*|общ\w+)\s+чат|в\s+чат|chat(?:ga|da)|чат(?:га|да)|(?<!\w)сюда(?!\w)")
+PASS_HERE_RX = re.compile(r"(?i)(?:здесь|тут|shu\s+yerda|bu\s+yerda|шу\s+ерда|бу\s+ерда)")
+PASS_WRITE_RX = re.compile(r"(?i)напиш|пиши|отправ|скин|пришл|остав|yozing|yozib|yubor|tashla|ёзинг|ёзиб|юбор|ташла")
 PASS_OK_RX = re.compile(r"(?i)yozma|yozilma|so.?rama|so.?ralma|berilma|bermang|yubormang|ёзманг|ёзилма|сўрама|сурама|берманг|юборманг|"
                         r"не\s+(?:пиш|прос|отправл|давай|скид|публик)|нельзя|shaxsiy|шахсий|личн|личк|(?<!\w)лс(?!\w)")
 NEG_RX = re.compile(r"(?i)(?<!\w)(dema|demang|demasin|дема|не\s+говори\w*|не\s+пиши\w*|zid|xato|noto.g.ri)(?!\w)")
@@ -52,27 +61,42 @@ def items(text):
     return out
 
 
+SV_RX = re.compile(r"(?<!\w)(?:СВ|SV)(?!\w)")
+# «Supervayzerga ayting — PRBC'da», «СВ … через PRBC»: PRBC supervayzerdan keyin, vosita sifatida (fe'lsiz ham)
+VIA_RX = re.compile(r"(?i)через\s+PRBC|PRBC\W{0,2}\s*(?:orqali|орқали|da\b|да\b)|в\s+PRBC")
+
+
 def _route_bad(item, lang):
     from . import engine
     if engine.route_rule(item, lang) != item:
         return not NEG_RX.search(item)
-    if not (engine._ROUTE_SUP.search(item) and engine._ROUTE_PRBC.search(item) and engine._ROUTE_OBJ.search(item)):
+    sup = lambda s: engine._ROUTE_SUP.search(s) or SV_RX.search(s)  # noqa: E731
+    if not (sup(item) and engine._ROUTE_PRBC.search(item) and engine._ROUTE_OBJ.search(item)):
         return False
     for sent in re.split(r"[.;!?](?:\s|$)", item):  # bandda 1C bor bo'lsa ham — gap bo'yicha
-        if (engine._ROUTE_SUP.search(sent) and engine._ROUTE_PRBC.search(sent) and engine._ROUTE_ADD.search(sent)
-                and not engine._ROUTE_1C.search(sent) and not NEG_RX.search(sent)):
+        m = sup(sent)
+        if not m or engine._ROUTE_1C.search(sent) or NEG_RX.search(sent):
+            continue
+        if engine._ROUTE_PRBC.search(sent) and (engine._ROUTE_ADD.search(sent) or VIA_RX.search(sent[m.end():m.end() + 60])):
             return True
     return False
 
 
 def _time_bad(item):
+    """Bandda moderatsiya muddati zidmi — gap bo'yicha (boshqa mavzudagi gap o'tkazib yuboriladi)."""
+    parts = [s for s in re.split(r"(?<=[.!?;])\s+", item) if s.strip()]
+    keep = [s for s in parts if MOD_RX.search(s) or not OTHER_RX.search(s)]
+    return _bad_span(" ".join(keep))
+
+
+def _bad_span(item):
     found = [(m, m.group(1), m.group(2)) for m in MIN_RX.finditer(item)]
     ok = [m for m, a, b in found if (a, b) in (("5", "10"), ("60", None))]
     rest = [m for m, a, b in found if m not in ok]
     hours = list(HOUR_RX.finditer(item))
     ok += [m for m in hours if (m.group(1), m.group(2)) == ("1", None)]
     rest += [m for m in hours if (m.group(1), m.group(2)) != ("1", None)]
-    rest += list(DAY_RX.finditer(item)) + list(HALF_RX.finditer(item))
+    rest += list(DAY_RX.finditer(item)) + list(HALF_RX.finditer(item)) + list(WORD_RX.finditer(item))
     for m in rest:
         tail, head = item[m.end():], item[:m.start()]
         later = AFTER_RX.match(tail) or BEFORE_RX.search(head) or re.search(r"(?i)(dan|дан)$", m.group(0)) and AFTER_RX.match(tail)
@@ -90,7 +114,8 @@ def conflicts(text, lang="uz"):
             continue
         if _route_bad(s, lang):
             out.append(("marshrut", s))
-        if PASS_RX.search(s) and GROUP_RX.search(s) and not PASS_OK_RX.search(s):
+        here = GROUP_RX.search(s) or (PASS_HERE_RX.search(s) and PASS_WRITE_RX.search(s))
+        if PASS_RX.search(s) and here and not PASS_OK_RX.search(s):
             out.append(("parol", s))
         if (MOD_RX.search(s) or MOD_RX.search(head)) and _time_bad(s):
             out.append(("moderatsiya", s))

@@ -408,6 +408,8 @@ class Handler:
                     fresh, orig = True, root
                 else:
                     act = conversation.action(root, text, photo, use_ai=not self.history, force=True)  # o'sha suhbat
+                    if act and root.resolution == Message.YES and self._short_complaint(root, text, photo):
+                        act = conversation.REOPEN  # yopilgan savolga «Спасибо, удалите», «Чикмаяпти» — YES qolmasin (PM 01.12)
                     if act:
                         return self.on_followup(msg, group, user, text, photo, root, act, mode)
             elif not parent:
@@ -419,6 +421,11 @@ class Handler:
                     # «Чикмаяпти», «не выходит», «iwlamadi» — yangi savol emas, shu savol qayta ochiladi (PM 30.11 23:00)
                     return self.on_followup(msg, group, user, text, photo, q, conversation.REOPEN, mode)
                 q, fresh, orig = None, True, q
+            if q and not parent and self._bot_reply_complaint(q, text, photo, mode):
+                act = conversation.action(q, text, photo, use_ai=False, force=True)
+                if act:
+                    act = conversation.REOPEN if q.resolution == Message.YES else act
+                    return self.on_followup(msg, group, user, text, photo, q, act, mode)
             if q:
                 return self.on_info(msg, group, user, text, photo, q, mode)
             if not parent and q is None and not fresh:
@@ -707,7 +714,7 @@ class Handler:
         from .tasks import case_keys
         t = self._SELF_RX.sub(" ", text or "")
         if ("?" in t or resolution.NOT_YET.search(t) or levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t)
-                or levels.ASK_RX.search(t)):
+                or levels.asks(t)):
             return True
         return bool(case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))
 
@@ -725,7 +732,7 @@ class Handler:
                 return False
             from . import levels
             t = self._SELF_RX.sub(" ", text or "")
-            return bool(levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t) or levels.ASK_RX.search(t))
+            return bool(levels.PROBLEM_RX.search(t) or levels.REQUEST_RX.search(t) or levels.asks(t))
         closed = q.resolution == Message.YES
         old = timezone.now() - q.created_at > timezone.timedelta(minutes=conversation.REPLY_OPEN_MIN)
         if not (closed or old):
@@ -739,12 +746,21 @@ class Handler:
         new_ids = case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}")
         return bool(engine.learnable_question(t) or new_ids or photo)
 
+    def _bot_reply_complaint(self, q, text, photo, mode):
+        """Botning javobiga reply: «2marta tekshirib qayta kiritim baribir bolmadi» (28731) — muammo belgisi bor, javob
+        allaqachon berilgan (bot so'ragan ma'lumot emas)."""
+        from . import levels
+        t = text or ""
+        return (not self.history and mode == MODE_LIVE and not photo and q.stage != "ask" and q.status == Message.ANSWERED
+                and q.answered_by == "bot" and bool(levels.PROBLEM_RX.search(t) or resolution.NOT_YET.search(t)))
+
     def _short_complaint(self, q, text, photo):
-        """Yopilgan savolga qisqa shikoyat («Чикмаяпти»): o'zi savol bo'la olmaydi, yangi identifikator va rasm yo'q."""
+        """Yopilgan savolga qisqa shikoyat / so'rov («Чикмаяпти», «Спасибо, удалите», «Rahmat, parol yuboring»): o'zi savol bo'la
+        olmaydi, yangi identifikator va rasm yo'q."""
         from . import levels
         from .tasks import case_keys
-        t = text or ""
-        if photo or "?" in t or not (levels.PROBLEM_RX.search(t) or resolution.NOT_YET.search(t)):
+        t = self._SELF_RX.sub(" ", text or "")
+        if photo or not (levels.PROBLEM_RX.search(t) or resolution.NOT_YET.search(t) or levels.asks(t)):
             return False
         return not (engine.is_question(t, False) and engine.learnable_question(t)) and not (
             case_keys(t) - case_keys(f"{q.text or ''} {q.ocr_text or ''}"))

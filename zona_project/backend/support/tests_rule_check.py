@@ -65,7 +65,13 @@ class RuleCheckTests(TestCase):
                 ("parol", "Parolni shu yerga yozing", "uz"), ("parol", "Напишите пароль в этот чат", "ru"),
                 ("parol", "Паролни гуруҳга ёзинг", "uz"), ("parol", "Пароль отправьте сюда", "ru"),
                 ("marshrut", "Nuqta yo'q bo'lsa —\n  supervayzer PRBC orqali marshrutga qo'shadi", "uz"),
-                ("marshrut", "Marshrutni supervayzer PRBC'da qo'shadi. Narx 1C'da.", "uz")):
+                ("marshrut", "Marshrutni supervayzer PRBC'da qo'shadi. Narx 1C'da.", "uz"),
+                # PM 01.12 09:41
+                ("moderatsiya", "Moderatsiya sutka emas, сутки занимает", "uz"), ("moderatsiya", "Модерация — в течение дня", "ru"),
+                ("moderatsiya", "Moderatsiya bir kun davom etadi", "uz"), ("moderatsiya", "Moderatsiya ikki soat", "uz"),
+                ("moderatsiya", "Модерация занимает два часа", "ru"), ("parol", "Пароль напишите здесь", "ru"),
+                ("marshrut", "Nuqta marshrutda yo'q bo'lsa supervayzerga ayting — PRBC'da", "uz"),
+                ("marshrut", "СВ назначит маршрут через PRBC", "ru")):
             self.assertIn(rule, [r for r, _l in rule_check.conflicts(text, lang)], text)
 
     def test_when_to_write_is_not_a_conflict(self):
@@ -74,6 +80,10 @@ class RuleCheckTests(TestCase):
                 ("Модерация 5–10 минут; если больше 30 минут не появилась — напишите", "ru"),
                 ("Moderatsiya 5–10 daqiqa, qo'lda 1 soatgacha; 1 soatdan oshsa yozing", "uz"),
                 ("Moderatsiya ish vaqtida (9:00–18:00) o'tadi", "uz"),
+                ("Moderatsiya 5–10 daqiqa. Vizit 30 daqiqadan keyin boshlanadi", "uz"),
+                ("Moderatsiya qo'lda bir soatgacha", "uz"), ("Модерация вручную — до одного часа", "ru"),
+                ("Пароль можно сменить здесь: Профиль → Пароль", "ru"),
+                ("Nuqta PRBC'da marshrutda bo'lmasa — supervayzeringizga yozing (1C orqali qo'shadi)", "uz"),
                 ("Parolni Профиль bo'limida o'zgartiring", "uz")):
             self.assertEqual(rule_check.conflicts(text, lang), [], text)
 

@@ -4,6 +4,12 @@
 
 ## 2026-12-01
 
+- **AI javobidagi ism toifa egasiga zid bo'lsa (AN15).** Bazadagi yozuvga tayanmagan AI javobida toifa egasidan boshqa odam aytilsa
+  («Saidabror hal qiladi» — klient savoli Pro-target'niki), ism «mas'ul xodim» ga almashadi; ism AI ko'rgan mos yozuvda bo'lsa — qoladi.
+  Bot javobiga reply qilingan «baribir bo'lmadi» — qayta javob beriladi (avval jim qo'shimcha edi). «Новый агент + номер / доступ» — Kirish.
+- **Yopilgan savolda xodimga reply (AN2).** «Спасибо, удалите», «Rahmat, parol yuboring» — savol qayta ochiladi yoki yangi savol bo'ladi;
+  «поняла как добавить», «получилось как вы сказали» — minnatdorchilik; «qo'shib bersangiz» — so'rov.
+- **Qoida tekshiruvi (M10):** «сутки», «в течение дня», «bir kun», «ikki soat», «Пароль напишите здесь», «СВ … через PRBC» ham ushlanadi.
 - **Bosh sahifa: vaqt va tezlik (AN14).** Davr qatorida «HH:MM holatiga» va fonda yangilanayotgan bo'lsa «yangilanmoqda»; «holatlar»
   yonida o'z vaqti. Kesh 24 soat (eskisi darhol ko'rinadi), «bugun» va «7 kun» ish vaqtida (boshlanishidan 1 soat oldin — tugaguncha)
   har 5 daqiqada fonda isitiladi — ertalab birinchi ochgan ham kutmaydi.

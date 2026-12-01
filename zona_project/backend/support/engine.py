@@ -1490,7 +1490,8 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
             top = ai_source(ai["text"], [*([e] if faq_ok else []), *seen_by_ai], keep=e if faq_ok else None)
             if top is None and ungrounded_owner(ai["text"], qtext, ocr):
                 return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)
-            return Decision("ai", top, ai["confidence"], ai["text"], False, own(top) if top else resp, note=ai["reason"])
+            body = ai["text"] if top else drop_names(ai["text"], lang, qtext, ocr, seen_by_ai, resp)
+            return Decision("ai", top, ai["confidence"], body, False, own(top) if top else resp, note=ai["reason"])
     if faq_ok:
         return Decision("faq", e, score, render_answer(e, {}, lang), False, own(e), {}, e.status != Entry.APPROVED)
     if task is not None and task.rule and rule_conf >= settings.route_threshold:
@@ -1502,7 +1503,8 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
             src = ai_source(ai["text"], seen_by_ai)
             if src is None and ungrounded_owner(ai["text"], qtext, ocr):
                 return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)
-            return Decision("ai", src, ai["confidence"], ai["text"], False, own(src) if src else resp, note=ai["reason"])
+            body = ai["text"] if src else drop_names(ai["text"], lang, qtext, ocr, seen_by_ai, resp)
+            return Decision("ai", src, ai["confidence"], body, False, own(src) if src else resp, note=ai["reason"])
     d = Decision("", None, max(score, rule_conf), "", True, resp)
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"
@@ -1546,6 +1548,98 @@ def _names_person(text):
         if len(first) >= 4 and first in words:
             return True
     return False
+
+
+NEUTRAL = {"uz": "mas'ul xodim", "ru": "ответственный сотрудник"}
+_RU_DAT, _RU_GEN, _RU_INS = "ответственному сотруднику", "ответственного сотрудника", "ответственным сотрудником"
+_RU_CASE = (("у", _RU_DAT), ("ю", _RU_DAT), ("ом", _RU_INS), ("а", _RU_GEN), ("я", _RU_GEN))
+_RU_PREP = {"к": _RU_DAT, "ко": _RU_DAT, "с": _RU_INS, "со": _RU_INS, "через": _RU_GEN, "у": _RU_GEN, "от": _RU_GEN, "для": _RU_GEN}
+
+
+def _first_key(word):
+    return ((toks(word) or [""])[0]).replace("x", "h")
+
+
+def drop_names(text, lang, qtext, ocr="", seen=(), resp=()):
+    """AN15 (PM 01.12): yozuvga tayanmagan AI javobi toifa egasidan boshqa odamni («…Saidabror hal qiladi» — client, Pro-target)
+    aytsa — ism «mas'ul xodim» ga almashadi. Qoladi: toifa egasi (jamoa bo'lsa a'zolari), qoida mas'uli (resp) va AI ko'rgan,
+    javobga kamida SOURCE_KEEP mos yozuvda shu ism / mas'ul bo'lsa (28657 «новый агент» — Хусниддин)."""
+    from zona.models import TeamContact
+
+    from . import systems
+    t = text or ""
+    words = {w.replace("x", "h") for w in toks(t)}
+    if not words:
+        return t
+    cat = systems.detect(qtext or "", ocr or "")["category"]
+    owner = category_owner(cat) if cat else None
+    people = [(m.name, m.pk, None, m.member_of_id, (m.telegram or "").lstrip("@").lower()) for m in Member.objects.filter(is_team=False).exclude(name="")]
+    people += [(c.name, None, c.pk, c.member_id, (c.telegram or "").lstrip("@").lower())
+               for c in TeamContact.objects.filter(operator__isnull=True).exclude(name="")]
+    resp_ids = {r.get("id") for r in resp or [] if r.get("id")}
+    aw = _answer_words(t)
+    near = [x for x in seen if x is not None and answer_overlap(aw, x) >= SOURCE_KEEP]
+    bad, tags, fine = {}, {}, set()
+    for name, mid, cid, team, tg in people:
+        key = _first_key(name)
+        if len(key) < 4 or not (key in words or (tg and "@" + tg in t.lower())):
+            continue
+        if owner is not None and (
+                (mid and mid == owner.pk) or (cid and cid == getattr(owner, "contact_id", None)) or (team and team == owner.pk)
+                or (cid and getattr(owner, "team", None) is not None and team == owner.team.pk)):
+            fine.add(key)
+        elif mid and mid in resp_ids:
+            fine.add(key)
+        elif any((mid and x.responsible_id == mid)
+               or key in {w.replace("x", "h") for w in toks(f"{x.answer or ''} {x.answer_ru or ''}")} for x in near):
+            fine.add(key)
+        else:
+            bad[key] = [_first_key(w) for w in name.split()[1:]]
+            if tg:
+                tags[tg] = key
+    bad = {k: v for k, v in bad.items() if k not in fine}
+    tags = {t_ for t_, k in tags.items() if k in bad}
+    if not bad:
+        return t
+    ru = lang == "ru"
+    base = NEUTRAL["ru" if ru else "uz"]
+
+    def put(word, before):
+        low = word.lower()
+        if ru:
+            got = next((v for e, v in _RU_CASE if re.search("[а-яё]", low) and low.endswith(e)), None)
+            prep = re.search(r"(\w+)[\s*«(]*$", before.lower())  # lotincha ism o'zgarmaydi: kelishik predlogdan («к Saidabror»)
+            return got or (_RU_PREP.get(prep.group(1), base) if prep else base)
+        m = re.search(r"(ga|dan|ni|ning|da|га|дан|ни|нинг|да)$", low)
+        return base + (m.group(1) if m and len(low) - len(m.group(1)) >= 4 else "")
+
+    out, pos = [], 0
+    for m in re.finditer(r"@?[\w'ʻʼ‘’`]+", t):
+        if m.start() < pos:
+            continue
+        w = m.group(0)
+        if w.startswith("@"):
+            hit = w[1:].lower() in tags
+        else:
+            hit = _first_key(w) in bad
+        if not hit:
+            continue
+        end = m.end()
+        if not w.startswith("@"):
+            nxt = re.match(r"\s+([\w'ʻʼ‘’`]+)", t[end:])  # familiyasi bilan: «Guzel Taipova»
+            if nxt and _first_key(nxt.group(1)) in bad[_first_key(w)]:
+                end += nxt.end()
+        out.append(t[pos:m.start()])
+        out.append(put(w if not w.startswith("@") else "", t[max(0, m.start() - 20):m.start()]))
+        pos = end
+    out.append(t[pos:])
+    res = "".join(out)
+    esc = re.escape(base)
+    res = re.sub(rf"({esc}\**)\s+(ga|dan|ni|ning|da)(?!\w)", r"\1\2", res)  # «@StargroupSaid ga» -> «mas'ul xodimga»
+    res = re.sub(rf"(?i)(ответственн\w+|mas'ul)\s*:\s*\**{esc}\**\.?", "", res).rstrip()  # «Ответственный: X» — butun ibora
+    res = re.sub(rf"\s*\(\**{esc}\w*\**\)", "", res)  # «IT-специалисту (Хусниддин)» -> «IT-специалисту»
+    res = re.sub(rf"({esc}\w*\**)(\s*(?:,|yoki|va|или|и)\s*\**{esc}\w*)+", r"\1", res)  # ikki ism — bir marta
+    return res
 
 
 def unknown_owner(settings=None):
@@ -1647,9 +1741,11 @@ def followup(raw, lang, history, asker="", previous="", ocr=""):
     resp = apply_owner(Decision("", None, 0, "", True, resp), raw).responsible
     if (ai and ai["text"] and not ai["needs_human"] and ai["confidence"] >= settings.ai_min_confidence
             and " ".join(ai["text"].split()) != " ".join((previous or "").split())):
-        if ai_source(ai["text"], ranked[:6]) is None and ungrounded_owner(ai["text"], raw, ocr):
+        src = ai_source(ai["text"], ranked[:6])
+        if src is None and ungrounded_owner(ai["text"], raw, ocr):
             return Decision("", None, 0, "", True, resp or unknown_owner(settings), note=UNGROUNDED_NOTE)  # 28731
-        return Decision("ai", None, ai["confidence"], ai["text"], False, resp, note=ai["reason"])
+        body = ai["text"] if src else drop_names(ai["text"], lang, raw, ocr, ranked[:6], resp)
+        return Decision("ai", None, ai["confidence"], body, False, resp, note=ai["reason"])
     d = Decision("", None, 0, "", True, resp)
     if ai:
         d.note = f"AI ishonchi past ({ai['confidence']}%): {ai['reason']}"

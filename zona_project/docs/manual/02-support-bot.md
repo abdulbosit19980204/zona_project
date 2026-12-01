@@ -148,7 +148,9 @@ faollashadi.
 - **Yopilgan savolga reply qilingan yangi muammo** — savol «hal bo'ldi» bo'lgan yoki 30 daqiqadan eski bo'lsa va reply'da mazmunli
   matn, yangi kod (UZ-…, zakaz, STIR) yoki rasm bo'lsa — bu **yangi savol** (avval jim qo'shilib ketardi). Botning o'zi so'ragan
   ma'lumotga javob va «Ҳал қилдик, раҳмат!» kabi yopuvchi gap — avvalgidek eski savolga qo'shiladi. Yopilgan savolda xodim javobiga yoki
-  aniqlashtirishiga qisqa shikoyat («Чикмаяпти», «не выходит», «iwlamadi») — o'sha savol qayta ochiladi («hal bo'lmadi»).
+  aniqlashtirishiga qisqa shikoyat yoki so'rov («Чикмаяпти», «не выходит», «Спасибо, удалите», «Rahmat, parol yuboring») — o'sha savol
+  qayta ochiladi («hal bo'lmadi»). Ochiq savolda **bot javobiga** reply qilingan shikoyat («2 marta kiritdim, baribir bo'lmadi») — bot
+  butun suhbat bilan bir marta qayta javob beradi, bo'lmasa mutaxassisga.
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).
@@ -201,7 +203,9 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   skrinshot, nuqta / zakaz) va savol mas'ulga o'tadi (28727). To'siladi: ichki xodim yoki Pro-target a'zosining ismi (lotin /
   kirill), @belgi, «1C / PRBC / Pro-target hal qiladi», «1C … bilan bog'liq / связано с 1С» — davom xabaridagi AI javobida ham (28731).
   Matnli savolda ham avval bir marta aniqlashtiriladi; keyin ham noma'lum bo'lsa mas'ul — «Boshqa» toifasi egasi (Sozlamalar; bo'sh
-  bo'lsa umumiy IT support akkaunti operatori) va unga vazifa. Kunlik auditda «bazada yo'q ism» belgisi.
+  bo'lsa umumiy IT support akkaunti operatori) va unga vazifa. **Toifa aniq bo'lsa ham:** yozuvga tayanmagan AI javobida toifa
+  egasidan boshqa odam ismi / @belgisi bo'lsa — «mas'ul xodim» («ответственный сотрудник») ga almashadi; toifa egasi, qoida mas'uli va
+  AI ko'rgan mos yozuvdagi ism qoladi. Kunlik auditda «bazada yo'q ism» belgisi.
 - **Qaysi ibora o'rganilmaydi:** faqat salom («Ассалому алейкум»), 3 so'zdan kam («Нукус к3», «Можете проверить»),
   @belgi bilan boshlanib mazmunsiz («@Guzel_Taipova», «@StargroupSaid bir ko'rib berasizmi») yoki faqat umumiy iltimos
   («Можете проверить пожалуйста срочно»). Bunday ibora yozuvga qo'shilsa, bot boshqa holatlarga ham shu javobni berardi.

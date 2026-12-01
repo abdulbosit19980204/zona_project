@@ -112,6 +112,8 @@ YATT_CHANGE_RX = re.compile(
     r"(?<!\w)(ЯТТ|YaTT|YATT)\w*\W+(\w+\W+)?(ўзгар|узгар|o.?zgar|смен|помен))")
 
 
+# «Д4 новый агент +998… ее номер она не может подключать точки» (28657), «yangi agentiman … registratsiya» (24250) — ruxsat ishi
+NEW_AGENT_RX = re.compile(r"(?i)(нов\w+|yangi|янги)\s+(агент|agent)\w*(?=[\s\S]{0,120}(номер|\+?998|доступ|dostup|регистр|r[ei]gistr|логин|login|парол|parol))")
 # «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
 PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)промо")
 
@@ -136,6 +138,8 @@ def detect(text="", ocr="", entry_title=""):
     cat = "prbc_outlet" if prbc_outlet(" ".join(x for x in (entry_title, text, ocr) if x)) else ""
     if not cat and YATT_CHANGE_RX.search(text or ""):
         cat = "payment"  # mijoz rekvizitlari (tadbirkorlik) o'zgardi — 1C, Saidabror (M9)
+    if not cat and NEW_AGENT_RX.search(text or ""):
+        cat = "login"  # yangi agentga ruxsat / ro'yxat (28657) — IT support
     if not cat and PROMO_TEXT_RX.search(text or ""):
         cat = "promo"
     if not cat:
