@@ -9,7 +9,7 @@
   @xodim, login / dostup, agent / nuqta kodi yoki ish mavzusi (zakaz, narx, aksiya, qoldiq, hisobot) bo'lsa — odatdagi savol. E'lon
   bazada qoladi va ertalabki nazorat hisobotida soni, havolasi bilan ko'rinadi — xato bo'lsa, xodim javob beradi.
 - **Bot bajarilmagan ishni tasdiqlamaydi (M12).** AI javobida o'tgan zamondagi har qanday bajarilgan fe'l («tasdiqlandi», «dostup
-  berildi», «tozaladik», «скидка включена», «доступ предоставлен», «мы исправили») bo'lsa — javob yuborilmaydi, savol mas'ulga o'tadi (egasi topilmasa — IT support operatori).
+  berildi», «tozaladik», «скидка включена», «доступ предоставлен», «мы исправили»; «подтверждена или отклонена» kabi tanlov — yo'q) bo'lsa — javob yuborilmaydi, savol mas'ulga o'tadi (egasi topilmasa — IT support operatori).
   Tasdiqlangan yozuv matni, agentning o'zi aytgan holat va qo'shtirnoqdagi ekran matni — mumkin.
 - **Toifasiz savol ham vazifasiz qolmaydi (AN17 d).** Toifasi ham, yozuvi ham yo'q savolga («Новая чихмаяпти») ichki xodim yoki IT support
   guruhda reply qilib mazmunli javob bersa — hisob uchun vazifa ochilib, javob izohi bilan Done. Egasi — savolni aniqlashtirgan ichki
