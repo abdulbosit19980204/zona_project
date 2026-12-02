@@ -107,6 +107,13 @@ Panel ikkita manzilda ochiladi — bitta tizim, bitta baza, login va parollar bi
    ishlatiladigan 15 standart × 5 ta haqiqiy agent iborasi (Claude standartga qo'shgan savollar, bot o'shanda topa
    olmagan matnlar) AI'siz topiladimi; topilmaganlari ro'yxat bilan.
 
+### «database is locked» (baza band)
+Bazaga bir vaqtda faqat bitta yozuv bo'ladi (SQLite, WAL; kutish 20 s). Kimdir uzoq yozuv qilsa (masalan, deploydan keyin katta
+ma'lumot skripti — 01.12 20:00:49, NSI), boshqa xizmatlar 20 s kutib «database is locked» beradi. Bot holatini yozish (oxirgi
+xabar raqami, «oxirgi ulanish», xato matni) endi 3 marta, 2 s oraliq bilan qayta urinadi, bo'lmasa jurnalga ogohlantirish yozadi va
+xabarlarni qabul qilish to'xtamaydi. Og'ir ma'lumot skriptlari ish vaqtidan tashqari va kichik bo'laklarda (har bo'lak alohida
+tranzaksiya) yurgizilsin.
+
 ## Qat'iy qoidalar
 
 - Tizim ishlab turibdi — **to'xtalish bo'lmasin**, xodimlar ma'lumoti o'zgarmasin.

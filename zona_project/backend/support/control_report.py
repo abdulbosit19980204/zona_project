@@ -56,6 +56,36 @@ def open_questions(now):
             .select_related("group", "entry__responsible", "handler").order_by("created_at"))
 
 
+def member_by_tg(tg):
+    """Telegram username -> xodim (Member) yoki umumiy akkaunt (TeamContact) operatori; topilmasa None."""
+    from zona.models import Member, TeamContact
+    tg = (tg or "").strip().lstrip("@")
+    if not tg:
+        return None
+    m = Member.objects.filter(telegram__iexact=tg).first() or Member.objects.filter(telegram__iexact="@" + tg).first()
+    if m is not None:
+        return m
+    c = TeamContact.objects.filter(telegram__iexact=tg).select_related("operator").first()
+    return c.operator if c is not None and c.operator_id else None
+
+
+def person_name(o):
+    """Mas'ul nomi bitta ko'rinishda (PM 02.12 12:35): xodim — Member nomi («Saidabror»); umumiy akkaunt («STAR GROUP | IT SUPPORT») —
+    uning operatori; Telegram foydalanuvchisi — bog'langan xodim nomi (kontakt nomi «Said Abror» emas)."""
+    if o is None:
+        return ""
+    contact = getattr(o, "contact", None)
+    if contact is not None and getattr(contact, "operator_id", None):
+        return contact.operator.name
+    if hasattr(o, "staff_name"):  # TgUser
+        if o.member_id and o.member is not None:
+            return o.member.name
+        if contact is not None and contact.member_id and not contact.member.is_team:
+            return contact.member.name
+        return o.staff_name() or ""
+    return getattr(o, "name", "") or ""
+
+
 class _Owners:
     """Savol mas'uli: PRBC vazifa ijrochisi -> qabul qilgan xodim -> toifa mas'uli -> yozuv mas'uli."""
 
@@ -71,15 +101,15 @@ class _Owners:
         if key not in self.cat:
             with group_profile(group):
                 o = category_owner(cat, self.s, group=group) if cat else None
-            self.cat[key] = getattr(o, "name", "") if o is not None else ""
+            self.cat[key] = person_name(o)
         return self.cat[key]
 
     def of(self, q, task_assignee=""):
         if task_assignee:
             return task_assignee
         if q.handler_id and q.handler is not None:
-            return q.handler.staff_name() or "—"
-        resp = q.entry.responsible.name if q.entry_id and q.entry and q.entry.responsible_id else ""
+            return person_name(q.handler) or "—"
+        resp = person_name(q.entry.responsible) if q.entry_id and q.entry and q.entry.responsible_id else ""
         return self.category(q.category, q.group if q.group_id else None) or resp or "—"
 
 
@@ -102,9 +132,12 @@ def _prbc_rows(now):
         return None
     rows = Counter(), Counter()
     qs = (Task.objects.filter(kind=Task.OURS, status_category__in=OPEN)
-          .exclude(support_task__message__group__is_test=True).values_list("assignee", "due_at"))
-    for name, due in qs:
-        key = (name or "—").strip() or "—"
+          .exclude(support_task__message__group__is_test=True).values_list("assignee", "due_at", "support_task__assignee"))
+    names = {}
+    for name, due, tg in qs:
+        if tg not in names:
+            names[tg] = person_name(member_by_tg(tg))
+        key = names[tg] or (name or "—").strip() or "—"  # PRBC'dagi to'liq F.I.Sh. emas — xodim nomi (bitta ko'rinish)
         rows[0][key] += 1
         if due and due < now:
             rows[1][key] += 1
@@ -336,10 +369,12 @@ def _task_assignees(qids):
         from prbc.models import Task
     except Exception:  # noqa: BLE001
         return {}
-    out = {}
-    for mid, name in (Task.objects.filter(support_task__message_id__in=qids).exclude(assignee="")
-                      .values_list("support_task__message_id", "assignee")):
-        out[mid] = name
+    out, names = {}, {}
+    for mid, name, tg in (Task.objects.filter(support_task__message_id__in=qids).exclude(assignee="")
+                          .values_list("support_task__message_id", "assignee", "support_task__assignee")):
+        if tg not in names:
+            names[tg] = person_name(member_by_tg(tg))
+        out[mid] = names[tg] or name
     return out
 
 

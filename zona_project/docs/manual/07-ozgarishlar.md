@@ -4,6 +4,11 @@
 
 ## 2026-12-02
 
+- **Nazorat hisobotida bir odam — bitta nom.** «Said Abror» (PRBC) va «Saidabror» endi bitta qator: PRBC'dagi to'liq F.I.Sh. va umumiy
+  akkaunt («STAR GROUP | IT SUPPORT») xodim kartasidagi nom bilan («Saidabror», «Xusniddin»).
+- **Baza band bo'lsa bot to'xtamaydi (AN34).** Bot holatini yozish qayta urinadi; «database is locked» bo'lsa jurnalga ogohlantirish, xabar
+  qabul qilish davom etadi. 01.12 20:01 dagi qulf sababi — deploydan keyin boshqa sessiyaning uzun ma'lumot skripti («Server va texnik»).
+
 - **Aksiya savolida PRBC kartasi faqat vazifada (AN31).** Agentga qisqa: nuqta nomi va kodi, «Saidabror tekshiradi», kerak bo'lsa aksiya nomi
   so'raladi; STIR, savdo vakili, ariza / marshrut holati — Saidabrorning vazifasida.
 - **Kechagi Done vazifaga shikoyat — o'sha vazifa qayta ochiladi (AN32).** Savol egasi, supervayzeri yoki agentning ismini yozgan odam 3 kun ichida

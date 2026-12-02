@@ -161,3 +161,73 @@ class ControlReportOwnersAN29Tests(Base):
         self.assertEqual(len(sent), 1)
         self.assertIn("Nazorat hisoboti", sent[0])
         self.assertFalse(control_report.tick(sent.append, now=self.now.replace(hour=11), **kw))
+
+
+class OwnerNamesTests(Base):
+    """PM 02.12 12:35 (P2): bir odam ikki qatorda chiqmasin — «Said Abror: 6» (PRBC ijrochi nomi) va «Saidabror: 1» (toifa mas'uli);
+    PRBC'dagi to'liq F.I.Sh. va umumiy akkaunt («STAR GROUP | IT SUPPORT») — xodim nomi bilan."""
+
+    def setUp(self):
+        super().setUp()
+        from zona.models import TeamContact
+        self.said.telegram = "StargroupSaid"
+        self.said.save()
+        self.xus = Member.objects.create(name="Xusniddin", telegram="ganiyevxusniddin")
+        it = Member.objects.create(name="IT support (umumiy akkaunt)", is_team=True)
+        self.itc = TeamContact.objects.create(member=it, name="STAR GROUP | IT SUPPORT", telegram="IT_StarGroup", operator=self.xus)
+
+    def test_one_name_per_person(self):
+        a = self.q(self.yday, status=Message.ESCALATED)
+        st = SupportTask.objects.create(message=a, assignee="StargroupSaid")
+        Task.objects.create(prbc_id=901, title="t", kind=Task.OURS, status_category="new", assignee="Said Abror", support_task=st)
+        b = self.q(self.yday, status=Message.ESCALATED, entry=self.entry)                 # yozuv mas'uli — Saidabror
+        c = self.q(self.yday, status=Message.ESCALATED)
+        st2 = SupportTask.objects.create(message=c, assignee="IT_StarGroup")
+        Task.objects.create(prbc_id=902, title="t", kind=Task.OURS, status_category="new", assignee="STAR GROUP | IT SUPPORT", support_task=st2)
+        d = self.q(self.yday, status=Message.ESCALATED)
+        st3 = SupportTask.objects.create(message=d, assignee="ganiyevxusniddin")
+        Task.objects.create(prbc_id=903, title="t", kind=Task.OURS, status_category="new", assignee="G‘ANIYEV XUSNIDDIN RUSTAM O‘G‘LI", support_task=st3)
+        text = control_report.build(now=self.now)
+        self.assertIn("– Saidabror: 2", text)
+        self.assertIn("– Xusniddin: 2", text)
+        for bad in ("Said Abror", "G‘ANIYEV", "STAR GROUP | IT SUPPORT"):
+            self.assertNotIn(bad, text, bad)
+        self.assertIn("– Xusniddin: ochiq 2", text)                                          # PRBC vazifalari bo'limi ham
+        self.assertEqual(b.status, Message.ESCALATED)
+
+    def test_team_contact_owner_and_unknown_tg(self):
+        from .engine import ContactOwner
+        self.assertEqual(control_report.person_name(ContactOwner(self.itc)), "Xusniddin")
+        self.assertIsNone(control_report.member_by_tg("stargroupUlugbek"))
+        self.assertEqual(control_report.member_by_tg("@ganiyevxusniddin"), self.xus)
+
+
+class BotUpdateRetryTests(TestCase):
+    """AN34 (1): 01.12 20:01 «database is locked» — Bot holati yozuvi qayta urinadi, so'rov sikli yiqilmaydi."""
+
+    def test_retries_on_lock_then_gives_up_quietly(self):
+        from unittest import mock
+
+        from django.db import OperationalError
+
+        from . import runner
+        bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"))
+        real = runner.Bot.objects.filter
+        calls = {"n": 0}
+
+        def flaky(*a, **k):
+            qs = real(*a, **k)
+            calls["n"] += 1
+            if calls["n"] < 3:
+                m = mock.Mock()
+                m.update.side_effect = OperationalError("database is locked")
+                return m
+            return qs
+        with mock.patch.object(runner.Bot.objects, "filter", side_effect=flaky), mock.patch.object(runner.time, "sleep"):
+            self.assertEqual(runner._bot_update(bot.pk, last_error="x"), 1)
+        self.assertEqual(Bot.objects.get(pk=bot.pk).last_error, "x")
+        m = mock.Mock()
+        m.update.side_effect = OperationalError("database is locked")
+        with mock.patch.object(runner.Bot.objects, "filter", return_value=m), mock.patch.object(runner.time, "sleep"), \
+                self.assertLogs("support", "WARNING"):
+            self.assertEqual(runner._bot_update(bot.pk, last_error="y"), 0)

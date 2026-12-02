@@ -3198,9 +3198,9 @@ class BotWorker(threading.Thread):
                         handler.handle(upd)
                     except Exception:  # noqa: BLE001 — bitta xabar butun botni to'xtatmasin
                         log.exception("update %s failed", upd.get("update_id"))
-                    Bot.objects.filter(pk=bot.pk).update(last_update_id=upd["update_id"])
+                    _bot_update(bot.pk, last_update_id=upd["update_id"])
                     handler.bot.last_update_id = upd["update_id"]
-                Bot.objects.filter(pk=bot.pk).update(last_ok_at=timezone.now(), last_error="")
+                _bot_update(bot.pk, last_ok_at=timezone.now(), last_error="")
                 backoff = 5
                 # davriy ishlar alohida oqimda: ularning tarmoq so'rovlari yangi xabarlarni qabul qilishni to'xtatmaydi
                 if self.periodic is None or not self.periodic.is_alive():
@@ -3227,9 +3227,24 @@ class BotWorker(threading.Thread):
                 backoff = min(backoff * 2, 120)
             except Exception as e:  # noqa: BLE001
                 log.exception("bot %s loop error", self.bot_id)
-                Bot.objects.filter(pk=self.bot_id).update(last_error=f"{type(e).__name__}: {e}"[:500])
+                _bot_update(self.bot_id, last_error=f"{type(e).__name__}: {e}"[:500])
                 self.stop_event.wait(backoff)
                 backoff = min(backoff * 2, 120)
+
+
+def _bot_update(pk, tries=3, wait=2.0, **fields):
+    """Bot holati (last_update_id, last_ok_at, last_error) — baza bir lahza band bo'lsa («database is locked», 01.12 20:01: deploydan keyin
+    boshqa sessiyaning uzun yozuvi) qayta urinadi; baribir bo'lmasa — ogohlantirish, so'rov sikli to'xtamaydi (AN34)."""
+    from django.db import OperationalError
+    for i in range(tries):
+        try:
+            return Bot.objects.filter(pk=pk).update(**fields)
+        except OperationalError as e:
+            if "locked" not in str(e) or i == tries - 1:
+                log.warning("bot %s holati yozilmadi (%s): %s", pk, ", ".join(fields), e)
+                return 0
+            time.sleep(wait)
+    return 0
 
 
 def _history_thread(job_id):
