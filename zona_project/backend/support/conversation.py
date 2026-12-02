@@ -282,6 +282,41 @@ def same_case_root(bot, chat_id, user, text, photo=False, now=None):
     return q if mine & theirs else None
 
 
+# AN30: bot javobida rasm so'ralgan (28858: «…напишите код территории, ФИО, позывной и скриншот»)
+SHOT_ASK_RX = re.compile(r"(?i)скрин|skrin|screen|(?<!\w)(?:rasm|расм|фото|foto|surat|сурат)\w*")
+ASKED_PHOTO_MIN = 30
+# rasm toifasi ildiz bilan bir oila: PRBC yangi nuqta ↔ kirish / dostup (28858 → 28859), klient / vizit / marshrut (cases.FAMILY)
+PHOTO_FAMILY = {"prbc_outlet": "access", "login": "access", "client": "cvr", "visit": "cvr", "route": "cvr"}
+
+
+def photo_family(cat):
+    return PHOTO_FAMILY.get(cat or "", cat or "")
+
+
+def asked_photo_root(bot, chat_id, user, text, reply_to=None, now=None):
+    """AN30: savol egasi 30 daqiqa ichida, o'sha guruh / mavzuda izohsiz yoki qisqa izohli rasm yubordi va uning ochiq savoliga bot
+    javob bergan -> (savol, «asked» | «family»): «asked» — bot javobida skrinshot / rasm so'ralgan; «family» — so'ralmagan, rasm
+    matni (OCR) o'qilgach toifa oilasi tekshiriladi. Aks holda None. Boshqa obyekt (UZ-kod, zakaz) — OCR'dan keyin yangi savol."""
+    t = (text or "").strip()
+    if user is None or len(re.findall(r"\w+", t)) > 6 or "?" in t:
+        return None
+    from .tasks import case_keys
+    now = now or timezone.now()
+    q = (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind=Message.QUESTION, created_at__lt=now,
+                                created_at__gte=now - timezone.timedelta(minutes=ASKED_PHOTO_MIN))
+         .exclude(stage="dup").exclude(status=Message.IGNORED).order_by("-created_at").first())
+    if q is None or q.status == Message.CLOSED or q.resolution == Message.YES:
+        return None
+    if q.status == Message.NEW and q.stage != "ask":
+        return None  # savol hali ishlanmoqda — o'z yo'li (APPEND)
+    if reply_to not in (None, q.reply_to_id, q.bot_reply_id, q.message_id):
+        return None  # boshqa mavzu (forum topic) yoki boshqa odamning xabariga reply
+    by_bot = q.stage == "ask" or (q.answered_by or "").startswith("bot") or (q.status == Message.ESCALATED and not q.handler_id)
+    if not by_bot or (case_keys(t) - root_keys(q) and root_keys(q)):
+        return None
+    return q, ("asked" if SHOT_ASK_RX.search(q.answer_text or "") else "family")
+
+
 def colleague_root(bot, chat_id, user, text, now=None, open_only=True):
     """AN19 (a): yozgan odam shu guruhdagi ochiq savol egasining supervayzeri (o'sha ish haqida) yoki matnda savol egasining ismi-
     familiyasi bor (28763 → 28750) — o'sha savol; aks holda None."""

@@ -510,7 +510,8 @@ def maybe_create(q, d, tg=None, force=None):
         if prev:
             SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*prev.duplicates, q.pk][-50:])
             return prev
-        title = (d.entry.title if d.entry is not None else (q.text or q.ocr_text or "Savol").strip().splitlines()[0])[:120]
+        title = (d.entry.title if d.entry is not None else
+                 ((q.text or "").strip().splitlines() or [photo_title(q)])[0])[:120]  # xom OCR qatori emas (AN30)
         s = Settings.load()
         if s.task_mode == "api":  # PRBC API orqali: navbatga yoziladi, prbc_worker bir necha soniyada yaratadi
             text, link = build_text(q, title, assignee)
@@ -556,6 +557,35 @@ def strip_greeting(text):
 MAIL_RX = re.compile(r"\S+@\S+\.\w+|https?://\S+|\b(?:\w+\.)+(?:uz|ru|com)/\S*")  # sarlavhaga pochta manzili / havola tushmasin
 
 
+# vazifa sarlavhasi uchun toifa nomi (panel bilan bir xil, uz)
+CATEGORY_TITLES = {"client": "Klient / nuqta", "prbc_outlet": "PRBC: yangi nuqta", "delivery": "Yetkazib berish", "price": "Narx",
+                   "order": "Zakaz", "promo": "Aksiya / skidka", "payment": "To'lov", "product": "Tovar / SKU", "stock": "Qoldiq / sklad",
+                   "visit": "Vizit / geolokatsiya", "login": "Kirish / akkaunt", "route": "Marshrut", "report": "Hisobot / plan",
+                   "sync": "Sinxronizatsiya", "network": "Aloqa", "onec_error": "1C dastur xatosi"}
+
+
+def photo_title(q):
+    """Matnsiz (rasmli) savol sarlavhasi — hech qachon «Rasmli savol» emas (AN30): nomlangan ekran turi -> toifa nomi -> ekrandagi
+    qizil xato qatori -> «Skrinshot: <guruh>»."""
+    from .engine import learnable_question
+    from .models import Media
+    if q.pk:
+        st = (Media.objects.filter(message=q, screen__title_locked=True).exclude(screen__title="")
+              .values_list("screen__title", flat=True).first())
+        if st:
+            return st.strip()
+    cat = q.category
+    if not cat and (q.ocr_text or "").strip():
+        from . import systems
+        cat = systems.detect("", q.ocr_text or "")["category"]
+    if cat in CATEGORY_TITLES:
+        return CATEGORY_TITLES[cat]
+    main = " ".join((q.alert_text or "").split())
+    if main and learnable_question(main):
+        return main[:120]
+    return "Skrinshot" + (f": {q.group.title[:60]}" if q.group_id and q.group else "")
+
+
 def problem_text(q, title, entry=None):
     """Vazifa sarlavhasi: aniq yozilgan savol matni; bo'lmasa — tanilgan holat nomi (xom OCR emas). Oxirida — kimdan,
     rasmda topilgan UZ-kod va zakaz raqami (ijrochi tez topishi uchun)."""
@@ -580,7 +610,7 @@ def problem_text(q, title, entry=None):
     elif entry is not None:
         body = entry.title
     else:
-        body = text or ("Rasmli savol" if q.photo_file_id else title)
+        body = text or (photo_title(q) if q.photo_file_id else title)
     if len(body) > 160:
         body = body[:160].rsplit(" ", 1)[0] + "…"
     extra = []

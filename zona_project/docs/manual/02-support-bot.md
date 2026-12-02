@@ -367,6 +367,17 @@ importida AI chaqirilmaydi.
 
 **Bot saqlamagan xabarga reply (29.11).** Agent bot ko'rmagan / saqlamagan xabarga (o'z rasmi, xodimning yoki botning xabari) reply qilsa: reply qilingan xabar **o'ziniki** bo'lsa — uning ochiq savoli (3 soatgacha) davomi; muallif bot, xodim yoki noma'lum bo'lsa — ochiq savoli **30 daqiqa** ichida bo'lsa davomi; **boshqa agentning** xabariga reply — alohida savol. Yangi xabarda ochiq savolda yo'q identifikator (boshqa UZ-kod, STIR, zakaz raqami, tovar kodi) bo'lsa — yangi holat; agentda bir nechta ochiq savol bo'lsa — aynan o'sha identifikatorli savolga qo'shiladi.
 
+**Bot so'ragan skrinshot (AN30, 02.12).** Bot javobida skrinshot / rasm / фото so'ralgan bo'lsa va savol egasi **30 daqiqa ichida**,
+o'sha guruh va o'sha mavzuda (forum topic) izohsiz yoki qisqa izohli (6 so'zgacha, «?» siz) rasm yuborsa — bu **o'sha savolning qo'shimchasi**:
+yangi savol ham, yangi vazifa ham ochilmaydi. Vazifa bor bo'lsa — rasm vazifaga fayl bo'lib, skrin matni «📎 Savol egasidan qo'shimcha»
+izohi bo'lib tushadi (guruhga bot qayta yozmaydi); vazifa yo'q va savolga bot javob bergan bo'lsa — bot skrin bilan bir marta qayta javob beradi
+(bera olmasa — mutaxassisga). Bot rasm so'ramagan bo'lsa ham, skrinshot matni o'sha **toifa oilasida** bo'lsa (PRBC yangi nuqta ↔ kirish /
+dostup; klient / vizit / marshrut) va ochiq savol matnli bo'lsa — xuddi shunday qo'shimcha (rasmli savoldan keyingi yangi ekran —
+avvalgidek: o'sha ekran qayta yuborilsa «☝️ javobi yuqorida», boshqa ekran — alohida javob). Skrinda **boshqa obyekt** (boshqa UZ-kod, zakaz raqami), boshqa toifa,
+o'qib bo'lmaydigan rasm, albom, boshqa mavzu, savol yopilgan («hal bo'ldi») yoki 30 daqiqadan o'tgan bo'lsa — avvalgidek **yangi savol**.
+Matnsiz rasmli savolning vazifa sarlavhasi hech qachon «Rasmli savol» bo'lmaydi: nomlangan ekran turi → toifa nomi («Kirish / akkaunt») →
+ekrandagi qizil xato qatori → «Skrinshot: guruh nomi», oxirida kimdan.
+
 **Bitta xabarda bir nechta mijoz.** Agent bitta xabarda bir nechta mijozni yozsa (masalan, «skidka yoqib bering: UZ-…, UZ-…, UZ-…»), har mijoz — alohida holat: bot javobida «📋 Xabarda 3 ta mijoz: … — har biri alohida tekshiriladi», PRBC vazifasi bitta (bir mas'ul, bir muammo), tavsifida har mijoz alohida band (☐) — ijrochi har birini bajarib belgilaydi; sarlavhada «3 ta mijoz». Keyin shu mijozlardan biri haqida yozilsa — o'sha vazifaga izoh; ko'p mijozli xabar bitta mijozli eski vazifaga qo'shilmaydi. Faqat savol **matnidagi** kodlar sanaladi (UZ-kod, STIR, JShShIR): skrinshotdagi ro'yxat («Заявки на точки») so'rov emas.
 
 **Sinov (0e):** `python manage.py support_case_eval` — PM belgilagan 58 suhbat / 278 xabar (`/var/lib/foydali/eval/

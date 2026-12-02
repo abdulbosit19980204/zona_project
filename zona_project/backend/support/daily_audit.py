@@ -58,7 +58,7 @@ def flags(q):
     out = {}
     after = q.answered_at or q.created_at
     staff = [t for t in Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY], created_at__gte=after)
-             .order_by("created_at").values_list("text", flat=True)[:5] if meaningful(t, refusal_ok=True)]
+             .order_by("created_at").values_list("text", flat=True)[:5] if meaningful(t, refusal_ok=True, question=q)]
     if staff:
         out["staff"] = staff[0][:300]
     back = []

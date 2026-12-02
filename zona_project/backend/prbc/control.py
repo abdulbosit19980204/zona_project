@@ -134,7 +134,7 @@ def _started_by(q, t):
     from .tasks import meaningful
     for m in (Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__member")
               .order_by("created_at")[:20]):
-        if m.user_id and not _external(m.user) and meaningful(m.text):
+        if m.user_id and not _external(m.user) and meaningful(m.text, question=q):
             return m.user.staff_name()
     if q.handler_id and q.handler.is_staff and not _external(q.handler):
         return q.handler.staff_name()
@@ -153,7 +153,7 @@ def _staff_touched(q):
     if q.resolution == Message.WORK:
         return True
     for m in Message.objects.filter(kind=Message.STAFF, question=q).select_related("user__member", "user__contact__member")[:20]:
-        if meaningful(m.text, refusal_ok=True) and not _external(m.user) and not mentions_internal(m.text):
+        if meaningful(m.text, refusal_ok=True, question=q) and not _external(m.user) and not mentions_internal(m.text):
             return True
     return bool(q.accepted_at and q.handler_id and q.handler.is_staff and not _external(q.handler))
 
@@ -300,7 +300,7 @@ def answered_by_staff(q):
     for m in Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__member").order_by("created_at")[:30]:
         if m.user_id and _external(m.user):
             continue
-        if meaningful(m.text) and not promise(m.text):
+        if meaningful(m.text, question=q) and not promise(m.text):
             return m
     return None
 
@@ -326,7 +326,7 @@ def swap_hint(t, q):
         if who is None or who.pk != called.pk:
             continue
         from .tasks import meaningful
-        if not meaningful(m.text):
+        if not meaningful(m.text, question=q):
             continue
         tg = operator_tg(_tg_of(called, Settings.load()) or m.user.username)
         if m.user.contact_id and m.user.contact.operator_id:

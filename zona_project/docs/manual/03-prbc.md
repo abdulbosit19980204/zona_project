@@ -152,7 +152,8 @@ PRBC "Done"ni rad etsa (masalan, Definition of Done bajarilmagan) — sababi Vaz
 Ijrochi vazifani PRBC'da yopgani hali muammo hal bo'lganini anglatmaydi (28633: guruhga faqat «?» yozib Done qilingan,
 haqiqiy tuzatish keyin bo'lgan). Shuning uchun:
 - **Dalil bor** — savol darhol "hal bo'ldi": xodimning Done'gacha guruhdagi **mazmunli javobi** (savol emas, kamida bir-ikki
-  so'z; «Uni iloji yo'q», «manga emas», «нельзя» kabi rad / yo'naltirish — dalil emas) yoki PRBC'dagi **inson izohi**
+  so'z; «Uni iloji yo'q», «manga emas», «нельзя» kabi rad / yo'naltirish — dalil emas; **yopiq savolga** — «…bormi?», «…mi?»,
+  «есть ли / можно ли / будет ли» — bir so'zli «Bor», «Yo'q», «Ha», «Да», «Нет» ham mazmunli; «ok», «+», «👍» — yo'q) yoki PRBC'dagi **inson izohi**
   (bizning avtomatik izohlarimiz — ⏳ 📎 ⏰ 🔄 🤖 👤 🔁 — hisoblanmaydi); paneldan admin «bajarildi» qilsa — ham.
 - **Dalil yo'q** — bot savol egasidan guruhda «hal bo'ldimi?» deb so'raydi (ish vaqtida, 09:00–20:00, dam kuni emas;
   xodimga «bajarildimi?» eslatmasi yuborilmaydi). Javob: **✅ Ha / «rahmat»** — hal bo'ldi (takror savollar ham);

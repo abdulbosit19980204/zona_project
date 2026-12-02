@@ -720,10 +720,26 @@ def promise(text):
     return bool(WAIT_RX.search(t)) and len(t.strip()) <= WAIT_MAX and not (IMPER_RX.search(rest) or GUIDE_RX.search(rest))
 
 
-def meaningful(text, refusal_ok=False):
+# AN33: yopiq savol («С&С га борми кушимча акция?», «kerakmi?», «можно ли …») — xodimning bir so'zli ha / yo'q javobi ham ish (28854: «Bor»)
+CLOSED_Q_RX = re.compile(r"(?i)(?<!\w)(?:bormi|борми|yo['ʻ’`]?qmi|йўқми|йукми|mumkinmi|мумкинми|bo['ʻ’`]?ladimi|бўладими|буладими|kerakmi|"
+                         r"керакми|есть\s+ли|можно\s+ли|будет\s+ли|нужно\s+ли)(?!\w)|\w(?:mi|ми)\s*\?")
+YES_NO_RX = re.compile(r"(?i)^[\W\d_]*(?:bor|бор|yo['ʻ’`]?q|йўқ|йук|ёқ|ha|xa|ҳа|ха|bo['ʻ’`]?ladi|бўлади|булади|mumkin|мумкин|kerak|керак|"
+                       r"да|нет|есть|будет|можно|нужно)[\W\d_]*$")
+
+
+def yes_no(text, question):
+    """Xodim javobi yopiq savolga «ha / yo'q» (question — savol matni yoki Message)."""
+    qt = question if isinstance(question, str) else (getattr(question, "text", "") or "")
+    return bool(YES_NO_RX.match(text or "") and CLOSED_Q_RX.search(qt))
+
+
+def meaningful(text, refusal_ok=False, question=None):
     """Xodimning mazmunli javobi: savol emas («?» — aniqlashtirish), faqat @belgi / havola / «+» / «ok» emas,
-    rad / yo'naltirish emas («iloji yo'q», «manga emas»). refusal_ok=True — rad / izoh ham xodim ishi (holat hisobi, AN6)."""
+    rad / yo'naltirish emas («iloji yo'q», «manga emas»). refusal_ok=True — rad / izoh ham xodim ishi (holat hisobi, AN6).
+    question — savol (matn yoki Message): yopiq savolga «Bor», «Yo'q», «Да», «Нет» ham mazmunli (AN33)."""
     t = (text or "").strip()
+    if question is not None and yes_no(t, question):
+        return True
     if not t or "?" in t:
         return False
     body = re.sub(r"(@\w+|https?://\S+|t\.me/\S+)", " ", t)
@@ -742,8 +758,8 @@ def done_proof(t, ids):
     upto = t.completed_at or timezone.now()
     since = parse_datetime(sync.get("reopened_at") or "") if sync.get("reopened_at") else None  # qayta ochilgan: faqat yangi dalil
     staff = Message.objects.filter(question_id__in=ids, kind=Message.STAFF, created_at__lte=upto)
-    for txt in (staff.filter(created_at__gte=since) if since else staff).values_list("text", flat=True):
-        if meaningful(txt) and not promise(txt):  # «ok tekshirib koramiz» — va'da, dalil emas (28780 / TASK-3410, O2)
+    for txt, qtext in (staff.filter(created_at__gte=since) if since else staff).values_list("text", "question__text"):
+        if meaningful(txt, question=qtext or "") and not promise(txt):  # «ok tekshirib koramiz» — va'da, dalil emas (28780 / TASK-3410, O2)
             return "guruh"
     for c in (t.report or {}).get("comments") or []:
         txt = c.get("text") or ""

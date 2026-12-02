@@ -4,6 +4,13 @@
 
 ## 2026-12-02
 
+- **Bot so'ragan skrinshot — o'sha savolga (AN30).** Bot «…и скриншот» deb so'rasa va agent 30 daqiqada o'sha mavzuda rasm yuborsa — yangi savol
+  va ikkinchi vazifa ochilmaydi: rasm mavjud vazifaga fayl va «📎 Savol egasidan qo'shimcha» izohi bo'lib tushadi. Bot so'ramagan bo'lsa ham
+  skrin o'sha toifa oilasida bo'lsa (PRBC yangi nuqta ↔ kirish / dostup) — xuddi shunday. Skrinda boshqa UZ-kod yoki zakaz — avvalgidek yangi
+  savol. Rasmli savol vazifasining sarlavhasi endi «Rasmli savol» emas — ekran yoki toifa nomi.
+- **Yopiq savolga «Bor» — javob (AN33).** «…bormi?», «…mumkinmi?», «есть ли …» savoliga xodimning bir so'zli «Bor», «Yo'q», «Да», «Нет»
+  javobi endi mazmunli: hisob vazifasi ochilib Done bo'ladi, holat va audit ham ko'radi. «ok», «+», «👍» — avvalgidek hisoblanmaydi.
+
 - **Ertalabki nazorat hisoboti yana keladi.** 02.12 da hisobot yuborilmagan edi: guruh profili (operatorlar) qo'shilganda mas'ulni
   topish qismida xato qolgan — uzatilgan, toifali savol bo'lsa hisobot yiqilardi. Tuzatildi: mas'ul savol guruhi profili bo'yicha
   (operatorlar guruhida — operator mas'uli). Endi hisobot yiqilsa yoki yuborilmasa bot 5 daqiqadan keyin qayta urinadi, 3 urinishdan

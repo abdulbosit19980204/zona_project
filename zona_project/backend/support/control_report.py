@@ -176,7 +176,7 @@ def auto_closed_mention(start, end):
         rows = list(Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).order_by("created_at")
                     .values_list("text", flat=True)[:20])
         last = max((i for i, t in enumerate(rows) if mentioned_internal(t)), default=None)
-        if last is not None and not any(meaningful(t, refusal_ok=True) for t in rows[last + 1:]):
+        if last is not None and not any(meaningful(t, refusal_ok=True, question=q) for t in rows[last + 1:]):
             yield q
 
 

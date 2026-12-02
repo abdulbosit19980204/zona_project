@@ -142,13 +142,13 @@ def build(qs):
     return merged
 
 
-def staff_answer(kind, text):
+def staff_answer(kind, text, question=None):
     """Xodim xabari holatga mazmunli javobmi: STAFF — mazmunli matn; CLARIFY (eski yozuvlar) — AN4 qoidasi bo'yicha
     aslida ko'rsatma / izoh bo'lsa («переподключите, нельзя внутри магазина фотографировать»)."""
     from prbc.tasks import meaningful
 
     from . import engine
-    if not meaningful(text, refusal_ok=True):  # «нельзя …», «iloji yo'q» ham — xodimning javobi
+    if not meaningful(text, refusal_ok=True, question=question):  # «нельзя …», «iloji yo'q», yopiq savolga «Bor» (AN33) ham
         return False
     return kind == Message.STAFF or not engine.is_clarifying(text)
 
@@ -217,7 +217,8 @@ def solved(c, staff=None, tasked=None):
         return False  # odamga PRBC vazifasi ochilgan (28657 → TASK-3319, 28660 → TASK-3318)
     rows = staff if staff is not None else list(Message.objects.filter(
         question_id__in=[q.pk for q in c], kind__in=[Message.STAFF, Message.CLARIFY]).values_list("kind", "text"))
-    if any(staff_answer(k, t) for k, t in rows):
+    qtext = " ".join(q.text or "" for q in c)
+    if any(staff_answer(k, t, qtext) for k, t in rows):
         return False
     return not _complained_after(c)
 

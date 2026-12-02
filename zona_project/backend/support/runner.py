@@ -535,6 +535,12 @@ class Handler:
             got = operators.handle(self, msg, group, user, text, photo, mode)
             if got is not None:  # davom xabari yoki ommaviy nosozlik — alohida savol emas (O3, O4)
                 return got
+        if photo and not fresh and not self.history and mode == MODE_LIVE and not loc and not mgid:
+            got = conversation.asked_photo_root(self.bot, chat["id"], user, text, reply_to=reply_to)
+            if got is not None and got[0].stage == "ask" and got[0].status == Message.NEW:
+                return self.on_followup(msg, group, user, text, photo, got[0], conversation.ASK, mode)  # bot so'ragan ma'lumot
+            if got is not None and got[1] == "asked":  # AN30: bot so'ragan skrinshot (28858 → 28859) — o'sha savolga qo'shimcha
+                return self.on_info(msg, group, user, text, photo, got[0], mode, asked=got[1])
         if not fresh and not reply_other and not self.history and mode == MODE_LIVE and not loc:
             root = conversation.same_case_root(self.bot, chat["id"], user, text, bool(photo))
             if root is not None:  # AN27: «Тушунмадим?» (yopilgan savol), «Новая чихмаяпти» (ochiq savolning takrori) — o'sha holat
@@ -759,7 +765,7 @@ class Handler:
             from prbc.tasks import meaningful
 
             from . import tasks
-            if not meaningful(text):
+            if not meaningful(text, question=q):  # «Bor» yopiq savolga — ham javob (AN33, 28854)
                 return None
             m = user.member if user.member_id else None
             it = bool(user.contact_id and user.contact.operator_id)
@@ -964,7 +970,7 @@ class Handler:
             self._stamp(a, msg)
         return a
 
-    def on_info(self, msg, group, user, text, photo, q, mode):  # noqa: C901
+    def on_info(self, msg, group, user, text, photo, q, mode, asked=""):  # noqa: C901
         """Savol egasi so'ralgan ma'lumotni yubordi: zanjirga qo'shiladi; bot o'zi so'ragan bo'lsa — qayta javob beradi."""
         info, created = Message.objects.get_or_create(
             bot=self.bot, chat_id=msg["chat"]["id"], message_id=msg["message_id"],
@@ -986,7 +992,7 @@ class Handler:
         elif mode == MODE_LIVE:
             self._nudge(q, text)  # «Ответьте … до сих пор» — mas'ulga eslatma (M9)
         # rasm yuklash, OCR va qayta javob — fon oqimida (yangi xabarlarni qabul qilish kutib qolmaydi)
-        self._bg("_info_work", info.pk, q.pk, mode, bool(photo))
+        self._bg("_info_work", info.pk, q.pk, mode, bool(photo), asked)
         return info
 
     def _nudge(self, q, text):
@@ -1005,7 +1011,7 @@ class Handler:
         self._safe_send(q.chat_id, body, reply_to=q.message_id)
         return True
 
-    def _info_work(self, info_id, qid, mode, photo):
+    def _info_work(self, info_id, qid, mode, photo, asked=""):
         info = Message.objects.get(pk=info_id)
         q = Message.objects.select_related("user", "group").get(pk=qid)
         if photo:
@@ -1013,6 +1019,8 @@ class Handler:
             if m and m.kind == Media.PHOTO and self.settings.ocr_enabled:
                 self._ocr(info, m)
             info.save(update_fields=["photo_path", "ocr_text", "error"])
+        if asked and photo and mode == MODE_LIVE and not self.history:
+            return self._asked_photo(info, q, asked, mode)
         if photo and mode == MODE_LIVE and not self.history and self._reply_other_screen(info, q):
             return self._info_to_question(info, q, mode)
         if q.stage == "ask" and mode == MODE_LIVE:
@@ -1047,6 +1055,60 @@ class Handler:
                 or d.stage not in ("template", "image", "faq"):
             return False
         return systems.detect(info.text or "", info.ocr_text or "", d.entry.title)["category"] in self.SCREEN_CATS
+
+    @staticmethod
+    def _other_object(photo_msg, root):
+        """Rasm (izoh + OCR) va savolda UZ-kod / zakaz / STIR bor va ular kesishmaydi — boshqa obyekt (AN17 a: yangi savol)."""
+        from .tasks import case_keys
+        mine = case_keys(f"{photo_msg.text or ''} {photo_msg.ocr_text or ''}")
+        theirs = case_keys(f"{root.text or ''} {root.ocr_text or ''}")
+        for t, o in (Message.objects.filter(question=root, kind=Message.INFO).exclude(pk=photo_msg.pk)
+                     .values_list("text", "ocr_text")[:10]):
+            theirs |= case_keys(f"{t or ''} {o or ''}")  # rasmning o'zi (allaqachon qo'shimcha) hisobga kirmaydi
+        return bool(mine and theirs and not mine & theirs)
+
+    def _asked_photo(self, info, q, why, mode):
+        """AN30: bot so'ragan skrinshot (OCR o'qilgan). Boshqa obyekt (UZ-kod, zakaz) — yangi savol (avvalgidek, AN17 a); aks holda
+        o'sha savolga qo'shimcha."""
+        if self._other_object(info, q):
+            log.info("info %s: so'ralgan rasmda boshqa obyekt -> yangi savol (ildiz %s)", info.pk, q.pk)
+            return self._info_to_question(info, q, mode)
+        log.info("info %s: rasm savol %s ga qo'shimcha (%s)", info.pk, q.pk, why)
+        return self._photo_followup(info, q)
+
+    def _photo_followup(self, info, root):
+        """Qo'shimcha rasm: vazifa bo'lsa — vazifaga fayl va «📎 Savol egasidan qo'shimcha» izohi (PRBC sinxroni), yangi vazifa yo'q;
+        bot javob bergan va vazifa yo'q — skrin bilan bir marta qayta javob (bo'lmasa — mutaxassisga, _reanswer)."""
+        from .models import SupportTask
+        task = SupportTask.objects.filter(message=root).exclude(status=SupportTask.SKIPPED).first()
+        if task is None and root.status == Message.ANSWERED and root.answered_by == "bot":
+            return self._reanswer(root.pk, info.pk)
+        return info
+
+    def _family_root(self, q):
+        """AN30: bot rasm so'ramagan, lekin izohsiz / qisqa izohli skrinshot (OCR) shu odamning 30 daqiqadagi ochiq MATNLI savoli bilan bir toifa
+        oilasida (PRBC yangi nuqta ↔ kirish / dostup; klient / vizit / marshrut) va boshqa obyekt yo'q -> o'sha savol, aks holda None."""
+        if not (q.ocr_text or "").strip() or q.media_group_id:
+            return None
+        got = conversation.asked_photo_root(self.bot, q.chat_id, q.user, q.text, reply_to=q.reply_to_id, now=q.created_at)
+        if got is None or (got[0].stage == "ask" and got[0].status == Message.NEW):
+            return None
+        root = got[0]
+        if root.photo_file_id or (root.ocr_text or "").strip():
+            return None  # rasmli savoldan keyingi yangi ekran — o'z mantig'i (takror ekran «☝️», boshqa ekran — alohida javob)
+        cat = systems.detect(q.text or "", q.ocr_text or "")["category"]
+        root_cat = root.category or systems.detect(root.text or "", root.ocr_text or "")["category"]
+        if cat in ("", "other") or conversation.photo_family(cat) != conversation.photo_family(root_cat) or self._other_object(q, root):
+            return None
+        return root
+
+    def _question_to_info(self, q, root):
+        """Savol deb olingan skrinshot — ochiq savolning qo'shimchasi (AN30): javob, vazifa yo'q; fayl va OCR o'sha savolga."""
+        Message.objects.filter(pk=q.pk).update(kind=Message.INFO, question=root, status=Message.CLOSED, stage="thread", lang=q.lang,
+                                               ocr_text=q.ocr_text, alert_text=q.alert_text, photo_path=q.photo_path)
+        log.info("savol %s -> savol %s ga qo'shimcha (bir toifa oilasidagi skrinshot)", q.pk, root.pk)
+        q.refresh_from_db()
+        return self._photo_followup(q, root)
 
     def _info_to_question(self, info, q, mode):
         """Qo'shimcha xabar yangi savolga aylanadi (odatdagi yo'l: standart + mas'ul + vazifa). Shu odamning 10 daqiqadagi keyingi
@@ -1290,6 +1352,11 @@ class Handler:
                 pg.phase("photo")
                 self._ocr(q, media)
                 mark("ocr")
+        if d is None and media is not None and not images and mode == MODE_LIVE and not self.history:
+            root = self._family_root(q)
+            if root is not None:  # AN30: o'sha toifa oilasidagi skrinshot — ochiq savolga qo'shimcha, yangi savol / vazifa emas
+                pg.drop()
+                return self._question_to_info(q, root)
         if d is None:
             raw = "\n".join(x for x in (q.text, q.ocr_text) if x).strip()
             if not raw and not images:
