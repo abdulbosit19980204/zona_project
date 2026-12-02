@@ -557,7 +557,7 @@ def strip_greeting(text):
     return text
 
 
-MENTION_RX = re.compile(r"(?<![\w@])@\w{3,}")  # sarlavhada @username qolmasin («… korib bering @anarbekoov»)
+MENTION_RX = re.compile(r"(?<![\w@])@\w*")  # sarlavhada @username qolmasin («… korib bering @anarbekoov»)
 MAIL_RX = re.compile(r"\S+@\S+\.\w+|https?://\S+|\b(?:\w+\.)+(?:uz|ru|com)/\S*")  # sarlavhaga pochta manzili / havola tushmasin
 
 

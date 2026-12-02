@@ -134,6 +134,8 @@ class TitleTests(Base):
         t = problem_text(q, q.text)                                      # SupportTask.title — xom matnning birinchi qatori
         self.assertTrue(t.startswith("urganch k3 korib bering"), t)
         self.assertNotIn("@anarbekoov", t)
+        q.text = "Man klent qoshib bilmin duribman Urganch k3 @"                          # TASK 116: yolg'iz «@» qolmasin
+        self.assertNotIn("@", problem_text(q, q.text))
         for raw, want in (("Ассаламу алэйкум я из самарканда", "я из самарканда"), ("Asalomu alekum test", "test"),
                           ("Assalomu aleykum, Said aka, aksiya", "aksiya"), ("Salom aka, test", "test"), ("Салом алейкум Фаргона", "Фаргона"),
                           ("Aksiya chiqmayapti", "Aksiya chiqmayapti"), ("Salomatlik kitobi", "Salomatlik kitobi")):
