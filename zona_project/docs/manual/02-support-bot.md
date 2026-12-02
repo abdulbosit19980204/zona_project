@@ -564,7 +564,7 @@ Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da
 |---|---|
 | **Savollar** | kecha (Toshkent kuni) kelgan savollar soni |
 | **Bot hal qildi** | ikki raqam: **hammasi** — bot javob bergan va odamga uzatilmagan savollar ulushi; **mustaqil holatlar** — bitta agentning bitta muammosi: davom xabari (reply, suhbat oynasi) ildiz savoli bilan bitta; **bir odam, bir guruh, 30 daqiqa ichida, bir toifa oilasidagi** savollar (klient / vizit / marshrut — bitta oila; boshqalari — o'z toifasi; boshqa UZ-kod / zakaz / STIR bo'lmasa), **bir mijoz kodi + bir toifa** yoki **bir xil standart javob** 24 soat ichida takrorlansa — bitta holat (skrinshotdagi nuqta nomi boshqa va shikoyat so'zi yo'q bo'lsa — alohida); shu odamning 30 daqiqadagi keyingi savoli odamga ketsa — oldingi javob ham «bot hal qildi» emas; boshqa odamning savoli bitta holatga tushmaydi; «savol emas» (rahmat, xodimga gap) sanalmaydi. Holat bot hal qilgan — bot javob bergan, hech bir xabari odamga uzatilmagan, **PRBC vazifasi ochilmagan**, 👎 / «noto'g'ri» belgisi yo'q va **xodim holatga mazmunli javob yozmagan**. Bu son ertalabki hisobotda, /support holat panelida («Holatlar: bot K / N») va bosh sahifada («holatlar: bot K / N») **bir xil**; panel va bosh sahifada son fonda hisoblanadi (sahifa kutmaydi, ~2 daqiqada yangilanadi; birinchi ochilishda ko'rinmasligi mumkin) |
-| **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli |
+| **Odamga uzatildi** | soni va mas'ul bo'yicha: PRBC vazifa ijrochisi → qabul qilgan xodim → toifa mas'uli → yozuv mas'uli. Toifa mas'uli savol kelgan guruh profili bo'yicha: operatorlar guruhida — «Operatorlar mas'ullari», agentlar guruhida — umumiy |
 | **L1** | L1 savollarning bot o'zi yopgan ulushi (maqsad 90%), xodimga ketgan L1 soni sabab bo'yicha va 5 tasi havola bilan (pastdagi «L1 va L2» bo'limi) |
 | **24 soatdan ortiq ochiq** | odamga uzatilgan yoki «hal bo'lmadi / jarayonda», hali hal bo'lmagan savollar (oxirgi 14 kun): necha soat, guruh, mas'ul, mavzu; soat — Telegram'dagi xabarga havola. 10 tadan ko'p bo'lsa — qolgani soni |
 | **PRBC vazifalari** | bot ochgan vazifalar: jami ochiq va muddati o'tgan, ijrochi bo'yicha (Saidabror, Xusniddin, Jahongir…) |
@@ -572,6 +572,11 @@ Har kuni **09:00 dan keyin**, 📊 AI hisobotidan keyin (u kechiksa — 10:00 da
 Qo'lda (serverda): `manage.py support_control_report` — kecha; `--date 2026-11-28` — boshqa kun; `--send` — admin
 chatiga ham. Hisobot faqat o'qiydi, hech narsani o'zgartirmaydi. Kelmasa — bot ishlayotganini va «Admin chat ID»
 to'ldirilganini tekshiring.
+
+**Hisobot yasalmasa yoki yuborilmasa** (xato, baza band, Telegram javob bermadi) — kun «yuborildi» deb belgilanmaydi,
+bot 5 daqiqadan keyin qayta urinadi; 3 urinishdan keyin ham bo'lmasa admin chatiga qisqa xabar keladi:
+«⚠️ Nazorat hisoboti bugun yuborilmadi (3 urinish): xato nomi» — shunda serverda qo'lda yuboring:
+`manage.py support_control_report --send` (xato qolsa — dasturchiga).
 
 ## AI so'rovi qanday tuziladi (tokenlarni tejash)
 

@@ -8,6 +8,7 @@ Egasi xodimlar ishini nazorat qiladi — qisqa, raqamli, havolali:
 Doira — statistika bilan bir xil (`workload.scoped`): jonli savollar, test guruhlarsiz, takror / «savol emas»siz.
 Qo'lda: `python manage.py support_control_report [--send] [--date YYYY-MM-DD]`."""
 import html
+import logging
 from collections import Counter
 from datetime import datetime, time as dtime, timedelta
 
@@ -17,12 +18,15 @@ from django.utils import timezone
 from .models import Message, Settings
 
 esc = html.escape
+log = logging.getLogger("support")
 REPORT_HOUR = 9          # Toshkent vaqti; AI hisoboti bilan bir soatda, undan keyin yuboriladi
 BOT_STAGES = ("template", "faq", "rule", "ai", "image", "prbc")  # holat paneli bilan bir xil
 OPEN_HOURS = 24
 OPEN_DAYS = 14           # «ochiq» ro'yxatiga shu kundan eski savollar kirmaydi (eski qoldiqlar alohida tozalanadi)
 OPEN_LIST = 10           # ro'yxatda nechta savol ko'rsatiladi (qolgani — soni)
 LEVEL_LIST = 5           # xodimga ketgan L1 — nechtasi havola bilan
+TRIES = 3                # AN29: hisobot yasash / yuborish yiqilsa — kuniga shuncha urinish, keyin admin chatga qisqa xato
+RETRY_MIN = 5            # urinishlar oralig'i, daqiqa (baza bir lahza band bo'lsa o'tib ketsin)
 
 
 def _tz():
@@ -59,12 +63,16 @@ class _Owners:
         self.cat = {}
         self.s = Settings.load()
 
-    def category(self, cat):
-        from .engine import category_owner
-        if cat not in self.cat:
-            o = category_owner(cat, self.s, group=q.group if q.group_id else None) if cat else None
-            self.cat[cat] = getattr(o, "name", "") if o is not None else ""
-        return self.cat[cat]
+    def category(self, cat, group=None):
+        """Toifa mas'uli savol guruhi profili bo'yicha (O1: operatorlar guruhida — operator mas'uli, EXT emas); kesh — (toifa, profil).
+        Guruhsiz savol — agentlar profili (oqimda qolgan profil ta'sir qilmaydi)."""
+        from .engine import category_owner, group_profile
+        key = (cat, getattr(group, "profile", "") or "agents")
+        if key not in self.cat:
+            with group_profile(group):
+                o = category_owner(cat, self.s, group=group) if cat else None
+            self.cat[key] = getattr(o, "name", "") if o is not None else ""
+        return self.cat[key]
 
     def of(self, q, task_assignee=""):
         if task_assignee:
@@ -72,7 +80,7 @@ class _Owners:
         if q.handler_id and q.handler is not None:
             return q.handler.staff_name() or "—"
         resp = q.entry.responsible.name if q.entry_id and q.entry and q.entry.responsible_id else ""
-        return self.category(q.category) or resp or "—"
+        return self.category(q.category, q.group if q.group_id else None) or resp or "—"
 
 
 def independent(qs):
@@ -114,7 +122,7 @@ def build(now=None, day=None):
     bot = qs.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()  # bot javob bergan va odamga uzatilmagan
     cases, solved = independent(qs) if total else (0, 0)
     owners = _Owners()
-    esc_rows = list(qs.filter(status=Message.ESCALATED).select_related("entry__responsible", "handler"))
+    esc_rows = list(qs.filter(status=Message.ESCALATED).select_related("group", "entry__responsible", "handler"))
     tasks = _task_assignees([q.pk for q in esc_rows])
     by_owner = Counter(owners.of(q, tasks.get(q.pk, "")) for q in esc_rows)
 
@@ -336,7 +344,9 @@ def _task_assignees(qids):
 
 
 def tick(send, now=None, get=None, put=None):
-    """_periodic'dan (AI hisobotidan keyin): har kuni REPORT_HOUR dan keyin bir marta. -> yuborildimi."""
+    """_periodic'dan (AI hisobotidan keyin): har kuni REPORT_HOUR dan keyin bir marta. -> yuborildimi.
+    Kun faqat muvaffaqiyatli yuborilgandan keyin belgilanadi (AN29): yiqilsa RETRY_MIN daqiqadan keyin qayta, TRIES urinishdan
+    keyin admin chatga qisqa xato va o'sha kun boshqa urinilmaydi."""
     from . import ai_watch
     get, put = get or ai_watch._get, put or ai_watch._set
     now = now or timezone.now()
@@ -346,6 +356,24 @@ def tick(send, now=None, get=None, put=None):
         return False
     if get("summary_day") != day and local.hour < REPORT_HOUR + 1:
         return False  # AI hisoboti hali yuborilmagan — undan keyin (kechiksa ham, bir soatdan keyin baribir yuboriladi)
+    fail = get("control_fail") or {}
+    if fail.get("day") != day:
+        fail = {}
+    if fail and fail.get("at", 0) > now.timestamp() - RETRY_MIN * 60:
+        return False
+    try:
+        send(build(now))
+    except Exception as e:  # noqa: BLE001
+        n = fail.get("n", 0) + 1
+        log.exception("control report failed (%s/%s)", n, TRIES)
+        put("control_fail", {"day": day, "n": n, "at": now.timestamp()})
+        if n >= TRIES:
+            put("control_day", day)
+            try:
+                send(f"⚠️ Nazorat hisoboti bugun yuborilmadi ({TRIES} urinish): {esc(type(e).__name__)}: {esc(str(e)[:200])}\n"
+                     "Qo'lda: <code>manage.py support_control_report --send</code>")
+            except Exception:  # noqa: BLE001
+                log.exception("control report error notice failed")
+        return False
     put("control_day", day)
-    send(build(now))
     return True

@@ -14,7 +14,7 @@ from .models import Bot, Entry, Group, Message, Settings, SupportTask, TgUser
 from .resolution import TZ
 
 
-class ControlReportTests(TestCase):
+class Base(TestCase):
     def setUp(self):
         Settings.load()
         self.bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"), admin_chat_id=555)
@@ -43,6 +43,8 @@ class ControlReportTests(TestCase):
         return Task.objects.create(prbc_id=self.n, title="t", kind=Task.OURS, status_category=status, assignee=assignee,
                                    due_at=due, support_task=st)
 
+
+class ControlReportTests(Base):
     def test_report_numbers_owner_open_and_prbc(self):
         self.q(self.yday, stage="faq", status=Message.ANSWERED)
         self.q(self.yday + timedelta(minutes=5), stage="template", status=Message.ANSWERED)
@@ -96,3 +98,66 @@ class ControlReportTests(TestCase):
         out = io.StringIO()
         call_command("support_control_report", "--date", self.yday.date().isoformat(), stdout=out)
         self.assertIn("Nazorat hisoboti", out.getvalue())
+
+
+class ControlReportOwnersAN29Tests(Base):
+    """AN29: 02.12 09:01 `_Owners.category` NameError (O1) — uzatilgan, toifali savol bo'lsa hisobot har kuni yiqilardi va
+    `control_day` yuborishdan oldin qo'yilgani uchun qayta urinilmasdi."""
+
+    def setUp(self):
+        super().setUp()
+        self.ops = Group.objects.create(bot=self.bot, chat_id=-100777, title="Операторы Star Group", profile="operators")
+        self.pt = Member.objects.create(name="Pro-target", level="EXT", is_team=True)
+        Settings.objects.update(category_owners={"order": self.pt.pk}, operator_owners={"order": self.said.pk})
+
+    def test_build_with_categorised_escalation_by_group_profile(self):
+        self.q(self.yday, status=Message.ESCALATED, category="order")                       # agentlar — umumiy mas'ul
+        self.q(self.yday, group=self.ops, status=Message.ESCALATED, category="order")       # operatorlar (guruh 20) — operator mas'uli
+        self.q(self.now - timedelta(hours=30), group=self.ops, status=Message.ESCALATED, category="order", text="Nonfood zakaz")
+        text = control_report.build(now=self.now)
+        self.assertIn("– Pro-target: 1", text)
+        self.assertIn("– Saidabror: 2", text)                                                 # 30 soat oldingi ham kecha
+        self.assertIn("Saidabror — Nonfood zakaz", text)
+        control_report.build(now=self.now, day=self.now.date())                              # bugungi kun ham xatosiz
+
+    def test_owner_cache_is_per_profile_and_ignores_thread_profile(self):
+        from .engine import group_profile
+        o = control_report._Owners()
+        with group_profile(self.ops):                                                       # oqimda qolgan profil ta'sir qilmasin
+            self.assertEqual(o.category("order"), "Pro-target")
+        self.assertEqual(o.category("order", self.ops), "Saidabror")
+        self.assertEqual(o.category("order", self.g), "Pro-target")
+        self.assertEqual(o.category(""), "")
+
+    def test_tick_retries_then_reports_error_once(self):
+        from unittest import mock
+        store, sent = {"summary_day": self.now.strftime("%Y-%m-%d")}, []
+        kw = {"get": store.get, "put": store.__setitem__}
+        at = lambda m: self.now.replace(hour=9, minute=m)  # noqa: E731
+        with mock.patch.object(control_report, "build", side_effect=NameError("name 'q' is not defined")), \
+                self.assertLogs("support", "ERROR"):
+            self.assertFalse(control_report.tick(sent.append, now=at(1), **kw))
+            self.assertNotIn("control_day", store)                                          # kun belgilanmadi — qayta urinadi
+            self.assertFalse(control_report.tick(sent.append, now=at(3), **kw))             # oraliq hali o'tmagan
+            self.assertEqual(store["control_fail"]["n"], 1)
+            self.assertFalse(control_report.tick(sent.append, now=at(7), **kw))
+            self.assertFalse(control_report.tick(sent.append, now=at(13), **kw))
+        self.assertEqual(store["control_day"], self.now.strftime("%Y-%m-%d"))
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Nazorat hisoboti bugun yuborilmadi (3 urinish)", sent[0])
+        self.assertIn("NameError", sent[0])
+        self.assertFalse(control_report.tick(sent.append, now=at(30), **kw))
+        self.assertEqual(len(sent), 1)
+
+    def test_tick_recovers_on_second_try(self):
+        from unittest import mock
+        store, sent = {"summary_day": self.now.strftime("%Y-%m-%d")}, []
+        kw = {"get": store.get, "put": store.__setitem__}
+        real = control_report.build
+        with mock.patch.object(control_report, "build", side_effect=[RuntimeError("database is locked"), real(self.now)]), \
+                self.assertLogs("support", "ERROR"):
+            self.assertFalse(control_report.tick(sent.append, now=self.now.replace(hour=9, minute=1), **kw))
+            self.assertTrue(control_report.tick(sent.append, now=self.now.replace(hour=9, minute=6), **kw))
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Nazorat hisoboti", sent[0])
+        self.assertFalse(control_report.tick(sent.append, now=self.now.replace(hour=11), **kw))

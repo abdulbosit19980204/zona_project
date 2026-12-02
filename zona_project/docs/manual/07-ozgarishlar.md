@@ -2,6 +2,13 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-02
+
+- **Ertalabki nazorat hisoboti yana keladi.** 02.12 da hisobot yuborilmagan edi: guruh profili (operatorlar) qo'shilganda mas'ulni
+  topish qismida xato qolgan — uzatilgan, toifali savol bo'lsa hisobot yiqilardi. Tuzatildi: mas'ul savol guruhi profili bo'yicha
+  (operatorlar guruhida — operator mas'uli). Endi hisobot yiqilsa yoki yuborilmasa bot 5 daqiqadan keyin qayta urinadi, 3 urinishdan
+  keyin admin chatiga «⚠️ Nazorat hisoboti bugun yuborilmadi» keladi. 02.12 ning hisoboti qo'lda yuborildi.
+
 ## 2026-12-01
 
 - **Ikkinchi manzil: foydali.stargroup.uz.** Panel shu domenda ham ochiladi (foydali.xisobchim.uz o'zgarishsiz ishlaydi). Login va parol bir xil,
