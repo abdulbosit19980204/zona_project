@@ -44,7 +44,8 @@ asl nom — masalan «In Progress» — belgi ustida sichqoncha turganda ko'rina
 
 ## Vazifa qanday ko'rinadi
 
-- **Sarlavha:** savolning o'zi (salomlashuvsiz) yoki tanilgan holat nomi + nuqta kodi (UZ-…), zakaz raqami, kimdan.
+- **Sarlavha:** savolning o'zi (salomlashuvsiz — «Assalamu alekum», «Ассаламу алэйкум», «Salom aka» kabi barcha variantlar — va @username'siz)
+  yoki tanilgan holat nomi + nuqta kodi (UZ-…), zakaz raqami, kimdan. Matnsiz rasmli savolda — ekran turi yoki toifa nomi («Kirish / akkaunt»).
 - **Tavsif:** savol matni, kimdan va qaysi guruhdan, agent ma'lumotlari (kod, loyiha, hudud, supervayzer), guruhdagi
   xabar havolasi, bot javobi, savol egasining qo'shimchalari, **qaysi sababga ko'ra shu ijrochi tanlangani** va muddat.
 - **Fayllar:** savoldagi rasm va fayllar vazifaga biriktiriladi; keyin yuborilganlari ham qo'shib boriladi.

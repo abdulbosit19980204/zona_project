@@ -125,3 +125,16 @@ class TitleTests(Base):
         q.refresh_from_db()
         self.assertEqual(problem_text(q, "x"), "Skrinshot: Support (Doston)")
         self.assertNotIn("Rasmli savol", problem_text(q, "x"))
+
+    def test_greeting_variants_and_mention_not_in_title(self):
+        """PM 02.12 14:31 (P3): TASK 117 (28941) sarlavhasi «Assalamu alekum urganch k3 korib bering @anarbekoov» bo'lib qolgan edi."""
+        from .tasks import strip_greeting
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=701, user=self.doston, kind=Message.QUESTION,
+                                   text="Assalamu alekum urganch k3 korib bering @anarbekoov")
+        t = problem_text(q, q.text)                                      # SupportTask.title — xom matnning birinchi qatori
+        self.assertTrue(t.startswith("urganch k3 korib bering"), t)
+        self.assertNotIn("@anarbekoov", t)
+        for raw, want in (("Ассаламу алэйкум я из самарканда", "я из самарканда"), ("Asalomu alekum test", "test"),
+                          ("Assalomu aleykum, Said aka, aksiya", "aksiya"), ("Salom aka, test", "test"), ("Салом алейкум Фаргона", "Фаргона"),
+                          ("Aksiya chiqmayapti", "Aksiya chiqmayapti"), ("Salomatlik kitobi", "Salomatlik kitobi")):
+            self.assertEqual(strip_greeting(raw), want, raw)

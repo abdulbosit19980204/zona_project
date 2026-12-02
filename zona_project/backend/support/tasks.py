@@ -540,10 +540,11 @@ def maybe_create(q, d, tg=None, force=None):
 TASK_OK = re.compile(r"(TASK-\d+|vazifa\w* yaratildi|задача .*создан)", re.I)
 
 
+# salom variantlari: assalomu / assalamu / asalomu / ассаламу …; alaykum / aleykum / alekum / алейкум / алэйкум (PM 02.12 14:31, TASK 117)
 GREET_RE = re.compile(
-    r"^\W*((assalomu?|assalom|asalom|ассало\w*|асало\w*|salom|салом)\W*(alay?kum|aley?kum|alekum|алей?кум|алайкум|алейкум)?|"
+    r"^\W*((a?ss?al[oa]m(?:u|y|i)?|а?сс?ал[оа]м(?:у|и)?|salom|салом)\W*([aа]?\s?[lл][aeаеэ][йyi]?[kк][uуy]?[mм])?|"
     r"(va\s*)?alay?kum\s*assalom|добр(ый|ое|ого)\s+(день|утро|вечер|дня)|здравствуй\w*|привет\w*|hayrli\s+(kun|tong)|"
-    r"xayrli\s+(kun|tong)|хайрли\s+(кун|тонг))[\s,.!)]*(\w+\s*(aka|opa|ака|опа)[\s,.!]*)?", re.I)
+    r"xayrli\s+(kun|tong)|хайрли\s+(кун|тонг))(?!\w)[\s,.!)]*((\w+\s*)?(aka|opa|ака|опа)(?!\w)[\s,.!]*)?", re.I)
 
 
 def strip_greeting(text):
@@ -556,6 +557,7 @@ def strip_greeting(text):
     return text
 
 
+MENTION_RX = re.compile(r"(?<![\w@])@\w{3,}")  # sarlavhada @username qolmasin («… korib bering @anarbekoov»)
 MAIL_RX = re.compile(r"\S+@\S+\.\w+|https?://\S+|\b(?:\w+\.)+(?:uz|ru|com)/\S*")  # sarlavhaga pochta manzili / havola tushmasin
 
 
@@ -592,11 +594,11 @@ def problem_text(q, title, entry=None):
     """Vazifa sarlavhasi: aniq yozilgan savol matni; bo'lmasa — tanilgan holat nomi (xom OCR emas). Oxirida — kimdan,
     rasmda topilgan UZ-kod va zakaz raqami (ijrochi tez topishi uchun)."""
     from .engine import learnable_question
-    text = strip_greeting(" ".join(MAIL_RX.sub(" ", CMD_RE.sub("", (q.text or "").strip())).split()))
+    text = strip_greeting(" ".join(MENTION_RX.sub(" ", MAIL_RX.sub(" ", CMD_RE.sub("", (q.text or "").strip()))).split()))
     if not learnable_question(text):
         # «Добрый день», «Кушиб беринг», «Nma boldi» — sarlavha emas: savol egasining keyingi mazmunli xabari yoki
         # skrinshotdagi asosiy xato
-        nxt = next((strip_greeting(" ".join((i.text or "").split())) for i in
+        nxt = next((strip_greeting(" ".join(MENTION_RX.sub(" ", i.text or "").split())) for i in
                     Message.objects.filter(question=q, kind=Message.INFO).order_by("id")[:5]
                     if learnable_question(i.text or "")), "") if q.pk else ""
         if nxt:
@@ -612,7 +614,9 @@ def problem_text(q, title, entry=None):
     elif entry is not None:
         body = entry.title
     else:
-        body = text or (photo_title(q) if q.photo_file_id else title)
+        # vazifa yaratilganda olingan sarlavha (xom matnning birinchi qatori) — salom, @ va havolasiz (TASK 117)
+        body = text or (photo_title(q) if q.photo_file_id else
+                        strip_greeting(" ".join(MENTION_RX.sub(" ", MAIL_RX.sub(" ", title or "")).split())) or title)
     if len(body) > 160:
         body = body[:160].rsplit(" ", 1)[0] + "…"
     extra = []

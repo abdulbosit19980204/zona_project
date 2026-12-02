@@ -4,6 +4,9 @@
 
 ## 2026-12-02
 
+- **Vazifa sarlavhasida salom va @ yo'q.** «Assalamu alekum», «Ассаламу алэйкум», «Asalomu alekum», «Salom aka» kabi barcha variantlar va
+  @username sarlavhadan olib tashlanadi (TASK 117 da qolib ketgan edi); «Salomatlik» kabi so'zlar buzilmaydi.
+
 - **Nazorat hisobotida bir odam — bitta nom.** «Said Abror» (PRBC) va «Saidabror» endi bitta qator: PRBC'dagi to'liq F.I.Sh. va umumiy
   akkaunt («STAR GROUP | IT SUPPORT») xodim kartasidagi nom bilan («Saidabror», «Xusniddin»).
 - **Baza band bo'lsa bot to'xtamaydi (AN34).** Bot holatini yozish qayta urinadi; «database is locked» bo'lsa jurnalga ogohlantirish, xabar
