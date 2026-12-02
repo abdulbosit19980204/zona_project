@@ -541,10 +541,13 @@ TASK_OK = re.compile(r"(TASK-\d+|vazifa\w* yaratildi|задача .*создан
 
 
 # salom variantlari: assalomu / assalamu / asalomu / ассаламу …; alaykum / aleykum / alekum / алейкум / алэйкум (PM 02.12 14:31, TASK 117)
+# «hammaga / всем» salom qismi («Asalomu aleykum hammaga, …», «Всем добрый день») — PM 02.12 16:55
 GREET_RE = re.compile(
-    r"^\W*((a?ss?al[oa]m(?:u|y|i)?|а?сс?ал[оа]м(?:у|и)?|salom|салом)\W*([aа]?\s?[lл][aeаеэ][йyi]?[kк][uуy]?[mм])?|"
+    r"^\W*((?:всем|hammaga|barchaga)\s+)?"
+    r"((a?ss?al[oa]m(?:u|y|i)?|а?сс?ал[оа]м(?:у|и)?|salom|салом)\W*([aа]?\s?[lл][aeаеэ][йyi]?[kк][uуy]?[mм])?|"
     r"(va\s*)?alay?kum\s*assalom|добр(ый|ое|ого)\s+(день|утро|вечер|дня)|здравствуй\w*|привет\w*|hayrli\s+(kun|tong)|"
-    r"xayrli\s+(kun|tong)|хайрли\s+(кун|тонг))(?!\w)[\s,.!)]*((\w+\s*)?(aka|opa|ака|опа)(?!\w)[\s,.!]*)?", re.I)
+    r"xayrli\s+(kun|tong)|хайрли\s+(кун|тонг))(?!\w)[\s,.!)]*"
+    r"(((\w+\s*)?(aka|opa|ака|опа)|hammaga|hammangizga|barchaga|barchangizga|всем|всех)(?!\w)[\s,.!]*)?", re.I)
 
 
 def strip_greeting(text):
@@ -559,6 +562,27 @@ def strip_greeting(text):
 
 MENTION_RX = re.compile(r"(?<![\w@])@\w*")  # sarlavhada @username qolmasin («… korib bering @anarbekoov»)
 MAIL_RX = re.compile(r"\S+@\S+\.\w+|https?://\S+|\b(?:\w+\.)+(?:uz|ru|com)/\S*")  # sarlavhaga pochta manzili / havola tushmasin
+# hudud kodi (Urganch K3, Samarqand SR4, Toshkent MR2, D19; fold'dan keyin — kirill ham) — bir harfli prefiksda bo'shliq yo'q
+TERR_TITLE_RX = re.compile(r"(?<!\w)((?:sr|ps|mr|tp|jn|nf)[\s.\-]?|[kfd][.\-]?)(\d{1,2})(?!\d)")
+
+
+def _terr_codes(folded):
+    return [re.sub(r"[\s.\-]", "", m.group(1)).upper() + m.group(2) for m in TERR_TITLE_RX.finditer(folded)]
+
+
+def territory_tag(text, body=""):
+    """Savoldagi hudud: «urganch k3 korib bering» -> «Urganch K3». Sarlavha qisqa matndan olinmasa ham (keyingi xabar,
+    tanilgan holat, rasm) hudud qavsda qoladi; sarlavhada bor bo'lsa — takrorlanmaydi (PM 02.12 16:55, TASK 117)."""
+    from .engine import REGION_STEMS, fold
+    t = fold(text or "")
+    codes = _terr_codes(t)
+    if not codes or codes[0] in _terr_codes(fold(body or "")):
+        return ""
+    region = next((w for w in re.findall(r"[a-z']{4,}", t) if w.startswith(REGION_STEMS)), "")
+    region = re.sub(r"(kand|kent)[ae]$", r"\1", region)          # «из самарканда», «в ташкенте»
+    if len(region) > 6:
+        region = re.sub(r"(dagi|dan|ning|da|ga)$", "", region)  # «andijonda», «toshkentdan» -> o'zagi
+    return " ".join(x for x in (region.capitalize(), codes[0]) if x)
 
 
 # vazifa sarlavhasi uchun toifa nomi (panel bilan bir xil, uz)
@@ -620,6 +644,9 @@ def problem_text(q, title, entry=None):
     if len(body) > 160:
         body = body[:160].rsplit(" ", 1)[0] + "…"
     extra = []
+    terr = territory_tag(q.text, body)
+    if terr:
+        extra.append(terr)
     src = f"{q.text or ''} {q.ocr_text or ''}"
     many = case_clients(q)
     code = CODE_RE.search(src)

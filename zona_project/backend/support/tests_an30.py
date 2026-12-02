@@ -138,5 +138,33 @@ class TitleTests(Base):
         self.assertNotIn("@", problem_text(q, q.text))
         for raw, want in (("Ассаламу алэйкум я из самарканда", "я из самарканда"), ("Asalomu alekum test", "test"),
                           ("Assalomu aleykum, Said aka, aksiya", "aksiya"), ("Salom aka, test", "test"), ("Салом алейкум Фаргона", "Фаргона"),
-                          ("Aksiya chiqmayapti", "Aksiya chiqmayapti"), ("Salomatlik kitobi", "Salomatlik kitobi")):
+                          ("Aksiya chiqmayapti", "Aksiya chiqmayapti"), ("Salomatlik kitobi", "Salomatlik kitobi"),
+                          # PM 02.12 16:55 (3): «hammaga / всем» ham salom qismi
+                          ("Asalomu aleykum hammaga, aksiya chiqmayapti", "aksiya chiqmayapti"),
+                          ("Всем добрый день! Акция не работает", "Акция не работает"), ("Здравствуйте всем, тт не видно", "тт не видно"),
+                          ("Hammaga salom. Zakaz ketmadi", "Zakaz ketmadi"), ("Hammaga rahmat", "Hammaga rahmat")):
             self.assertEqual(strip_greeting(raw), want, raw)
+
+    def test_short_mention_removed(self):
+        """PM 02.12 16:55 (1): yolg'iz «@» va 1–2 harfli «@ab» ham sarlavhada qolmaydi."""
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=703, user=self.doston, kind=Message.QUESTION,
+                                   text="Zakaz 1C ga tushmadi @ab")
+        self.assertEqual(problem_text(q, q.text), "Zakaz 1C ga tushmadi (Doston)")
+        q.text = "Pochta ali@mail.uz ga keldi, zakaz yo'q"
+        self.assertNotIn("@", problem_text(q, q.text))                    # pochta manzili sarlavhaga tushmaydi (oldingi qoida)
+
+    def test_territory_code_kept_in_title(self):
+        """PM 02.12 16:55 (2): 117 — «urganch k3 korib bering» mazmunsiz, sarlavha keyingi xabardan; hudud kodi qavsda qolsin."""
+        from .tasks import territory_tag
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=702, user=self.doston, kind=Message.QUESTION,
+                                   text="Assalamu alekum urganch k3 korib bering @anarbekoov")
+        Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=704, user=self.doston, kind=Message.INFO,
+                               question=q, text="Boshqasina qoshilib ketdi shekilli")
+        self.assertEqual(problem_text(q, q.text), "Boshqasina qoshilib ketdi shekilli (Urganch K3, Doston)")
+        for raw, body, want in (("я из самарканда sr4 магазин не могу добавить", "", "Samarkand SR4"),
+                                ("По Нигоре тошкент мр2 тт не исправлены", "", "Toshkent MR2"),
+                                ("Andijonda D19 agentda zakaz ketmayapti", "", "Andijon D19"),
+                                ("SR 1 da aksiya yo'q", "", "SR1"),
+                                ("urganch k3 da klient yo'q", "urganch k3 da klient yo'q", ""),    # sarlavhada bor — takrorlanmaydi
+                                ("3 ta zakaz, k 3 kun", "", ""), ("TASK-3470 UZ-00012345", "", ""), ("Fargona", "", "")):
+            self.assertEqual(territory_tag(raw, body), want, raw)

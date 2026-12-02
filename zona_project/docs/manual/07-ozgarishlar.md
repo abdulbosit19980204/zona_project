@@ -4,6 +4,10 @@
 
 ## 2026-12-02
 
+- **Vazifa sarlavhasida hudud kodi saqlanadi.** «urganch k3 korib bering» kabi qisqa matn sarlavha bo'lmasa (keyingi xabar olinadi) ham
+  hudud qavsda qoladi: «… (Urganch K3, Sabirova Xolida)». «Asalomu aleykum hammaga», «Всем добрый день» — «hammaga / всем» ham olinadi;
+  yolg'iz «@» va qisqa «@ab» sarlavhada qolmaydi.
+
 - **Vazifa sarlavhasida salom va @ yo'q.** «Assalamu alekum», «Ассаламу алэйкум», «Asalomu alekum», «Salom aka» kabi barcha variantlar va
   @username sarlavhadan olib tashlanadi (TASK 117 da qolib ketgan edi); «Salomatlik» kabi so'zlar buzilmaydi.
 
