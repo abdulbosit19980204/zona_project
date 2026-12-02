@@ -193,6 +193,12 @@ class OwnerNamesTests(Base):
         for bad in ("Said Abror", "G‘ANIYEV", "STAR GROUP | IT SUPPORT"):
             self.assertNotIn(bad, text, bad)
         self.assertIn("– Xusniddin: ochiq 2", text)                                          # PRBC vazifalari bo'limi ham
+        e = self.q(self.yday, status=Message.ESCALATED)                                    # tanlangan @stargroupUlugbek bog'lanmagan —
+        st4 = SupportTask.objects.create(message=e, assignee="stargroupUlugbek")           # PRBC'da Xusniddinga tushgan (AN24)
+        Task.objects.create(prbc_id=904, title="t", kind=Task.OURS, status_category="new", assignee="G‘ANIYEV XUSNIDDIN RUSTAM O‘G‘LI", support_task=st4)
+        text = control_report.build(now=self.now)
+        self.assertIn("– Xusniddin: 3", text)
+        self.assertNotIn("G‘ANIYEV", text)
         self.assertEqual(b.status, Message.ESCALATED)
 
     def test_team_contact_owner_and_unknown_tg(self):

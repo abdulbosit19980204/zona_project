@@ -86,6 +86,23 @@ def person_name(o):
     return getattr(o, "name", "") or ""
 
 
+def prbc_names():
+    """PRBC'dagi ijrochi F.I.Sh. -> xodim nomi: Telegram'i xodimga moslangan vazifalardan («G'ANIYEV XUSNIDDIN …» -> «Xusniddin»).
+    Tanlangan ijrochi PRBC'da bog'lanmagan bo'lib vazifa boshqaga tushgan holat (AN24) ham shu bilan to'g'ri nomlanadi."""
+    try:
+        from prbc.models import Task
+    except Exception:  # noqa: BLE001
+        return {}
+    out, seen = {}, {}
+    for name, tg in (Task.objects.exclude(assignee="").exclude(support_task__assignee="").values_list("assignee", "support_task__assignee")
+                     .distinct()[:500]):
+        if tg not in seen:
+            seen[tg] = person_name(member_by_tg(tg))
+        if seen[tg] and name not in out:
+            out[name] = seen[tg]
+    return out
+
+
 class _Owners:
     """Savol mas'uli: PRBC vazifa ijrochisi -> qabul qilgan xodim -> toifa mas'uli -> yozuv mas'uli."""
 
@@ -133,11 +150,11 @@ def _prbc_rows(now):
     rows = Counter(), Counter()
     qs = (Task.objects.filter(kind=Task.OURS, status_category__in=OPEN)
           .exclude(support_task__message__group__is_test=True).values_list("assignee", "due_at", "support_task__assignee"))
-    names = {}
+    names, pmap = {}, prbc_names()
     for name, due, tg in qs:
         if tg not in names:
             names[tg] = person_name(member_by_tg(tg))
-        key = names[tg] or (name or "—").strip() or "—"  # PRBC'dagi to'liq F.I.Sh. emas — xodim nomi (bitta ko'rinish)
+        key = pmap.get(name) or names[tg] or (name or "—").strip() or "—"  # PRBC'dagi to'liq F.I.Sh. emas — xodim nomi (bitta ko'rinish)
         rows[0][key] += 1
         if due and due < now:
             rows[1][key] += 1
@@ -369,12 +386,12 @@ def _task_assignees(qids):
         from prbc.models import Task
     except Exception:  # noqa: BLE001
         return {}
-    out, names = {}, {}
+    out, names, pmap = {}, {}, prbc_names()
     for mid, name, tg in (Task.objects.filter(support_task__message_id__in=qids).exclude(assignee="")
                           .values_list("support_task__message_id", "assignee", "support_task__assignee")):
         if tg not in names:
             names[tg] = person_name(member_by_tg(tg))
-        out[mid] = names[tg] or name
+        out[mid] = pmap.get(name) or names[tg] or name  # PRBC'dagi haqiqiy ijrochi ustun (vazifa boshqaga tushgan bo'lsa)
     return out
 
 
