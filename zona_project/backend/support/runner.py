@@ -554,6 +554,10 @@ class Handler:
                 if act in (conversation.REOPEN, conversation.REANSWER) and not conversation.issue_mark(root, text):
                     act = conversation.ATTACH  # ma'lumot — savolni qayta ochmaydi
                 return self.on_followup(msg, group, user, text, photo, root, act, mode)
+        if not fresh and not self.history and mode == MODE_LIVE and not loc:
+            root = conversation.done_task_root(self.bot, chat["id"], user, text)
+            if root is not None:  # AN32: kechagi Done vazifa bo'yicha «тт не исправлены» (28856 → TASK-3403) — o'sha vazifa qayta ochiladi
+                return self._done_complaint(msg, group, user, text, photo, root)
         if loc:
             return None  # suhbatsiz yolg'iz lokatsiya — savol emas
         if fresh and orig is not None and not engine.is_question(text, bool(photo)):
@@ -1125,6 +1129,37 @@ class Handler:
         log.info("info %s -> yangi savol (boshqa ekran), ildiz %s", info.pk, q.pk)
         return self.process_question(info, mode)
 
+    DONE_AGAIN = {"uz": "🔁 Bu {code} vazifasi bo'yicha (bajarildi deb yopilgan edi) — vazifa qayta ochiladi, {who} ko'radi.",
+                  "ru": "🔁 Это по задаче {code} (была закрыта как выполненная) — задача будет открыта снова, посмотрит {who}."}
+
+    def _done_complaint(self, msg, group, user, text, photo, root):
+        """AN32: Done vazifa savoliga shikoyat — yangi savol / Pro-target'ga yo'naltirish emas: o'sha vazifaning takrori (stage «dup»).
+        prbc.control.push_status (AN9 a) vazifani qayta ochadi va izoh yozadi («🔁 Yana: …»), ijrochi — vazifaniki (toifa mas'uli emas)."""
+        from prbc.models import Task
+
+        from .models import SupportTask
+        q, created = Message.objects.get_or_create(
+            bot=self.bot, chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+            defaults={"group": group, "user": user, "text": text[:4000], "photo_file_id": photo or "", "kind": Message.QUESTION,
+                      "status": Message.CLOSED, "stage": "dup", "question": root,
+                      "reply_to_id": (msg.get("reply_to_message") or {}).get("message_id"), "reply_to_from": self._reply_from(msg),
+                      "lang": engine.detect_lang(text), "source": "live"})
+        if not created:
+            return q
+        self._stamp(q, msg)
+        if photo:
+            self._album_part(q, msg, "")  # rasm — vazifaga fayl (takror savol fayllari sinxronda)
+        st = SupportTask.objects.filter(message=root).first()
+        if st is not None and q.pk not in (st.duplicates or []):
+            SupportTask.objects.filter(pk=st.pk).update(duplicates=[*(st.duplicates or []), q.pk][-50:])
+        t = Task.objects.filter(support_task=st).first() if st is not None else None
+        log.info("savol %s: Done vazifa %s ga shikoyat (ildiz %s)", q.pk, getattr(t, "code", "?"), root.pk)
+        if t is not None:  # chaqiruv faqat jonli rejimda
+            lang = "ru" if q.lang == "ru" else "uz"
+            body = self.DONE_AGAIN[lang].format(code=t.code, who=(t.assignee or "mas'ul").split()[0].title())
+            self._safe_send(q.chat_id, engine.html.escape(body), reply_to=q.message_id)
+        return q
+
     def _bg(self, method, *args):
         """Og'ir ish (tarmoq, OCR, AI) — worker'da, alohida Handler bilan (holat aralashmasin). Testda/tarixda — darhol."""
         if self.executor is None:
@@ -1692,7 +1727,7 @@ class Handler:
         text = promo.summary_text(info, q.lang, owner) + (f"\n\n{reason}" if reason else "")
         note = "aksiya: " + (("yetishmadi — " + ", ".join(info.missing)) if info.missing else "ma'lumot to'liq")
         return engine.Decision("promo", d.entry, d.confidence or 100, text, True, list(d.responsible), note=note,
-                               owner=bool(d.responsible), live=text)
+                               owner=bool(d.responsible), live=text, task_card=getattr(d, "task_card", ""))
 
     # ---------------------------------------------------------------- «raqam boshqa akkauntga bog'langan» (prbc.binding)
     BIND_START = "bind"

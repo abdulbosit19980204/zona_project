@@ -43,6 +43,7 @@ class Decision:
     live: str = ""             # PRBC'dagi jonli holat kartasi (mijoz arizasi) — javob boshida turadi
     claim: bool = False        # AI javobi «bajarildi» dagani uchun yuborilmadi (M12 c) — ertalabki hisobotda soni
     draft: bool = False        # yozuv yuborilmagan AI qoralamasidan (draft_source): egasini aniqlaydi, javob hisoblanmaydi
+    task_card: str = ""        # agentga ko'rsatilmagan to'liq PRBC kartasi — faqat vazifa matniga (AN31: aksiya savoli)
 
 
 # ------------------------------------------------------------------ yordamchilar
@@ -1311,6 +1312,8 @@ def live_prbc(d, raw, text, ocr, lang):
         return d
     if not card:
         return d
+    if _promo_question(d, text if text is not None else raw):
+        return _promo_card(d, card, ids, text if text is not None else raw, lang)
     note = "PRBC jonli holat: " + ", ".join(ids)
     onec = bool(ONEC_SIDE_RX.search(card))
     if d is not None and not d.needs_human and d.text and d.stage in ("template", "image", "faq") and not d.parts:
@@ -1320,6 +1323,34 @@ def live_prbc(d, raw, text, ocr, lang):
     resp = list(d.responsible) if d is not None else []
     out = Decision("prbc", None, 100, card, False, resp, live=card, note=note)
     return _onec_side(out, text if text is not None else raw, lang) if onec else out
+
+
+def _promo_question(d, text):
+    """Savol aksiya / skidka haqida (savol matni yoki tanilgan yozuv sarlavhasi bo'yicha; skrinshot matni hisobga olinmaydi)."""
+    from . import systems
+    title = d.entry.title if d is not None and d.entry is not None else ""
+    return systems.detect(text or "", "", title)["category"] == "promo"
+
+
+def _promo_card(d, card, ids, text, lang):
+    """AN31 (28860, 👎): aksiya savolida PRBC kartasi (UZ, STIR, savdo vakili, ariza, marshrut, ProTarget) agentga emas — faqat vazifa
+    matniga (Decision.task_card). Agentga qisqa: nuqta nomi + kodi, «Saidabror tekshiradi», aksiya nomi yozilmagan bo'lsa — so'raladi."""
+    from . import promo
+    ru = lang == "ru"
+    name = next((ln.strip()[1:].strip().strip("«»").strip() for ln in card.splitlines() if ln.strip().startswith("🏪")), "")
+    code = next((i for i in ids if str(i).upper().startswith("UZ-")), "") or (ids[0] if ids else "")
+    owner = category_owner("promo")
+    resp = [_person(owner)] if owner is not None else (list(d.responsible) if d is not None else [])
+    who = getattr(owner, "name", "") or (resp[0].get("name", "") if resp else "")
+    lines = [" · ".join(x for x in ((f"🏪 «{name}»" if name else ""), str(code)) if x) or "🏪"]
+    lines.append((f"Проверит {who}." if ru else f"{who} tekshiradi.") if who else ("Проверит специалист." if ru else "Mutaxassis tekshiradi."))
+    t = fold(text or "")
+    if not (promo.PERCENT_RX.search(t) or promo.KIND_RX.search(t) or promo.QUOTED_RX.search(text or "")):
+        lines.append("Напишите, какая акция / скидка не выходит (название или %, например «Strong 13%»)." if ru else
+                     "Qaysi aksiya / skidka chiqmayapti — nomi yoki foizini yozing (masalan, «Strong 13%»).")
+    short = "\n".join(lines)
+    return Decision("promo", d.entry if d is not None else None, 100, short, True, resp, owner=bool(resp), live=short, task_card=card,
+                    note=("aksiya: PRBC kartasi vazifaga (agentga qisqa). PRBC jonli holat: " + ", ".join(map(str, ids)))[:300])
 
 
 LEADER_ROLES = ("SVR", "RSM", "ASM", "ROP")

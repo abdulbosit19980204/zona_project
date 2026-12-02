@@ -374,8 +374,8 @@ def repeat_line(q, codes=None):
     return ("🔁 takroriy, oldingisi: " + "; ".join(bits)) if bits else ""
 
 
-def build_text(q, title, assignee):
-    """PRBC botiga yuboriladigan matn: /vazifa @ijrochi sarlavha + tafsilot + havola."""
+def build_text(q, title, assignee, prbc_card=""):
+    """PRBC botiga yuboriladigan matn: /vazifa @ijrochi sarlavha + tafsilot + havola. prbc_card — agentga ko'rsatilmagan PRBC kartasi (AN31)."""
     who = q.user.name if q.user else ""
     if q.user and q.user.username:
         who += f" (@{q.user.username})"
@@ -413,6 +413,8 @@ def build_text(q, title, assignee):
         notes = staff_notes(q.answer_text)  # agentga qisqa yozilgan 1C izohi — ijrochiga to'liq (AN18)
         if notes:
             lines += ["1C izohi (to'liq):", *(f"• {x}" for x in notes)]
+    if prbc_card:
+        lines += ["", "PRBC kartasi (agentga qisqa yozildi):", prbc_card[:1500]]
     return "\n".join(lines)[:3900], link
 
 
@@ -514,7 +516,7 @@ def maybe_create(q, d, tg=None, force=None):
                  ((q.text or "").strip().splitlines() or [photo_title(q)])[0])[:120]  # xom OCR qatori emas (AN30)
         s = Settings.load()
         if s.task_mode == "api":  # PRBC API orqali: navbatga yoziladi, prbc_worker bir necha soniyada yaratadi
-            text, link = build_text(q, title, assignee)
+            text, link = build_text(q, title, assignee, getattr(d, "task_card", ""))
             media = _task_media(q)
             return SupportTask.objects.create(message=q, entry=d.entry, assignee=assignee, title=title, text=text,
                                               link=link, media_ids=media, reason=reason)
@@ -525,7 +527,7 @@ def maybe_create(q, d, tg=None, force=None):
         if not assignee:
             return SupportTask.objects.create(message=q, entry=d.entry, title=title, reason=reason, status=SupportTask.SKIPPED,
                                               error="Ijrochi topilmadi: Sozlamalar → PRBC vazifalari → standart ijrochini kiriting.")
-        text, link = build_text(q, title, assignee)
+        text, link = build_text(q, title, assignee, getattr(d, "task_card", ""))
         media = _task_media(q)
         return SupportTask.objects.create(message=q, entry=d.entry, assignee=assignee, title=title, text=text, link=link,
                                           media_ids=media, reason=reason)

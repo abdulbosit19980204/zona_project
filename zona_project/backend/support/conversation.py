@@ -341,6 +341,44 @@ def colleague_root(bot, chat_id, user, text, now=None, open_only=True):
     return None
 
 
+# AN32: Done vazifa bo'yicha «hali tuzatilmagan» (28856: «тт не исправлены», 28763 → TASK-3403)
+NOT_FIXED_RX = re.compile(r"(?i)(?<!\w)(?:не\s+исправ\w*|не\s+решен\w*|tuzatilma\w*|тузатилма\w*|to.g.rilanma\w*|тўғриланма\w*|тугриланма\w*|"
+                          r"hal\s+bo.?lma\w*|ҳал\s+бўлма\w*|хал\s+бу?л?ма\w*|вс[её]\s+ещ[её]|до\s+сих\s+пор|hali\s+ham|haliyam|"
+                          r"ҳали\s+ҳам|хали\s+хам|халиям)(?!\w)")
+DONE_DAYS = 3
+
+
+def done_task_root(bot, chat_id, user, text, now=None):
+    """AN32: shu guruhda 3 kun ichida Done bo'lgan PRBC vazifasining savoli; yozgan — savol egasi, uning supervayzeri yoki matnda savol
+    egasining ismi-familiyasi (≥ 2 so'z), matnda «не исправлен / tuzatilmagan / hal bo'lmadi / всё ещё» -> o'sha savol, aks holda None.
+    Boshqa UZ-kod / zakaz — boshqa ish."""
+    t = (text or "").strip()
+    if user is None or not t or not NOT_FIXED_RX.search(t):
+        return None
+    from prbc.models import Task
+
+    from .tasks import case_keys
+    now = now or timezone.now()
+    keys = case_keys(t)
+    rows = (Task.objects.filter(status_category="done", completed_at__gte=now - timezone.timedelta(days=DONE_DAYS),
+                                support_task__message__bot=bot, support_task__message__chat_id=chat_id,
+                                support_task__message__created_at__lt=now)
+            .exclude(support_task__message__group__is_test=True)
+            .select_related("support_task__message__user__staff_person").order_by("-completed_at")[:30])
+    for task in rows:
+        q = task.support_task.message
+        if q is None or q.user_id is None:
+            continue
+        theirs = root_keys(q)
+        if keys and theirs and not keys & theirs:
+            continue
+        sp = q.user.staff_person if q.user.staff_person_id else None
+        boss = bool(sp and user.staff_person_id and sp.manager_id == user.staff_person_id)
+        if q.user_id == user.pk or boss or names_person(t, q.user):
+            return q
+    return None
+
+
 def bot_thread_root(q):
     """AN19 (b), hisob uchun: boshqa odam botning saqlanmagan xabariga (uzatish, «hal bo'ldimi?», 👎 dan keyingi) reply qilgan, matnda
     muammo / so'rov / kod yo'q — eng yaqin oldingi savol (bot javobi shu xabardan oldin; 28761 → 28749) yoki None."""

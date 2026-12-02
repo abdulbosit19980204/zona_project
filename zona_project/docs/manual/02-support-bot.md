@@ -367,6 +367,11 @@ importida AI chaqirilmaydi.
 
 **Bot saqlamagan xabarga reply (29.11).** Agent bot ko'rmagan / saqlamagan xabarga (o'z rasmi, xodimning yoki botning xabari) reply qilsa: reply qilingan xabar **o'ziniki** bo'lsa — uning ochiq savoli (3 soatgacha) davomi; muallif bot, xodim yoki noma'lum bo'lsa — ochiq savoli **30 daqiqa** ichida bo'lsa davomi; **boshqa agentning** xabariga reply — alohida savol. Yangi xabarda ochiq savolda yo'q identifikator (boshqa UZ-kod, STIR, zakaz raqami, tovar kodi) bo'lsa — yangi holat; agentda bir nechta ochiq savol bo'lsa — aynan o'sha identifikatorli savolga qo'shiladi.
 
+**Aksiya savolida PRBC kartasi (AN31, 02.12).** Aksiya / skidka savolida nuqtaning PRBC kartasi (STIR, savdo vakili, ariza, marshrut,
+ProTarget holati) agentga yozilmaydi — u faqat vazifa matniga («PRBC kartasi» bandi) tushadi. Agentga qisqa: «🏪 «nuqta nomi» · UZ-…»,
+«Saidabror tekshiradi» va aksiya nomi / foizi yozilmagan bo'lsa — shuni so'raydi. Yangi nuqta (PRBC ariza) va klient savollarida karta
+avvalgidek agentga to'liq beriladi.
+
 **Bot so'ragan skrinshot (AN30, 02.12).** Bot javobida skrinshot / rasm / фото so'ralgan bo'lsa va savol egasi **30 daqiqa ichida**,
 o'sha guruh va o'sha mavzuda (forum topic) izohsiz yoki qisqa izohli (6 so'zgacha, «?» siz) rasm yuborsa — bu **o'sha savolning qo'shimchasi**:
 yangi savol ham, yangi vazifa ham ochilmaydi. Vazifa bor bo'lsa — rasm vazifaga fayl bo'lib, skrin matni «📎 Savol egasidan qo'shimcha»
@@ -377,6 +382,12 @@ avvalgidek: o'sha ekran qayta yuborilsa «☝️ javobi yuqorida», boshqa ekran
 o'qib bo'lmaydigan rasm, albom, boshqa mavzu, savol yopilgan («hal bo'ldi») yoki 30 daqiqadan o'tgan bo'lsa — avvalgidek **yangi savol**.
 Matnsiz rasmli savolning vazifa sarlavhasi hech qachon «Rasmli savol» bo'lmaydi: nomlangan ekran turi → toifa nomi («Kirish / akkaunt») →
 ekrandagi qizil xato qatori → «Skrinshot: guruh nomi», oxirida kimdan.
+
+**Kechagi Done vazifaga shikoyat (AN32, 02.12).** Shu guruhda oxirgi **3 kunda** PRBC'da Done bo'lgan vazifa savolining egasi, uning
+supervayzeri yoki matnda savol egasining ismi-familiyasini (kamida 2 so'z) yozgan odam «не исправлен», «tuzatilmagan», «hal bo'lmadi»,
+«всё ещё», «hali ham» desa — bu yangi savol emas: o'sha vazifaning takrori. Bot guruhga «🔁 Bu TASK-… vazifasi bo'yicha — vazifa qayta
+ochiladi, … ko'radi» deb yozadi, vazifa PRBC'da qayta ochiladi («🔁 Yana: …» izohi, yangi muddat) va ijrochi vazifaniki qoladi (toifa
+mas'uli — masalan Pro-target — emas). Matnda boshqa UZ-kod / zakaz bo'lsa yoki vazifa 3 kundan eski bo'lsa — avvalgidek yangi savol.
 
 **Bitta xabarda bir nechta mijoz.** Agent bitta xabarda bir nechta mijozni yozsa (masalan, «skidka yoqib bering: UZ-…, UZ-…, UZ-…»), har mijoz — alohida holat: bot javobida «📋 Xabarda 3 ta mijoz: … — har biri alohida tekshiriladi», PRBC vazifasi bitta (bir mas'ul, bir muammo), tavsifida har mijoz alohida band (☐) — ijrochi har birini bajarib belgilaydi; sarlavhada «3 ta mijoz». Keyin shu mijozlardan biri haqida yozilsa — o'sha vazifaga izoh; ko'p mijozli xabar bitta mijozli eski vazifaga qo'shilmaydi. Faqat savol **matnidagi** kodlar sanaladi (UZ-kod, STIR, JShShIR): skrinshotdagi ro'yxat («Заявки на точки») so'rov emas.
 

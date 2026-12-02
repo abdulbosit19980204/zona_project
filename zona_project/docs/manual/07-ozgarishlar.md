@@ -4,6 +4,12 @@
 
 ## 2026-12-02
 
+- **Aksiya savolida PRBC kartasi faqat vazifada (AN31).** Agentga qisqa: nuqta nomi va kodi, «Saidabror tekshiradi», kerak bo'lsa aksiya nomi
+  so'raladi; STIR, savdo vakili, ariza / marshrut holati — Saidabrorning vazifasida.
+- **Kechagi Done vazifaga shikoyat — o'sha vazifa qayta ochiladi (AN32).** Savol egasi, supervayzeri yoki agentning ismini yozgan odam 3 kun ichida
+  «тт не исправлены», «hal bo'lmadi», «всё ещё» desa — yangi savol va Pro-target'ga yo'naltirish emas: vazifa (masalan TASK-3403) qayta ochiladi,
+  ijrochi o'sha.
+
 - **Bot so'ragan skrinshot — o'sha savolga (AN30).** Bot «…и скриншот» deb so'rasa va agent 30 daqiqada o'sha mavzuda rasm yuborsa — yangi savol
   va ikkinchi vazifa ochilmaydi: rasm mavjud vazifaga fayl va «📎 Savol egasidan qo'shimcha» izohi bo'lib tushadi. Bot so'ramagan bo'lsa ham
   skrin o'sha toifa oilasida bo'lsa (PRBC yangi nuqta ↔ kirish / dostup) — xuddi shunday. Skrinda boshqa UZ-kod yoki zakaz — avvalgidek yangi
