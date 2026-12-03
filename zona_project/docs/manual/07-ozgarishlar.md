@@ -4,6 +4,8 @@
 
 ## 2026-12-03
 
+- **«Так не решился» — Done vazifa qayta ochiladi; «не могу зайти» — Kirish (AN45).** O'sha zakaz oynasining keyingi skrini ikkinchi
+  vazifa bo'lmaydi; skrindagi «Способ оплаты» to'lov toifasini bermaydi (AN46).
 - **Bilim nomzodlari (AN38, PM 18:50).** «Она добавлена. …», «✅✅ …» bilan boshlangan va F.I.Sh. bor javob — nomzod emas; avto-tasdiq
   to'sig'i 5+ xonali raqamni (katalog kodi, INN) ham taniydi.
 - **Uzatish xabari tez (AN10).** «Mutaxassis ko'rib chiqadi» xabari oraliq (progress) xabarni tahrirlamasdan, darhol yuboriladi (5 s ×

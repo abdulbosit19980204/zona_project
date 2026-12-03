@@ -104,7 +104,8 @@ dasturchiga yuboring (qoidaga qo'shiladi).
   Bot javobidan keyin agent davom yozib, savol odamga o'tsa — vazifa **asl savolning** yozuvi / toifa egasi bo'yicha (davom matnidan
   taxmin qilingan «birinchi liniya» emas; jonli kartada 1C tomoni kamchiligi bo'lsa — 1C tomoni egasi, Saidabror). Bitta agentning
   keyingi xabari ochiq vazifaga takror bo'lib faqat **o'sha toifa oilasidan** qo'shiladi (yetkazish marshruti moderatsiya vazifasiga
-  qo'shilmaydi). Tashqi jamoa a'zosi javob yozgan bo'lsa ham ijrochi, kuzatuvchi yoki zaxira sifatida PRBC'ga
+  qo'shilmaydi; yetkazish marshruti va zakaz oynasi — bitta oila: o'sha zakazning keyingi skrini yangi vazifa emas, AN46). Skrindagi
+  «Способ оплаты» «To'lov» toifasini bermaydi — to'lov toifasi faqat savol matnidan. Tashqi jamoa a'zosi javob yozgan bo'lsa ham ijrochi, kuzatuvchi yoki zaxira sifatida PRBC'ga
   qo'shilmaydi; savol guruhda ular tomonidan hal qilinadi. **Istisno:** toifa egasi Pro-target bo'lsa-yu, tanilgan
   yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa — vazifa o'sha xodimga ochiladi
   (masalan, «client» toifasidagi PRBC «Данные контрагента не получены» — Xusniddin).

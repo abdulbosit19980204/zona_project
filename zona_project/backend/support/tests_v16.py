@@ -28,7 +28,8 @@ class TaskQualityTests(FlowBase):
         q = self.q(1, "", "= кассир. ago ва a в UZ-00012345", photo="ph")
         self.assertEqual(tasks.problem_text(q, e.title, e), "Perechisleniya yoqish (UZ-00012345, Agent Ali)")
         q2 = self.q(2, "", "= кассир. ago ва", photo="ph")
-        self.assertEqual(tasks.problem_text(q2, "x"), "To'lov (Agent Ali)")  # AN30: «Rasmli savol» emas — ekran toifasi («кассир»)
+        # AN30: «Rasmli savol» emas; AN46 (PM 03.12 17:30): to'lov toifasi faqat savol matnidan — skrindagi «кассир» emas
+        self.assertEqual(tasks.problem_text(q2, "x"), "Skrinshot: G (Agent Ali)")
         q3 = self.q(3, "/vazifa @StargroupSaid zakaz 1C ga o'tmayapti tekshiring")
         self.assertTrue(tasks.problem_text(q3, "x").startswith("zakaz 1C ga o'tmayapti tekshiring"))
 

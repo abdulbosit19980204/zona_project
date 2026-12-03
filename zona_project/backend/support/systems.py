@@ -120,6 +120,11 @@ ONEC_ERR_RX = re.compile(
     r"отч[её]т\s+об\s+ошибке|otchy?ot\s+ob\s+oshibke|ошибка\s+при\s+вызове\s+метода|исключительн\w+\s+ситуаци|"
     r"(?:документ|справочник|обработка|отчет|общиймодуль)[.\s\"«»]+\w{4,}[.\s\"«»]+форма[.\s\"«»]+форма\w*", re.I)
 NEW_AGENT_RX = re.compile(r"(?i)(нов\w+|yangi|янги)\s+(агент|agent)\w*(?=[\s\S]{0,120}(номер|\+?998|доступ|dostup|регистр|r[ei]gistr|логин|login|парол|parol))")
+# AN45 (3), PM 03.12 17:30: «не могу зайти / войти в программу», «kira olmayapman», «dasturga kirolmayapman» — kirish (login),
+# matnda «магазин / do'kon» bo'lsa ham (29196: «… не могу зайти в программу… возле магазина стою»). «В программе не входит ИНН» — emas
+CANT_LOGIN_RX = re.compile(r"(?i)(не\s*могу\s+(зайти|войти)|не\s+(получается|удается|удаётся)\s+(зайти|войти)|kira\s*olmayapman|"
+                           r"kirolmayapman|kirolmayapmiz|kira\s*olmadim|kirolmadim|dastur\w*\s+kir\w*ma|programma\w*\s+kir\w*ma|"
+                           r"кира\s*олмаяпман|киролмаяпман|киролмадим|дастур\w*\s+кир\w*ма|програм\w*\s+кир\w*ма)")
 # «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
 PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)(?:промо|ma(?:x|ks)\s?f[au]n|макс\s?ф[ау]н)")  # «Alpengol maxfan?» (28848)
 
@@ -148,14 +153,17 @@ def detect(text="", ocr="", entry_title=""):
         cat = "payment"  # mijoz rekvizitlari (tadbirkorlik) o'zgardi — 1C, Saidabror (M9)
     if not cat and NEW_AGENT_RX.search(text or ""):
         cat = "login"  # yangi agentga ruxsat / ro'yxat (28657) — IT support
+    if not cat and CANT_LOGIN_RX.search(text or ""):
+        cat = "login"  # dasturga kira olmayapman (AN45 (3), 29196) — «магазин» so'zi bo'lsa ham
     if not cat and PROMO_TEXT_RX.search(text or ""):
         cat = "promo"
     if not cat:
         src = " ".join(x for x in (entry_title, text) if x)
         # skrinshotdagi «Цена» (savatcha, tovar kartasi) narx savoli emas — narx toifasi faqat savol matnidan
-        cat = next((k for k, rx in CAT_RX if (src or k != "price") and rx.search(src or blob)), "")
+        cat = next((k for k, rx in CAT_RX if (src or k not in ("price", "payment")) and rx.search(src or blob)), "")
     if not cat:
-        cat = next((k for k, rx in CAT_RX if k != "price" and rx.search(blob)), "")
+        # skrinshot matnidan: narx va to'lov emas — zakaz oynasidagi «Цена», «Способ оплаты» savolning mavzusi emas (AN46 (2), 29298)
+        cat = next((k for k, rx in CAT_RX if k not in ("price", "payment") and rx.search(blob)), "")
     return {"app": app, "origin": origin, "category": cat, "conf": conf}
 
 

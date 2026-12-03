@@ -286,7 +286,9 @@ def same_case_root(bot, chat_id, user, text, photo=False, now=None):
 SHOT_ASK_RX = re.compile(r"(?i)скрин|skrin|screen|(?<!\w)(?:rasm|расм|фото|foto|surat|сурат)\w*")
 ASKED_PHOTO_MIN = 30
 # rasm toifasi ildiz bilan bir oila: PRBC yangi nuqta ↔ kirish / dostup (28858 → 28859), klient / vizit / marshrut (cases.FAMILY)
-PHOTO_FAMILY = {"prbc_outlet": "access", "login": "access", "client": "cvr", "visit": "cvr", "route": "cvr"}
+# AN46 (PM 03.12 17:30): yetkazish marshruti va zakaz oynasi — bitta oila (TASK-3551 ≈ TASK-3522, o'sha zakaz)
+PHOTO_FAMILY = {"prbc_outlet": "access", "login": "access", "client": "cvr", "visit": "cvr", "route": "cvr",
+                "delivery": "order", "order": "order"}
 
 
 def photo_family(cat):
@@ -342,9 +344,9 @@ def colleague_root(bot, chat_id, user, text, now=None, open_only=True):
 
 
 # AN32: Done vazifa bo'yicha «hali tuzatilmagan» (28856: «тт не исправлены», 28763 → TASK-3403)
-NOT_FIXED_RX = re.compile(r"(?i)(?<!\w)(?:не\s+исправ\w*|не\s+решен\w*|tuzatilma\w*|тузатилма\w*|to.g.rilanma\w*|тўғриланма\w*|тугриланма\w*|"
+NOT_FIXED_RX = re.compile(r"(?i)(?<!\w)(?:не\s+исправ\w*|не\s+решен\w*|не\s+реш(ился|илась|ились|илось|ён|ено|ена)|так\s+и\s+не|tuzatilma\w*|тузатилма\w*|to.g.rilanma\w*|тўғриланма\w*|тугриланма\w*|"
                           r"hal\s+bo.?lma\w*|ҳал\s+бўлма\w*|хал\s+бу?л?ма\w*|вс[её]\s+ещ[её]|до\s+сих\s+пор|hali\s+ham|haliyam|"
-                          r"ҳали\s+ҳам|хали\s+хам|халиям)(?!\w)")
+                          r"ҳали\s+ҳам|хали\s+хам|халиям|xali\s*yam|xaliyam|hali\s*yam|вс[её]\s+ещ[её]\s+не|так\s+не\s+реш\w*)(?!\w)")
 DONE_DAYS = 3
 
 

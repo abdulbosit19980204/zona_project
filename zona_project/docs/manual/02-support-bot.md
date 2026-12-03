@@ -426,6 +426,8 @@ supervayzeri yoki matnda savol egasining ismi-familiyasini (kamida 2 so'z) yozga
 «всё ещё», «hali ham» desa — bu yangi savol emas: o'sha vazifaning takrori. Bot guruhga «🔁 Bu TASK-… vazifasi bo'yicha — vazifa qayta
 ochiladi, … ko'radi» deb yozadi, vazifa PRBC'da qayta ochiladi («🔁 Yana: …» izohi, yangi muddat) va ijrochi vazifaniki qoladi (toifa
 mas'uli — masalan Pro-target — emas). Matnda boshqa UZ-kod / zakaz bo'lsa yoki vazifa 3 kundan eski bo'lsa — avvalgidek yangi savol.
+«так не решился», «так и не», «всё ещё не», «xaliyam» ham shikoyat belgisi (AN45, 29196). «Не могу зайти / войти в программу», «kira
+olmayapman», «dasturga kirolmayapman» — toifa «Kirish» (Xusniddin), matnda «магазин / do'kon» bo'lsa ham.
 
 **Bitta xabarda bir nechta mijoz.** Agent bitta xabarda bir nechta mijozni yozsa (masalan, «skidka yoqib bering: UZ-…, UZ-…, UZ-…»), har mijoz — alohida holat: bot javobida «📋 Xabarda 3 ta mijoz: … — har biri alohida tekshiriladi», PRBC vazifasi bitta (bir mas'ul, bir muammo), tavsifida har mijoz alohida band (☐) — ijrochi har birini bajarib belgilaydi; sarlavhada «3 ta mijoz». Keyin shu mijozlardan biri haqida yozilsa — o'sha vazifaga izoh; ko'p mijozli xabar bitta mijozli eski vazifaga qo'shilmaydi. Faqat savol **matnidagi** kodlar sanaladi (UZ-kod, STIR, JShShIR): skrinshotdagi ro'yxat («Заявки на точки») so'rov emas.
 
