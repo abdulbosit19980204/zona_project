@@ -711,7 +711,7 @@ def _profile(request, devs, admin):
 def profile(request):
     """Administrator: bitta xodim (owner) yoki bitta qurilma bo'yicha to'liq ma'lumot."""
     p = request.query_params
-    qs = Device.objects.exclude(status=Device.REVOKED)
+    qs = Device.objects.all()  # bloklangan qurilmalar ham: tarixi saqlanadi
     if p.get("device", "").isdigit():
         qs = qs.filter(pk=p["device"])
     elif p.get("owner", "").isdigit():
@@ -725,7 +725,7 @@ def profile(request):
 
 @panel_api(["GET"], IsAuthenticatedUser)
 def me_profile(request):
-    qs = mine(request).exclude(status=Device.REVOKED)
+    qs = mine(request)
     if request.query_params.get("device", "").isdigit():
         qs = qs.filter(pk=request.query_params["device"])
     return _profile(request, qs, False)
@@ -735,7 +735,7 @@ def me_profile(request):
 def people(request):
     """Xodimlar ro'yxati: qurilmalar, akkauntlar, ochiq sessiyalar, skill / plugin / MCP soni, 7 kunlik sarf."""
     now = timezone.now()
-    devs = list(Device.objects.exclude(status=Device.REVOKED).select_related("owner__zona_profile", "account").prefetch_related("inventory"))
+    devs = list(Device.objects.select_related("owner__zona_profile", "account").prefetch_related("inventory"))
     rows = effective(UsageHour.objects.filter(hour__gte=now - timedelta(days=7), device__in=devs))
     by_dev = defaultdict(list)
     for r in rows:
@@ -748,7 +748,13 @@ def people(request):
         k = d.owner_id or 0
         p = people.setdefault(k, {"owner": user_of(d.owner), "devices": [], "accounts": set(), "live": 0, "sessions_7d": 0, "skills": set(),
                                   "plugins": set(), "mcp": set(), "scheduled": 0, "rows": [], "last_seen": None})
-        p["devices"].append({"id": d.pk, "hostname": d.hostname, "online": bool(d.last_seen_at and now - d.last_seen_at < timedelta(minutes=30))})
+        revoked = d.status == Device.REVOKED
+        p["devices"].append({"id": d.pk, "hostname": d.hostname, "revoked": revoked,
+                             "online": bool(not revoked and d.last_seen_at and now - d.last_seen_at < timedelta(minutes=30))})
+        p["rows"] += by_dev[d.pk]
+        p["sessions_7d"] += sess7[d.pk]
+        if revoked:  # bloklangan: sarf tarixi hisobga kiradi, hozirgi muhit (ochiq sessiya, skill...) emas
+            continue
         if d.account_id:
             p["accounts"].add(d.account.email)
         inv = getattr(d, "inventory", None)
@@ -758,8 +764,6 @@ def people(request):
         p["plugins"] |= {x.get("name") for x in (sec.get("plugins") or []) if isinstance(x, dict)}
         p["mcp"] |= {x.get("name") for x in (sec.get("mcp") or []) if isinstance(x, dict)}
         p["scheduled"] += len(sec.get("scheduled") or [])
-        p["sessions_7d"] += sess7[d.pk]
-        p["rows"] += by_dev[d.pk]
         if d.last_seen_at and (not p["last_seen"] or d.last_seen_at > p["last_seen"]):
             p["last_seen"] = d.last_seen_at
     out = []
@@ -770,6 +774,23 @@ def people(request):
                         "mcp": len(p["mcp"] - {None}), "week": {f: t[f] for f in ("new_tokens", "cache_read", "requests", "cost_usd")}})
     out.sort(key=lambda x: -x["week"]["new_tokens"])
     return Response(out)
+
+
+@panel_api(["GET"])
+def report(request):
+    """Rahbariyat hisoboti (export=xlsx — Excel). Davr: from / to (sana), standart — joriy oy."""
+    from . import report as rp
+    p = request.query_params
+    now = timezone.now()
+    start = _when(p.get("from")) or timezone.localtime(now).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    end = min(_when(p.get("to"), end=True) or now, now + timedelta(hours=1))
+    if start >= end or end - start > timedelta(days=400):
+        return bad("Davr noto'g'ri (400 kungacha).")
+    data = rp.build(start, end)
+    if p.get("export") == "xlsx":
+        Audit.objects.create(user=request.user, action="report_xlsx", target=f"{start:%Y-%m-%d}..{end:%Y-%m-%d}", data={})
+        return rp.xlsx(data)
+    return Response(data)
 
 
 # ------------------------------------------------------------------ erkin analitika: istalgan davr, soat/kun/hafta/oy, guruhlash

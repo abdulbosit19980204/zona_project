@@ -76,6 +76,22 @@ Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egas
 token va $, 14 kunlik mini grafik, oxirgi signal va oxirgi ishlatilgan vaqt. Qidiruv va «Faol / Onlayn / Oflayn / Bekor qilingan» filtri;
 «Analitika» tugmasi grafiklarni shu qurilmaga filtrlaydi.
 
+## Rahbariyat hisoboti
+«AI sarfi» → **Rahbariyat hisoboti** (`/ai/report`, administrator). Davr: shu oy, o'tgan oy, 30 kun, chorak, yil yoki istalgan sanalar.
+- Jami: yangi token, API narxi ekvivalenti, davr uchun obuna narxi va **qiymat** (API narxi / obuna — akkauntlarda «$/oy» kiritilgan
+  bo'lsa), so'rovlar, sessiyalar, faol xodimlar va kunlar.
+- **Oylar bo'yicha (12 oy)** — doimiy nazorat uchun oyma-oy grafik.
+- **Xodimlar**: har biri qancha, ulushi, sessiya, faol kun, qurilmalari, asosiy loyihalari va nimaga ishlatgani.
+- **Akkauntlar va obuna qiymati**, **Nimaga ishlatilgan** (suhbat, skill, MCP, subagent), **Loyihalar**, **Modellar**, **Qurilmalar**.
+- **Excel** — hamma jadvallar alohida varaqlarda; **Chop etish / PDF** — brauzer orqali.
+
+API narxi — shu tokenlar Anthropic API orqali ishlatilganda qancha turishi; obuna (Pro / Max / Team) to'lovi emas.
+
+## Bloklangan qurilmalar
+Qurilmani bekor qilish (bloklash) faqat uning kalitini o'chiradi — **sarf tarixi, sessiyalar va muhit saqlanadi**. Bloklangan qurilma
+qurilmalar jadvalida «Bekor qilingan» filtrida, xodim profilida («bloklangan — tarix saqlanadi»), xodimlar ro'yxatida va hisobotda
+ko'rinadi; uning sarfi davr statistikasiga kiradi.
+
 ## Qurilma egasi
 Qurilmalar jadvalida «Xodim» ustuni: egasiz qurilmada **«Biriktirish: …»** tugmasi — tizim taklif qiladi (shu Claude akkaunti, shu Windows / Mac
 foydalanuvchisi yoki shu kompyuter nomi ildizi bo'lgan boshqa qurilmaning egasi). «tanlash» / «almashtirish» — istalgan xodimni qidirib

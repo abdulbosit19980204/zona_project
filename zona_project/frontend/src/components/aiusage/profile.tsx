@@ -23,7 +23,7 @@ import { useT } from "./i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any -- inventar bo'limlari agentdan erkin JSON bo'lib keladi */
 type Inv = Record<string, any>;
 type MiniU = { new_tokens: number; cache_read: number; requests: number; cost_usd: number };
-interface PDevice { usage: { d1?: MiniU; d7?: MiniU; d30?: MiniU } | null; spark: number[]; last_use: string | null; id: number; hostname: string; os_user: string; os: string; platform: string; model: string; agent_version: string; last_seen_at: string | null;
+interface PDevice { status: string; usage: { d1?: MiniU; d7?: MiniU; d30?: MiniU } | null; spark: number[]; last_use: string | null; id: number; hostname: string; os_user: string; os: string; platform: string; model: string; agent_version: string; last_seen_at: string | null;
   owner: { full_name: string; email: string; telegram: string } | null; account: { email: string } | null; inventory: Inv; inventory_changed: Record<string, string>; inventory_at: string | null }
 interface PSession { id: string; device: number; account: string | null; project: string; entrypoint: string; first_at: string; last_at: string; requests: number;
   new_tokens: number; cache_read: number; cost_usd: number; models: Record<string, number>; tools: Record<string, number> }
@@ -32,7 +32,7 @@ interface PAccount { id: number; email: string; plan?: string; org_type: string;
     real_pct?: number | null; real_at?: string | null; five_pct?: number | null; five_resets_at?: string | null; runs_out_at?: string | null; before_reset?: boolean };
   week_devices?: { device: number; hostname: string | null; mine: boolean; cost_usd: number; new_tokens: number; requests: number }[] }
 interface Profile { devices: PDevice[]; sessions: PSession[]; accounts: PAccount[] }
-export interface PersonRow { key: number | "none"; owner: { id: number; full_name: string; email: string; telegram: string } | null; devices: { id: number; hostname: string; online: boolean }[];
+export interface PersonRow { key: number | "none"; owner: { id: number; full_name: string; email: string; telegram: string } | null; devices: { id: number; hostname: string; online: boolean; revoked?: boolean }[];
   accounts: string[]; live: number; sessions_7d: number; skills: number; plugins: number; mcp: number; scheduled: number; last_seen: string | null;
   week: { new_tokens: number; cache_read: number; requests: number; cost_usd: number } }
 
@@ -247,7 +247,7 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
                   const s = d.inventory?.settings ?? {};
                   return (
                     <Card key={d.id} className="gap-2 p-4">
-                      <div className="flex items-center gap-2 font-medium">{d.platform === "mac" ? <Apple className="size-4" /> : <MonitorSmartphone className="size-4" />}{d.hostname}<span className="text-xs font-normal text-muted-foreground">/ {d.os_user} · {d.os}</span></div>
+                      <div className="flex items-center gap-2 font-medium">{d.platform === "mac" ? <Apple className="size-4" /> : <MonitorSmartphone className="size-4" />}{d.hostname}<span className="text-xs font-normal text-muted-foreground">/ {d.os_user} · {d.os}</span>{d.status === "revoked" && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning">{t("bloklangan — tarix saqlanadi")}</Badge>}</div>
                       {d.usage && <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-2 text-center">{(["d1", "d7", "d30"] as const).map((k) => (
                         <div key={k}><div className="text-[11px] text-muted-foreground">{t(k === "d1" ? "24 soat" : k === "d7" ? "7 kun" : "30 kun")}</div>
                           <div className="font-mono text-sm font-semibold">{M(d.usage?.[k]?.new_tokens ?? 0)}</div><div className="font-mono text-[11px] text-muted-foreground">{USD(d.usage?.[k]?.cost_usd ?? 0)}</div></div>))}</div>}
@@ -338,7 +338,7 @@ export function PeoplePanel({ onOpen }: { onOpen: (t: ProfileTarget) => void }) 
           <tbody>{q.data.map((p) => (
             <tr key={String(p.key)} className="cursor-pointer border-b last:border-0 hover:bg-muted/30" onClick={() => onOpen({ owner: p.key === "none" ? "none" : p.key, title: p.owner?.full_name ?? t("Egasi biriktirilmagan") })}>
               <td className="px-4 py-3">{p.owner ? <><div className="font-medium">{p.owner.full_name}</div><div className="text-xs text-muted-foreground">{p.owner.email}</div></> : <span className="text-muted-foreground">{t("Egasi biriktirilmagan")}</span>}</td>
-              <td className="px-4 py-3 text-xs">{p.devices.map((d) => <div key={d.id} className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", d.online ? "bg-success" : "bg-muted-foreground/40")} />{d.hostname}</div>)}</td>
+              <td className="px-4 py-3 text-xs">{p.devices.map((d) => <div key={d.id} className={cn("flex items-center gap-1.5", d.revoked && "text-muted-foreground")}><span className={cn("size-1.5 rounded-full", d.online ? "bg-success" : "bg-muted-foreground/40")} />{d.hostname}{d.revoked && <Badge variant="outline" className="px-1 py-0 text-[9px]">{t("bloklangan")}</Badge>}</div>)}</td>
               <td className="max-w-56 px-4 py-3 text-xs">{p.accounts.map((a) => <div key={a} className="truncate">{a}</div>)}</td>
               <td className="px-4 py-3">{p.live ? <Badge className="bg-success text-success-foreground">{p.live}</Badge> : <span className="text-muted-foreground">0</span>}</td>
               <td className="px-4 py-3 font-mono text-xs">{p.sessions_7d}</td>

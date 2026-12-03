@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- **AI sarfi — rahbariyat hisoboti.** `/ai/report`: davr bo'yicha xodimlar, akkauntlar (obuna qiymati), nimaga / loyiha / model,
+  qurilmalar, 12 oylik trend; Excel va chop etish. Bloklangan qurilmalar tarixi profil, xodimlar ro'yxati va hisobotda saqlanadi.
 - **AI sarfi — qurilma egasi va profil analitikasi.** Egasiz qurilmaga ega taklifi va bir bosishda biriktirish, istalgan xodimni tanlash;
   xodim profilida erkin analitika (soat / kun / hafta, qurilma / model / akkaunt / loyiha / vosita) va akkaunt kartasi: haqiqiy foiz,
   hafta sarfi va limit, qurilmalar bo'yicha taqsimot (jami = akkaunt sarfi). Eski agentga «agentni yangilang» belgisi.

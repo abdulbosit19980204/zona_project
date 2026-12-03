@@ -330,3 +330,27 @@ class AiUsageTests(TestCase):
         an = self.admin.get(f"/api/aiusage/analytics/?owner={boss.pk}&group=device&step=day&from={hour(48).isoformat()}").data
         self.assertEqual(an["total"]["new_tokens"], 4000)
         self.assertEqual(self.admin.get("/api/aiusage/analytics/?owner=none").data["total"]["new_tokens"], 0)
+
+    def test_revoked_device_kept_and_leadership_report(self):
+        _, tok = self.enroll(machine_guid="G-R")
+        h = hour(1).isoformat()
+        self.post("/api/aiusage/ingest/", tok, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 500}], "complete": True,
+                                                "slices": [{"hour": h, "dim": "tool", "key": "dataviz", "model": "claude-opus-5-5", "output": 500}]})
+        d = Device.objects.get()
+        self.admin.delete(f"/api/aiusage/devices/{d.pk}/")
+        d.refresh_from_db()
+        self.assertEqual(d.status, Device.REVOKED)
+        self.assertEqual(UsageHour.objects.filter(device=d).count(), 1)  # tarix o'chmaydi
+        self.assertEqual(self.admin.get(f"/api/aiusage/profile/?device={d.pk}").data["devices"][0]["status"], Device.REVOKED)
+        pp = self.admin.get("/api/aiusage/people/").data[0]
+        self.assertTrue(pp["devices"][0]["revoked"])
+        self.assertEqual(pp["week"]["new_tokens"], 500)
+        f = (timezone.localdate() - timedelta(days=2)).isoformat()
+        r = self.admin.get(f"/api/aiusage/report/?from={f}").data
+        self.assertEqual(r["total"]["new_tokens"], 500)
+        self.assertTrue(r["devices"][0]["revoked"])
+        self.assertEqual(r["people"][0]["devices"][0]["revoked"], True)
+        self.assertEqual(r["months"][-1]["new_tokens"], 500)
+        x = self.admin.get(f"/api/aiusage/report/?from={f}&export=xlsx")
+        self.assertEqual(x.status_code, 200)
+        self.assertTrue(x.content[:2] == b"PK")

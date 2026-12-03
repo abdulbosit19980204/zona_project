@@ -2,9 +2,10 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, Apple, Blocks, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
+  Activity, Apple, Blocks, FileBarChart, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
   LineChart as LineIcon, ListTree, MonitorSmartphone, PencilLine, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, UserRoundCog, Users, X, Zap,
 } from "lucide-react";
+import Link from "next/link";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -628,6 +629,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
           <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex"><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span>{t("jonli · 30 s")}</span>
           <Button variant="outline" size="icon" onClick={() => void qc.invalidateQueries({ queryKey: ["aiu"] })} aria-label={t("Yangilash")}><RefreshCw className={cn(an.isFetching && "animate-spin")} /></Button>
           {!admin && <Button variant="outline" onClick={() => setProf({ me: true, title: t("Mening Claude muhitim") })}><Blocks />{t("Claude muhitim")}</Button>}
+          {admin && <Button variant="outline" asChild><Link href="/ai/report"><FileBarChart />{t("Rahbariyat hisoboti")}</Link></Button>}
           <Button onClick={() => setEnroll(true)}><Plus />{t("Qurilmani ulash")}</Button>
         </>} />
 

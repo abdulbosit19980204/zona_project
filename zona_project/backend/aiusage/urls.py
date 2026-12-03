@@ -32,6 +32,7 @@ urlpatterns = [
     path("me/devices/<int:pk>/owner/", views.me_device_owner),
     path("me/analytics/", views.me_analytics),
     path("analytics/", views.analytics),
+    path("report/", views.report),
     path("me/enroll-codes/", views.me_enroll_code),
     path("me/timeseries/", views.me_timeseries),
     path("me/summary/", views.me_summary),
