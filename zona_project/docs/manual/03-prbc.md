@@ -192,7 +192,8 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
 - **Xodim ichki xodimni @ bilan ko'rsatsa** («Kilent ma'lumotlari bilan @StargroupSaid ga yozing») va savolda vazifa bo'lmasa —
   o'sha xodimga vazifa ochiladi (tashqi jamoa — Pro-target, Guzel — ko'rsatilsa vazifa yo'q). Savol «hal bo'ldi» bo'lgan bo'lsa —
   qayta ochiladi (admin paneldan yopgani — yo'q); e'tiborsiz qoldirilgan savolga va «@X rahmat» ga vazifa ochilmaydi. Vazifasi bor
-  savol avtomatik (30 daqiqa) yopilmaydi.
+  savol avtomatik (30 daqiqa) yopilmaydi. Chaqirilgan xodim 30 daqiqa ichida yozmasa-yu, ishni boshqa ichki xodim olsa (aniqlashtirsa
+  yoki javob bersa) — bot ochgan vazifaning PRBC'dagi ijrochisi o'sha xodimga o'tadi (izoh bilan, bir marta; AN47).
 - **Agent «❌ hal bo'lmadi» bossa**, savolda vazifa yo'q bo'lsa — savolni qabul qilgan ichki xodim (IT support akkaunti — uning
   operatori) yoki toifa egasiga vazifa (toifa egasi tashqi jamoa bo'lsa — yo'q).
 - **Xodim javob berib yopgan savol (AN35)** — bot javob bergan yoki Pro-target toifali bo'lsa ham, ichki xodimning ish javobidan keyin

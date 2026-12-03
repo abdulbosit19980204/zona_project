@@ -379,6 +379,9 @@ def describe_request(row, lang="uz"):
                 lines.append("   " + short_note(str(notes["protarget"]), lang))
             if key == "subdivision_state" and v in ("differs", "error") and notes.get("subdivision"):
                 lines.append(f"   1C: {str(notes['subdivision'])[:180]}")
+        step = next_step(row, lang)
+        if step:
+            todo.insert(0, step)  # AN48: kartadagi holat va tashrif kuni bo'yicha keyingi qadam (sozlama yoqilgan bo'lsa)
         if st == "sent" and not todo:
             todo.append(_t(lang, "Hammasi joyida — nuqta 1C da yaratilgan, marshrutda va ProTarget'ga yuborilgan. "
                                  "Qayta qo'shish shart emas: ProTarget'da sinxronizatsiya qiling; baribir ko'rinmasa — "
@@ -389,6 +392,49 @@ def describe_request(row, lang="uz"):
         if row.get("outcome_at"):
             lines.append(_t(lang, "1C natijasi olingan: ", "Результат 1С получен: ") + _date(row["outcome_at"]))
     return lines, todo
+
+
+DAY_RU = {"mon": "Пн", "tue": "Вт", "wed": "Ср", "thu": "Чт", "fri": "Пт", "sat": "Сб", "sun": "Вс"}
+DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def next_step(row, lang="uz", today=None):
+    """AN48 (PM 03.12 17:30, standart taklif 1): «Yangi nuqta ProTarget'da chiqmayapti» — kartadagi holat bo'yicha keyingi qadam.
+    (a) marshrutda, tashrif kuni bugun emas — kun, «Подключения», «Каталог → kod»; (b) «Нет в маршруте» — «Добавить в мой маршрут».
+    Sozlama (Support → Sozlamalar → «PRBC kartasi: keyingi qadam») o'chiq bo'lsa yoki boshqa holat — "" (avvalgi karta)."""
+    try:
+        from support.models import Settings
+        if not Settings.load().card_next_step:
+            return ""
+    except Exception:  # noqa: BLE001
+        return ""
+    state = row.get("route_state")
+    if state == "in_route":
+        days = [d for d in (row.get("visit_days") or []) if d in DAY_RU]
+        if not days:
+            return ""
+        from django.utils import timezone
+        now = today or timezone.localtime()
+        if DAY_KEYS[now.weekday()] in days:
+            return ""  # bugun tashrif kuni — kun sababi emas
+        kun = ", ".join(DAY_RU[d] for d in DAY_KEYS if d in days)
+        bugun = DAY_RU[DAY_KEYS[now.weekday()]]
+        digits = re.sub(r"\D", "", str(row.get("dms_outlet_code") or ""))
+        code = digits[-6:] if digits else ""
+        kat = _t(lang, f" Bugun zakaz kerak bo'lsa — «Каталог» → nuqta kodini ({code}) yozib qidiring.",
+                 f" Если заказ нужен сегодня — «Каталог» → найдите точку по коду ({code}).") if code else ""
+        return _t(lang, f"Nuqta marshrutingizda bor — tashrif kuni: {kun}. Bugun {bugun}, shuning uchun bugungi ro'yxatda chiqmaydi. "
+                        f"ProTarget → «Подключения» bo'limida {kun} kunini tanlab tekshiring.",
+                  f"Точка есть в вашем маршруте — день посещения: {kun}. Сегодня {bugun}, поэтому в сегодняшнем списке её нет. "
+                  f"В ProTarget → «Подключения» выберите день {kun}.") + kat
+    if state == "not_in_route":
+        return _t(lang, "Nuqta 1C'da yaratilgan, lekin marshrutingizga qo'shilmagan. PRBC'da nuqtani belgilang (✓), tashrif kunini tanlang "
+                        "va «Добавить в мой маршрут» ni bosing. Keyin ProTarget → «Подключения» → shu kun → «Синхронизировать». "
+                        "O'zingiz qo'sha olmasangiz — supervayzeringiz 1C orqali qo'shadi.",
+                  "Точка создана в 1С, но не добавлена в ваш маршрут. В PRBC отметьте точку (✓), выберите день посещения и нажмите "
+                  "«Добавить в мой маршрут». Затем ProTarget → «Подключения» → этот день → «Синхронизировать». Если не получается — "
+                  "ваш супервайзер добавит через 1С.")
+    return ""
 
 
 def describe_attachment(row, lang="uz"):

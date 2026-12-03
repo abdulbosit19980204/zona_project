@@ -97,7 +97,9 @@ Sahifa yuqoridan pastga (standart qiymatlar — [Support bot bobi](/docs/support
 3. **Guruhdagi javob** (chap ustun) — savol beruvchini / supervayzerni / mas'ulni belgilash, "qabul qilindi",
    👍/👎, "rahmat" → yopish, test eslatmasi, "⚠️ Xato javob" tugmasi, skrinshotlarni saqlash, **"hal bo'ldimi?"**
    (necha daqiqadan keyin), reaksiya — qabul qilindi, xodimdan so'rash, qayta so'rash, eslatmalar soni, javobni yig'ish,
-   bitta suhbat oynasi.
+   bitta suhbat oynasi. **«PRBC kartasi: keyingi qadam»** (AN48, standart — o'chiq): yoqilsa, «yangi nuqta ProTarget'da
+   chiqmayapti» kartasida keyingi qadam yoziladi — nuqta marshrutda, lekin tashrif kuni bugun emas: kun nomi, «Подключения» va
+   «Каталог → kod»; «Нет в маршруте»: PRBC'da «Добавить в мой маршрут». Pro-target va egasi matnni tasdiqlagach yoqing.
 4. **Toifa bo'yicha mas'ul** (chap ustun pastida) — Klient, Aksiya, Tovar, Vizit, Marshrut, Zakaz, To'lov, Qoldiq,
    Kirish va boshqalar. **PRBC vazifa ijrochisi ham shundan aniqlanadi** (aksiya, to'lov, qoldiq → Saidabror;
    login → Xusniddin). Mas'ul — bitta xodim, jamoaning bitta a'zosi yoki **butun jamoa** (har jamoa ro'yxati boshida

@@ -4,6 +4,10 @@
 
 ## 2026-12-03
 
+- **@ bilan chaqirilgan xodim yozmasa — ijrochi ishni olganga o'tadi (AN47).** 30 daqiqa ichida boshqa ichki xodim ishni olsa, bot
+  ochgan PRBC vazifasi o'shanga o'tkaziladi (eski vazifalarga tegilmaydi).
+- **PRBC kartasida keyingi qadam (AN48)** — tashrif kuni / «Добавить в мой маршрут»; Support → Sozlamalar → Javob berish → «PRBC kartasi:
+  keyingi qadam» (standart o'chiq, matn tasdiqlangach yoqiladi).
 - **«Так не решился» — Done vazifa qayta ochiladi; «не могу зайти» — Kirish (AN45).** O'sha zakaz oynasining keyingi skrini ikkinchi
   vazifa bo'lmaydi; skrindagi «Способ оплаты» to'lov toifasini bermaydi (AN46).
 - **Bilim nomzodlari (AN38, PM 18:50).** «Она добавлена. …», «✅✅ …» bilan boshlangan va F.I.Sh. bor javob — nomzod emas; avto-tasdiq

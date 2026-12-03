@@ -241,6 +241,19 @@ def push_status(conn=None, client=None, limit=40):
                     log.info("reassign %s: %s", t.code, e)
                     sync = {**sync, "reassigned": -1}
                     Task.objects.filter(pk=t.pk).update(sync=sync)
+        if (t.support_task.reason or "").startswith("staff-mention:") and not sync.get("reassigned"):
+            pid, who = mention_taken_over(conn, t.support_task, q)
+            if pid and pid not in {p_["id"] for p_ in t.people or [] if p_.get("role") == "assignee"}:
+                # AN47: chaqirilgan xodim 30 daqiqada yozmadi, ishni boshqa ichki xodim oldi — bot ochgan vazifa o'shanga (bir marta)
+                try:
+                    t = reassign(conn, client, t, pid, f"👤 Ijrochi almashtirildi — chaqirilgan xodim yozmadi, ishni {who} oldi.")
+                    sync = {**sync, "reassigned": pid}
+                    Task.objects.filter(pk=t.pk).update(sync={**(t.sync or {}), **sync})
+                    n += 1
+                except PrbcError as e:
+                    log.info("mention reassign %s: %s", t.code, e)
+                    sync = {**sync, "reassigned": -1}
+                    Task.objects.filter(pk=t.pk).update(sync=sync)
         if t.status_category == "new" and _staff_touched(q) and sync.get("pushed") != "in_progress":
             who = _started_by(q, t)
             if set_status(conn, client, t, "in_progress", f"⏳ Ish boshlandi: {who} savolga javob yozdi ({_when(timezone.now())})."):
@@ -616,6 +629,35 @@ def reply_kind(conn, q, r, cache=None):
             t = _target(conn, obj=hit)
             return "redirect", [t] if t is not None else []
     return "answer", []
+
+
+MENTION_TAKEOVER_MIN = 30   # AN47: staff-mention vazifasidan keyin shuncha daqiqa ichida boshqa ichki xodim ishni olsa
+MENTION_TAKEOVER_HOURS = 3  # faqat yangi vazifalar (eski vazifalarga orqaga tegilmaydi — TASK-3533)
+
+
+def mention_taken_over(conn, st, q):
+    """AN47 (PM 03.12 17:30, 29268 → TASK-3533): `staff-mention` vazifasi ochilgach 30 daqiqa ichida boshqa ichki xodim ishni oldi
+    (aniqlashtirdi yoki javob berdi), chaqirilgan xodim esa yozmadi -> (PRBC id, ism) yoki (None, "")."""
+    from support.models import Message
+    from support.tasks import staff_doer
+    if st is None or q is None or st.created_at < timezone.now() - timedelta(hours=MENTION_TAKEOVER_HOURS):
+        return None, ""
+    called = (st.reason or "").split(":", 1)[1].strip() if ":" in (st.reason or "") else ""
+    until = st.created_at + timedelta(minutes=MENTION_TAKEOVER_MIN)
+    taker = None
+    for m in (Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY], created_at__gte=st.created_at)
+              .select_related("user__member", "user__contact__operator").order_by("created_at")[:30]):
+        doer = staff_doer(m.user) if m.user_id else None
+        if doer is None:
+            continue
+        if doer.name == called:
+            return None, ""  # chaqirilgan xodim o'zi yozdi — ijrochi o'zgarmaydi
+        if taker is None and m.created_at <= until:
+            taker = m
+    if taker is None:
+        return None, ""
+    pid = _prbc_of_tg(taker.user, conn)
+    return (pid, staff_doer(taker.user).name) if pid else (None, "")
 
 
 def staff_route(conn, q, limit=10):

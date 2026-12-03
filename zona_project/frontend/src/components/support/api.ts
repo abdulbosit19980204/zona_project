@@ -117,7 +117,7 @@ export interface SupportSettings {
   ocr_enabled: boolean; media_days: number; signature: string; ocr_available: boolean; ocr_languages: string;
   ai_ready: boolean; ai_quota_left: number;
   drafts_to_admin: boolean; escalation_ack: boolean; mention_responsible: boolean; feedback_buttons: boolean;
-  notify_candidates: boolean; learn_clarifications: boolean; ask_first_prompt: boolean; ask_timeout: number; promo_add_short: boolean;
+  notify_candidates: boolean; learn_clarifications: boolean; ask_first_prompt: boolean; ask_timeout: number; promo_add_short: boolean; card_next_step: boolean;
   operator_owners: Record<string, number | string> | null; operator_backups: Record<string, number | string> | null;
   history_days: number; history_photos: boolean; history_max: number; history_night_from: number; history_night_to: number;
   mtproto_available: boolean; mtproto_connected: boolean; mtproto_user: string; mtproto_pending: boolean;

@@ -37,6 +37,8 @@ class Settings(models.Model):
                                               db_default=10)
     promo_add_short = models.BooleanField("Aksiya / skidka yoqish so'rovi: nuqta va tovar bo'lsa aksiya nomi so'ralmasin", default=False,
                                           db_default=False)
+    card_next_step = models.BooleanField("PRBC kartasi: keyingi qadam (tashrif kuni bugun emas / marshrutda yo'q) — AN48, standart "
+                                         "tasdiqlangach", default=False, db_default=False)
     mention_asker = models.BooleanField("Jonli: javobda savol beruvchini belgilash", default=True)
     mention_supervisor = models.BooleanField("Jonli: supervayzer harakati kerak bo'lsa — savol beruvchining supervayzerini belgilash", default=True)
     workers = models.PositiveIntegerField("Bir vaqtda qayta ishlanadigan savollar", default=10)
