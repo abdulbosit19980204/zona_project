@@ -37,6 +37,7 @@
       "supAnalytics": "Tahlil",
       "invManage": "Boshqaruv",
       "nsiMain": "Bo'lim",
+      "aiMain": "Sarf",
       "invAnalytics": "Tahlil",
       "qrManage": "Boshqaruv"
     },
@@ -58,6 +59,7 @@
       "support": "Support bot",
       "inventory": "IT inventarizatsiya",
       "nsi": "NSI tozalash",
+      "aiusage": "AI sarfi",
       "docs": "Qo'llanma"
     },
     "serviceDown": "Servis ishlamayapti",
@@ -73,6 +75,7 @@
     "supImages": "Rasm turlari",
     "aiHistory": "AI tahlillar",
     "nsiOpen": "Ochish",
+    "aiOverview": "Umumiy va qurilmalar",
     "invOverview": "Natijalar va analitika",
     "invItems": "Qurilmalar",
     "invEmployees": "Xodimlar",

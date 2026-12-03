@@ -6,6 +6,10 @@ from . import views
 app_name = "aiusage"
 
 urlpatterns = [
+    path("install.ps1", views.script, {"name": "install.ps1"}),
+    path("agent.ps1", views.script, {"name": "agent.ps1"}),
+    path("install.sh", views.script, {"name": "install.sh"}),
+    path("agent.js", views.script, {"name": "agent.js"}),
     path("enroll/", views.enroll),
     path("heartbeat/", views.heartbeat),
     path("ingest/", views.ingest),
@@ -17,5 +21,7 @@ urlpatterns = [
     path("accounts/", views.accounts),
     path("accounts/<int:pk>/", views.account_detail),
     path("summary/", views.summary),
+    path("people/", views.people),
+    path("limits/", views.limits),
     path("timeseries/", views.timeseries),
 ]

@@ -107,6 +107,20 @@ class AiUsageTests(TestCase):
         self.assertEqual(c.get("/api/aiusage/devices/").status_code, 403)
         self.assertEqual(self.c.get("/api/aiusage/devices/").status_code, 401)
 
+    def test_scripts_and_rate_limit(self):
+        r = self.c.get("/api/aiusage/install.ps1", HTTP_HOST="foydali.xisobchim.uz", secure=True)
+        body = r.content.decode("utf-8")
+        self.assertNotEqual(body[:1], chr(0xFEFF))  # scriptblock sifatida ishlaydi — BOM bo'lmasin
+        self.assertEqual(self.c.get("/api/aiusage/agent.ps1").content.decode("utf-8")[:1], chr(0xFEFF))  # faylga yoziladi — BOM kerak
+        self.assertIn("$Base = 'https://foydali.xisobchim.uz'", body)
+        self.assertNotIn("__BASE__", self.c.get("/api/aiusage/install.sh").content.decode())
+        self.assertEqual(self.c.get("/api/aiusage/agent.js").status_code, 200)
+        from django.core.cache import cache
+        cache.clear()
+        _, token = self.enroll()
+        codes = [self.post("/api/aiusage/heartbeat/", token, {}).status_code for _ in range(32)]
+        self.assertEqual(codes.count(429), 2)
+
     def test_timeseries(self):
         _, token = self.enroll()
         self.post("/api/aiusage/ingest/", token, {"rows": [{"hour": hour(2).isoformat(), "model": "claude-opus-5-5", "account": ACC, "output": 5},

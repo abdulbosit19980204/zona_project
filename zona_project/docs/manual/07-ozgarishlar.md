@@ -2,6 +2,10 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-04
+
+- **AI sarfi — qurilmani ulash va panel.** Saytda «Qurilmani ulash»: bitta buyruq (Windows PowerShell yoki Mac Terminal) qurilmani ro'yxatdan o'tkazadi va darhol 30 kunlik sarfni yuboradi, keyin har 15 daqiqada; Claude Code telemetriyasi ham yoqiladi. Panel: kunlik grafik, soatlar xaritasi, qurilmalar solishtiruvi, akkaunt limiti.
+
 ## 2026-12-03
 
 - **AI sarfi — server qismi.** Qurilmani ro'yxatdan o'tkazish kodi, Claude Code telemetriyasini va lokal log yig'indilarini qabul qilish, akkauntlar, qurilmalar, yig'ma va grafik ma'lumoti (panel va agent — keyingi bosqich). «AI sarfi» bobi.

@@ -37,6 +37,7 @@
       "supAnalytics": "Analytics",
       "invManage": "Management",
       "nsiMain": "Section",
+      "aiMain": "Usage",
       "invAnalytics": "Analytics",
       "qrManage": "Management"
     },
@@ -58,6 +59,7 @@
       "support": "Support bot",
       "inventory": "IT inventory",
       "nsi": "NSI cleaning",
+      "aiusage": "AI usage",
       "docs": "Manual"
     },
     "serviceDown": "Service unavailable",
@@ -73,6 +75,7 @@
     "supImages": "Image types",
     "aiHistory": "AI analyses",
     "nsiOpen": "Open",
+    "aiOverview": "Overview and devices",
     "invOverview": "Results & analytics",
     "invItems": "Devices",
     "invEmployees": "Employees",

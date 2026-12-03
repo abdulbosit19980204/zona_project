@@ -163,7 +163,7 @@ function ModuleSection({ module, counts, down, collapsed }: {
 }
 
 /** Boshqaruv markazida o'chirilgan modul menyuda ko'rinmaydi (ma'lumot noma'lum bo'lsa — ko'rinadi). */
-const NAV_MODULE: Record<string, string> = { support: "support", qrdrive: "qrdrive", inventory: "inventory", nsi: "nsi" };
+const NAV_MODULE: Record<string, string> = { support: "support", qrdrive: "qrdrive", inventory: "inventory", nsi: "nsi", aiusage: "aiusage" };
 function moduleOn(me: unknown, key: string): boolean {
   const mods = (me as { modules?: Record<string, boolean> } | undefined)?.modules;
   const k = NAV_MODULE[key];

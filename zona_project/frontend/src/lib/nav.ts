@@ -152,6 +152,11 @@ export const INVENTORY_NAV: NavGroup[] = [
   },
 ];
 
+/** AI sarfi: Claude akkauntlari va qurilmalar token sarfi (faqat administrator). */
+export const AI_NAV: NavGroup[] = [
+  { key: "aiMain", items: [{ href: "/ai", key: "aiOverview", icon: Gauge, perm: "admin" }] },
+];
+
 /** NSI tozalash: mustaqil sahifa (/nsi) — faqat ruxsati borlarga ko'rinadi. */
 export const NSI_NAV: NavGroup[] = [
   { key: "nsiMain", items: [{ href: "/nsi", key: "nsiOpen", icon: Sparkles }] },
@@ -177,7 +182,7 @@ export const DOCS_NAV: NavGroup[] = [
 ];
 
 export interface NavModule {
-  key: "zona" | "qrdrive" | "support" | "inventory" | "nsi" | "docs"; // nav.modules.<key>
+  key: "zona" | "qrdrive" | "support" | "inventory" | "nsi" | "aiusage" | "docs"; // nav.modules.<key>
   icon: LucideIcon;
   groups: NavGroup[];
 }
@@ -189,6 +194,7 @@ export const MODULES: NavModule[] = [
   { key: "qrdrive", icon: QrCode, groups: QR_NAV },
   { key: "inventory", icon: ClipboardCheck, groups: INVENTORY_NAV },
   { key: "nsi", icon: Sparkles, groups: NSI_NAV },
+  { key: "aiusage", icon: Gauge, groups: AI_NAV },
   { key: "docs", icon: BookOpen, groups: DOCS_NAV },
 ];
 
@@ -208,6 +214,7 @@ export function moduleOf(pathname: string): NavModule {
     || pathname.startsWith("/prbc/") || pathname === "/onec" || pathname === "/settings") return mod("support");
   if (pathname === "/inv" || pathname.startsWith("/inv/")) return mod("inventory");
   if (pathname === "/docs" || pathname.startsWith("/docs/")) return mod("docs");
+  if (pathname === "/ai" || pathname.startsWith("/ai/")) return mod("aiusage");
   return mod("zona");
 }
 

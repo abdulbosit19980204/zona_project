@@ -1,12 +1,15 @@
 """AI sarfi API (/api/aiusage/...). Qurilma — Bearer device token; panel — JWT (administrator)."""
 import gzip
+from pathlib import Path
 import json
 import secrets
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.cache import cache
 from django.db import transaction
+from django.http import HttpResponse
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, authentication_classes, parser_classes, permission_classes, renderer_classes
@@ -65,14 +68,50 @@ def body_json(request):
         raise services.Bad("JSON noto'g'ri.") from e
 
 
+RATE = 30  # qurilma: daqiqasiga so'rov
+
+
+class Limited(Exception):
+    pass
+
+
 def device_of(request):
     auth = request.META.get("HTTP_AUTHORIZATION", "")
     if not auth.startswith("Bearer "):
         return None
-    d = Device.objects.filter(token_hash=services.secret_hash(auth[7:].strip()), status=Device.ACTIVE).first()
+    h = services.secret_hash(auth[7:].strip())
+    key = f"aiusage:rate:{h[:24]}:{int(timezone.now().timestamp() // 60)}"
+    if cache.get_or_set(key, 0, 90) >= RATE:
+        raise Limited()
+    try:
+        cache.incr(key)
+    except ValueError:
+        pass
+    d = Device.objects.filter(token_hash=h, status=Device.ACTIVE).first()
     if d:
         Device.objects.filter(pk=d.pk).update(last_ip=ip_of(request))
     return d
+
+
+def limited():
+    return Response({"detail": "Juda ko'p so'rov — bir daqiqadan keyin qayta urining."}, status=429, headers={"Retry-After": "60"})
+
+
+AGENT_DIR = Path(__file__).resolve().parent / "agent"
+BOM = chr(0xFEFF)
+SCRIPTS = {"install.ps1": "text/plain", "agent.ps1": "text/plain", "install.sh": "text/x-shellscript", "agent.js": "text/javascript"}
+
+
+def script(request, name):
+    """O'rnatuvchi va agent skriptlari (sir yo'q). Manzil — so'rov kelgan domen (ikkala domen ham ishlaydi)."""
+    if name not in SCRIPTS:
+        return HttpResponse(status=404)
+    text = (AGENT_DIR / name).read_text("utf-8-sig").replace("__BASE__", request.build_absolute_uri("/").rstrip("/"))
+    if name == "agent.ps1":  # faylga yoziladi: Windows PowerShell 5.1 uni UTF-8 deb o'qishi uchun BOM (install.ps1 — matn, BOMsiz)
+        text = BOM + text
+    r = HttpResponse(text.encode("utf-8"), content_type=f"{SCRIPTS[name]}; charset=utf-8")
+    r["Cache-Control"] = "no-store"
+    return r
 
 
 # ------------------------------------------------------------------ qurilma
@@ -108,7 +147,10 @@ def enroll(request):
 
 @device_api(["POST"])
 def heartbeat(request):
-    dev = device_of(request)
+    try:
+        dev = device_of(request)
+    except Limited:
+        return limited()
     if not dev:
         return bad("Qurilma tokeni noto'g'ri yoki bekor qilingan.", 401)
     try:
@@ -124,7 +166,10 @@ def heartbeat(request):
 
 @device_api(["POST"])
 def ingest(request):
-    dev = device_of(request)
+    try:
+        dev = device_of(request)
+    except Limited:
+        return limited()
     if not dev:
         return bad("Qurilma tokeni noto'g'ri yoki bekor qilingan.", 401)
     try:
@@ -136,7 +181,10 @@ def ingest(request):
 
 @device_api(["POST"])
 def otlp_metrics(request):
-    dev = device_of(request)
+    try:
+        dev = device_of(request)
+    except Limited:
+        return limited()
     if not dev:
         return bad("Qurilma tokeni noto'g'ri yoki bekor qilingan.", 401)
     if "protobuf" in (request.content_type or ""):
@@ -291,3 +339,46 @@ def timeseries(request):
         k = t.strftime("%Y-%m-%dT%H:00") if step == "hour" else t.strftime("%Y-%m-%d")
         by[(k, r["model"])].append(r)
     return Response({"step": step, "points": [{"t": k, "model": m, **totals(v)} for (k, m), v in sorted(by.items())]})
+
+
+# ------------------------------------------------------------------ panel: xodim tanlash, haftalik limit
+DEFAULT_WEEKLY = {"pro": 23.6, "team_standard": 25.1, "max": 94.6, "team_premium": 107, "ultra": 203}  # mln yangi token / hafta, taxminiy
+
+
+@panel_api(["GET"])
+def people(request):
+    """Qurilmani ulashda xodim tanlash (PRBC xodimi, ishlayotganlar) va undagi inventar kompyuterlar."""
+    from prbc.models import Person
+    q = (request.query_params.get("q") or "").strip()
+    qs = Person.objects.filter(status__in=["active", "leaving"])
+    if q:
+        qs = qs.filter(Q(full_name__icontains=q) | Q(department__icontains=q) | Q(position__icontains=q))
+    rows = list(qs.order_by("full_name")[:30])
+    items = defaultdict(list)
+    emp = [p.inv_employee_id for p in rows if p.inv_employee_id]
+    if emp:
+        from inventory.models import Item
+        for it in Item.objects.filter(employee_id__in=emp, is_deleted=False).select_related("device_type"):
+            items[it.employee_id].append({"id": it.pk, "inv_number": it.inv_number, "model": f"{it.brand} {it.model}".strip(), "type": it.device_type.name, "serial": it.serial})
+    return Response([{**name_of(p), "items": items.get(p.inv_employee_id, [])} for p in rows])
+
+
+@panel_api(["GET"])
+def limits(request):
+    """Har akkaunt: shu 7 kunlik yangi token, taxminiy limit va foiz, tavsiya."""
+    since = timezone.now() - timedelta(days=7)
+    rows = effective(UsageHour.objects.filter(hour__gte=since))
+    by = defaultdict(list)
+    for r in rows:
+        by[r["account_id"]].append(r)
+    out = []
+    month_ago = timezone.now() - timedelta(days=30)
+    for a in ClaudeAccount.objects.select_related("person"):
+        t = totals(by.get(a.pk, []))
+        lim = a.weekly_new_token_limit or (int(DEFAULT_WEEKLY[a.plan] * 1e6) if a.plan in DEFAULT_WEEKLY else None)
+        pct = round(t["new_tokens"] / lim * 100, 1) if lim else None
+        tip = ("30 kun ishlatilmagan — o'rinni bo'shatish" if not a.last_used_at or a.last_used_at < month_ago
+               else "Limitga yaqin — tarifni oshirish" if pct is not None and pct >= 85
+               else "Tarif yetadi" if pct is not None and pct < 40 else "")
+        out.append({**account_payload(a), "week": t, "limit": lim, "pct": pct, "tip": tip})
+    return Response(out)

@@ -37,6 +37,7 @@
       "supAnalytics": "Аналитика",
       "invManage": "Управление",
       "nsiMain": "Раздел",
+      "aiMain": "Расход",
       "invAnalytics": "Аналитика",
       "qrManage": "Управление"
     },
@@ -58,6 +59,7 @@
       "support": "Support бот",
       "inventory": "ИТ-инвентаризация",
       "nsi": "Очистка НСИ",
+      "aiusage": "Расход AI",
       "docs": "Руководство"
     },
     "serviceDown": "Сервис недоступен",
@@ -73,6 +75,7 @@
     "supImages": "Типы изображений",
     "aiHistory": "AI-анализы",
     "nsiOpen": "Открыть",
+    "aiOverview": "Обзор и устройства",
     "invOverview": "Итоги и аналитика",
     "invItems": "Устройства",
     "invEmployees": "Сотрудники",

@@ -121,6 +121,9 @@ def ingest_log(device, rows, backfill=False):
                 skipped += 1
                 continue
             model = clean(r.get("model"), 80) or "unknown"
+            if "synthetic" in model:  # Claude Code ichki yozuvi — API so'rovi emas
+                skipped += 1
+                continue
             a = r.get("account") if isinstance(r.get("account"), dict) else {}
             key = (a.get("email"), a.get("account_uuid"))
             if key not in accounts:
