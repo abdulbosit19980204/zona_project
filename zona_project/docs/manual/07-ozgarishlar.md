@@ -4,6 +4,10 @@
 
 ## 2026-12-04
 
+- **AI sarfi — bir nechta akkaunt va xodim profili (agent 1.3.0).** Akkaunt almashtirib ishlatilsa har akkaunt sarfi alohida (har xabar
+  o'z akkauntiga); haqiqiy haftalik foiz Claude Code keshidan (desktop / VS Code'da ham), tarif turi o'zi aniqlanadi. Xodim profili:
+  ochiq sessiyalar (real vaqtda), sessiyalar tarixi, skill, plugin, MCP, rejalashtirilgan vazifalar, hook, loyihalar. Agent faqat
+  o'zgargan bo'limlarni yuboradi.
 - **AI sarfi — bitta kompyuter bitta yozuv, haqiqiy limit, erkin analitika.** Kompyuter qayta ulansa yangi qurilma qo'shilmaydi; boshqa
   xodim ulasa — «egasini almashtirasizmi?» taklifi. Eski dublikatlar birlashtirildi (sarf 3 baravar sanalgan edi — tuzatildi). Haftalik
   foiz endi faqat akkauntning haqiqiy foizidan (status satri yoki claude.ai dan qo'lda kiritish) — taxminiy jadval olib tashlandi.

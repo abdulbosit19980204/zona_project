@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, Apple, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
+  Activity, Apple, Blocks, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
   LineChart as LineIcon, ListTree, MonitorSmartphone, PencilLine, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, UserRoundCog, Users, X, Zap,
 } from "lucide-react";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/stores/auth";
 
 import { LOCALE, useLang, useT, type T } from "./i18n";
+import { PeoplePanel, ProfileSheet, type ProfileTarget } from "./profile";
 
 /* ------------------------------------------------------------------ API turlari */
 interface Totals { input: number; output: number; cache_write: number; cache_write_1h: number; cache_read: number; requests: number; cost_usd: number;
@@ -382,7 +383,7 @@ function Spark({ v }: { v: number[] }) {
 
 type DevFilter = "all" | "on" | "off" | "revoked";
 
-function DevicesTable({ devices, admin, onAnalyze, onRevoke }: { devices: DeviceRow[]; admin: boolean; onAnalyze: (id: number) => void; onRevoke: (d: DeviceRow) => void }) {
+function DevicesTable({ devices, admin, onAnalyze, onRevoke, onDetails }: { devices: DeviceRow[]; admin: boolean; onAnalyze: (id: number) => void; onRevoke: (d: DeviceRow) => void; onDetails: (d: DeviceRow) => void }) {
   const { t, M, ago } = useFmt();
   const [q, setQ] = useState("");
   const [f, setF] = useState<DevFilter>("all");
@@ -434,6 +435,7 @@ function DevicesTable({ devices, admin, onAnalyze, onRevoke }: { devices: Device
               <td className="px-4 py-3 text-xs"><div>{ago(d.last_seen_at)}</div><div className="text-[11px] text-muted-foreground">{t("ishlatilgan {t}", { t: ago(d.last_use) })}</div></td>
               <td className="px-4 py-3 text-right">
                 <div className="flex justify-end gap-1">
+                  {d.status !== "revoked" && (admin || d.owner) && !(d.pending_owner && !d.usage) && <Button variant="ghost" size="sm" onClick={() => onDetails(d)}><Blocks />{t("Batafsil")}</Button>}
                   {d.status !== "revoked" && u && <Button variant="ghost" size="sm" onClick={() => onAnalyze(d.id)}><BarChart3 />{t("Analitika")}</Button>}
                   {d.status !== "revoked" && (admin || d.owner) && !(d.pending_owner && !d.usage) && <Button variant="ghost" size="icon" className="text-destructive" aria-label={t("Bekor qilish")} onClick={() => onRevoke(d)}><Trash2 /></Button>}
                 </div>
@@ -488,6 +490,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
   const [dev, setDev] = useState("");
   const [acc, setAcc] = useState("");
   const [enroll, setEnroll] = useState(false);
+  const [prof, setProf] = useState<ProfileTarget | null>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const get = async <R,>(u: string) => (await api.get<R>(P + u)).data;
 
@@ -567,6 +570,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
         actions={<>
           <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex"><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span>{t("jonli · 30 s")}</span>
           <Button variant="outline" size="icon" onClick={() => void qc.invalidateQueries({ queryKey: ["aiu"] })} aria-label={t("Yangilash")}><RefreshCw className={cn(an.isFetching && "animate-spin")} /></Button>
+          {!admin && <Button variant="outline" onClick={() => setProf({ me: true, title: t("Mening Claude muhitim") })}><Blocks />{t("Claude muhitim")}</Button>}
           <Button onClick={() => setEnroll(true)}><Plus />{t("Qurilmani ulash")}</Button>
         </>} />
 
@@ -666,11 +670,15 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
         {top(tool.data, "tool", t("Nimaga sarflanyapti"), t("Oddiy suhbat, subagentlar, skill va MCP vositalari"), ListTree)}
       </div>
 
+      {admin && <div className="mt-6"><PeoplePanel onOpen={setProf} /></div>}
+
       {admin && <div className="mt-6"><Planning /></div>}
 
       <div className="mt-6">
-        {devices.isPending ? <Skeleton className="h-48" /> : <DevicesTable devices={devices.data ?? []} admin={admin} onAnalyze={analyze} onRevoke={(d) => void revoke(d)} />}
+        {devices.isPending ? <Skeleton className="h-48" /> : <DevicesTable devices={devices.data ?? []} admin={admin} onAnalyze={analyze} onRevoke={(d) => void revoke(d)}
+          onDetails={(d) => setProf(admin ? { device: d.id, title: `${d.hostname}${d.owner ? ` · ${d.owner.full_name}` : ""}` } : { me: true, device: d.id, title: d.hostname })} />}
       </div>
+      <ProfileSheet target={prof} onClose={() => setProf(null)} />
       <EnrollDialog open={enroll} onOpenChange={setEnroll} scope={scope} mine={devices.data ?? []} />
       <div className="h-6" />
     </Page>

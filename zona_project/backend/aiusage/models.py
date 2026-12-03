@@ -32,6 +32,10 @@ class ClaudeAccount(models.Model):
     limits_source = models.CharField(max_length=8, blank=True)  # status (Claude Code) / manual (claude.ai dan qo'lda)
     # haqiqiy foizdan hisoblangan haftalik limit (API narxi ekvivalentida): foiz = shu haftadagi sarf / limit
     week_limit_usd = models.FloatField(null=True, blank=True)
+    # Claude Code ~/.claude.json dan: tarif turi va limit darajasi (masalan claude_max / default_claude_max_20x), haftalik taqsimot
+    org_type = models.CharField(max_length=40, blank=True)
+    rate_tier = models.CharField(max_length=60, blank=True)
+    usage_breakdown = models.JSONField(null=True, blank=True)  # [{key: claude_code|chat|cowork|other, percent}]
     first_seen = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -175,3 +179,35 @@ class LimitSample(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["account", "at"], name="aiusage_limit_acc_at")]
+
+
+class DeviceInventory(models.Model):
+    """Qurilmadagi Claude muhiti: skill, plugin, MCP, agent, buyruq, rejalashtirilgan vazifa, hook, loyiha, ochiq sessiyalar, sozlamalar.
+    Agent faqat o'zgargan bo'limlarni yuboradi (har bo'lim xeshi). Matn: nomlar va qisqa tavsiflar; suhbat matni va kalitlar yo'q."""
+    device = models.OneToOneField(Device, on_delete=models.CASCADE, related_name="inventory")
+    sections = models.JSONField(default=dict)
+    hashes = models.JSONField(default=dict)
+    changed = models.JSONField(default=dict)  # bo'lim -> oxirgi o'zgargan vaqt
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ClaudeSession(models.Model):
+    """Claude Code sessiyasi (log bo'yicha): loyiha, akkaunt, vaqt oralig'i, token. Agent o'zgargan sessiyalarni to'liq jami bilan yuboradi."""
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="sessions")
+    session_id = models.CharField(max_length=64)
+    account = models.ForeignKey(ClaudeAccount, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    project = models.CharField(max_length=120, blank=True)
+    entrypoint = models.CharField(max_length=40, blank=True)
+    first_at = models.DateTimeField()
+    last_at = models.DateTimeField(db_index=True)
+    requests = models.IntegerField(default=0)
+    input = models.BigIntegerField(default=0)
+    output = models.BigIntegerField(default=0)
+    cache_write = models.BigIntegerField(default=0)
+    cache_read = models.BigIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    models_used = models.JSONField(default=dict)  # model -> yangi token
+    tools = models.JSONField(default=dict)  # chat / subagent / skill:x / mcp:y -> yangi token
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "session_id"], name="aiusage_session_key")]

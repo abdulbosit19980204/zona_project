@@ -7,7 +7,7 @@
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -117,7 +117,7 @@ function tool(j) {
 
 function hourOf(ts) { const d = new Date(ts); d.setUTCMinutes(0, 0, 0); return d.toISOString().slice(0, 19) + "Z"; }
 
-function scan(state, backfill) {
+function scan(state, backfill, accAt, chSess) {
   const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5);
   const changed = {};
   let list = "";
@@ -154,9 +154,14 @@ function scan(state, backfill) {
         const t = new Date(j.timestamp);
         if (t < cutoff) return;
         const u = m.usage, h = hourOf(j.timestamp);
-        state.msgs[m.id + "|" + j.requestId] = [h, String(m.model || ""), u.input_tokens || 0, u.output_tokens || 0,
-          u.cache_creation_input_tokens || 0, (u.cache_creation || {}).ephemeral_1h_input_tokens || 0, u.cache_read_input_tokens || 0, proj(j.cwd), tool(j)];
+        const key = m.id + "|" + j.requestId, prev = state.msgs[key];
+        const au = prev && prev.length >= 10 && prev[9] ? prev[9] : accAt(t.toISOString().slice(0, 19) + "Z");
+        const sid = String(j.sessionId || "");
+        state.msgs[key] = [h, String(m.model || ""), u.input_tokens || 0, u.output_tokens || 0,
+          u.cache_creation_input_tokens || 0, (u.cache_creation || {}).ephemeral_1h_input_tokens || 0, u.cache_read_input_tokens || 0, proj(j.cwd), tool(j),
+          au, sid, String(j.entrypoint || "")];
         changed[h] = 1;
+        if (sid) chSess[sid] = 1;
       });
     }
     fh.closeFile();
@@ -174,10 +179,99 @@ function newer(a, b) {
   return false;
 }
 
-function account() {
-  const cj = readJson(HOME + "/.claude.json");
+function account(cj) {
   const oa = (cj && cj.oauthAccount) || {};
   return { email: oa.emailAddress || "", account_uuid: oa.accountUuid || "", organization_uuid: oa.organizationUuid || "", organization_name: oa.organizationName || "" };
+}
+
+// ------------------------------------------------------------------ Claude muhiti (faqat nomlar va qisqa tavsiflar; kalit, env, matn yo'q)
+function ls(dir) { const a = fm.contentsOfDirectoryAtPathError(dir, null); return a.isNil() ? [] : ObjC.deepUnwrap(a).filter((x) => x[0] !== ".").sort(); }
+function isDir(p) { const d = Ref(); return fm.fileExistsAtPathIsDirectory(p, d) && d[0]; }
+function front(p) {
+  const o = { name: "", description: "" };
+  (readText(p) || "").split("\n").slice(0, 40).forEach((ln) => {
+    let m = ln.match(/^name:\s*(.+)$/); if (m && !o.name) o.name = m[1].trim().replace(/^"|"$/g, "");
+    m = ln.match(/^description:\s*(.+)$/); if (m && !o.description) o.description = m[1].trim().replace(/^"|"$/g, "").slice(0, 200);
+  });
+  return o;
+}
+function mdNames(dir) {
+  if (!exists(dir)) return [];
+  let out = "";
+  try { out = sh("cd " + q(dir) + " && find . -name '*.md' -type f"); } catch (e) { return []; }
+  return out.split("\r").join("\n").split("\n").filter(Boolean).map((x) => x.replace(/^\.\//, "").replace(/\.md$/, "")).sort().map((n) => ({ name: n }));
+}
+function usageCache(cj) {
+  const c = cj && cj.cachedUsageUtilization, u = c && c.utilization;
+  if (!u) return null;
+  const bd = ((u.seven_day_breakdown || {}).rows || []).map((r) => ({ key: r.key, percent: r.percent, percent_of_limit: r.percent_of_limit }));
+  return { account_uuid: c.accountUuid || "", fetched_at: c.fetchedAtMs, seven_day: u.seven_day ? { utilization: u.seven_day.utilization, resets_at: u.seven_day.resets_at } : null,
+           five_hour: u.five_hour ? { utilization: u.five_hour.utilization, resets_at: u.five_hour.resets_at } : null, breakdown: bd };
+}
+function planInfo(cj) {
+  const oa = cj && cj.oauthAccount;
+  return oa ? { organization_type: oa.organizationType || "", rate_tier: oa.userRateLimitTier || oa.organizationRateLimitTier || "", seat_tier: oa.seatTier || "" } : null;
+}
+function inventory(cj, state) {
+  const st = readJson(CLAUDE + "/settings.json") || {}, oa = (cj && cj.oauthAccount) || {}, inv = {};
+  const live = []; let ver = "";
+  const sdir = CLAUDE + "/sessions";
+  const files = ls(sdir).filter((f) => /\.json$/.test(f)).map((f) => readJson(sdir + "/" + f)).filter((x) => x && x.sessionId);
+  let alive = {};
+  if (files.length) { try { sh("ps -o pid= -p " + files.map((x) => Number(x.pid) || 0).join(",")).split(/\s+/).filter(Boolean).forEach((p) => { alive[p] = 1; }); } catch (e) { alive = {}; } }
+  files.forEach((x) => {
+    if (String(x.version || "") > ver) ver = String(x.version);
+    live.push({ session: x.sessionId, name: x.name || "", project: proj(x.cwd), entrypoint: x.entrypoint || "", kind: x.kind || "", version: x.version || "",
+                status: x.status || "", started_at: x.startedAt || null, updated_at: x.updatedAt || null, alive: !!alive[String(x.pid)] });
+  });
+  inv.live = live.sort((a, b) => (a.session < b.session ? -1 : 1));
+  inv.claude = { version: ver, first_start: String((cj && cj.firstStartTime) || ""), email: oa.emailAddress || "", organization: oa.organizationName || "",
+    organization_type: oa.organizationType || "", role: oa.organizationRole || "", rate_tier: oa.organizationRateLimitTier || "", user_tier: oa.userRateLimitTier || "",
+    seat_tier: oa.seatTier || "", billing: oa.billingType || "", extra_usage: !!oa.hasExtraUsageEnabled,
+    accounts_seen: Object.keys(state.accts).map((k) => state.accts[k].email).sort() };
+  const su = (cj && cj.skillUsage) || {}, sk = {};
+  ls(CLAUDE + "/skills").forEach((d) => { if (!isDir(CLAUDE + "/skills/" + d)) return; const f = front(CLAUDE + "/skills/" + d + "/SKILL.md"); const n = f.name || d;
+    sk[n] = { name: n, source: "user", description: f.description, uses: 0, last_used: null }; });
+  Object.keys(su).sort().forEach((n) => { if (!sk[n]) sk[n] = { name: n, source: n.indexOf(":") >= 0 ? "plugin" : "other", description: "", uses: 0, last_used: null };
+    sk[n].uses = su[n].usageCount || 0; sk[n].last_used = su[n].lastUsedAt || null; });
+  inv.skills = Object.keys(sk).map((k) => sk[k]);
+  const pu = (cj && cj.pluginUsage) || {}, ep = st.enabledPlugins || {};
+  inv.plugins = Array.from(new Set(Object.keys(ep).concat(Object.keys(pu)))).sort().map((n) => ({ name: n, enabled: n in ep ? !!ep[n] : null,
+    uses: pu[n] ? pu[n].usageCount || 0 : 0, last_used: pu[n] ? pu[n].lastUsedAt || null : null }));
+  const mcp = [];
+  const addMcp = (src, scope) => { Object.keys(src || {}).sort().forEach((n) => mcp.push({ name: n, type: src[n].type || (src[n].url ? "http" : "stdio"), scope: scope })); };
+  if (cj) { addMcp(cj.mcpServers, "user"); Object.keys(cj.projects || {}).sort().forEach((p) => addMcp(cj.projects[p].mcpServers, "project:" + proj(p))); }
+  addMcp(st.mcpServers, "settings");
+  ((cj && cj.claudeAiMcpEverConnected) || []).slice().sort().forEach((n) => mcp.push({ name: String(n), type: "connector", scope: "claude.ai" }));
+  inv.mcp = mcp;
+  inv.agents = mdNames(CLAUDE + "/agents");
+  inv.commands = mdNames(CLAUDE + "/commands");
+  inv.scheduled = ls(CLAUDE + "/scheduled-tasks").filter((d) => isDir(CLAUDE + "/scheduled-tasks/" + d)).map((d) => { const f = front(CLAUDE + "/scheduled-tasks/" + d + "/SKILL.md"); return { name: f.name || d, description: f.description }; });
+  inv.hooks = Object.keys(st.hooks || {}).sort().map((e) => ({ event: e, count: (st.hooks[e] || []).length }));
+  inv.settings = { model: String(st.model || ""), output_style: String(st.outputStyle || ""), permission_mode: String((st.permissions || {}).defaultMode || ""),
+    thinking: String(st.alwaysThinkingEnabled || ""), status_line: !!st.statusLine, telemetry: !!(st.env && st.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1") };
+  const pj = {};
+  Object.keys((cj && cj.projects) || {}).sort().forEach((p) => { const n = proj(p); if (n && !pj[n]) pj[n] = { name: n, trusted: !!cj.projects[p].hasTrustDialogAccepted }; });
+  inv.projects = Object.keys(pj).map((k) => pj[k]);
+  const tk = { lists: 0, pending: 0, in_progress: 0, completed: 0 };
+  ["todos", "tasks"].forEach((d) => { if (!exists(CLAUDE + "/" + d)) return; let out = "";
+    try { out = sh("find " + q(CLAUDE + "/" + d) + " -name '*.json' -type f"); } catch (e) { return; }
+    out.split("\r").join("\n").split("\n").filter(Boolean).forEach((f) => { const x = readJson(f); if (!x) return; tk.lists += 1;
+      (Array.isArray(x) ? x : [x]).forEach((i) => { if (i && i.status in tk) tk[i.status] += 1; }); }); });
+  inv.tasks = tk;
+  return inv;
+}
+function hash(str) {  // FNV-1a (2×32 bit) — faqat o'zgarishni aniqlash uchun
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b ^ c, 2246822519) >>> 0; }
+  return ("0000000" + a.toString(16)).slice(-8) + ("0000000" + b.toString(16)).slice(-8);
+}
+function sendInventory(cfg, cj, state) {
+  const inv = inventory(cj, state), hashes = {}, send = {};
+  Object.keys(inv).forEach((n) => { hashes[n] = hash(JSON.stringify(inv[n])); if (state.inv[n] !== hashes[n]) send[n] = inv[n]; });
+  const r = post(cfg, "inventory/", { sections: send, hashes: hashes });
+  Object.keys(hashes).forEach((n) => { state.inv[n] = hashes[n]; });
+  ((r && r.resend) || []).forEach((n) => { delete state.inv[n]; });
 }
 
 function run(argv) {
@@ -189,7 +283,7 @@ function run(argv) {
   if (mode === "uninstall") return uninstall();
   const statePath = DIR + "/state.json";
   const state = readJson(statePath) || {};
-  ["offsets", "msgs", "pending"].forEach((k) => { state[k] = state[k] || {}; });
+  ["offsets", "msgs", "pending", "accts", "inv"].forEach((k) => { state[k] = state[k] || {}; });
   if (mode === "status") {
     return ["Server: " + cfg.base, "Qurilma: " + cfg.device, "Oxirgi yuborish: " + (state.last_sent || "—") + "  Xato: " + (state.last_error || "—"),
             "Kutayotgan soatlar: " + Object.keys(state.pending).length + "  Xabarlar: " + Object.keys(state.msgs).length].join("\n");
@@ -200,14 +294,26 @@ function run(argv) {
     if (state.setup) backfill = true;
     state.setup = VERSION;
   }
-  scan(state, backfill);
-  const acc = account(), agg = {}, sl = {};
+  // akkauntlar tarixi: har ishga tushishda hozirgi akkaunt yoziladi — almashtirib ishlatilganda har xabar o'z akkauntiga tushadi
+  const cj = readJson(HOME + "/.claude.json");
+  const acc = account(cj), cur = acc.account_uuid;
+  state.tl = state.tl || [];
+  if (cur) {
+    state.accts[cur] = acc;
+    if (!state.tl.length || state.tl[state.tl.length - 1][1] !== cur) state.tl.push([new Date().toISOString().slice(0, 19) + "Z", cur]);
+    if (state.tl.length > 500) state.tl = state.tl.slice(-500);
+  }
+  const accAt = (iso) => { let u = state.tl.length ? state.tl[0][1] : cur; for (const e of state.tl) { if (e[0] <= iso) u = e[1]; else break; } return u; };
+  const chSess = {};
+  scan(state, backfill, accAt, chSess);
+  const agg = {}, sl = {};
   const add = (a, v) => { a.input += v[2]; a.output += v[3]; a.cache_write += v[4]; a.cache_write_1h += v[5]; a.cache_read += v[6]; a.requests += 1; };
   Object.keys(state.msgs).forEach((k) => {
     const v = state.msgs[k];
     if (!state.pending[v[0]]) return;
-    const key = v[0] + "|" + v[1];
-    add(agg[key] || (agg[key] = { hour: v[0], model: v[1], account: acc, input: 0, output: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, requests: 0 }), v);
+    const au = v.length >= 10 && v[9] ? v[9] : cur;
+    const key = v[0] + "|" + v[1] + "|" + au;
+    add(agg[key] || (agg[key] = { hour: v[0], model: v[1], account: (au && state.accts[au]) || acc, input: 0, output: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, requests: 0 }), v);
     if (v.length >= 9) [["project", v[7]], ["tool", v[8]]].forEach(([dim, kk]) => {
       const sk = v[0] + "|" + dim + "|" + kk + "|" + v[1];
       add(sl[sk] || (sl[sk] = { hour: v[0], dim: dim, key: kk, model: v[1], input: 0, output: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, requests: 0 }), v);
@@ -216,11 +322,33 @@ function run(argv) {
   const rows = Object.keys(agg).sort().map((k) => agg[k]);
   const slices = Object.keys(sl).sort().map((k) => sl[k]);
   const week = hourOf(new Date(Date.now() - 7 * 864e5).toISOString());
+  // sessiyalar: shu safar o'zgarganlari to'liq jami bilan
+  if (backfill) Object.keys(state.msgs).forEach((k) => { const v = state.msgs[k]; if (v.length >= 11 && v[10]) chSess[v[10]] = 1; });
+  const ss = {};
+  Object.keys(state.msgs).forEach((k) => {
+    const v = state.msgs[k];
+    if (v.length < 11 || !chSess[v[10]]) return;
+    const x = ss[v[10]] || (ss[v[10]] = { id: v[10], project: v[7], entrypoint: v[11] || "", account: (v[9] && state.accts[v[9]]) || acc, first: v[0], last: v[0],
+      requests: 0, input: 0, output: 0, cache_write: 0, cache_read: 0, models: {}, tools: {} });
+    if (v[0] < x.first) x.first = v[0];
+    if (v[0] > x.last) x.last = v[0];
+    x.requests += 1; x.input += v[2]; x.output += v[3]; x.cache_write += v[4]; x.cache_read += v[6];
+    const nt = v[2] + v[3] + v[4];
+    x.models[v[1]] = (x.models[v[1]] || 0) + nt;
+    x.tools[v[8]] = (x.tools[v[8]] || 0) + nt;
+  });
+  const sessions = Object.keys(ss).map((k) => ss[k]);
   try {
-    for (let i = 0; i < rows.length; i += 400) {
-      const chunk = rows.slice(i, i + 400);
-      post(cfg, "ingest/", { rows: chunk, backfill: chunk.some((r) => r.hour < week) });
-    }
+    // bo'laklar soat chegarasida — soat to'liq yuboriladi
+    let chunk = [];
+    rows.forEach((r, i) => {
+      chunk.push(r);
+      if (i === rows.length - 1 || (chunk.length >= 400 && rows[i + 1].hour !== r.hour)) {
+        post(cfg, "ingest/", { rows: chunk, backfill: chunk.some((x) => x.hour < week), complete: true });
+        chunk = [];
+      }
+    });
+    for (let i = 0; i < sessions.length; i += 500) post(cfg, "ingest/", { sessions: sessions.slice(i, i + 500) });
     for (let i = 0; i < slices.length; i += 800) {
       const chunk = slices.slice(i, i + 800);
       post(cfg, "ingest/", { slices: chunk, backfill: chunk.some((r) => r.hour < week) });
@@ -230,7 +358,8 @@ function run(argv) {
     const lj = readJson(DIR + "/limits.json");
     const limits = lj && lj.rate_limits ? { five_hour: lj.rate_limits.five_hour, seven_day: lj.rate_limits.seven_day, captured_at: lj.captured_at } : null;
     const hb = post(cfg, "heartbeat/", { agent_version: VERSION, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
-      limits: limits, statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) });
+      limits: limits, usage_cache: usageCache(cj), plan_info: planInfo(cj), statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) });
+    try { sendInventory(cfg, cj, state); } catch (e) { state.inv_error = String(e).slice(0, 200); }
     if (hb && hb.agent && newer(hb.agent, VERSION)) {  // o'zini yangilash
       try {
         const tmp = DIR + "/agent.new.js";

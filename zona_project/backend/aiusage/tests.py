@@ -8,7 +8,7 @@ from rest_framework.test import APIClient
 
 from zona.models import Profile
 
-from . import services
+from . import services, views
 from .models import ClaudeAccount, Device, UsageHour, UsageSlice
 
 ACC = {"email": "Ali@Star.uz", "account_uuid": "acc-1", "organization_uuid": "org-1", "organization_name": "StarGroup"}
@@ -209,7 +209,7 @@ class AiUsageTests(TestCase):
         self.assertEqual(Device.objects.count(), 1)
         self.assertEqual(sum(UsageHour.objects.values_list("output", flat=True)), 500)
         self.assertEqual(self.post("/api/aiusage/heartbeat/", token, {}).status_code, 401)
-        self.assertEqual(self.post("/api/aiusage/heartbeat/", token2, {}).data["agent"], "1.2.0")
+        self.assertEqual(self.post("/api/aiusage/heartbeat/", token2, {}).data["agent"], views.AGENT_VERSION)
 
     def test_one_machine_one_record_owner_change_dedupe_and_analytics(self):
         U = get_user_model()
@@ -262,3 +262,42 @@ class AiUsageTests(TestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data["limits"]["limit_usd"], 4.0)  # $2 sarf / 50%
         self.assertEqual(r.data["limits"]["pct"], 50)
+
+    def test_two_accounts_sessions_inventory_and_usage_cache(self):
+        _, token = self.enroll(machine_guid="G-7")
+        h = hour(2).isoformat()
+        b = {"email": "work@team.uz", "account_uuid": "acc-2", "organization_name": "Team"}
+        # bitta soatda ikki akkaunt (almashtirib ishlatilgan) — ikkalasi alohida saqlanadi
+        rows = [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 100}, {"hour": h, "model": "claude-opus-5-5", "account": b, "output": 40}]
+        self.post("/api/aiusage/ingest/", token, {"rows": rows, "complete": True})
+        self.assertEqual(sorted(UsageHour.objects.values_list("output", flat=True)), [40, 100])
+        self.post("/api/aiusage/ingest/", token, {"rows": rows[:1], "complete": True})  # soat qayta hisoblandi: b qatori endi yo'q
+        self.assertEqual(list(UsageHour.objects.values_list("output", flat=True)), [100])
+        # sessiyalar
+        s = {"id": "s-1", "project": "zona_project", "account": b, "first": h, "last": h, "requests": 3, "output": 50, "input": 5,
+             "models": {"claude-opus-5-5": 55}, "tools": {"chat": 55}, "entrypoint": "claude-desktop"}
+        self.assertEqual(self.post("/api/aiusage/ingest/", token, {"sessions": [s]}).data["sessions"], 1)
+        self.post("/api/aiusage/ingest/", token, {"sessions": [s | {"output": 70}]})
+        from .models import ClaudeSession, DeviceInventory
+        self.assertEqual(ClaudeSession.objects.get().output, 70)
+        # inventar: faqat o'zgargan bo'limlar; sir nomli maydonlar tashlanadi
+        inv = {"skills": [{"name": "dataviz", "uses": 3}], "mcp": [{"name": "browser", "type": "http", "env": {"API_KEY": "x"}, "token": "y"}]}
+        r = self.post("/api/aiusage/inventory/", token, {"sections": inv, "hashes": {"skills": "h1", "mcp": "h2", "plugins": "h3"}})
+        self.assertEqual(r.data["resend"], ["plugins"])
+        self.assertEqual(DeviceInventory.objects.get().sections["mcp"], [{"name": "browser", "type": "http"}])
+        r = self.post("/api/aiusage/inventory/", token, {"sections": {}, "hashes": {"skills": "h1", "mcp": "h2"}})
+        self.assertEqual(r.data["resend"], [])
+        dev = Device.objects.get()
+        p = self.admin.get(f"/api/aiusage/profile/?device={dev.pk}").data
+        self.assertEqual(p["devices"][0]["inventory"]["skills"][0]["name"], "dataviz")
+        self.assertEqual(p["sessions"][0]["account"], "work@team.uz")
+        self.assertEqual(self.admin.get("/api/aiusage/people/").data[0]["skills"], 1)
+        # Claude Code keshidagi haqiqiy foiz — account_uuid bo'yicha to'g'ri akkauntga; tarif o'zi aniqlanadi
+        now = timezone.now()
+        cache_ = {"account_uuid": "acc-2", "fetched_at": int(now.timestamp() * 1000), "seven_day": {"utilization": 25, "resets_at": (now + timedelta(days=2)).isoformat()},
+                  "breakdown": [{"key": "claude_code", "percent": 90, "percent_of_limit": 22}]}
+        self.post("/api/aiusage/heartbeat/", token, {"account": b, "usage_cache": cache_, "plan_info": {"organization_type": "claude_max", "rate_tier": "default_claude_max_20x"}})
+        w = ClaudeAccount.objects.get(account_uuid="acc-2")
+        self.assertEqual((w.week_pct, w.limits_source, w.plan, w.rate_tier), (25.0, "cache", "max", "default_claude_max_20x"))
+        self.assertEqual(w.usage_breakdown[0]["key"], "claude_code")
+        self.assertIsNone(ClaudeAccount.objects.get(account_uuid="acc-1").week_pct)

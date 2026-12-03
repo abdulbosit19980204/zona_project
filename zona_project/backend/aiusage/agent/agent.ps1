@@ -10,7 +10,7 @@
 param([switch]$Backfill, [switch]$Status, [switch]$Uninstall, [switch]$DryRun,
       [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "$env:USERPROFILE\.claude")
 $ErrorActionPreference = 'Stop'
-$Version = '1.2.0'
+$Version = '1.3.0'
 $TaskName = 'StarGroup AI sarfi'
 $KeepDays = 31
 
@@ -74,7 +74,7 @@ if ($Uninstall) {
 $statePath = "$Dir\state.json"
 $state = Read-Json $statePath
 if (-not $state) { $state = @{} }
-foreach ($k in 'offsets', 'msgs', 'pending') { if (-not $state[$k]) { $state[$k] = @{} } }
+foreach ($k in 'offsets', 'msgs', 'pending', 'accts', 'inv') { if (-not $state[$k]) { $state[$k] = @{} } }
 
 if ($Status) {
   $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -131,6 +131,22 @@ if ($cj -and $cj['oauthAccount']) {
   $oa = $cj['oauthAccount']
   $account = @{ email = "$($oa['emailAddress'])"; account_uuid = "$($oa['accountUuid'])"; organization_uuid = "$($oa['organizationUuid'])"; organization_name = "$($oa['organizationName'])" }
 }
+# akkauntlar tarixi: har ishga tushishda (5 daqiqa) hozirgi akkaunt yoziladi — almashtirib ishlatilganda har xabar o'z akkauntiga tushadi
+$curUuid = "$($account['account_uuid'])"
+if (-not $state['tl']) { $state['tl'] = @() }
+$tl = @($state['tl'])
+if ($curUuid) {
+  $state['accts'][$curUuid] = $account
+  if (-not $tl.Count -or "$($tl[-1][1])" -ne $curUuid) { $tl += ,@((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'), $curUuid) }
+  if ($tl.Count -gt 500) { $tl = @($tl[-500..-1]) }
+  $state['tl'] = $tl
+}
+function AccAt($iso) {
+  $u = $curUuid
+  if ($tl.Count) { $u = "$($tl[0][1])" }
+  foreach ($e in $tl) { if ("$($e[0])" -le $iso) { $u = "$($e[1])" } else { break } }
+  return $u
+}
 
 # loyiha = ish papkasi nomi (backend/frontend/src kabi umumiy oxirlar tashlanadi); vosita = skill / MCP / subagent / oddiy suhbat
 $generic = @('backend', 'frontend', 'src', 'app', 'web', 'server', 'client', 'api', 'packages', 'services')
@@ -157,6 +173,7 @@ function Tool($j) {
 # ------------------------------------------------------------------ loglarni o'qish (faqat yangi qismi)
 $cutoff = (Get-Date).ToUniversalTime().AddDays(-$KeepDays)
 $changed = @{}
+$chSess = @{}
 $files = @()
 if (Test-Path -LiteralPath "$ClaudeDir\projects") { $files = Get-ChildItem -LiteralPath "$ClaudeDir\projects" -Recurse -Filter *.jsonl -File -ErrorAction SilentlyContinue }
 $nl = [byte]10
@@ -196,8 +213,12 @@ foreach ($f in $files) {
         if ($u['cache_creation']) { $w1 = N $u['cache_creation']['ephemeral_1h_input_tokens'] }
         $key = "$($m['id'])|$($j['requestId'])"
         # takror qatorlar: oxirgi nusxa to'liq - ustidan yoziladi
-        $state['msgs'][$key] = @($h, "$($m['model'])", (N $u['input_tokens']), (N $u['output_tokens']), (N $u['cache_creation_input_tokens']), $w1, (N $u['cache_read_input_tokens']), (Proj $j['cwd']), (Tool $j))
+        $prev = $state['msgs'][$key]
+        $au = if ($prev -and $prev.Count -ge 10 -and $prev[9]) { "$($prev[9])" } else { AccAt ($t.ToString('yyyy-MM-ddTHH:mm:ssZ')) }
+        $sid = "$($j['sessionId'])"
+        $state['msgs'][$key] = @($h, "$($m['model'])", (N $u['input_tokens']), (N $u['output_tokens']), (N $u['cache_creation_input_tokens']), $w1, (N $u['cache_read_input_tokens']), (Proj $j['cwd']), (Tool $j), $au, $sid, "$($j['entrypoint'])")
         $changed[$h] = 1
+        if ($sid) { $chSess[$sid] = 1 }
       }
     }
   } finally { $fs.Close() }
@@ -210,13 +231,133 @@ foreach ($k in @($state['msgs'].Keys)) { if ("$($state['msgs'][$k][0])" -lt $old
 foreach ($h in $changed.Keys) { $state['pending'][$h] = 1 }
 if ($Backfill) { foreach ($k in $state['msgs'].Keys) { $state['pending']["$($state['msgs'][$k][0])"] = 1 } }
 
+# ------------------------------------------------------------------ Claude muhiti (faqat nomlar va qisqa tavsiflar; kalit, env, matn yo'q)
+function Front($path) {
+  $o = [ordered]@{ name = ''; description = '' }
+  try {
+    foreach ($ln in [IO.File]::ReadLines($path)) {
+      if ($ln -match '^name:\s*(.+)$') { $o.name = $Matches[1].Trim().Trim('"') }
+      elseif ($ln -match '^description:\s*(.+)$') { $d = $Matches[1].Trim().Trim('"'); if ($d.Length -gt 200) { $d = $d.Substring(0, 200) }; $o.description = $d }
+      if ($o.name -and $o.description) { break }
+    }
+  } catch {}
+  return $o
+}
+function MdNames($dir) {
+  if (-not (Test-Path -LiteralPath $dir)) { return @() }
+  return @(Get-ChildItem -LiteralPath $dir -Recurse -Filter *.md -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($dir.Length + 1).Replace('\', '/') -replace '\.md$', '' } | Sort-Object)
+}
+function UsageCache {
+  if (-not $cj -or -not $cj['cachedUsageUtilization']) { return $null }
+  $c = $cj['cachedUsageUtilization']; $u = $c['utilization']
+  if (-not $u) { return $null }
+  $bd = @()
+  if ($u['seven_day_breakdown'] -and $u['seven_day_breakdown']['rows']) { foreach ($r in $u['seven_day_breakdown']['rows']) { $bd += [ordered]@{ key = $r['key']; percent = $r['percent']; percent_of_limit = $r['percent_of_limit'] } } }
+  $f = $null; if ($u['five_hour']) { $f = [ordered]@{ utilization = $u['five_hour']['utilization']; resets_at = $u['five_hour']['resets_at'] } }
+  $w = $null; if ($u['seven_day']) { $w = [ordered]@{ utilization = $u['seven_day']['utilization']; resets_at = $u['seven_day']['resets_at'] } }
+  return [ordered]@{ account_uuid = "$($c['accountUuid'])"; fetched_at = $c['fetchedAtMs']; seven_day = $w; five_hour = $f; breakdown = $bd }
+}
+function PlanInfo {
+  if (-not $cj -or -not $cj['oauthAccount']) { return $null }
+  $oa = $cj['oauthAccount']
+  return [ordered]@{ organization_type = "$($oa['organizationType'])"; rate_tier = "$(if ($oa['userRateLimitTier']) { $oa['userRateLimitTier'] } else { $oa['organizationRateLimitTier'] })"; seat_tier = "$($oa['seatTier'])" }
+}
+function Inventory {
+  $inv = [ordered]@{}
+  $st = Read-Json "$ClaudeDir\settings.json"
+  $oa = if ($cj) { $cj['oauthAccount'] } else { $null }
+  $live = @(); $ver = ''
+  if (Test-Path -LiteralPath "$ClaudeDir\sessions") {
+    foreach ($f in Get-ChildItem -LiteralPath "$ClaudeDir\sessions" -Filter *.json -File -ErrorAction SilentlyContinue) {
+      $x = Read-Json $f.FullName
+      if (-not $x -or -not $x['sessionId']) { continue }
+      $alive = [bool](Get-Process -Id ([int]$x['pid']) -ErrorAction SilentlyContinue)
+      if ("$($x['version'])" -gt $ver) { $ver = "$($x['version'])" }
+      $live += [ordered]@{ session = "$($x['sessionId'])"; name = "$($x['name'])"; project = (Proj $x['cwd']); entrypoint = "$($x['entrypoint'])"; kind = "$($x['kind'])";
+                           version = "$($x['version'])"; status = "$($x['status'])"; started_at = $x['startedAt']; updated_at = $x['updatedAt']; alive = $alive }
+    }
+  }
+  $inv.live = @($live | Sort-Object { $_.session })
+  $inv.claude = [ordered]@{ version = $ver; first_start = $(if ($cj) { "$($cj['firstStartTime'])" } else { '' });
+    email = "$($oa['emailAddress'])"; organization = "$($oa['organizationName'])"; organization_type = "$($oa['organizationType'])"; role = "$($oa['organizationRole'])";
+    rate_tier = "$($oa['organizationRateLimitTier'])"; user_tier = "$($oa['userRateLimitTier'])"; seat_tier = "$($oa['seatTier'])"; billing = "$($oa['billingType'])";
+    extra_usage = [bool]$oa['hasExtraUsageEnabled']; accounts_seen = @($state['accts'].Keys | ForEach-Object { "$($state['accts'][$_]['email'])" } | Sort-Object) }
+  $su = if ($cj -and $cj['skillUsage']) { $cj['skillUsage'] } else { @{} }
+  $sk = [ordered]@{}
+  if (Test-Path -LiteralPath "$ClaudeDir\skills") {
+    foreach ($d in Get-ChildItem -LiteralPath "$ClaudeDir\skills" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '.*' } | Sort-Object Name) {
+      $fm = Front "$($d.FullName)\SKILL.md"; $n = if ($fm.name) { $fm.name } else { $d.Name }
+      $sk[$n] = [ordered]@{ name = $n; source = 'user'; description = $fm.description; uses = 0; last_used = $null }
+    }
+  }
+  foreach ($n in @($su.Keys | Sort-Object)) {
+    if (-not $sk[$n]) { $sk[$n] = [ordered]@{ name = $n; source = $(if ($n -like '*:*') { 'plugin' } else { 'other' }); description = ''; uses = 0; last_used = $null } }
+    $sk[$n].uses = N $su[$n]['usageCount']; $sk[$n].last_used = $su[$n]['lastUsedAt']
+  }
+  $inv.skills = @($sk.Values)
+  $pl = [ordered]@{}
+  $pu = if ($cj -and $cj['pluginUsage']) { $cj['pluginUsage'] } else { @{} }
+  $ep = if ($st -and $st['enabledPlugins']) { $st['enabledPlugins'] } else { @{} }
+  foreach ($n in @(@($ep.Keys) + @($pu.Keys) | Sort-Object -Unique)) {
+    $pl[$n] = [ordered]@{ name = $n; enabled = $(if ($ep.ContainsKey($n)) { [bool]$ep[$n] } else { $null }); uses = $(if ($pu[$n]) { N $pu[$n]['usageCount'] } else { 0 }); last_used = $(if ($pu[$n]) { $pu[$n]['lastUsedAt'] } else { $null }) }
+  }
+  $inv.plugins = @($pl.Values)
+  $mcp = [ordered]@{}
+  function AddMcp($src, $scope) { if ($src) { foreach ($n in @($src.Keys | Sort-Object)) { $t = "$($src[$n]['type'])"; if (-not $t) { $t = $(if ($src[$n]['url']) { 'http' } else { 'stdio' }) }; $mcp["$scope|$n"] = [ordered]@{ name = $n; type = $t; scope = $scope } } } }
+  if ($cj) { AddMcp $cj['mcpServers'] 'user'; if ($cj['projects']) { foreach ($p in @($cj['projects'].Keys | Sort-Object)) { AddMcp $cj['projects'][$p]['mcpServers'] "project:$(Proj $p)" } } }
+  if ($st) { AddMcp $st['mcpServers'] 'settings' }
+  if ($cj -and $cj['claudeAiMcpEverConnected']) { foreach ($n in @($cj['claudeAiMcpEverConnected'] | Sort-Object)) { $mcp["claude.ai|$n"] = [ordered]@{ name = "$n"; type = 'connector'; scope = 'claude.ai' } } }
+  $inv.mcp = @($mcp.Values)
+  $inv.agents = @(MdNames "$ClaudeDir\agents" | ForEach-Object { [ordered]@{ name = $_ } })
+  $inv.commands = @(MdNames "$ClaudeDir\commands" | ForEach-Object { [ordered]@{ name = $_ } })
+  $sch = @()
+  if (Test-Path -LiteralPath "$ClaudeDir\scheduled-tasks") {
+    foreach ($d in Get-ChildItem -LiteralPath "$ClaudeDir\scheduled-tasks" -Directory -ErrorAction SilentlyContinue | Sort-Object Name) { $fm = Front "$($d.FullName)\SKILL.md"; $sch += [ordered]@{ name = $(if ($fm.name) { $fm.name } else { $d.Name }); description = $fm.description } }
+  }
+  $inv.scheduled = $sch
+  $hk = @()
+  if ($st -and $st['hooks']) { foreach ($e in @($st['hooks'].Keys | Sort-Object)) { $hk += [ordered]@{ event = $e; count = @($st['hooks'][$e]).Count } } }
+  $inv.hooks = $hk
+  $inv.settings = [ordered]@{ model = "$($st['model'])"; output_style = "$($st['outputStyle'])"; permission_mode = "$(if ($st -and $st['permissions']) { $st['permissions']['defaultMode'] })";
+    thinking = "$($st['alwaysThinkingEnabled'])"; status_line = [bool]($st -and $st['statusLine']); telemetry = [bool]($st -and $st['env'] -and $st['env']['CLAUDE_CODE_ENABLE_TELEMETRY'] -eq '1') }
+  $pj = [ordered]@{}
+  if ($cj -and $cj['projects']) { foreach ($p in @($cj['projects'].Keys | Sort-Object)) { $n = Proj $p; if ($n -and -not $pj[$n]) { $pj[$n] = [ordered]@{ name = $n; trusted = [bool]$cj['projects'][$p]['hasTrustDialogAccepted'] } } } }
+  $inv.projects = @($pj.Values)
+  $tk = [ordered]@{ lists = 0; pending = 0; in_progress = 0; completed = 0 }
+  foreach ($td in @("$ClaudeDir\todos", "$ClaudeDir\tasks")) {
+    if (-not (Test-Path -LiteralPath $td)) { continue }
+    foreach ($f in Get-ChildItem -LiteralPath $td -Recurse -Filter *.json -File -ErrorAction SilentlyContinue) {
+      $x = Read-Json $f.FullName; if (-not $x) { continue }
+      $tk.lists += 1
+      foreach ($i in @($(if ($x -is [Collections.IList]) { $x } else { @($x) }))) { $s2 = "$($i['status'])"; if ($tk.Contains($s2)) { $tk[$s2] += 1 } }
+    }
+  }
+  $inv.tasks = $tk
+  return $inv
+}
+function Send-Inventory {
+  $inv = Inventory
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $hashes = [ordered]@{}; $send = [ordered]@{}
+  foreach ($n in $inv.Keys) {
+    $h = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $inv[$n] -Depth 8 -Compress))) | ForEach-Object { $_.ToString('x2') })
+    $h = $h.Substring(0, 32); $hashes[$n] = $h
+    if ("$($state['inv'][$n])" -ne $h) { $send[$n] = $inv[$n] }
+  }
+  $r = Post 'inventory/' @{ sections = $send; hashes = $hashes }
+  foreach ($n in $hashes.Keys) { $state['inv'][$n] = $hashes[$n] }
+  if ($r -and $r.resend) { foreach ($n in @($r.resend)) { $null = $state['inv'].Remove("$n") } }
+}
+
 # ------------------------------------------------------------------ soatlik jami va yuborish
 $agg = @{}; $sl = @{}
 function Add-To($a, $v) { $a.input += $v[2]; $a.output += $v[3]; $a.cache_write += $v[4]; $a.cache_write_1h += $v[5]; $a.cache_read += $v[6]; $a.requests += 1 }
 foreach ($v in $state['msgs'].Values) {
   if (-not $state['pending'].ContainsKey("$($v[0])")) { continue }
-  $k = "$($v[0])|$($v[1])"
-  if (-not $agg[$k]) { $agg[$k] = @{ hour = $v[0]; model = $v[1]; account = $account; input = 0; output = 0; cache_write = 0; cache_write_1h = 0; cache_read = 0; requests = 0 } }
+  $au = if ($v.Count -ge 10 -and $v[9]) { "$($v[9])" } else { $curUuid }
+  $acc = if ($au -and $state['accts'][$au]) { $state['accts'][$au] } else { $account }
+  $k = "$($v[0])|$($v[1])|$au"
+  if (-not $agg[$k]) { $agg[$k] = @{ hour = $v[0]; model = $v[1]; account = $acc; input = 0; output = 0; cache_write = 0; cache_write_1h = 0; cache_read = 0; requests = 0 } }
   Add-To $agg[$k] $v
   if ($v.Count -ge 9) {
     foreach ($d in @(@('project', $v[7]), @('tool', $v[8]))) {
@@ -229,12 +370,42 @@ foreach ($v in $state['msgs'].Values) {
 $rows = @($agg.Values | Sort-Object { $_.hour })
 $slices = @($sl.Values | Sort-Object { $_.hour })
 $week = (Get-Date).ToUniversalTime().AddDays(-7).ToString('yyyy-MM-ddTHH:00:00Z')
+# sessiyalar: shu safar o'zgarganlari to'liq jami bilan
+if ($Backfill) { foreach ($v in $state['msgs'].Values) { if ($v.Count -ge 11 -and $v[10]) { $chSess["$($v[10])"] = 1 } } }
+$ss = @{}
+if ($chSess.Count) {
+  foreach ($v in $state['msgs'].Values) {
+    if ($v.Count -lt 11 -or -not $chSess.ContainsKey("$($v[10])")) { continue }
+    $id = "$($v[10])"
+    if (-not $ss[$id]) {
+      $au = "$($v[9])"
+      $ss[$id] = @{ id = $id; project = $v[7]; entrypoint = $v[11]; account = $(if ($au -and $state['accts'][$au]) { $state['accts'][$au] } else { $account });
+                    first = $v[0]; last = $v[0]; requests = 0; input = 0; output = 0; cache_write = 0; cache_read = 0; models = @{}; tools = @{} }
+    }
+    $x = $ss[$id]
+    if ("$($v[0])" -lt "$($x.first)") { $x.first = $v[0] }
+    if ("$($v[0])" -gt "$($x.last)") { $x.last = $v[0] }
+    $x.requests += 1; $x.input += $v[2]; $x.output += $v[3]; $x.cache_write += $v[4]; $x.cache_read += $v[6]
+    $nt = $v[2] + $v[3] + $v[4]
+    $x.models[$v[1]] = (N $x.models[$v[1]]) + $nt
+    $x.tools[$v[8]] = (N $x.tools[$v[8]]) + $nt
+  }
+}
+$sessions = @($ss.Values)
 if ($DryRun) { Write-Host "Yuboriladi: $($rows.Count) qator"; $rows | Select-Object -First 5 | Format-Table hour, model, output, cache_read, requests; exit 0 }
 try {
-  for ($i = 0; $i -lt $rows.Count; $i += 400) {
-    $chunk = @($rows[$i..([Math]::Min($i + 399, $rows.Count - 1))])
-    $bf = [bool]($chunk | Where-Object { $_.hour -lt $week })
-    $null = Post 'ingest/' @{ rows = $chunk; backfill = $bf }
+  # bo'laklar soat chegarasida (soat to'liq yuboriladi — server shu soatning eskirgan akkaunt qatorlarini o'chiradi)
+  $chunk = New-Object Collections.ArrayList
+  for ($i = 0; $i -lt $rows.Count; $i++) {
+    $null = $chunk.Add($rows[$i])
+    if ($i -eq $rows.Count - 1 -or ($chunk.Count -ge 400 -and $rows[$i + 1].hour -ne $rows[$i].hour)) {
+      $bf = [bool]($chunk | Where-Object { $_.hour -lt $week })
+      $null = Post 'ingest/' @{ rows = @($chunk); backfill = $bf; complete = $true }
+      $chunk.Clear()
+    }
+  }
+  for ($i = 0; $i -lt $sessions.Count; $i += 500) {
+    $null = Post 'ingest/' @{ sessions = @($sessions[$i..([Math]::Min($i + 499, $sessions.Count - 1))]) }
   }
   for ($i = 0; $i -lt $slices.Count; $i += 800) {
     $chunk = @($slices[$i..([Math]::Min($i + 799, $slices.Count - 1))])
@@ -249,7 +420,9 @@ try {
   $lj = Read-Json "$Dir\limits.json"
   if ($lj -and $lj['rate_limits']) { $limits = @{ five_hour = $lj['rate_limits']['five_hour']; seven_day = $lj['rate_limits']['seven_day']; captured_at = $lj['captured_at'] } }
   $hb = Post 'heartbeat/' @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account; limits = $limits;
+                            usage_cache = (UsageCache); plan_info = (PlanInfo);
                             statusline = [bool]($s -and $s['statusLine'] -and "$($s['statusLine']['command'])" -like '*StarGroup*') }
+  try { Send-Inventory } catch { $state['inv_error'] = "$($_.Exception.Message)" }
   # o'zini yangilash: serverda yangi versiya bo'lsa, keyingi ishga tushishda yangisi ishlaydi
   if ($hb -and $hb.agent -and [version]$hb.agent -gt [version]$Version) {
     try {

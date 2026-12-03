@@ -22,7 +22,7 @@ from zona.auth import AUTHENTICATION
 from zona.permissions import IsAuthenticatedUser, IsZonaAdmin
 
 from . import services
-from .models import Audit, ClaudeAccount, Device, EnrollCode, UsageHour, UsageSlice
+from .models import Audit, ClaudeAccount, ClaudeSession, Device, EnrollCode, UsageHour, UsageSlice
 
 MAX_BODY = 256 * 1024
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -69,7 +69,7 @@ def body_json(request):
 
 
 RATE = 30  # qurilma: daqiqasiga so'rov
-AGENT_VERSION = "1.2.0"  # agent bundan eski bo'lsa o'zini yangilaydi
+AGENT_VERSION = "1.3.0"  # agent bundan eski bo'lsa o'zini yangilaydi
 
 
 class Limited(Exception):
@@ -152,7 +152,7 @@ def enroll(request):
         elif ec.owner_id:
             dev.owner_id, dev.pending_owner_id = ec.owner_id, None
         if existed and not conflict:
-            msg = "Bu kompyuter allaqachon ro'yxatda — yangi qurilma qo'shilmadi, mavjud yozuv yangilandi."
+            msg = "Bu kompyuter allaqachon ro'yxatda - yangi qurilma qo'shilmadi, mavjud yozuv yangilandi."
         dev.save()
         ec.used_at, ec.device = timezone.now(), dev
         ec.save(update_fields=["used_at", "device"])
@@ -182,6 +182,8 @@ def heartbeat(request):
         acc = services.account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
         services.set_account(dev, acc)
         services.set_limits(dev, acc, d.get("limits"))
+        services.set_plan_info(acc, d.get("plan_info"))
+    services.set_usage_cache(None, d.get("usage_cache"))
     return Response({"ok": True, "interval_minutes": 5, "agent": AGENT_VERSION})
 
 
@@ -196,12 +198,31 @@ def ingest(request):
     try:
         d = body_json(request)
         bf = bool(d.get("backfill"))
-        res = services.ingest_log(dev, d.get("rows") or [], backfill=bf) if d.get("rows") or not d.get("slices") else {"saved": 0, "skipped": 0}
+        rows_only = d.get("rows") or not (d.get("slices") or d.get("sessions"))
+        res = services.ingest_log(dev, d.get("rows") or [], backfill=bf, complete=bool(d.get("complete"))) if rows_only else {"saved": 0, "skipped": 0}
+        if d.get("sessions"):
+            res["sessions"] = services.ingest_sessions(dev, d.get("sessions"))
         if d.get("slices"):
             res["slices"] = services.ingest_slices(dev, d.get("slices"), backfill=bf)
         return Response(res)
     except services.Bad as e:
         return bad(str(e))
+
+
+@device_api(["POST"])
+def inventory_push(request):
+    """Agent: Claude muhiti — faqat o'zgargan bo'limlar va barcha bo'lim xeshlari."""
+    try:
+        dev = device_of(request)
+    except Limited:
+        return limited()
+    if not dev:
+        return bad("Qurilma tokeni noto'g'ri yoki bekor qilingan.", 401)
+    try:
+        d = body_json(request)
+    except services.Bad as e:
+        return bad(str(e))
+    return Response(services.ingest_inventory(dev, d.get("sections"), d.get("hashes")))
 
 
 @device_api(["POST"])
@@ -251,12 +272,12 @@ def limits_of(a):
     """Haftalik limit — faqat shu akkauntning haqiqiy foizi (status satri yoki claude.ai dan qo'lda) va undan kalibrovka."""
     w = services.live_week(a)
     now = timezone.now()
-    five = a.five_pct if a.five_resets_at and a.five_resets_at > now and a.limits_source == "status" else None
+    five = a.five_pct if a.five_resets_at and a.five_resets_at > now and a.limits_source in ("status", "cache") else None
     return w | {"five_pct": five, "five_resets_at": a.five_resets_at if five is not None else None}
 
 
 def account_payload(a):
-    return {"id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
+    return {"org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
             "monthly_cost_usd": a.monthly_cost_usd, "billing": a.billing, "renew_on": a.renew_on, "person": name_of(a.person),
             "weekly_new_token_limit": a.weekly_new_token_limit, "is_active": a.is_active, "note": a.note, "last_used_at": a.last_used_at}
 
@@ -645,6 +666,96 @@ def planning(request):
                     "suggest": suggest_plan(peak_usd, limits), "peak_pct_of_plan": round(peak_usd / limits[a.plan] * 100) if a and limits and a.plan in limits else None})
     out.sort(key=lambda x: -x["peak_week"])
     return Response({"limits": limits, "measured": measured, "people": out})
+
+
+# ------------------------------------------------------------------ xodim profili: qurilmalar, Claude muhiti, sessiyalar
+def session_payload(x):
+    return {"id": x.session_id, "device": x.device_id, "account": x.account.email if x.account_id else None, "project": x.project,
+            "entrypoint": x.entrypoint, "first_at": x.first_at, "last_at": x.last_at, "requests": x.requests,
+            "new_tokens": x.input + x.output + x.cache_write, "cache_read": x.cache_read, "cost_usd": float(x.cost_usd),
+            "models": x.models_used, "tools": x.tools}
+
+
+def _profile(request, devs, admin):
+    devs = list(devs.select_related(*DEVICE_QS).prefetch_related("inventory"))
+    out = []
+    for d, x in with_usage(devs):
+        inv = getattr(d, "inventory", None)
+        out.append(device_payload(d, admin) | x | {"inventory": inv.sections if inv else {}, "inventory_changed": inv.changed if inv else {},
+                                                    "inventory_at": inv.updated_at if inv else None})
+    try:
+        days = min(max(int(request.query_params.get("days") or 30), 1), 180)
+    except ValueError:
+        days = 30
+    ss = ClaudeSession.objects.filter(device__in=devs, last_at__gte=timezone.now() - timedelta(days=days)).select_related("account").order_by("-last_at")[:300]
+    acc_ids = set(UsageHour.objects.filter(device__in=devs, hour__gte=timezone.now() - timedelta(days=30)).values_list("account_id", flat=True))
+    accs = [account_payload(a) | {"limits": limits_of(a)} for a in ClaudeAccount.objects.filter(pk__in=acc_ids - {None})]
+    return Response({"devices": out, "sessions": [session_payload(x) for x in ss], "accounts": accs})
+
+
+@panel_api(["GET"])
+def profile(request):
+    """Administrator: bitta xodim (owner) yoki bitta qurilma bo'yicha to'liq ma'lumot."""
+    p = request.query_params
+    qs = Device.objects.exclude(status=Device.REVOKED)
+    if p.get("device", "").isdigit():
+        qs = qs.filter(pk=p["device"])
+    elif p.get("owner", "").isdigit():
+        qs = qs.filter(owner_id=p["owner"])
+    elif p.get("owner") == "none":
+        qs = qs.filter(owner=None)
+    else:
+        return bad("owner yoki device kerak.")
+    return _profile(request, qs, True)
+
+
+@panel_api(["GET"], IsAuthenticatedUser)
+def me_profile(request):
+    qs = mine(request).exclude(status=Device.REVOKED)
+    if request.query_params.get("device", "").isdigit():
+        qs = qs.filter(pk=request.query_params["device"])
+    return _profile(request, qs, False)
+
+
+@panel_api(["GET"])
+def people(request):
+    """Xodimlar ro'yxati: qurilmalar, akkauntlar, ochiq sessiyalar, skill / plugin / MCP soni, 7 kunlik sarf."""
+    now = timezone.now()
+    devs = list(Device.objects.exclude(status=Device.REVOKED).select_related("owner__zona_profile", "account").prefetch_related("inventory"))
+    rows = effective(UsageHour.objects.filter(hour__gte=now - timedelta(days=7), device__in=devs))
+    by_dev = defaultdict(list)
+    for r in rows:
+        by_dev[r["device_id"]].append(r)
+    sess7 = defaultdict(int)
+    for dev_id in ClaudeSession.objects.filter(device__in=devs, last_at__gte=now - timedelta(days=7)).values_list("device_id", flat=True):
+        sess7[dev_id] += 1
+    people = {}
+    for d in devs:
+        k = d.owner_id or 0
+        p = people.setdefault(k, {"owner": user_of(d.owner), "devices": [], "accounts": set(), "live": 0, "sessions_7d": 0, "skills": set(),
+                                  "plugins": set(), "mcp": set(), "scheduled": 0, "rows": [], "last_seen": None})
+        p["devices"].append({"id": d.pk, "hostname": d.hostname, "online": bool(d.last_seen_at and now - d.last_seen_at < timedelta(minutes=30))})
+        if d.account_id:
+            p["accounts"].add(d.account.email)
+        inv = getattr(d, "inventory", None)
+        sec = inv.sections if inv else {}
+        p["live"] += sum(1 for x in (sec.get("live") or []) if isinstance(x, dict) and x.get("alive"))
+        p["skills"] |= {x.get("name") for x in (sec.get("skills") or []) if isinstance(x, dict)}
+        p["plugins"] |= {x.get("name") for x in (sec.get("plugins") or []) if isinstance(x, dict)}
+        p["mcp"] |= {x.get("name") for x in (sec.get("mcp") or []) if isinstance(x, dict)}
+        p["scheduled"] += len(sec.get("scheduled") or [])
+        p["sessions_7d"] += sess7[d.pk]
+        p["rows"] += by_dev[d.pk]
+        if d.last_seen_at and (not p["last_seen"] or d.last_seen_at > p["last_seen"]):
+            p["last_seen"] = d.last_seen_at
+    out = []
+    for k, p in people.items():
+        t = totals(p.pop("rows"))
+        accs = {r for r in p.pop("accounts")}
+        out.append(p | {"key": k or "none", "accounts": sorted(accs), "skills": len(p["skills"] - {None}), "plugins": len(p["plugins"] - {None}),
+                        "mcp": len(p["mcp"] - {None}), "week": {f: t[f] for f in ("new_tokens", "cache_read", "requests", "cost_usd")}})
+    out.sort(key=lambda x: -x["week"]["new_tokens"])
+    return Response(out)
 
 
 # ------------------------------------------------------------------ erkin analitika: istalgan davr, soat/kun/hafta/oy, guruhlash

@@ -76,6 +76,29 @@ Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egas
 token va $, 14 kunlik mini grafik, oxirgi signal va oxirgi ishlatilgan vaqt. Qidiruv va «Faol / Onlayn / Oflayn / Bekor qilingan» filtri;
 «Analitika» tugmasi grafiklarni shu qurilmaga filtrlaydi.
 
+## Bir nechta akkaunt (almashtirib ishlatish)
+Bitta kompyuterda bir nechta Claude akkaunti (masalan shaxsiy Ultra va ishdagi Max / Team) almashtirib ishlatilsa — har akkaunt sarfi
+**alohida** yoziladi. Agent har 5 daqiqada qaysi akkaunt kirilganini eslab qoladi va har xabarni o'sha vaqtdagi akkauntga yozadi
+(telemetriya yoqilgan bo'lsa — Claude Code'ning o'zi har daqiqa akkaunt bilan yuboradi, u aniqroq va ustun). Analitikada «Guruh: Akkaunt»
+yoki akkaunt filtri bilan ko'ring. Har akkauntning haqiqiy haftalik foizi ham alohida: Claude Code o'zi saqlagan foiz
+(`~/.claude.json`, desktop ilova va VS Code'da ham) qaysi akkauntniki ekani bo'yicha yoziladi; tarif turi (Pro / Max / Team) o'zi aniqlanadi.
+
+## Xodim profili — Claude muhiti
+«Xodimlar va Claude muhiti» jadvali (administrator): har xodimning qurilmalari, akkauntlari, hozir ochiq sessiyalari, 7 kunlik sessiyalar,
+skill / plugin / MCP soni, rejalashtirilgan vazifalar va sarf. Qatorni (yoki qurilmalar jadvalida «Batafsil») bosing — to'liq profil:
+- **Umumiy**: Claude Code versiyasi, hozirgi va ishlatilgan akkauntlar, tarif turi va darajasi, rol, model va ruxsat rejimi, telemetriya.
+- **Sessiyalar**: hozir ochiq sessiyalar (nomi, loyiha, Desktop / VS Code / CLI, band yoki bo'sh) va 30 kunlik tarix (loyiha, akkaunt,
+  vaqt, so'rovlar, token, $, nimaga sarflangan).
+- **Skillar** (o'rnatilgan va ishlatilgani, necha marta, oxirgi marta), **Pluginlar**, **MCP** (server va claude.ai connectorlari),
+  **Vazifalar** (rejalashtirilgan vazifalar, vazifa ro'yxatlari soni, hook / agent / buyruqlar), **Loyihalar**.
+Xodim o'zi «Claude muhitim» tugmasi bilan o'z profilini ko'radi.
+
+Yuborilmaydi: suhbat va prompt matni, fayllar, MCP sozlamasi (kalitlar, env, URL), hook buyruqlari, vazifa matnlari. Faqat nomlar,
+qisqa tavsiflar (skill / vazifa tavsifi 200 belgigacha), sessiya nomi, sonlar va vaqtlar.
+
+**Tarmoq**: agent har 5 daqiqada har bo'limning xeshini hisoblaydi va **faqat o'zgargan bo'limni** yuboradi; sessiyalardan faqat shu
+oraliqda o'zgarganlari, sarfdan faqat yangi soatlar. Odatiy ishga tushish 1–4 soniya, bir necha KB.
+
 ## Tarif rejasi (kimga qaysi tarif)
 Administrator panelida «Tarif rejasi»: har xodim bo'yicha 4 haftalik yangi token (mini grafik), shu hafta va eng yuqori hafta ($ ekvivalenti
 bilan), akkaunt va uning foizi, **tavsiya etilgan tarif** — eng yuqori haftaga 20% zaxira bilan yetadigan eng kichik tarif. Tavsiya uchun
@@ -84,7 +107,7 @@ kamida bitta akkauntning tarifi va haqiqiy foizi kerak: o'sha tarif limiti haqiq
 
 ## Yangilanish va tezlik
 Panel har 30 soniyada o'zi yangilanadi; agent har 5 daqiqada, telemetriya har daqiqada yuboradi. Agent serverda yangi versiya bo'lsa o'zini
-yangilaydi (1.2.0 dan boshlab). Eski agent (1.0–1.1) o'rnatilgan kompyuterda bir marta qayta o'rnating: yangi kod oling va buyruqni qayta
+yangilaydi (1.2.0 dan boshlab; hozirgi 1.3.0). Eski agent (1.0–1.1) o'rnatilgan kompyuterda bir marta qayta o'rnating: yangi kod oling va buyruqni qayta
 ishga tushiring — eski yozuv o'zi bekor bo'ladi, sarf tarixi yangisiga ko'chadi (ikki marta sanalmaydi).
 
 ## Ro'yxatdan o'tish (API)

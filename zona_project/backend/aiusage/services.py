@@ -1,5 +1,6 @@
 """Sarfni qabul qilish: narx, akkaunt, log agenti (soatlik jami) va OpenTelemetry (delta / cumulative)."""
 import hashlib
+from collections import defaultdict
 import hmac
 import re
 import secrets
@@ -10,7 +11,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Audit, ClaudeAccount, Device, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
+from .models import Audit, ClaudeAccount, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
 
 # 1M token uchun USD: input, output, kesh yozish 5 daqiqa, kesh yozish 1 soat, kesh o'qish (admin «Narxlar» da o'zgartiradi)
 DEFAULT_PRICES = {
@@ -101,12 +102,13 @@ def check_hour(h, backfill):
         raise Bad("Juda eski vaqt.")
 
 
-def ingest_log(device, rows, backfill=False):
+def ingest_log(device, rows, backfill=False, complete=False):
     """Log agenti: har qator — o'sha soatning to'liq jami (qayta yuborilsa ustidan yoziladi, ikki marta qo'shilmaydi).
     Matn maydonlari (content, prompt…) qabul qilinmaydi — faqat sonlar va identifikatorlar."""
     if not isinstance(rows, list) or len(rows) > MAX_ROWS:
         raise Bad(f"1 dan {MAX_ROWS} tagacha qator yuboring.")
     table, saved, skipped, accounts = prices(), 0, 0, {}
+    sent = defaultdict(set)  # soat -> {(model, akkaunt)}
     with transaction.atomic():
         for r in rows:
             if not isinstance(r, dict):
@@ -129,11 +131,17 @@ def ingest_log(device, rows, backfill=False):
             if key not in accounts:
                 accounts[key] = account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
             acc = accounts[key]
-            # agent shu soatning to'liq jamini yuboradi: akkaunt almashgan bo'lsa, eski akkaunt qatori ikki marta sanalmasin
-            UsageHour.objects.filter(device=device, hour=h, model=model, source=UsageHour.LOG).exclude(account=acc).delete()
+            if not complete:  # eski agent (≤1.2): soatni bitta (hozirgi) akkauntga yozadi — boshqa akkaunt qatori ikki marta sanalmasin
+                UsageHour.objects.filter(device=device, hour=h, model=model, source=UsageHour.LOG).exclude(account=acc).delete()
+            sent[h].add((model, acc.pk if acc else None))
             UsageHour.objects.update_or_create(device=device, account=acc, hour=h, model=model, source=UsageHour.LOG,
                                                defaults={**vals, "requests": reqs, "cost_usd": cost(model, table=table, **vals)})
             saved += 1
+        if complete:  # agent 1.3+: har soat to'liq (har xabar o'z akkauntida) — yuborilmagan (model, akkaunt) qatorlari eskirgan
+            for h, keep in sent.items():
+                for u in UsageHour.objects.filter(device=device, hour=h, source=UsageHour.LOG).only("pk", "model", "account_id"):
+                    if (u.model, u.account_id) not in keep:
+                        u.delete()
         touch(device, accounts.values())
         if len(accounts) == 1:  # agent bitta — hozir kirilgan — akkauntni yuboradi
             set_account(device, next(iter(accounts.values())))
@@ -368,6 +376,13 @@ def merge_into(keep, others):
             else:
                 UsageSlice.objects.filter(pk=x.pk).update(device=keep)
         OtelSeries.objects.filter(device=d).delete()
+        for x in ClaudeSession.objects.filter(device=d):
+            if ClaudeSession.objects.filter(device=keep, session_id=x.session_id).exists():
+                x.delete()
+            else:
+                ClaudeSession.objects.filter(pk=x.pk).update(device=keep)
+        if not DeviceInventory.objects.filter(device=keep).exists():
+            DeviceInventory.objects.filter(device=d).update(device=keep)
         EnrollCode.objects.filter(device=d).update(device=keep)
         if not keep.owner_id and d.owner_id:
             keep.owner_id = d.owner_id
@@ -453,3 +468,138 @@ def live_week(acc, now=None):
             "pct_source": "real" if fresh else ("calibrated" if est is not None else None), "real_pct": acc.week_pct, "real_at": acc.limits_at,
             "source": acc.limits_source, "limit_usd": round(acc.week_limit_usd, 2) if acc.week_limit_usd else None,
             "runs_out_at": runs_out, "before_reset": bool(runs_out and runs_out < resets)}
+
+
+# ------------------------------------------------------------------ sessiyalar va Claude muhiti (inventar)
+def ingest_sessions(device, items):
+    """Har element — sessiyaning to'liq jami (agent o'zgargan sessiyalarni qayta hisoblab yuboradi): ustidan yoziladi."""
+    if not isinstance(items, list) or len(items) > 2000:
+        raise Bad("Sessiyalar ro'yxati noto'g'ri.")
+    table, n, accounts = prices(), 0, {}
+    with transaction.atomic():
+        for r in items:
+            if not isinstance(r, dict) or not r.get("id"):
+                continue
+            try:
+                first, last = hour_of(r.get("first")), hour_of(r.get("last"))
+                vals = {f: max(0, int(r.get(f) or 0)) for f in ("input", "output", "cache_write", "cache_read")}
+                reqs = max(0, int(r.get("requests") or 0))
+            except (ValueError, TypeError):
+                continue
+            models = {clean(k, 80): max(0, int(v or 0)) for k, v in (r.get("models") or {}).items() if isinstance(v, (int, float))} if isinstance(r.get("models"), dict) else {}
+            tools = {clean(k, 120): max(0, int(v or 0)) for k, v in (r.get("tools") or {}).items() if isinstance(v, (int, float))} if isinstance(r.get("tools"), dict) else {}
+            a = r.get("account") if isinstance(r.get("account"), dict) else {}
+            key = (a.get("email"), a.get("account_uuid"))
+            if key not in accounts:
+                accounts[key] = account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
+            # narx: asosiy model bo'yicha taxminiy (sessiyada modellar aralash bo'lsa — yangi token ulushi bo'yicha)
+            tot_new = sum(models.values()) or 1
+            usd = sum(cost(m, table=table, **{f: int(vals[f] * share / tot_new) for f in vals}) for m, share in (models or {"unknown": 1}).items())
+            ClaudeSession.objects.update_or_create(device=device, session_id=clean(r["id"], 64), defaults={
+                "account": accounts[key], "project": clean(r.get("project"), 120), "entrypoint": clean(r.get("entrypoint"), 40),
+                "first_at": first, "last_at": last, "requests": reqs, **vals, "cost_usd": usd, "models_used": models, "tools": dict(list(tools.items())[:30])})
+            n += 1
+    return n
+
+
+INV_SECTIONS = ("claude", "skills", "plugins", "mcp", "agents", "commands", "scheduled", "hooks", "settings", "projects", "live", "tasks")
+
+
+def _scrub(v, depth=0):
+    """Inventar: faqat oddiy qiymatlar, uzun matn qisqartiriladi, kalit/sir nomli maydonlar tashlanadi."""
+    if depth > 6:
+        return None
+    if isinstance(v, dict):
+        return {clean(k, 60): _scrub(x, depth + 1) for k, x in list(v.items())[:400]
+                if not re.search(r"(?i)token|secret|password|api[_-]?key|authorization|cookie|env", str(k))}
+    if isinstance(v, list):
+        return [_scrub(x, depth + 1) for x in v[:600]]
+    if isinstance(v, str):
+        return v[:300]
+    if isinstance(v, (int, float, bool)) or v is None:
+        return v
+    return str(v)[:100]
+
+
+def ingest_inventory(device, sections, hashes):
+    """Faqat o'zgargan bo'limlar keladi; hamma bo'lim xeshi bilan solishtiriladi — serverda yo'q / eskisi bo'lsa qayta so'raladi."""
+    inv, _ = DeviceInventory.objects.get_or_create(device=device)
+    now = timezone.now().isoformat()
+    sections = sections if isinstance(sections, dict) else {}
+    hashes = hashes if isinstance(hashes, dict) else {}
+    for name, data in sections.items():
+        if name not in INV_SECTIONS:
+            continue
+        inv.sections[name] = _scrub(data)
+        inv.hashes[name] = clean(hashes.get(name), 64)
+        inv.changed[name] = now
+    for name in list(inv.sections):
+        if name in hashes and hashes[name] == "":  # agentda bo'lim yo'q bo'lib qoldi
+            inv.sections.pop(name, None)
+            inv.hashes.pop(name, None)
+    inv.save()
+    resend = [n for n, h in hashes.items() if n in INV_SECTIONS and h and inv.hashes.get(n) != h]
+    return {"saved": len(sections), "resend": resend}
+
+
+PLAN_OF_ORG = {"claude_pro": "pro", "claude_max": "max", "claude_ultra": "ultra", "claude_team": "team_standard", "claude_enterprise": "enterprise"}
+
+
+def set_plan_info(acc, info):
+    """~/.claude.json oauthAccount: tarif turi va limit darajasi; tarif bo'sh bo'lsa — o'zi qo'yiladi (administrator o'zgartirishi mumkin)."""
+    if not acc or not isinstance(info, dict):
+        return
+    ot, tier = clean(info.get("organization_type"), 40), clean(info.get("rate_tier"), 60)
+    upd = {}
+    if ot and ot != acc.org_type:
+        upd["org_type"] = ot
+    if tier and tier != acc.rate_tier:
+        upd["rate_tier"] = tier
+    if not acc.plan:
+        plan = PLAN_OF_ORG.get(ot)
+        if plan == "team_standard" and "premium" in str(info.get("seat_tier") or tier).lower():
+            plan = "team_premium"
+        if plan:
+            upd["plan"] = plan
+    if upd:
+        ClaudeAccount.objects.filter(pk=acc.pk).update(**upd)
+
+
+def set_usage_cache(acc, c):
+    """Claude Code o'zi saqlagan haqiqiy foiz (~/.claude.json cachedUsageUtilization) — desktop ilova va VS Code'da ham bor.
+    Qaysi akkauntniki ekani — account_uuid bo'yicha (almashtirib ishlatilganda ham to'g'ri akkauntga yoziladi)."""
+    if not isinstance(c, dict):
+        return False
+    uuid = clean(c.get("account_uuid"), 64)
+    acc = ClaudeAccount.objects.filter(account_uuid=uuid).first() if uuid else None
+    if not acc:
+        return False
+    at = _epoch(c.get("fetched_at"))
+    now = timezone.now()
+    if not at or at > now + timedelta(minutes=5) or at < now - timedelta(days=7):
+        return False
+    w = c.get("seven_day") if isinstance(c.get("seven_day"), dict) else {}
+    f = c.get("five_hour") if isinstance(c.get("five_hour"), dict) else {}
+    upd = {}
+    if isinstance(c.get("breakdown"), list):
+        upd["usage_breakdown"] = [{"key": clean(x.get("key"), 30), "percent": _pct(x.get("percent")), "of_limit": _pct(x.get("percent_of_limit"))}
+                                  for x in c["breakdown"][:10] if isinstance(x, dict)]
+    if acc.limits_at and acc.limits_at >= at:  # yangiroq ma'lumot bor (status satri yoki qo'lda)
+        if upd:
+            ClaudeAccount.objects.filter(pk=acc.pk).update(**upd)
+        return False
+    from django.utils.dateparse import parse_datetime
+    def when(v):
+        d = parse_datetime(str(v or ""))
+        return d if d and timezone.is_aware(d) else _epoch(v)
+    week = _pct(w.get("utilization"))
+    if week is None:
+        return False
+    upd |= {"limits_at": at, "limits_source": "cache", "week_pct": week, "week_resets_at": when(w.get("resets_at"))}
+    five = _pct(f.get("utilization"))
+    upd |= {"five_pct": five, "five_resets_at": when(f.get("resets_at")) if five is not None else None}
+    ClaudeAccount.objects.filter(pk=acc.pk).update(**upd)
+    acc.refresh_from_db()
+    LimitSample.objects.create(account=acc, at=at, week_pct=week, five_pct=five, week_resets_at=acc.week_resets_at)
+    calibrate(acc)
+    return True
