@@ -166,6 +166,12 @@ faollashadi.
   bersa, yoki **toifasi ham, yozuvi ham yo'q** savolga istalgan ichki xodim reply qilib javob bersa — hisob uchun vazifa ochilib, Done
   bo'ladi. Toifasiz savolda egasi — uni aniqlashtirgan xodim, bo'lmasa IT support operatori. Va'da («Hozir tekshiraman», «5-10 минут») —
   vazifa ochiq qoladi. AI ishonmagan, lekin qoralamasi tasdiqlangan yozuvdan bo'lgan savol — darhol shu yozuv mas'uliga (vazifa bilan).
+- **Bot javob bergan savolni xodim yopsa ham — vazifa (AN35).** Bot javob bergan yoki tashqi jamoaga (Pro-target) uzatilgan savolga ichki
+  xodim (Saidabror, Xusniddin) yoki IT support akkaunti reply qilib ish javobini yozsa («✅✅✅ chiqib qayta kiring», «Проверьте», «☑️»,
+  «Готово», mazmunli izoh) va vazifa yo'q bo'lsa — hisob uchun vazifa ochilib, Done bo'ladi. **Ijrochi — ishni qilgan xodim** (toifa egasi
+  emas); IT support akkauntida — uning operatori (Xusniddin). Aniqlashtirish («Toliq yozing», «ism familya?»), faqat salom, «ok», «+»,
+  «👍», «rahmat», tashqi jamoa javobi — vazifa emas; «hal bo'ldi» dan keyingi xushmuomala gap ham. Agent bot javobidan keyin ichki
+  xodimni @ bilan chaqirsa («@ganiyevxusniddin») — o'sha xodimga ochiq vazifa (tashqi jamoa — yo'q).
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).

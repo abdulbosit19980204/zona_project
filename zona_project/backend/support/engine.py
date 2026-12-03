@@ -253,7 +253,9 @@ HANDOFF_WORDS = re.compile(
 REWRITE_ASK = re.compile(
     r"(правильно|нормально|подробн\w*|четко|чётко|понятно|точнее)\s+(напиш|опиш)\w*|(напиш|опиш)\w*\s+(правильно|"
     r"нормально|подробн\w*|понятн\w*|точнее)|подробнее|aniq(roq)?\s+yoz\w*|to'g'ri\s+yoz\w*|togri\s+yoz\w*|"
-    r"tushunarli\s+yoz\w*|tushuntiring\w*|tushuntirib\s+(bering|yozing)", re.IGNORECASE)  # «Tushuntiradi» — javob (AN4)
+    r"tushunarli\s+yoz\w*|tushuntiring\w*|tushuntirib\s+(bering|yozing)|"
+    r"(to.?liq|tuliq|тўлиқ|тулик)(roq)?\s+(yoz|ёз)\w*|полностью\s+напиш\w*|напишите\s+полностью",  # «Toliq yozing» (AN35, 28934)
+    re.IGNORECASE)  # «Tushuntiradi» — javob (AN4)
 
 
 def not_an_answer(text):

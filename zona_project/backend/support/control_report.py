@@ -238,14 +238,18 @@ def taskless_inner(start, end):
     out = []
     stuck = Q(stage="ask", status=Message.NEW, created_at__lte=timezone.now() - timedelta(minutes=30))  # bot so'rab, kutib qolgan (AN21 b)
     qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO) | stuck)
-          .exclude(resolution=Message.YES).filter(task__isnull=True).select_related("group", "handler__member", "user", "entry__responsible"))
+          .exclude(resolution=Message.YES).filter(task__isnull=True)
+          .select_related("group", "handler__member", "handler__contact__operator", "user", "entry__responsible"))
     auto = list(auto_closed_mention(start, end))
+    seen = set()
     for q in sorted([*qs.order_by("created_at")[:200], *auto], key=lambda x: x.created_at):
+        seen.add(q.pk)
         m = None
         for t in Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10]:
             m = mentioned_internal(t) or m
-        if m is None and q.handler_id and q.handler.member_id:
-            m = q.handler.member
+        if m is None and q.handler_id:  # umumiy akkaunt (@IT_StarGroup) — operatori (AN35 (3)); xodim — o'zi
+            h = q.handler
+            m = (h.contact.operator if h.contact_id and h.contact.operator_id else None) or (h.member if h.member_id else None)
         if (m is None or getattr(m, "level", "") == "EXT") and ONEC_SIDE_RX.search(q.answer_text or ""):
             m = onec_side_owner()  # kartada 1C tomoni kamchiligi (28697) — toifadan oldin (AN16), ichki ish
         if m is None and q.category:
@@ -254,6 +258,15 @@ def taskless_inner(start, end):
             m = q.entry.responsible
         if m is not None and getattr(m, "level", "") != "EXT":
             out.append((q, m.name))
+    # AN35 (4): xodim javob berib yopgan (yoki agent @ bilan chaqirgan), lekin vazifasi yo'q savollar — ijrochi ishni qilgan xodim
+    from .tasks import work_doer
+    done = (questions(start, end).filter(task__isnull=True, staff_replies__isnull=False).exclude(pk__in=seen).distinct()
+            .select_related("group", "user").order_by("created_at")[:200])
+    for q in done:
+        m = work_doer(q)
+        if m is not None:
+            out.append((q, m.name))
+    out.sort(key=lambda r: r[0].created_at)
     return out
 
 

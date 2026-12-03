@@ -180,12 +180,16 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   o'sha xodimga vazifa ochiladi (tashqi jamoa — Pro-target, Guzel — ko'rsatilsa vazifa yo'q). Savol «hal bo'ldi» bo'lgan bo'lsa —
   qayta ochiladi (admin paneldan yopgani — yo'q); e'tiborsiz qoldirilgan savolga va «@X rahmat» ga vazifa ochilmaydi. Vazifasi bor
   savol avtomatik (30 daqiqa) yopilmaydi.
-- **Agent «❌ hal bo'lmadi» bossa**, savolda vazifa yo'q bo'lsa — savolni qabul qilgan ichki xodim yoki toifa egasiga vazifa
-  (toifa egasi tashqi jamoa bo'lsa — yo'q).
+- **Agent «❌ hal bo'lmadi» bossa**, savolda vazifa yo'q bo'lsa — savolni qabul qilgan ichki xodim (IT support akkaunti — uning
+  operatori) yoki toifa egasiga vazifa (toifa egasi tashqi jamoa bo'lsa — yo'q).
+- **Xodim javob berib yopgan savol (AN35)** — bot javob bergan yoki Pro-target toifali bo'lsa ham, ichki xodimning ish javobidan keyin
+  hisob vazifasi (Done) ochiladi, ijrochi — ishni qilgan xodim (batafsil — «Support bot» bobida).
 - **Jonli kartada 1C tomoni kamchiligi** («Нет кода в СоответствиеТиповТРТ_Протаргет», «(сторона 1С)») — ish Pro-target'niki
   emas: javobdagi «Проверит Pro-target» o'rniga 1C tomoni mas'uli (Sozlamalar → toifa egalari, «onec_side»; standart —
   «Narx» toifasi egasi, Saidabror); agent «chiqmadi / не появилось» desa — unga vazifa.
-- Ertalabki hisobotda **«Vazifasiz ichki ish: N»** — odamga uzatilgan / «hal bo'lmadi», vazifa yo'q, mas'uli ichki xodim (havola bilan).
+- Ertalabki hisobotda **«Vazifasiz ichki ish: N»** — odamga uzatilgan / «hal bo'lmadi», vazifa yo'q, mas'uli ichki xodim (havola bilan);
+  shuningdek **xodim javob berib yopgan, lekin vazifasi yo'q** savollar (mas'ul — javob bergan xodim, IT support — operatori; agent @ bilan
+  chaqirgan ichki xodim). Shu ro'yxat 0 bo'lishi kerak.
   Hozirgi ochiq savollarga orqaga avtomatik vazifa ochilmaydi — faqat yangi voqealarda.
 
 ### Takroriy mijoz (🔁)

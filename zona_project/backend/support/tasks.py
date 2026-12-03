@@ -456,6 +456,55 @@ def mentions_internal(text):
 
 ANSWERED_REASON = "answered:"  # AN17 b: xodim javob bergan savol — vazifa hisob uchun ochilib, javob izohi bilan Done
 
+# AN35 (PM 02.12 17:30): xodimning yakunlovchi belgisi — mazmunsiz ko'rinsa ham ish javobi («☑️» 28974, «Проверьте» 28871)
+DONE_MARK_RX = re.compile(r"(?i)(✅|☑|✔|(?<!\w)(tayyor|готово|сделано|проверьте|tekshiring|tekshirib\s+ko.?ring)(?!\w))")
+
+
+def staff_doer(user):
+    """Ishni qilgan ichki xodim: umumiy akkaunt (@IT_StarGroup) — operatori; xodim — o'zi; EXT / jamoa / agent — None."""
+    if user is None:
+        return None
+    if user.contact_id and user.contact.operator_id:
+        return user.contact.operator
+    m = user.member if user.member_id else None
+    return m if m is not None and m.level != "EXT" and not m.is_team else None
+
+
+def reply_kind(text, q=None):
+    """Xodim javobi turi (AN35): "done" — ish javobi (yakun belgisi yoki mazmunli javob; va'da «Hozir tekshiraman» ham — vazifa
+    PRBC'da «Natijasi kutilmoqda» bilan ochiq qoladi, prbc.control); "" — ish emas (salom, «rahmat», «ok», «+», aniqlashtirish
+    «Toliq yozing», rad / yo'naltirish)."""
+    from prbc.tasks import meaningful, yes_no
+
+    from . import levels
+    from .engine import greeting_only, is_clarifying
+    t = (text or "").strip()
+    if DONE_MARK_RX.search(t):
+        return "done"
+    if not t or greeting_only(t) or is_clarifying(t) or not meaningful(t, question=q):
+        return ""
+    left = re.sub(r"(?i)\w*(?:tushund|тушунд|понял|принят)\w*", " ", levels.THANKS_RX.sub(" ", t))
+    if len(re.findall(r"[^\W\d_]", left)) < 4 and not (q is not None and yes_no(t, q)):
+        return ""  # «rahmat», «tushundim», «Принято»
+    return "done"
+
+
+def work_doer(q):
+    """AN35 (4): vazifasiz savolda ishni qilgan ichki xodim — yakunlovchi / ish javobi yozgan xodim (umumiy akkauntda — operator),
+    bo'lmasa agent @ bilan chaqirgan ichki xodim. -> Member yoki None (EXT, faqat salom / aniqlashtirish — None)."""
+    for a in (Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__operator")
+              .order_by("-created_at")[:10]):
+        late = q.resolved_at is not None and a.created_at > q.resolved_at and not DONE_MARK_RX.search(a.text or "")
+        doer = staff_doer(a.user)
+        if doer is not None and not late and reply_kind(a.text, q):  # hal bo'lgandan keyingi xushmuomala gap — ish emas
+            return doer
+    for t in (Message.objects.filter(question=q, kind=Message.INFO).exclude(text="").order_by("created_at")
+              .values_list("text", flat=True)[:10]):
+        m = mentioned_person(t) if "@" in t else None
+        if m is not None and getattr(m, "level", "") != "EXT":
+            return m
+    return None
+
 
 def owner_task(q, member, reason, tg=None):
     """AN9 (b): vazifasiz savol — ichki xodimga vazifa (xodim uni @ bilan ko'rsatgan yoki agent «hal bo'lmadi» bosgan).
@@ -474,7 +523,7 @@ def owner_task(q, member, reason, tg=None):
     tg_name = operator_tg(_tg_of(member, s))
     if not tg_name:
         return None
-    if q.resolution == Message.YES:
+    if q.resolution == Message.YES and not reason.startswith(ANSWERED_REASON):  # hisob vazifasi (AN35) savolni qayta ochmaydi
         # yopilgan savolga xodim ichki xodimni ko'rsatdi (28627 → 28530): savol qayta ochiladi, aks holda vazifa keyingi siklda
         # eski «hal bo'ldi» bilan yopilardi (PM 30.11 21:40)
         Message.objects.filter(pk=q.pk).update(resolution="", resolved_at=None, resolved_by="", status=Message.ESCALATED)

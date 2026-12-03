@@ -88,7 +88,8 @@ class BareTaskTests(Team, FixBase):
 
     def test_category_or_entry_rule_is_unchanged(self):
         q = self.question("klient chiqmayapti", category="client")                   # 28781: mas'ul — Pro-target
-        self.assertIsNone(self.reply(q, self.u_it, "Hozir to'g'rilab qo'yaman, kuting"))
+        # AN35 (PM 02.12 17:30): ishni ichki xodim qilyapti — ijrochi o'sha xodim (umumiy akkauntda — operator), toifa egasi emas
+        self.assertEqual(self.reply(q, self.u_it, "Hozir to'g'rilab qo'yaman, kuting").reason, "answered:Xusniddin")
         q = self.question("skidka chiqmayapti", category="promo")                    # 28743
         self.assertEqual(self.reply(q, self.u_said, "Пролонгация Ноября на Декабрь до 06.12.2026").reason, "answered:Saidabror")
 

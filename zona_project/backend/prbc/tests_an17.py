@@ -135,7 +135,8 @@ class AnsweredTaskTests(FixBase):
             q = self.question("savol " + text[:10], category="promo")
             self.assertIsNone(self.reply(q, user, text), text)
         q = self.question("klient chiqmayapti", category="client")  # mas'ul — Pro-target (EXT)
-        self.assertIsNone(self.reply(q, self.u_said, "Hozir to'g'rilab qo'yaman, kuting"))
+        # AN35 (PM 02.12 17:30): ishni ichki xodim qilyapti — ijrochi o'sha xodim (toifa egasi EXT bo'lsa ham)
+        self.assertEqual(self.reply(q, self.u_said, "Hozir to'g'rilab qo'yaman, kuting").reason, "answered:Saidabror")
 
     def test_it_support_account_counts(self):
         it = Member.objects.create(name="IT support", role="IT", department=self.said.department, level="L1", is_team=True)
@@ -153,8 +154,9 @@ class AutoClosedMentionTests(FixBase):
         start, end = timezone.now() - timedelta(hours=1), timezone.now() + timedelta(minutes=1)
         self.assertEqual([(x.pk, w) for x, w in control_report.taskless_inner(start, end)], [(q.pk, "Saidabror")])
         self.staff(q, "Yetkazish marshrutini qo'shdim, tekshiring")
-        self.assertEqual(control_report.taskless_inner(start, end), [])
+        # AN35 (4): xodim javob berib yopgan, vazifasi yo'q — endi ham ro'yxatda (ijrochi — ishni qilgan xodim)
+        self.assertEqual([(x.pk, w) for x, w in control_report.taskless_inner(start, end)], [(q.pk, "Saidabror")])
         ok = self.question("Rahmat oldim", category="client")
         Message.objects.filter(pk=ok.pk).update(resolution=Message.YES, resolved_by="avto: ma'lumot xabari", resolved_at=timezone.now())
-        self.assertEqual(control_report.taskless_inner(start, end), [])
+        self.assertEqual([x.pk for x, _w in control_report.taskless_inner(start, end)], [q.pk])     # xodimsiz «Rahmat oldim» — yo'q
         self.assertIsNotNone(st_tasks.mentioned_internal("@StargroupSaid"))

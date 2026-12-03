@@ -2,6 +2,14 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-03
+
+- **Xodim yopgan har bir ish — vazifa (AN35).** Bot javob bergan yoki Pro-target toifali savolni Saidabror, Xusniddin yoki IT support
+  akkaunti yopsa («✅✅✅ chiqib qayta kiring», «Проверьте», «☑️») — hisob uchun Done vazifa, ijrochi — ishni qilgan xodim (IT support
+  akkauntida — operator). «Toliq yozing» — aniqlashtirish, vazifa emas. Agent bot javobidan keyin «@ganiyevxusniddin» deb chaqirsa — o'sha
+  xodimga vazifa. «Hal bo'lmadi» da IT support akkaunti qabul qilgan savol — operatoriga. Ertalabki hisobotdagi «Vazifasiz ichki ish»
+  xodim yopgan, lekin vazifasiz savollarni ham ko'rsatadi.
+
 ## 2026-12-02
 
 - **Vazifa sarlavhasida hudud kodi saqlanadi.** «urganch k3 korib bering» kabi qisqa matn sarlavha bo'lmasa (keyingi xabar olinadi) ham

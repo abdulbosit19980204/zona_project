@@ -86,7 +86,8 @@ def not_solved_task(q, tg=None):
         member = None
         h = q.handler if q.handler_id else None
         if h is not None and h.is_staff:
-            member = h.member if h.member_id else (h.contact.member if h.contact_id else None)
+            # umumiy akkaunt (@IT_StarGroup) — operatori (AN35 (3), 29017); keyin xodimning o'zi / kontakt jamoasi
+            member = (h.contact.operator if h.contact_id and h.contact.operator_id else None) or                 (h.member if h.member_id else (h.contact.member if h.contact_id else None))
         if member is None and engine.ONEC_SIDE_RX.search(q.answer_text or ""):
             member = engine.onec_side_owner()  # kartada 1C tomoni kamchiligi — toifadan oldin (AN16)
         if member is None and q.category:
@@ -764,30 +765,31 @@ class Handler:
         """AN17 (b): bot ma'lumot so'ragan savolga ichki mas'ul (yoki umumiy IT support akkaunti) mazmunli javob berdi, vazifa yo'q —
         hisob uchun vazifa ochiladi va javob izohi bilan Done bo'ladi (prbc.control.push_status, reason «answered:»).
         (d): toifasiz va yozuvsiz savolga istalgan ichki xodim javob bersa ham — egasi _bare_owner. EXT javobi, test guruh,
-        aniqlashtirish — yo'q."""
+        aniqlashtirish — yo'q. AN35: bot javob bergan / uzatilgan savolni ichki xodim yopsa ham — ijrochi o'sha xodim."""
         try:
             from prbc.tasks import meaningful
 
             from . import tasks
-            if not meaningful(text, question=q):  # «Bor» yopiq savolga — ham javob (AN33, 28854)
+            mark = bool(tasks.DONE_MARK_RX.search(text or ""))  # «☑️», «✅» — yakun belgisi (AN35, 28974)
+            if not meaningful(text, question=q) and not mark:  # «Bor» yopiq savolga — ham javob (AN33, 28854)
                 return None
             m = user.member if user.member_id else None
             it = bool(user.contact_id and user.contact.operator_id)
             if self._bare(q):
-                if self._polite(text):
+                if self._polite(text) and not mark:
                     return None  # «rahmat», «Salom», «tushundim» — ish emas
                 p = m or (user.contact.member if user.contact_id else None)
                 if not it and (p is None or p.level == "EXT"):
                     return None
                 owner = self._bare_owner(q)
                 return tasks.owner_task(q, owner, f"{tasks.ANSWERED_REASON}{owner.name}", self.tg) if owner is not None else None
-            if not it and (m is None or m.level == "EXT" or m.is_team):
-                return None
-            owner = q.entry.responsible if q.entry_id and q.entry.responsible_id and q.entry.responsible.level != "EXT" else None
-            owner = owner or (engine.category_owner(q.category, group=q.group if q.group_id else None) if q.category else None)
-            if owner is None or getattr(owner, "level", "") == "EXT" or not (it or getattr(owner, "pk", None) == m.pk):
-                return None
-            return tasks.owner_task(q, owner, f"{tasks.ANSWERED_REASON}{owner.name}", self.tg)
+            # AN35 (PM 02.12 17:30): bot javob bergan / EXT toifali savolni ham ichki xodim yopsa — ijrochi ishni qilgan xodim
+            # (toifa egasi emas; umumiy akkauntda — operator). «Проверьте», «☑️» — yakun; va'da («Hozir tekshiraman») — vazifa ochiq
+            # qoladi (prbc.control «Natijasi kutilmoqda»)
+            doer = tasks.staff_doer(user)
+            if doer is None or not tasks.reply_kind(text, q) or (q.resolution == Message.YES and not mark):
+                return None  # hal bo'lgan savolga keyingi xushmuomala gap («Yaxshi, ishlaringizga omad») — ish emas
+            return tasks.owner_task(q, doer, f"{tasks.ANSWERED_REASON}{doer.name}", self.tg)
         except Exception:  # noqa: BLE001 — hisob vazifasi xodim javobini to'xtatmasin
             log.exception("answered task failed")
             return None
@@ -995,6 +997,8 @@ class Handler:
             Message.objects.filter(pk=info.pk).update(created_at=info.created_at)
         elif mode == MODE_LIVE:
             self._nudge(q, text)  # «Ответьте … до сих пор» — mas'ulga eslatma (M9)
+            if "@" in (text or ""):
+                self._mention_task(q, text)  # AN35 (2): agent bot javobidan keyin «@ganiyevxusniddin» — o'sha ichki xodimga vazifa (EXT — yo'q)
         # rasm yuklash, OCR va qayta javob — fon oqimida (yangi xabarlarni qabul qilish kutib qolmaydi)
         self._bg("_info_work", info.pk, q.pk, mode, bool(photo), asked)
         return info
@@ -2115,7 +2119,7 @@ class Handler:
         if q.status != Message.ANSWERED or corrected:
             q.status, q.stage, q.answered_by, q.answered_at = Message.ANSWERED, "staff", staff_name, when
             q.save()
-        if not self.history and (asked or (not loose and self._bare(q))):  # taxminiy bog'langan (reply'siz) javob — (d) ga kirmaydi
+        if not self.history and (asked or not loose):  # taxminiy bog'langan (reply'siz) javob — kirmaydi; AN35: bot javob bergan ham
             self._answered_task(q, user, text)
         if loose:
             return a  # bog'lanish taxminiy — bilim bazasiga o'rganilmaydi
