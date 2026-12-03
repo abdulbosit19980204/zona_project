@@ -23,6 +23,9 @@ class FakeList:
             return {"results": self.rows}
         return self.full[int(path.strip("/").split("/")[-1])]
 
+    def pages(self, path, params=None, max_pages=1, stop=None):
+        yield from self.get(path, params)["results"]
+
     def post(self, *a, **k):
         self.writes.append(a)
 
@@ -79,10 +82,22 @@ class GroupTaskTests(Base):
         self.assertIn("TASK-3476", lines[0])
         self.assertNotIn("TASK-3477", lines[0])
 
-    def test_list_without_source_reads_details(self):
+    def test_list_without_source_reads_details_only_for_group_projects_once(self):
+        Group.objects.filter(pk=self.group.pk).update(title="J&J-JOHNSON ROP")
         r = row(9007, "TASK-3479", 7)
         src = dict(r)
         r.pop("telegram_source")
-        fake = FakeList([r], full={9007: src})
+        other = {**row(9008, "TASK-9", 8), "project": {"id": 1, "name": "IT bo'limi"}}
+        other.pop("telegram_source")
+        nogroup = {**row(9009, "TASK-10", 9), "telegram_source": None}
+        lst = dict(nogroup)
+        lst.pop("telegram_source")
+        fake = FakeList([r, other, lst], full={9007: src, 9009: nogroup})
+        from django.core.cache import cache
+        cache.clear()
         self.assertEqual(group_tasks.scan(fake), 1)
-        self.assertIn("/tasks/9007/", fake.gets)
+        self.assertEqual(fake.gets.count("/tasks/9007/"), 1)
+        self.assertNotIn("/tasks/9008/", fake.gets)                                       # boshqa loyiha — o'qilmaydi
+        self.assertEqual(fake.gets.count("/tasks/9009/"), 1)
+        group_tasks.scan(fake)                                                            # ikkinchi aylanish — qayta o'qilmaydi
+        self.assertEqual((fake.gets.count("/tasks/9007/"), fake.gets.count("/tasks/9009/")), (1, 1))

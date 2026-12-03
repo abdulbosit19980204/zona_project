@@ -43,6 +43,26 @@ class Base(FlowBase):
         return Message.objects.get(message_id=mid), dec, fu
 
 
+class UnsavedStaffMessageTests(Base):
+    def test_reply_to_unsaved_staff_message_continues(self):
+        """Prod 29029: Samir Eldarning bazada saqlanmagan 461-xabariga reply qilgan (Eldar zanjirda 452 da javob bergan)."""
+        from zona.models import Member, TeamContact
+        pt = Member.objects.create(name="Pro-target", role="P", level="EXT", is_team=True)
+        TgUser.objects.filter(pk=self.eldar.pk).update(contact=TeamContact.objects.create(member=pt, name="Eldar", telegram="anarbekoov"))
+        q = self.root()
+        msg = group_msg(480, 600, R29029, reply_to=499)
+        msg["message"]["reply_to_message"]["from"] = {"id": 601, "first_name": "Eldar"}
+        from . import engine
+        human = engine.Decision("", None, 0, "", True, [])
+        with mock.patch("support.engine.decide", return_value=human) as dec:
+            self.h().handle(msg)
+        m = Message.objects.get(message_id=480)
+        self.assertEqual((m.kind, m.question_id), (Message.INFO, q.pk))
+        dec.assert_not_called()
+        q.refresh_from_db()
+        self.assertEqual(q.status, Message.ESCALATED)
+
+
 class ContinueTests(Base):
     def test_29029_reply_to_staff_next_day_reopens_root(self):
         q = self.root()

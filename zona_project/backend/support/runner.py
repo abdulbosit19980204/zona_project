@@ -525,6 +525,11 @@ class Handler:
                 # bot saqlamagan xabarga reply (T8): muallifi o'zi / noma'lum bo'lsa va yangi identifikator yo'q — ochiq
                 # savolining davomi; boshqa agentning xabariga reply — alohida savol
                 author = self._reply_author(msg, sender)
+                sroot = self._staff_thread_root(chat["id"], user, msg) if not author and not self.history else None
+                if (sroot is not None and self._reply_is_new_issue(sroot, text, photo)
+                        and self._case_continues(sroot, None, text, photo, mode)):
+                    # AN42: bazada saqlanmagan xodim xabariga ertasi kun «нету / как исправить» (29029 → 461, Eldar) — o'sha savol
+                    return self._continue_case(msg, group, user, text, photo, sroot, mode)
                 origin = self._bot_message_question(chat["id"], reply_to) if not author and not self.history else None
                 if (origin is not None and origin.user_id != user.pk and (text or "").strip() and not photo
                         and not conversation.issue_mark(origin, text)):
@@ -1630,6 +1635,20 @@ class Handler:
                 q = m if m.kind == Message.QUESTION else m.question
                 return q if q is not None and q.kind == Message.QUESTION else None
         return None
+
+    def _staff_thread_root(self, chat_id, user, msg):
+        """AN42: reply qilingan (bazada saqlanmagan) xabar muallifi xodim — savol egasining 3 kun ichidagi, shu xodim ishtirok etgan
+        oxirgi savoli (29029: Eldarning 461-xabari, Eldar 28856 zanjirida 452 da javob bergan) yoki None."""
+        fr = (msg.get("reply_to_message") or {}).get("from") or {}
+        if not fr.get("id") or fr.get("is_bot") or user is None:
+            return None
+        staff = TgUser.objects.filter(tg_id=fr["id"]).first()
+        if staff is None or not staff.is_staff:
+            return None
+        since = timezone.now() - timezone.timedelta(days=self.CONTINUE_DAYS)
+        return (Message.objects.filter(bot=self.bot, chat_id=chat_id, user=user, kind=Message.QUESTION, created_at__gte=since,
+                                       staff_replies__user=staff)
+                .exclude(stage="dup").exclude(status=Message.IGNORED).order_by("-created_at").first())
 
     def _reply_author(self, msg, sender):
         """Bot saqlamagan xabarga reply — muallif: "self" (o'zi), "other" (boshqa agent), "" (noma'lum, bot yoki xodim)."""

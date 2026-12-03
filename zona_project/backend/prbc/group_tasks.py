@@ -33,28 +33,44 @@ def source_of(src):
     return int("-100" + m.group(1)), int(m.group(2)) if m.group(2) else None, int(mid)
 
 
-def scan(client):
-    """Oxirgi vazifalar ichidan bizning guruhlardan ochilganlarini nusxalash va savolga bog'lash. -> nechta yangilandi."""
+def scan(client, max_pages=4):
+    """Oxirgi vazifalar ichidan bizning guruhlardan ochilganlarini nusxalash va savolga bog'lash. -> nechta yangilandi.
+
+    Ro'yxat javobida telegram_source yo'q (prod 03.12) — to'liq o'qish faqat loyihasi guruhimiz nomi bilan bir xil vazifaga
+    (J&J agenti vazifasi — «J&J-JOHNSON ROP» loyihasida) va faqat yangi / o'zgarganiga (kesh), PRBC'ga ortiqcha so'rov yo'q."""
+    from django.core.cache import cache
+
     from support.models import Group
 
     from .tasks import _dt, _mirror
-    chats = set(Group.objects.filter(is_active=True).values_list("chat_id", flat=True))
+    groups = {(g.title or "").strip().lower(): g.chat_id for g in Group.objects.filter(is_active=True)}
+    chats = set(groups.values())
     ours = set(Task.objects.exclude(kind=GROUP).values_list("prbc_id", flat=True))
     n = details = 0
-    for it in items_of(client.get("/tasks/", {"ordering": "-id", "page_size": SCAN_PAGE})):
+    for it in client.pages("/tasks/", {"ordering": "-id"}, max_pages=max_pages):
         if it.get("id") in ours:
             continue
-        t = Task.objects.filter(prbc_id=it["id"]).first()
+        t = Task.objects.filter(prbc_id=it["id"], kind=GROUP).first()
+        upd = str(it.get("updated_at") or "")
         if "telegram_source" not in it:
+            project = it.get("project")
+            pname = ((project.get("name") if isinstance(project, dict) else "") or "").strip().lower()
+            if t is None and pname not in groups:
+                continue  # guruhimiz loyihasi emas
             if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")):
                 continue  # o'zgarmagan
+            key = f"prbc:grptask:{it['id']}"
+            if t is None and cache.get(key) == upd:
+                continue  # tekshirilgan, guruhdan emas
             if details >= DETAILS_PER_RUN:
                 break
             try:
-                it = client.get(f"/tasks/{it['id']}/")
+                full = client.get(f"/tasks/{it['id']}/")
             except PrbcError:
                 continue
             details += 1
+            cache.set(key, upd, 7 * 86400)
+            it = full
         chat, topic, mid = source_of(it.get("telegram_source"))
         if chat is None or chat not in chats:
             continue
