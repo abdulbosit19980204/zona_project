@@ -57,11 +57,11 @@ def scan(client, max_pages=4):
             pname = ((project.get("name") if isinstance(project, dict) else "") or "").strip().lower()
             if t is None and pname not in groups:
                 continue  # guruhimiz loyihasi emas
-            if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")):
-                if not (t.sync or {}).get("question") and (t.sync or {}).get("tg_chat"):
-                    sy = t.sync
+            sy = (t.sync or {}) if t is not None else {}
+            if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")) and (sy.get("question") or "creator" in sy):
+                if not sy.get("question") and sy.get("tg_chat"):
                     link(t, sy["tg_chat"], sy.get("tg_topic"), sy.get("tg_msg"), sy.get("creator", ""))  # bazadan qayta urinish
-                continue  # o'zgarmagan
+                continue  # o'zgarmagan (bog'lanmagan, muallifi saqlanmagan eski nusxa — bir marta to'liq o'qiladi)
             key = f"prbc:grptask:{it['id']}"
             if t is None and cache.get(key) == upd:
                 continue  # tekshirilgan, guruhdan emas
