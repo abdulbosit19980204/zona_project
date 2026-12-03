@@ -840,8 +840,8 @@ class Handler:
             # (toifa egasi emas; umumiy akkauntda — operator). «Проверьте», «☑️» — yakun; va'da («Hozir tekshiraman») — vazifa ochiq
             # qoladi (prbc.control «Natijasi kutilmoqda»)
             doer = tasks.staff_doer(user)
-            if doer is None or not tasks.reply_kind(text, q) or (q.resolution == Message.YES and not mark):
-                return None  # hal bo'lgan savolga keyingi xushmuomala gap («Yaxshi, ishlaringizga omad») — ish emas
+            if doer is None or not tasks.reply_kind(text, q):
+                return None  # xushmuomala gap / so'roq / yo'naltirish — ish emas; yopilgandan keyingi ish javobi — ish (AN44 (2))
             return tasks.owner_task(q, doer, f"{tasks.ANSWERED_REASON}{doer.name}", self.tg)
         except Exception:  # noqa: BLE001 — hisob vazifasi xodim javobini to'xtatmasin
             log.exception("answered task failed")
@@ -2163,8 +2163,10 @@ class Handler:
             if many:  # bitta xabarda bir nechta mijoz — har biri alohida holat (T4)
                 ack = many + "\n" + ack
             kb = review.ack_buttons(q, settings)  # noto'g'ri mas'ul / yo'naltirish ham "⚠️ Xato javob" bilan belgilanadi
-            sent = (self._pg().finish(engine.html.escape(ack), kb)
-                    or self._safe_send(q.chat_id, engine.html.escape(ack), reply_to=q.message_id, buttons=kb))
+            # AN10 (1), PM 03.12 17:30: uzatish xabari progress-xabar tahririsiz, to'g'ridan-to'g'ri va qisqa timeout bilan (5 s × 2) —
+            # progress tahriri navbat qulfini (10 s) va 12 s × urinishlarni kutib 33 s gacha cho'zilardi (29028, 29035)
+            self._pg().drop()
+            sent = self._safe_send(q.chat_id, engine.html.escape(ack), reply_to=q.message_id, buttons=kb, timeout=5, retries=1)
             if sent:
                 Message.objects.filter(pk=q.pk).update(bot_reply_id=sent.get("message_id"))
         else:
@@ -2780,9 +2782,9 @@ class Handler:
         if getattr(self, "_t_reply", 0) is None:
             self._t_reply = time.monotonic()
 
-    def _safe_send(self, chat_id, text, reply_to=None, buttons=None):
+    def _safe_send(self, chat_id, text, reply_to=None, buttons=None, timeout=None, retries=2):
         try:
-            sent = self.tg.send(chat_id, text, reply_to=reply_to, buttons=buttons)
+            sent = self.tg.send(chat_id, text, reply_to=reply_to, buttons=buttons, timeout=timeout, retries=retries)
             if sent and getattr(self, "_t_reply", 0) is None:
                 self._t_reply = time.monotonic()  # guruhga birinchi javob ketgan payt (tezlik o'lchovi)
             return sent
@@ -2802,9 +2804,16 @@ LEARN_CASE_RX = re.compile(r"(?i)(?<!\w)(yuborildi|yubordim|berdim|berildi|qildi
                            r"исправлен\w*|добавил\w*|добавлен\w*|удалил\w*|удален\w*|сделал\w*|сделано|готово|открыл\w*|"
                            # AN38 (g), PM 03.12 16:35: «Sizga qr code jonatdim», «Ей логин и пароль изменили»
                            r"jo.?natdim|jonatdim|жўнатдим|жонатдим|изменил\w*|поменял\w*|сменил\w*)(?!\w)")
+# AN38 (j): F.I.Sh. — otasining ismi qo'shimchasi, familiya + ism yoki ketma-ket 3 ta bosh harfli so'z (registrga sezgir)
+_UP, _LO = "A-ZА-ЯЁЎҚҒҲ", "a-zа-яёўқғҳ'ʻ’"
+PERSON_NAME_RX = re.compile(
+    rf"(?<![{_UP}{_LO}])[{_UP}][{_LO}]{{2,}}(?:ovich|evich|ovna|evna|o.?g.?li|ugli|qizi|kizi|ович|евич|овна|евна|угли|ўғли|қизи|кизи)(?![{_LO}])"
+    rf"|(?<![{_UP}{_LO}])[{_UP}][{_LO}]{{2,}}(?:ov|ova|ev|eva|ов|ова|ев|ева|ин|ина)\s+[{_UP}][{_LO}]{{2,}}(?![{_LO}])"
+    rf"|(?<![{_UP}{_LO}])[{_UP}][{_LO}]{{2,}}\s+[{_UP}][{_LO}]{{2,}}\s+[{_UP}][{_LO}]{{2,}}(?![{_LO}])"
+    rf"|(?<![{_UP}{_LO}])[{_UP}]{{3,}}(?:OV|OVA|EV|EVA|ОВ|ОВА|ЕВ|ЕВА)\s+[{_UP}]{{3,}}(?![{_UP}])")
 # shu holatga ishora («Это не аптека», «У вас не правильно механика», «Sizga …») — qisqa, ko'rsatmasiz javob nomzod emas
 CASE_REF_RX = re.compile(r"(?i)(?<!\w)(это|у\s+вас|ей|ему|sizga|sizda|сизга|сизда)(?!\w)")
-CASE_NUMBER_RX = re.compile(r"(?i)\d{1,3}(?:[ .,]\d{3})+|\d{5,}|[A-Z]{2,5}-\d{4,}|№\s?\d+|UZ-\d{6,}")
+CASE_NUMBER_RX = re.compile(r"(?i)\d{1,3}(?:[ .,]\d{3})+|(?<!\d)\d{5,}(?!\d)|[A-Z]{2,5}-\d{4,}|№\s?\d+|UZ-\d{6,}")  # AN38 (k): 0x08 bayti o'rniga
 SHOT_NAME_RX = re.compile(r"(?im)^\W*(screenshot|скриншот|снимок\s+экрана|img[_\-]?\d+)\b[^\n]*$")
 
 
@@ -2823,6 +2832,11 @@ def staff_knowledge(answer):
         return False  # savolga savol bilan javob — aniqlashtirish («В уведомлениях что написано? …»)
     if (DONE_MARK_RX.search(a) or LEARN_CASE_RX.search(a)) and words <= 12:
         return False  # shu holatda bajarilgan ish
+    first = re.split(r"[.!?\n]", (answer or "").strip(), maxsplit=1)[0]
+    if DONE_MARK_RX.search(first) or LEARN_CASE_RX.search(first):
+        return False  # AN38 (i): birinchi gapda bajarildi belgisi / shu holat fe'li («Она добавлена. …», «✅✅ …») — so'z sonidan qat'i nazar
+    if PERSON_NAME_RX.search(answer or ""):
+        return False  # AN38 (j): javobda F.I.Sh. — bilim bazasiga shaxs ma'lumoti tushmasin (#2514)
     from .tasks import IMPERATIVE_RX
     if not IMPERATIVE_RX.search(a) and (words <= 2 or (words <= 6 and CASE_REF_RX.search(a))):
         return False  # AN38 (g): shu holat bayoni — «Видео нет», «Это не аптека», «У вас не правильно механика»

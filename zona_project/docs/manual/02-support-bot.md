@@ -178,6 +178,10 @@ faollashadi.
   operatori / xodim kartasi yo'q) javob bersa — vazifa Xusniddinga yoki toifa egasiga tushirilmaydi; ertalabki hisobotda «PRBC'da
   bog'lanmagan ijrochi» qatorida («… savolga javob (vazifasiz)»). Egasi ularni PRBC'da bog'lagach — avvalgidek. «Nima muommo» (so'roq),
   «Yaxshi, ishlaringizga omad», «Понятно» — ham ish emas; «Hozir tekshiraman» — ish (va'da, vazifa ochiq qoladi).
+  **Tugma bilan yopilgan savol (AN44):** ichki xodim «✅ Javob berildi» bossa va savolda vazifa yo'q bo'lsa — hisob uchun Done vazifa
+  (ijrochi — bosgan xodim, IT support akkaunti — operatori); «⏳ Jarayonda» — ochiq vazifa. Tashqi jamoa bossa — vazifa yo'q. Agent erta
+  «Спасибо» yozib savol yopilgandan keyin xodim yozgan ish javobi («Marshrutga qo'shing!») ham ish: o'sha agentning shu oiladagi ochiq
+  vazifasiga takror, bo'lmasa — Done vazifa. Kech «Raxmat», «ok» — avvalgidek ish emas.
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
 - **Ertasi kun ham — o'sha savol (AN42).** Savol egasi **3 kun ichida** savol zanjiridagi xodim xabariga yoki bot javobiga reply qilib
@@ -222,7 +226,9 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   almashmaydi. Xodimga yozilgan gap («@anarbekoov Почему…»), «Не знаю, это вопрос к …», «К Саиду тогда», «?» siz so'roq gap
   («Почему…», «Nima muommo»; so'roqdan keyin ko'rsatma bo'lsa — «Nima muammo, app ni oching» — javob), «Operatorizdan so'rang»,
   shu holat bayoni («Это не аптека», «У вас не правильно механика», «Видео нет», «Ей логин и пароль изменили», «Sizga qr code jo'natdim»)
-  — ham yozuv emas; «Marshrutga qo'shing!» kabi qisqa ko'rsatma — nomzod. Sarlavha faqat UZ-kod bo'lsa — keyingi mazmunli qator olinadi. **Avto-tasdiq** (ishonchli xodim) yo'q: javob bergan PRBC'da bog'lanmagan bo'lsa yoki
+  — ham yozuv emas; «Marshrutga qo'shing!» kabi qisqa ko'rsatma — nomzod. Sarlavha faqat UZ-kod bo'lsa — keyingi mazmunli qator olinadi.
+  Birinchi gapida bajarildi belgisi yoki shu holat fe'li bor javob («Она добавлена. …», «✅✅ …») uzun bo'lsa ham, ichida odamning
+  F.I.Sh. bor javob esa umuman nomzod bo'lmaydi (bilim bazasiga shaxs ma'lumoti tushmaydi). **Avto-tasdiq** (ishonchli xodim) yo'q: javob bergan PRBC'da bog'lanmagan bo'lsa yoki
   javobda summa / hujjat raqami / UZ-kod bo'lsa — nomzod navbatga tushadi.
 - **Xodim javobimi yoki aniqlashtirishmi.** «Код тт дайте», «TT kodini bering», «Фото магазина скиньте», «?» bilan tugagan
   matn — aniqlashtirish (javob sifatida o'rganilmaydi). «?» siz **ko'rsatma yoki izoh** — «переподключите этот код»,

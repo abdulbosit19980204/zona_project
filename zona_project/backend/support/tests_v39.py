@@ -48,7 +48,8 @@ class WeakRuleOwnerTests(OpenBase):
         with mock.patch.object(engine, "ai_answer", return_value=None):
             self.h().handle(group_msg(700, 1, "qandaydir mutlaqo notanish muammo xyzzy plugh", username="agent1"))
         q = Message.objects.get(message_id=700, kind=Message.QUESTION)
-        ack = next(m for m in self.tg.sent if m["reply_to"] == 700 or m["text"].startswith("Savolingiz"))
+        from .tests import visible  # AN10 (1): oraliq xabar o'chadi, uzatish xabari alohida yuboriladi
+        ack = next(m for m in visible(self.tg) if m["reply_to"] == 700 or m["text"].startswith("Savolingiz"))
         datas = [b["callback_data"] for row in (ack["buttons"] or []) for b in row]
         self.assertEqual(datas, [f"bad:{q.id}"])
 

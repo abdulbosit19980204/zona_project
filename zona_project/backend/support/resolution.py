@@ -258,6 +258,7 @@ def press(tg, q, user, val, msg_id=None, admin_chat_id=None):
     q.handler = user
     if val == "w":
         mark(q, WORK, f"xodim: {who}")
+        _button_task(q, user, tg, done=False)  # AN44 (1): «⏳ Jarayonda» — ishni olgan ichki xodimga ochiq vazifa
         if tg is not None and msg_id:
             try:  # tugmalar qoladi: keyin shu xabarda "javob berildi" bosiladi
                 tg.edit_text(q.chat_id, msg_id, html.escape(WORK_TEXT[_lang(q)].format(who=who)), buttons=prompt_buttons(q))
@@ -265,8 +266,24 @@ def press(tg, q, user, val, msg_id=None, admin_chat_id=None):
                 log.info("work prompt edit: %s", e)
         return "Belgilandi: jarayonda. Keyinroq eslatamiz.", False
     mark(q, YES, f"xodim: {who}")
+    _button_task(q, user, tg, done=True)  # AN44 (1): «✅ Javob berildi» — vazifasiz savolga hisob (Done) vazifasi, ijrochi — bosgan xodim
     close_prompts(tg, q, html.escape(STAFF_DONE[_lang(q)].format(who=who)))
     return "Savol yopildi — rahmat!", False
+
+
+def _button_task(q, user, tg, done):
+    """AN44 (PM 03.12 17:30): xodim tugma bilan yopgan / ishga olgan savol vazifasiz qolmasin (29246, 29300 — Said «✅ Javob berildi»).
+    Ijrochi — tugmani bosgan ichki xodim (umumiy akkauntda — operator); tashqi jamoa va bog'lanmagan xodim — vazifa yo'q."""
+    try:
+        from . import tasks
+        doer = tasks.staff_doer(user)
+        if doer is None or tasks.unbound_staff(user):
+            return None
+        reason = tasks.ANSWERED_REASON if done else tasks.WORK_REASON
+        return tasks.owner_task(q, doer, f"{reason}{doer.name}", tg)
+    except Exception:  # noqa: BLE001 — vazifa xatosi tugma javobini to'xtatmasin
+        log.exception("button task failed")
+        return None
 
 
 def target_of(bot, chat_id, message_id):

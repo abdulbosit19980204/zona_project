@@ -4,6 +4,14 @@
 
 ## 2026-12-03
 
+- **Bilim nomzodlari (AN38, PM 18:50).** «Она добавлена. …», «✅✅ …» bilan boshlangan va F.I.Sh. bor javob — nomzod emas; avto-tasdiq
+  to'sig'i 5+ xonali raqamni (katalog kodi, INN) ham taniydi.
+- **Uzatish xabari tez (AN10).** «Mutaxassis ko'rib chiqadi» xabari oraliq (progress) xabarni tahrirlamasdan, darhol yuboriladi (5 s ×
+  2 urinish) — oldin tarmoq osilganda 33 s gacha cho'zilardi. Sekin (2 s dan uzun) yoki uzilgan Telegram so'rovlari server jurnaliga
+  yoziladi (`tg sendMessage sekin: … ms`).
+- **Tugma bilan yopilgan ish ham vazifa (AN44).** «✅ Javob berildi» (Saidabror, Xusniddin, IT support) — hisob uchun Done vazifa,
+  «⏳ Jarayonda» — ochiq vazifa; agent erta «Спасибо» degandan keyingi xodim ko'rsatmasi ham ish. Pro-target tugmasi — vazifa yo'q.
+- **Jonli AI — haqiqiy 8 s (AN10).** Bitta modelga urinish 8 soniyadan oshmaydi (oldin Claude kutubxonasi qayta urib 16 s gacha cho'zardi).
 - **Bilim nomzodlari — shu holat bayoni ham emas (AN38, PM 16:35).** «Operatorizdan so'rang», «Это не аптека», «У вас не правильно
   механика», «Видео нет», «Ей логин и пароль изменили», «Sizga qr code jo'natdim» — yozuv yaratilmaydi; «Marshrutga qo'shing!» — nomzod.
   «Nima muammo … app ni oching» — xodim ishi (ko'rsatma bor).

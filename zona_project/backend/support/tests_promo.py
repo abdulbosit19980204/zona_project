@@ -97,7 +97,8 @@ class FlowTests(ControlsBase):
     def test_complete_at_once_no_question(self):
         h = self.handler()
         h.handle(group_msg(1, 10, "Klientga UZ-00049130 «Max Fun 26+4» aksiyasini qoshib bering Navoiy SR1"))
-        texts = [m["text"] for m in self.tg.sent]
+        from .tests import visible
+        texts = [m["text"] for m in visible(self.tg)]  # AN10 (1): oraliq xabar o'chadi, uzatish xabari alohida yuboriladi
         self.assertFalse(any("Nuqta kodi" in t for t in texts))  # hech narsa so'ralmadi
         self.assertIn("Max Fun 26+4", texts[0])  # guruhga — xulosa (keyingisi — admin chatiga «odamga uzatildi»)
         q = Message.objects.get(message_id=1)

@@ -317,7 +317,9 @@ kungi 📊 AI hisoboti.
 sinaladi (o'zgartirish: server muhitida `ZONA_AI_LIVE_PER_CALL`). Vaqti tugagan modeldan keyin **boshqa model** sinaladi (bir model
 bir nechta kalitda bo'lsa ham). Model (kalitdan qat'i nazar) **ketma-ket 2 marta** vaqtida javob bermasa — u
 **20 daqiqa** barcha jarayonlarda (bot, panel, worker) zanjir oxirida. Umumiy muddat tugagach sinalmagan modellar AI
-xatolari statistikasiga yozilmaydi (oldin soxta «Javob muddati tugadi» xatolari ko'payardi).
+xatolari statistikasiga yozilmaydi (oldin soxta «Javob muddati tugadi» xatolari ko'payardi). 8 soniya — **haqiqiy devor soati**
+(03.12 dan): model javobni bo'laklab yuborsa yoki kutubxona o'zi qayta ursa ham bitta urinish 8 s dan oshmaydi (jonli savolda Claude
+kutubxonasi qayta urinmaydi; oldin 8 + 8 = 16 s bo'lardi).
 
 ---
 

@@ -144,8 +144,9 @@ def _anthropic_client(provider):
         import anthropic
     except ImportError as e:
         raise AIError("anthropic paketi o'rnatilmagan: pip install stargroup-zona[ai]") from e
+    live = bool(getattr(_LOCAL, "per_call", None))  # jonli savol: SDK o'zi qayta urinmasin (8 s × 2 = 16 s bo'lardi, AN10)
     return anthropic, anthropic.Anthropic(api_key=api_key(provider) or None, base_url=provider.base_url or None,
-                                          timeout=_timeout(), max_retries=1)
+                                          timeout=_timeout(), max_retries=0 if live else 1)
 
 
 def _call_anthropic(provider, model, system, user, schema, max_tokens, effort, temperature):
@@ -320,6 +321,14 @@ def call(provider, model, system, user, schema=None, max_tokens=4000, effort="",
     if schema and provider.kind != "anthropic":
         system += "\n\nJavobni FAQAT shu JSON sxemaga mos yagona JSON obyekt sifatida qaytar:\n" + json.dumps(schema, ensure_ascii=False)
     fn = {"anthropic": _call_anthropic, "gemini": _call_gemini}.get(provider.kind, _call_openai)
+    pc = getattr(_LOCAL, "per_call", None)
+    if pc:
+        # AN10 (PM 03.12 17:30): jonli savolda bitta modelga HAQIQIY umumiy chegara (devor soati) — HTTP o'qish timeout'i javob
+        # bo'laklab kelsa yoki SDK qayta ursa umumiy vaqtni cheklamaydi (37 tadan 4 tasi 8,5 s dan oshgan). Vaqt tugasa — xato,
+        # zanjirdagi keyingi model yoki odamga uzatish (AI kutilmaydi)
+        left = time_left()
+        limit = max(1.0, min(float(pc), left - 0.5 if left is not None else float(pc)))
+        return _hard_limit(fn, (provider, model, system, user, schema, max_tokens, effort or None, temperature), limit)
     # vaqtinchalik xatolar (limit, server band) — qisqa kutib qayta urinish; bepul tariflarda tez-tez uchraydi
     for attempt, wait in enumerate((1.5, None)):  # bir marta qisqa kutish; keyin zanjirdagi boshqa model
         try:
@@ -328,6 +337,31 @@ def call(provider, model, system, user, schema=None, max_tokens=4000, effort="",
             if e.status not in RETRY_STATUS or wait is None:
                 raise
             time.sleep(wait)
+
+
+_POOL = None
+
+
+def _hard_limit(fn, args, seconds):
+    """fn(*args) ni alohida oqimda; `seconds` da tugamasa — AIError (oqim o'z HTTP timeout'i bilan tugaydi, natijasi tashlanadi)."""
+    global _POOL
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+    if _POOL is None:
+        _POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="ai-live")
+    until, pc = getattr(_LOCAL, "until", None), getattr(_LOCAL, "per_call", None)
+
+    def run():
+        _LOCAL.until, _LOCAL.per_call = until, pc  # oqimda ham o'sha chegaralar (HTTP timeout, SDK qayta urinmasin)
+        try:
+            return fn(*args)
+        finally:
+            _LOCAL.until = _LOCAL.per_call = None
+
+    fut = _POOL.submit(run)
+    try:
+        return fut.result(timeout=seconds)
+    except FutureTimeout:
+        raise AIError(f"Model {seconds:.0f} s ichida javob bermadi (jonli chegara)") from None
 
 
 RETRY_STATUS = {429, 500, 502, 503, 504}

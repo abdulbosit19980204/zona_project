@@ -496,6 +496,7 @@ def mentions_internal(text):
 
 
 ANSWERED_REASON = "answered:"  # AN17 b: xodim javob bergan savol — vazifa hisob uchun ochilib, javob izohi bilan Done
+WORK_REASON = "staff-work:"    # AN44: xodim «⏳ Jarayonda» bosdi — ishni oldi, ochiq vazifa (yakuni — odatdagi Done)
 
 # AN35 (PM 02.12 17:30): xodimning yakunlovchi belgisi — mazmunsiz ko'rinsa ham ish javobi («☑️» 28974, «Проверьте» 28871)
 DONE_MARK_RX = re.compile(r"(?i)(✅|☑|✔|(?<!\w)(tayyor|готово|сделано|проверьте|tekshiring|tekshirib\s+ko.?ring)(?!\w))")
@@ -584,9 +585,14 @@ def work_doer(q):
     bo'lmasa agent @ bilan chaqirgan ichki xodim. -> Member yoki None (EXT, faqat salom / aniqlashtirish — None)."""
     for a in (Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__operator")
               .order_by("-created_at")[:10]):
-        late = q.resolved_at is not None and a.created_at > q.resolved_at and not DONE_MARK_RX.search(a.text or "")
         doer = staff_doer(a.user)
-        if doer is not None and not late and reply_kind(a.text, q):  # hal bo'lgandan keyingi xushmuomala gap — ish emas
+        # AN44 (2): yopilgandan keyingi ish javobi («Marshuritga qoshing!» agentning erta «Спасибо» sidan keyin) — ish;
+        # xushmuomala gap («Raxmat», «ok», «Yaxshi, ishlaringizga omad») reply_kind'da allaqachon ish emas
+        if doer is not None and reply_kind(a.text, q):
+            return doer
+    if (q.resolved_by or "").startswith("xodim:") and q.handler_id:
+        doer = staff_doer(q.handler)  # AN44 (1): «✅ Javob berildi» tugmasi bilan yopgan ichki xodim (matnsiz)
+        if doer is not None and not unbound_staff(q.handler):
             return doer
     for t in (Message.objects.filter(question=q, kind=Message.INFO).exclude(text="").order_by("created_at")
               .values_list("text", flat=True)[:10]):

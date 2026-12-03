@@ -268,7 +268,8 @@ def taskless_inner(start, end):
             out.append((q, m.name))
     # AN35 (4): xodim javob berib yopgan (yoki agent @ bilan chaqirgan), lekin vazifasi yo'q savollar — ijrochi ishni qilgan xodim
     from .tasks import work_doer
-    done = (questions(start, end).filter(task__isnull=True, staff_replies__isnull=False).exclude(pk__in=seen).distinct()
+    done = (questions(start, end).filter(task__isnull=True).filter(Q(staff_replies__isnull=False) | Q(resolved_by__startswith="xodim:"))
+            .exclude(pk__in=seen).distinct()
             .select_related("group", "user").order_by("created_at")[:200])
     for q in done:
         m = work_doer(q)

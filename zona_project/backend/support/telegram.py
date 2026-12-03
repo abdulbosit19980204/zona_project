@@ -5,6 +5,7 @@ umumiy oqim soniyasiga ≤ 25; 429 javobida Telegram aytgan `retry_after` kutila
 """
 import io
 import json
+import logging
 import threading
 import time
 import urllib.error
@@ -12,6 +13,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
+log = logging.getLogger("support")
 API = "https://api.telegram.org"
 CHAT_GAP = 1.2       # bitta guruhga ketma-ket xabarlar orasidagi minimal vaqt (s); Telegram: ~20/daq
 GLOBAL_GAP = 0.04    # umumiy: soniyasiga ~25 xabar
@@ -48,6 +50,15 @@ def replied_to(chat_id, message_id):
         return None
 
 
+SLOW_MS = 2000  # AN10 (1): Telegram chaqiruvi shundan uzoq bo'lsa — jurnalga (davomiylik, usul, urinish)
+
+
+def _slow(method, t0, attempt):
+    ms = int((time.monotonic() - t0) * 1000)
+    if ms >= SLOW_MS and method != "getUpdates":  # getUpdates — uzun so'rov (long-poll), o'zi kutadi
+        log.warning("tg %s sekin: %d ms (urinish %d)", method, ms, attempt + 1)
+
+
 class Client:
     # Tarmoq ba'zan "osilib" qoladi (so'rov ketgan, javob kelmaydi): uzoq kutish o'rniga qisqa timeout va tez qayta urinish.
     # Odatda Telegram <1 s da javob beradi; 12 s — ulanish o'lgan degani.
@@ -66,15 +77,18 @@ class Client:
         req = urllib.request.Request(f"{self.base}/bot{self.token}/{method}", data=data,
                                      headers={"Content-Type": "application/json"})
         for attempt in range(retries + 1):
+            t0 = time.monotonic()
             try:
                 with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
                     body = json.loads(r.read().decode("utf-8"))
+                _slow(method, t0, attempt)
             except urllib.error.HTTPError as e:
                 try:
                     body = json.loads(e.read().decode("utf-8"))
                 except Exception:  # noqa: BLE001
                     body = {"ok": False, "error_code": e.code, "description": str(e)}
             except (urllib.error.URLError, TimeoutError, OSError) as e:
+                log.warning("tg %s: %s — %d ms (urinish %d / %d)", method, e, int((time.monotonic() - t0) * 1000), attempt + 1, retries + 1)
                 if attempt < retries:
                     time.sleep(0.3 * (attempt + 1))
                     continue

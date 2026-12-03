@@ -107,6 +107,12 @@ Panel ikkita manzilda ochiladi — bitta tizim, bitta baza, login va parollar bi
    ishlatiladigan 15 standart × 5 ta haqiqiy agent iborasi (Claude standartga qo'shgan savollar, bot o'shanda topa
    olmagan matnlar) AI'siz topiladimi; topilmaganlari ro'yxat bilan.
 
+### Telegram so'rovlari sekin / uzilsa
+Support-bot har bir Telegram so'rovi 2 soniyadan uzoq davom etsa yoki uzilsa, jurnalga yozadi: `tg sendMessage sekin: 5120 ms (urinish 1)`,
+`tg getUpdates: The read operation timed out — 13004 ms (urinish 1 / 1)`. Tekshirish: `journalctl -u foydali-support-bot | grep "tg "`.
+Uzatish xabari 5 s timeout bilan 2 marta urinadi. getUpdates uzilishi (long-poll) — bot keyingi so'rovda davom etadi; davriy bo'lsa
+(har ~9–10 daqiqa) — server tarmog'i / Telegram tomoni, jurnaldagi vaqtlar bilan tahlil qilinadi.
+
 ### «database is locked» (baza band)
 Bazaga bir vaqtda faqat bitta yozuv bo'ladi (SQLite, WAL; kutish 20 s). Kimdir uzoq yozuv qilsa (masalan, deploydan keyin katta
 ma'lumot skripti — 01.12 20:00:49, NSI), boshqa xizmatlar 20 s kutib «database is locked» beradi. Bot holatini yozish (oxirgi
