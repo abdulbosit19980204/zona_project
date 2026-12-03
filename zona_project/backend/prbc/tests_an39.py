@@ -69,6 +69,17 @@ class GroupTaskTests(Base):
         group_tasks.scan(FakeList([row(9002, "TASK-3465", 999, title="акция кушиб Беринг")]))
         self.assertEqual(Task.objects.get(prbc_id=9002).sync["question"], q.pk)
 
+    def test_task_3478_linked_to_creator_question_6_minutes_before(self):
+        """Prod: TASK-3478 09:58:59, xabar 351 bazada yo'q; 28970 o'sha agentniki — 09:52:48 (6 daqiqa oldin)."""
+        from support.models import TgUser
+        agent = TgUser.objects.create(tg_id=7701, name="Шахноза Юлдошова")
+        q = self.q(341, "")
+        Message.objects.filter(pk=q.pk).update(user=agent, created_at=timezone.now() - timedelta(minutes=6))
+        r = row(9010, "TASK-3478", 351)
+        r["created_by"] = {"id": 294, "full_name": "YULDOSHOVA SHAXNOZA XAMDILLAYEVNA"}
+        group_tasks.scan(FakeList([r]))
+        self.assertEqual(Task.objects.get(prbc_id=9010).sync["question"], q.pk)
+
     def test_foreign_chat_or_our_task_ignored_and_report_line(self):
         group_tasks.scan(FakeList([row(9003, "TASK-1", 5, chat="999999")]))               # boshqa chat
         self.assertFalse(Task.objects.filter(prbc_id=9003).exists())

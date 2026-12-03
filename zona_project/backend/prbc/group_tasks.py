@@ -58,6 +58,9 @@ def scan(client, max_pages=4):
             if t is None and pname not in groups:
                 continue  # guruhimiz loyihasi emas
             if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")):
+                if not (t.sync or {}).get("question") and (t.sync or {}).get("tg_chat"):
+                    sy = t.sync
+                    link(t, sy["tg_chat"], sy.get("tg_topic"), sy.get("tg_msg"), sy.get("creator", ""))  # bazadan qayta urinish
                 continue  # o'zgarmagan
             key = f"prbc:grptask:{it['id']}"
             if t is None and cache.get(key) == upd:
@@ -75,13 +78,27 @@ def scan(client, max_pages=4):
         if chat is None or chat not in chats:
             continue
         t = _mirror(it, kind=GROUP)
-        link(t, chat, topic, mid)
+        link(t, chat, topic, mid, ((it.get("created_by") or {}).get("full_name") or "")[:150])
         n += 1
     return n
 
 
-def link(t, chat, topic, mid):
-    """Vazifa -> savol (bir marta). Savolda boshqa vazifa bo'lmasa — «vazifasi bor» belgisi (PRBC'ga yuborilmaydi)."""
+AGENT_MIN = 30  # o'sha agentning savoli vazifadan shuncha daqiqa oldingacha (TASK-3478: 28970 dan 6 daqiqa keyin ochilgan)
+
+
+def _same_person(user, full_name):
+    """Telegram nomi («Шахноза Юлдошова») va PRBC F.I.Sh. («YULDOSHOVA SHAXNOZA XAMDILLAYEVNA») — kamida 2 ta so'z yoki familiya mos."""
+    from zona.search.normalize import fold
+    a = {w for w in re.findall(r"[a-z]{3,}", fold(getattr(user, "name", "") or "")) if w}
+    b = set(re.findall(r"[a-z]{3,}", fold(full_name or "")))
+    common = {x for x in a for y in b if x == y or (len(x) >= 5 and len(y) >= 5 and (x.startswith(y[:5]) or y.startswith(x[:5])))}
+    return len(common) >= 2 or any(len(x) >= 6 for x in common)
+
+
+def link(t, chat, topic, mid, creator=""):
+    """Vazifa -> savol (bir marta). Savolda boshqa vazifa bo'lmasa — «vazifasi bor» belgisi (PRBC'ga yuborilmaydi).
+    Tartib: o'sha xabar (savol yoki uning qo'shimchasi) → vazifa ochgan agentning (F.I.Sh. bo'yicha) shu guruh / mavzudagi 30 daqiqa
+    ichidagi oxirgi savoli → ±5 daqiqadagi istalgan savol."""
     from support.models import Message, SupportTask
     sync = dict(t.sync or {})
     if sync.get("question"):
@@ -90,6 +107,13 @@ def link(t, chat, topic, mid):
     m = Message.objects.filter(chat_id=chat, message_id=mid).select_related("question").first() if mid else None
     if m is not None:
         q = m if m.kind == Message.QUESTION else m.question
+    if q is None and t.prbc_created_at and creator:
+        at = t.prbc_created_at
+        mine = Message.objects.filter(chat_id=chat, kind=Message.QUESTION, created_at__gte=at - timedelta(minutes=AGENT_MIN),
+                                      created_at__lte=at + timedelta(minutes=LINK_MIN)).exclude(stage="dup").select_related("user")
+        if topic:
+            mine = mine.filter(reply_to_id=topic)
+        q = next((x for x in mine.order_by("-created_at") if x.user_id and _same_person(x.user, creator)), None)
     if q is None and t.prbc_created_at:
         at = t.prbc_created_at
         near = Message.objects.filter(chat_id=chat, kind=Message.QUESTION, created_at__gte=at - timedelta(minutes=LINK_MIN),
@@ -97,7 +121,7 @@ def link(t, chat, topic, mid):
         if topic:
             near = near.filter(reply_to_id=topic)
         q = min(near, key=lambda x: abs((x.created_at - at).total_seconds()), default=None)
-    sync.update(tg_chat=chat, tg_topic=topic, tg_msg=mid, question=q.pk if q else None)
+    sync.update(tg_chat=chat, tg_topic=topic, tg_msg=mid, question=q.pk if q else None, creator=creator or sync.get("creator", ""))
     Task.objects.filter(pk=t.pk).update(sync=sync)
     if q is not None and not SupportTask.objects.filter(message=q).exists():
         SupportTask.objects.create(message=q, assignee="", title=(t.title or "")[:120], status=SupportTask.SKIPPED,

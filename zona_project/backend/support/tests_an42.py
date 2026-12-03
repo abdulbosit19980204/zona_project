@@ -63,6 +63,28 @@ class UnsavedStaffMessageTests(Base):
         self.assertEqual(q.status, Message.ESCALATED)
 
 
+class UnknownAuthorTests(Base):
+    def test_reply_to_unknown_author_with_marker_continues_own_question(self):
+        """Prod: 461 muallifi (9136836377) bazada yo'q — savol egasining xodim javob bergan savoliga «нету / как исправить» bilan."""
+        q = self.root()
+        msg = group_msg(481, 600, R29029, reply_to=499)
+        msg["message"]["reply_to_message"]["from"] = {"id": 9136836377, "first_name": "Eldar"}
+        from . import engine
+        with mock.patch("support.engine.decide", return_value=engine.Decision("", None, 0, "", True, [])) as dec:
+            self.h().handle(msg)
+        self.assertEqual(Message.objects.get(message_id=481).question_id, q.pk)
+        dec.assert_not_called()
+
+    def test_reply_to_unknown_author_without_marker_is_new(self):
+        self.root()
+        msg = group_msg(482, 600, "Aksiya chiqmayapti Strong 13%", reply_to=499)
+        msg["message"]["reply_to_message"]["from"] = {"id": 9136836377, "first_name": "X"}
+        from . import engine
+        with mock.patch("support.engine.decide", return_value=engine.Decision("", None, 0, "", True, [])):
+            self.h().handle(msg)
+        self.assertEqual(Message.objects.get(message_id=482).kind, Message.QUESTION)
+
+
 class ContinueTests(Base):
     def test_29029_reply_to_staff_next_day_reopens_root(self):
         q = self.root()
