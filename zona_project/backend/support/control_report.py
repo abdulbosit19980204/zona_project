@@ -242,8 +242,15 @@ def taskless_inner(start, end):
           .exclude(resolution=Message.YES).filter(task__isnull=True)
           .select_related("group", "handler__member", "handler__contact__operator", "user", "entry__responsible"))
     auto = list(auto_closed_mention(start, end))
+    # PM 03.12 16:35 (29161): boshqa vazifaga takror bo'lib qo'shilgan savol — vazifasi bor (o'sha vazifada), ro'yxatga kirmaydi
+    from .models import SupportTask
     seen = set()
+    for dups in (SupportTask.objects.filter(created_at__gte=start - timedelta(days=3)).exclude(duplicates=[])
+                 .values_list("duplicates", flat=True)):
+        seen.update(dups or [])
     for q in sorted([*qs.order_by("created_at")[:200], *auto], key=lambda x: x.created_at):
+        if q.pk in seen:
+            continue
         seen.add(q.pk)
         m = None
         for t in Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10]:

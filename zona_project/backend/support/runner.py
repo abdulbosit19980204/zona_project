@@ -1247,7 +1247,7 @@ class Handler:
             self._album_part(q, msg, "")  # rasm — vazifaga fayl (takror savol fayllari sinxronda)
         st = SupportTask.objects.filter(message=root).first()
         if st is not None and q.pk not in (st.duplicates or []):
-            SupportTask.objects.filter(pk=st.pk).update(duplicates=[*(st.duplicates or []), q.pk][-50:])
+            SupportTask.objects.filter(pk=st.pk).update(duplicates=list(dict.fromkeys([*(st.duplicates or []), q.pk]))[-50:])
         t = Task.objects.filter(support_task=st).first() if st is not None else None
         log.info("savol %s: Done vazifa %s ga shikoyat (ildiz %s)", q.pk, getattr(t, "code", "?"), root.pk)
         if t is not None:  # chaqiruv faqat jonli rejimda
@@ -2799,7 +2799,11 @@ LEARN_ASK_RX = re.compile(r"(?i)(anydesk|эни\s?деск|видео\s+запи
                           r"непонятно|tushunmadim|tushunarsiz)")
 LEARN_CASE_RX = re.compile(r"(?i)(?<!\w)(yuborildi|yubordim|berdim|berildi|qildim|qilindi|qo.?shildi|qo.?shdim|ochildi|ochdim|tuzatildi|"
                            r"tuzatdim|o.?chirildi|o.?chirdim|ajrat\w*|отвяза\w*|привяза\w*|отправил\w*|отправлен\w*|исправил\w*|"
-                           r"исправлен\w*|добавил\w*|добавлен\w*|удалил\w*|удален\w*|сделал\w*|сделано|готово|открыл\w*)(?!\w)")
+                           r"исправлен\w*|добавил\w*|добавлен\w*|удалил\w*|удален\w*|сделал\w*|сделано|готово|открыл\w*|"
+                           # AN38 (g), PM 03.12 16:35: «Sizga qr code jonatdim», «Ей логин и пароль изменили»
+                           r"jo.?natdim|jonatdim|жўнатдим|жонатдим|изменил\w*|поменял\w*|сменил\w*)(?!\w)")
+# shu holatga ishora («Это не аптека», «У вас не правильно механика», «Sizga …») — qisqa, ko'rsatmasiz javob nomzod emas
+CASE_REF_RX = re.compile(r"(?i)(?<!\w)(это|у\s+вас|ей|ему|sizga|sizda|сизга|сизда)(?!\w)")
 CASE_NUMBER_RX = re.compile(r"(?i)\d{1,3}(?:[ .,]\d{3})+|\d{5,}|[A-Z]{2,5}-\d{4,}|№\s?\d+|UZ-\d{6,}")
 SHOT_NAME_RX = re.compile(r"(?im)^\W*(screenshot|скриншот|снимок\s+экрана|img[_\-]?\d+)\b[^\n]*$")
 
@@ -2817,7 +2821,12 @@ def staff_knowledge(answer):
         return False
     if "?" in a and words <= 20:
         return False  # savolga savol bilan javob — aniqlashtirish («В уведомлениях что написано? …»)
-    return not ((DONE_MARK_RX.search(a) or LEARN_CASE_RX.search(a)) and words <= 12)  # shu holatda bajarilgan ish
+    if (DONE_MARK_RX.search(a) or LEARN_CASE_RX.search(a)) and words <= 12:
+        return False  # shu holatda bajarilgan ish
+    from .tasks import IMPERATIVE_RX
+    if not IMPERATIVE_RX.search(a) and (words <= 2 or (words <= 6 and CASE_REF_RX.search(a))):
+        return False  # AN38 (g): shu holat bayoni — «Видео нет», «Это не аптека», «У вас не правильно механика»
+    return True
 
 
 def learn_question(text):
@@ -2872,7 +2881,11 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
             match.sources = _add_source(match.sources, q)
             match.save(update_fields=["questions", "ask_first", "priority", "sources", "responsible", "updated_at"])
             return match, False
-    title = question.splitlines()[0][:190]
+    # AN38 (g): sarlavha — birinchi mazmunli qator (faqat UZ-kod / raqam qatori emas); bunday qator yo'q — yozuv yo'q
+    lines = [x for x in question.splitlines() if len(re.findall(r"[^\W\d_]{3,}", re.sub(r"(?i)uz-\d+", " ", x))) >= 1]
+    if not lines and source != "panel":
+        return None, False
+    title = (lines or question.splitlines() or [question])[0][:190]
     return Entry.objects.create(kind=Entry.FAQ, title=title, questions=[question[:1000]], answer=answer.strip(),
                                 audience="operators" if q.group_id and q.group.profile == Group.OPERATORS else "",
                                 answer_ru=(answer_ru or "").strip(), ask_first=ask_first[:1000], status=Entry.NEW,

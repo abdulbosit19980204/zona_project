@@ -4,6 +4,9 @@
 
 ## 2026-12-03
 
+- **Bilim nomzodlari — shu holat bayoni ham emas (AN38, PM 16:35).** «Operatorizdan so'rang», «Это не аптека», «У вас не правильно
+  механика», «Видео нет», «Ей логин и пароль изменили», «Sizga qr code jo'natdim» — yozuv yaratilmaydi; «Marshrutga qo'shing!» — nomzod.
+  «Nima muammo … app ni oching» — xodim ishi (ko'rsatma bor).
 - **Bilim nomzodlari yanada toza (AN38, PM 12:35).** Xodimga yozilgan gap, «Не знаю, это вопрос к …», «К Саиду тогда», «?» siz so'roq
   gap — yozuv emas; nomzod mas'ulini keyingi tashqi jamoa javobi almashtirmaydi (#2496); bog'lanmagan xodim yoki summa / hujjat raqamli
   javob avto-tasdiqlanmaydi (#2499). «Nima muommo», «Yaxshi, ishlaringizga omad» — xodim ishi hisoblanmaydi (AN41).

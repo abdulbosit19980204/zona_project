@@ -201,7 +201,8 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   «Narx» toifasi egasi, Saidabror); agent «chiqmadi / не появилось» desa — unga vazifa.
 - Ertalabki hisobotda **«Vazifasiz ichki ish: N»** — odamga uzatilgan / «hal bo'lmadi», vazifa yo'q, mas'uli ichki xodim (havola bilan);
   shuningdek **xodim javob berib yopgan, lekin vazifasi yo'q** savollar (mas'ul — javob bergan xodim, IT support — operatori; agent @ bilan
-  chaqirgan ichki xodim). Shu ro'yxat 0 bo'lishi kerak.
+  chaqirgan ichki xodim). Boshqa vazifaga takror bo'lib qo'shilgan savol (o'sha agentning ochiq vazifasi) — ro'yxatda yo'q, ishi o'sha
+  vazifada. Shu ro'yxat 0 bo'lishi kerak.
   Hozirgi ochiq savollarga orqaga avtomatik vazifa ochilmaydi — faqat yangi voqealarda.
 
 ### Takroriy mijoz (🔁)

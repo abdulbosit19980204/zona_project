@@ -157,3 +157,15 @@ class TasklessReportTests(Base):
             self.assertEqual(st_tasks.reply_kind(t), "done", t)
         for t in ("Assalomu alaykum", "Toliq yozing", "ism familya tel nomer qaysi rayon sr?", "ok", "+", "👍", "rahmat", "Принято"):
             self.assertEqual(st_tasks.reply_kind(t), "", t)
+
+
+class DuplicateNotTasklessTests(Base):
+    def test_29161_duplicate_of_other_task_not_listed(self):
+        """PM 03.12 16:35: 29161 — agentning oldingi vazifasiga (143) takror bo'lib qo'shilgan; «vazifasiz ish» da chiqmasin."""
+        first = self.bot_answered("Rol Employee, kira olmayapman", category="login")
+        st = SupportTask.objects.create(message=first, assignee="ganiyevxusniddin", title="Kirish")
+        dup = self.bot_answered("Мен ёзганларни учирворяпсилар жавоб бермасдан", category="login", resolution=Message.YES)
+        self.staff(dup, "✅✅ Chiqib qayta kiring", user=self.u_it)
+        SupportTask.objects.filter(pk=st.pk).update(duplicates=[dup.pk])
+        now = timezone.now()
+        self.assertNotIn(dup.pk, [x.pk for x, _w in control_report.taskless_inner(now - timedelta(hours=1), now + timedelta(hours=1))])

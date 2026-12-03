@@ -509,7 +509,9 @@ REDIRECT_RX = re.compile(r"(?i)(не\s+ко\s+мне|не\s+по\s+мне|не\s
                          r"supervayzer\w*ga(?!\w)|супервайзер\w*га(?!\w)|напишите\s+(своему\s+)?супервайзер\w*|"
                          r"(?<!\w)супервайзер\w*\W*$|"
                          # AN38 (b), PM 03.12 12:35: «Не знаю, это вопрос к @IT_StarGroup», «К Саиду тогда»
-                         r"вопрос\s+к\s|(?<!\w)это\s+к\s|^\W*к\s+\w+\s+тогда|(?<!\w)не\s+знаю(?!\w)|bilmayman|билмайман)")
+                         r"вопрос\s+к\s|(?<!\w)это\s+к\s|^\W*к\s+\w+\s+тогда|(?<!\w)не\s+знаю(?!\w)|bilmayman|билмайман|"
+                         # AN38 (f), PM 03.12 16:35: «Operatorizdan sorisz», «… dan so'rang», «спросите у …»
+                         r"\w+dan\s+so.?r(a|i)\w*|\w+дан\s+с[ўу]ра\w*|спроси(те)?\s+у\s)")
 # AN38 (c) / AN41 (PM 03.12 10:45): «?» siz so'roq gap — «Nima muommo», «Почему сегодня много запросов» — aniqlashtirish, ish emas
 ASK_WORD_RX = re.compile(r"(?i)^\W*(@\w+\s+)*(почему|зачем|что|чего|как(ой|ая|ое|ие|им)?|где|когда|кто|сколько|какую|nega|nimaga|nima|"
                          r"qanday|qanaqa|qachon|qayer\w*|kim|qaysi|нега|нимага|нима|қандай|қанақа|қачон|қаер\w*|ким|қайси)(?!\w)")
@@ -518,10 +520,17 @@ PLEASANT_RX = re.compile(r"(?i)(omad|удач\w*|хорошего\s+дня|ishla
                          r"(?<!\w)понятно(?!\w)|(?<!\w)tushunarli(?!\w))")  # «Yaxshi, endi qayta kiring» — ko'rsatma, ish
 
 
+# buyruq (ko'rsatma) fe'li: «oching», «kiring», «qo'shing», «нажмите», «выберите» — ko'rsatmali javob (AN38 (g), (h))
+IMPERATIVE_RX = re.compile(r"(?i)(?<!\w)(och|ol|kir|qil|qo.?sh|ula|ulan|yoz|yubor|tekshir|bos|tanla|o.?zgartir|o.?chir|yangila|kut|chiq|"
+                           r"kirit|belgila|tashla|qaytar|ko.?r|so.?ra|ayt|ber|o.?rnat|sinxronla|tanl|saqla|yukla|scannerla)(i?ng|ingiz|inglar)(?!\w)"
+                           r"|(?<!\w)\w+(ите|йте|ьте)(?!\w)")
+
+
 def asks_back(text):
-    """«?» siz so'roq gap (≤ 20 so'z): xodim savolga savol bilan javob berdi — aniqlashtirish (AN38 (c))."""
+    """«?» siz so'roq gap (≤ 20 so'z): xodim savolga savol bilan javob berdi — aniqlashtirish (AN38 (c)). So'roq so'zidan keyin
+    ko'rsatma kelsa («Nima muammo botni app ni oching …») — so'roq emas (AN38 (h))."""
     t = " ".join((text or "").split())
-    return bool(ASK_WORD_RX.match(t)) and len(re.findall(r"\w+", t)) <= 20
+    return bool(ASK_WORD_RX.match(t)) and len(re.findall(r"\w+", t)) <= 20 and not IMPERATIVE_RX.search(t)
 
 
 def pleasantry(text):
@@ -621,7 +630,7 @@ def maybe_create(q, d, tg=None, force=None):
             # «Тут тоже самое», «nma boldi» — yangi holat emas: shu odamning ochiq vazifasiga izoh bo'ladi
             prev = _same_topic(q, d)
             if prev:
-                SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*prev.duplicates, q.pk][-50:])
+                SupportTask.objects.filter(pk=prev.pk).update(duplicates=list(dict.fromkeys([*(prev.duplicates or []), q.pk]))[-50:])
                 return prev
         need, assignee, reason = force or decide_task(q, d)
         if not need:
@@ -629,7 +638,7 @@ def maybe_create(q, d, tg=None, force=None):
             if prev:
                 # vazifa kerak emas (mas'ul topilmadi / EXT), lekin shu odamning shu muammosi bo'yicha vazifa hozirgina ochilgan —
                 # ikkinchi skrinshot o'sha vazifaga izoh va fayl (28824 → TASK-3434, AN24)
-                SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*prev.duplicates, q.pk][-50:])
+                SupportTask.objects.filter(pk=prev.pk).update(duplicates=list(dict.fromkeys([*(prev.duplicates or []), q.pk]))[-50:])
             return None
         assignee = operator_tg(assignee)  # umumiy akkaunt (@IT_StarGroup) — ijrochi uning asosiy operatori
         if not assignee:
@@ -640,7 +649,7 @@ def maybe_create(q, d, tg=None, force=None):
             return q.task
         prev = _same_topic(q, d)
         if prev:
-            SupportTask.objects.filter(pk=prev.pk).update(duplicates=[*prev.duplicates, q.pk][-50:])
+            SupportTask.objects.filter(pk=prev.pk).update(duplicates=list(dict.fromkeys([*(prev.duplicates or []), q.pk]))[-50:])
             return prev
         title = (d.entry.title if d.entry is not None else
                  ((q.text or "").strip().splitlines() or [photo_title(q)])[0])[:120]  # xom OCR qatori emas (AN30)

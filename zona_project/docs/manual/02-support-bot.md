@@ -220,7 +220,9 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   (izohsiz skrin, ekranda 1–2 so'z — «Ваш доступ») — yozuv yo'q. Nomzod mas'uli — **javob bergan ichki xodim** (IT support akkaunti —
   operatori; tashqi jamoa xodimi — o'z jamoasi), toifa egasi emas; keyin o'xshash savolga tashqi jamoa javob bersa ham mas'ul
   almashmaydi. Xodimga yozilgan gap («@anarbekoov Почему…»), «Не знаю, это вопрос к …», «К Саиду тогда», «?» siz so'roq gap
-  («Почему…», «Nima muommo») — ham yozuv emas. **Avto-tasdiq** (ishonchli xodim) yo'q: javob bergan PRBC'da bog'lanmagan bo'lsa yoki
+  («Почему…», «Nima muommo»; so'roqdan keyin ko'rsatma bo'lsa — «Nima muammo, app ni oching» — javob), «Operatorizdan so'rang»,
+  shu holat bayoni («Это не аптека», «У вас не правильно механика», «Видео нет», «Ей логин и пароль изменили», «Sizga qr code jo'natdim»)
+  — ham yozuv emas; «Marshrutga qo'shing!» kabi qisqa ko'rsatma — nomzod. Sarlavha faqat UZ-kod bo'lsa — keyingi mazmunli qator olinadi. **Avto-tasdiq** (ishonchli xodim) yo'q: javob bergan PRBC'da bog'lanmagan bo'lsa yoki
   javobda summa / hujjat raqami / UZ-kod bo'lsa — nomzod navbatga tushadi.
 - **Xodim javobimi yoki aniqlashtirishmi.** «Код тт дайте», «TT kodini bering», «Фото магазина скиньте», «?» bilan tugagan
   matn — aniqlashtirish (javob sifatida o'rganilmaydi). «?» siz **ko'rsatma yoki izoh** — «переподключите этот код»,
