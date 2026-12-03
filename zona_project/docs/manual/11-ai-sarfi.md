@@ -58,9 +58,14 @@ Taxminiy tarif jadvali **ishlatilmaydi** — foiz faqat shu akkauntning haqiqiy 
 1. **Claude Code status satri** (agent 1.2.0 qo'shadi; CLI / terminalda ishlaydi) — foiz har 5 daqiqada o'zi keladi, belgi «haqiqiy».
 2. **Qo'lda**: administrator akkaunt kartasida «claude.ai dagi foizni kiritish» → claude.ai → Settings → Usage dagi foiz va «Resets» vaqti.
    Desktop ilova va VS Code status satrini ko'rsatmaydi — bu holda shu usul.
-Haqiqiy foiz kelganda tizim shu akkauntning haftalik limitini hisoblaydi (limit = shu haftadagi sarf ÷ foiz, API narxi ekvivalentida);
-keyingi soatlarda foiz shundan jonli hisoblanadi (belgi «hisoblangan · haqiqiy N% dan»). claude.ai chat va telefon sarfi ham limitga
-kiradi — u kalibrovkada hisobga olinadi. Har hafta bir marta yangi foiz kiritish aniqlikni saqlaydi.
+3. **Claude Code keshi**: Claude Code'da `/usage` buyrug'i bajarilganda u haqiqiy foizni va mahsulotlar ulushini saqlaydi, agent uni o'zi yuboradi.
+Haqiqiy foiz kelganda tizim shu akkauntning haftalik limitini hisoblaydi: limit = shu haftadagi qurilmalardagi sarf ÷ **Claude Code qismi**
+(API narxi ekvivalentida). claude.ai dagi «This week's usage by product» — **ulush** (yig'indisi 100%), shuning uchun Claude Code qismi =
+umumiy foiz × Claude Code ulushi (masalan 86% × 86% = 74%); qolgani (Cowork, chat, telefon) qurilmalarda ko'rinmaydi va alohida ko'rsatiladi.
+Qo'lda kiritishda shu ulushlarni ham yozing (ixtiyoriy) — yozilmasa oxirgi ma'lum ulush ishlatiladi.
+Keyingi soatlarda foiz **oxirgi haqiqiy foizdan** davom etadi: unga faqat o'shandan keyingi Claude Code sarfi qo'shiladi
+(belgi «hisoblangan · haqiqiy N% dan · o'shandan beri +$X»). Haqiqiy foiz 6 soatdan eski bo'lsa kartada ogohlantirish chiqadi —
+`/usage` yoki claude.ai dagi foizni kiritish ko'rsatkichni yana aniq qiladi. Kuniga bir marta yangilash yetarli.
 
 ## Analitika — erkin davr va bo'linma
 Sahifadagi filtr paneli:

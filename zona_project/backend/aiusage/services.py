@@ -324,10 +324,19 @@ def set_limits(device, acc, limits):
     return True
 
 
-def set_manual_limit(acc, pct, resets_at):
-    """Administrator claude.ai «Usage» sahifasidagi haqiqiy foizni yozadi (status satri ishlamaydigan joyda — desktop ilova)."""
+PRODUCTS = ("claude_code", "chat", "cowork", "other")
+
+
+def set_manual_limit(acc, pct, resets_at, shares=None):
+    """Administrator claude.ai «Usage» sahifasidagi haqiqiy foizni yozadi (status satri ishlamaydigan joyda — desktop ilova).
+    shares — «This week's usage by product» ulushlari (%, yig'indisi ~100): Claude Code, Chats, Cowork, Other."""
     acc.week_pct, acc.week_resets_at, acc.limits_at, acc.limits_source = pct, resets_at, timezone.now(), "manual"
-    ClaudeAccount.objects.filter(pk=acc.pk).update(week_pct=pct, week_resets_at=resets_at, limits_at=acc.limits_at, limits_source="manual")
+    upd = {"week_pct": pct, "week_resets_at": resets_at, "limits_at": acc.limits_at, "limits_source": "manual"}
+    if shares:
+        acc.usage_breakdown = [{"key": k, "percent": float(shares.get(k) or 0), "of_limit": round(pct * float(shares.get(k) or 0) / 100, 1)}
+                               for k in PRODUCTS]
+        upd["usage_breakdown"] = acc.usage_breakdown
+    ClaudeAccount.objects.filter(pk=acc.pk).update(**upd)
     LimitSample.objects.create(account=acc, at=acc.limits_at, week_pct=pct, week_resets_at=resets_at)
     return calibrate(acc)
 
@@ -461,14 +470,16 @@ def owner_suggestions(devs):
 
 
 def split_pct(acc):
-    """Haqiqiy foizning qismi: (Claude Code, boshqa joylar — telefon, claude.ai chat, Cowork). Claude Code taqsimoti bo'lmasa — hammasi Claude Code."""
+    """Haqiqiy foizning qismi: (Claude Code, boshqa joylar — telefon, claude.ai chat, Cowork).
+    claude.ai «This week's usage by product» — ulush (yig'indisi 100%), shuning uchun Claude Code = umumiy foiz × ulush.
+    Taqsimot bo'lmasa — hammasi Claude Code."""
     if acc.week_pct is None:
         return None, 0.0
-    bd = acc.usage_breakdown if acc.limits_source == "cache" and isinstance(acc.usage_breakdown, list) else None
-    cc = next((x.get("of_limit") for x in bd or [] if x.get("key") == "claude_code" and x.get("of_limit") is not None), None)
-    if cc is None:
+    bd = acc.usage_breakdown if acc.limits_source in ("cache", "manual") and isinstance(acc.usage_breakdown, list) else None
+    share = next((x.get("percent") for x in bd or [] if x.get("key") == "claude_code" and x.get("percent") is not None), None)
+    if share is None:
         return acc.week_pct, 0.0
-    cc = min(float(cc), acc.week_pct)
+    cc = round(acc.week_pct * min(float(share), 100.0) / 100, 1)
     return cc, round(acc.week_pct - cc, 1)
 
 
@@ -497,9 +508,16 @@ def live_week(acc, now=None):
         return {"known": False}
     usd, new = account_usage(acc, start, now)
     fresh = bool(acc.limits_at and acc.week_pct is not None and now - acc.limits_at < timedelta(minutes=20) and acc.limits_at >= start)
+    this_week = bool(acc.limits_at and acc.week_pct is not None and acc.limits_at >= start)
     cc_pct, other = split_pct(acc)
-    other = other if acc.limits_at and acc.limits_at >= start else 0.0  # telefon / chat qismi — oxirgi haqiqiy o'lchovdan (shu hafta)
-    est = round(usd / acc.week_limit_usd * 100 + other, 1) if acc.week_limit_usd else None
+    other = other if this_week else 0.0  # telefon / chat / Cowork qismi — oxirgi haqiqiy o'lchovdan (shu hafta)
+    est, since_usd = None, None
+    if acc.week_limit_usd:
+        if this_week:  # oxirgi haqiqiy foizga tayanadi: unga faqat o'shandan keyingi sarf qo'shiladi
+            since_usd = max(0.0, usd - account_usage(acc, start, acc.limits_at)[0])
+            est = round(min(acc.week_pct + since_usd / acc.week_limit_usd * 100, 999), 1)
+        else:
+            est = round(usd / acc.week_limit_usd * 100, 1)
     pct = acc.week_pct if fresh else est
     elapsed = max((now - start).total_seconds() / 3600, 1)
     runs_out = None
@@ -509,7 +527,9 @@ def live_week(acc, now=None):
             "pct_source": "real" if fresh else ("calibrated" if est is not None else None), "real_pct": acc.week_pct, "real_at": acc.limits_at,
             "source": acc.limits_source, "limit_usd": round(acc.week_limit_usd, 2) if acc.week_limit_usd else None,
             "runs_out_at": runs_out, "before_reset": bool(runs_out and runs_out < resets), "other_pct": other or None,
-            "code_pct": round(pct - other, 1) if pct is not None else None}
+            "code_pct": round(pct - other, 1) if pct is not None else None,
+            "since_real_usd": round(since_usd, 2) if since_usd is not None else None,
+            "real_age_h": round((now - acc.limits_at).total_seconds() / 3600, 1) if acc.limits_at else None}
 
 
 # ------------------------------------------------------------------ sessiyalar va Claude muhiti (inventar)

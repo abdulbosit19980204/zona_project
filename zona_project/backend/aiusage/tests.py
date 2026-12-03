@@ -372,7 +372,7 @@ class AiUsageTests(TestCase):
         # haqiqiy 30% = Claude Code 20% + telefon / chat 10%: limit faqat Claude Code qismidan kalibrlanadi
         now = timezone.now()
         acc.week_pct, acc.week_resets_at, acc.limits_at, acc.limits_source = 30, now + timedelta(days=3), now, "cache"
-        acc.usage_breakdown = [{"key": "claude_code", "percent": 66, "of_limit": 20}, {"key": "chat", "percent": 34, "of_limit": 10}]
+        acc.usage_breakdown = [{"key": "claude_code", "percent": 66.7, "of_limit": 20}, {"key": "chat", "percent": 33.3, "of_limit": 10}]
         acc.save()
         services.calibrate(acc)
         acc.refresh_from_db()
@@ -390,6 +390,28 @@ class AiUsageTests(TestCase):
         self.assertEqual(self.admin.delete(f"/api/aiusage/accounts/{acc_id}/").data["stage"], "closed")
         r2 = self.admin.post("/api/aiusage/accounts/", {"email": "new@x.uz"}, format="json")
         self.assertEqual(self.admin.delete(f"/api/aiusage/accounts/{r2.data['id']}/").status_code, 204)
+
+    def test_estimate_anchored_on_last_real_and_manual_shares(self):
+        """claude.ai: 86% umumiy, Claude Code 86% / Cowork 14% ulush → limit faqat Claude Code qismidan; keyingi sarf shu nuqtaga qo'shiladi."""
+        acc = ClaudeAccount.objects.create(email="u@x.uz", plan="ultra")
+        dev = Device.objects.create(hostname="H", machine_guid="G-A", account=acc)
+        now = timezone.now()
+        UsageHour.objects.create(device=dev, account=acc, hour=hour(3), model="m", source="log", output=1, cost_usd=740)
+        resets = (now + timedelta(days=2)).isoformat()
+        bad_ = self.admin.patch(f"/api/aiusage/accounts/{acc.pk}/", {"real_week_pct": 86, "real_week_resets_at": resets, "real_shares": {"claude_code": 50, "cowork": 10}}, format="json")
+        self.assertEqual(bad_.status_code, 400)
+        r = self.admin.patch(f"/api/aiusage/accounts/{acc.pk}/", {"real_week_pct": 86, "real_week_resets_at": resets,
+                                                                  "real_shares": {"claude_code": 86, "chat": 0, "cowork": 14, "other": 0}}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        acc.refresh_from_db()
+        self.assertAlmostEqual(acc.week_limit_usd, 740 / 0.74, places=2)  # 86% × 86% = 74% Claude Code
+        # bir soatdan keyin: yana $100 Claude Code sarfi → 86 + 100/1000×100 = 96%
+        acc.limits_at = now - timedelta(hours=2)
+        acc.save()
+        UsageHour.objects.create(device=dev, account=acc, hour=hour(0), model="m", source="log", output=1, cost_usd=100)
+        w = services.live_week(acc)
+        self.assertEqual((w["pct_source"], w["pct"], w["other_pct"], w["since_real_usd"]), ("calibrated", 96.0, 12.0, 100.0))
+        self.assertEqual(w["code_pct"], 84.0)
 
     def test_plan_prices_vat_and_project_owners(self):
         r = self.admin.get("/api/aiusage/plans/").data

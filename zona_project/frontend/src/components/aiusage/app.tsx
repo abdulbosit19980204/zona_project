@@ -33,7 +33,7 @@ interface Totals { input: number; output: number; cache_write: number; cache_wri
 type Mini = Pick<Totals, "new_tokens" | "cache_read" | "requests" | "cost_usd">;
 interface UserRef { id: number; full_name: string; email: string; telegram: string; role: string }
 interface Week { known: boolean; start?: string; resets_at?: string; used_usd?: number; new_tokens?: number; pct?: number | null;
-  pct_source?: "real" | "calibrated" | null; real_pct?: number | null; real_at?: string | null; source?: string; limit_usd?: number | null; other_pct?: number | null; code_pct?: number | null;
+  pct_source?: "real" | "calibrated" | null; real_pct?: number | null; real_at?: string | null; source?: string; limit_usd?: number | null; other_pct?: number | null; code_pct?: number | null; real_age_h?: number | null; since_real_usd?: number | null;
   runs_out_at?: string | null; before_reset?: boolean; five_pct: number | null; five_resets_at: string | null }
 interface DeviceRow { id: number; uuid: string; hostname: string; os_user: string; os: string; platform: string; model: string;
   owner: UserRef | null; pending_owner: UserRef | null; account: { id: number; email: string; organization_name: string } | null; account_seen_at: string | null;
@@ -246,6 +246,10 @@ function ManualLimit({ a, onSave }: { a: AccountRow; onSave: (body: object) => P
   const [open, setOpen] = useState(false);
   const [pct, setPct] = useState("");
   const [at, setAt] = useState(() => localInput(a.limits.resets_at ? new Date(a.limits.resets_at) : nextMonday3()));
+  const [sh, setSh] = useState<Record<string, string>>({ claude_code: "", chat: "", cowork: "", other: "" });
+  const shSum = Object.values(sh).reduce((x, v) => x + (Number(v) || 0), 0);
+  const shOn = Object.values(sh).some((v) => v !== "");
+  const shBad = shOn && (shSum < 95 || shSum > 105);
   if (!open) return <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setOpen(true)}><PencilLine className="size-3.5" />{t("claude.ai dagi foizni kiritish")}</Button>;
   return (
     <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
@@ -254,8 +258,15 @@ function ManualLimit({ a, onSave }: { a: AccountRow; onSave: (body: object) => P
         <Input type="number" min={0} max={100} step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="84" className="h-8 w-20 text-xs" aria-label={t("Foiz")} />
         <span className="text-xs">%</span>
         <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-8 w-48 text-xs" aria-label={t("Yangilanadi")} />
-        <Button size="sm" className="h-8" disabled={!pct} onClick={() => void onSave({ real_week_pct: Number(pct), real_week_resets_at: new Date(at).toISOString() }).then(() => setOpen(false))}>{t("Saqlash")}</Button>
+        <Button size="sm" className="h-8" disabled={!pct || shBad} onClick={() => void onSave({ real_week_pct: Number(pct), real_week_resets_at: new Date(at).toISOString(), ...(shOn ? { real_shares: Object.fromEntries(Object.entries(sh).map(([k, v]) => [k, Number(v) || 0])) } : {}) }).then(() => setOpen(false))}>{t("Saqlash")}</Button>
         <Button size="sm" variant="ghost" className="h-8" onClick={() => setOpen(false)}><X /></Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{t("«This week's usage by product» ulushlari (ixtiyoriy, yig'indisi 100%) — limit faqat qurilmalardagi Claude Code qismidan hisoblanadi:")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {([["claude_code", "Claude Code"], ["chat", "Chats"], ["cowork", "Cowork"], ["other", "Other"]] as const).map(([k, l]) => (
+          <label key={k} className="flex items-center gap-1 text-xs">{l}
+            <Input type="number" min={0} max={100} step="1" value={sh[k]} onChange={(e) => setSh((o) => ({ ...o, [k]: e.target.value }))} className="h-8 w-16 text-xs" />%</label>))}
+        {shBad && <span className="text-xs text-destructive">{t("Yig'indi {n}% — 100% bo'lishi kerak", { n: fmtNum(shSum) })}</span>}
       </div>
     </div>
   );
@@ -370,7 +381,9 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
           </div>
           {w.other_pct ? <div className="flex flex-wrap gap-x-3 text-xs"><span>{t("Claude Code (qurilmalar)")}: <b className="font-mono">{fmtNum(w.code_pct ?? 0, 1)}%</b></span>
             <span>{t("Telefon, claude.ai chat, Cowork")}: <b className="font-mono">{fmtNum(w.other_pct, 1)}%</b></span></div> : null}
-          {src && <div className="text-[11px] text-muted-foreground">{src}</div>}
+          {src && <div className="text-[11px] text-muted-foreground">{src}{w.pct_source === "calibrated" && w.since_real_usd != null ? ` · ${t("o'shandan beri +{b}", { b: USD(w.since_real_usd) })}` : ""}</div>}
+          {w.pct_source === "calibrated" && (w.real_age_h ?? 0) >= 6 && <div className="flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs text-warning">
+            <ShieldAlert className="size-3.5 shrink-0" />{t("Haqiqiy foiz {t} olingan — ko'rsatkich taxminiy. Aniq qilish: Claude Code'da /usage buyrug'i yoki pastda claude.ai dagi foizni kiriting.", { t: ago(w.real_at) })}</div>}
         </div>
       ) : (
         <div className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{t("Haftalik foiz hali noma'lum. U faqat shu akkauntning haqiqiy ma'lumotidan olinadi: Claude Code status satri (CLI) yoki claude.ai dagi foizni qo'lda kiritish.")}</div>

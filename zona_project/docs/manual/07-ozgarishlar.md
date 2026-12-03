@@ -4,6 +4,9 @@
 
 ## 2026-12-04
 
+- **AI sarfi — haftalik foiz aniqroq.** Hisoblangan foiz endi oxirgi haqiqiy foizdan davom etadi (faqat keyingi sarf qo'shiladi);
+  claude.ai «usage by product» ulush sifatida olinadi (Claude Code qismi = umumiy × ulush); qo'lda kiritishda ulushlar; haqiqiy foiz
+  eskirsa ogohlantirish.
 - **AI sarfi — haqiqiy tariflar va NDS.** Tarif rejasida claude.com/pricing narxlari (Pro, Max, Ultra, Team, Enterprise), NDS bilan narx
   (standart 12%, o'zgartiriladi), tavsiya — eng arzon yetadigan tarif. Loyiha / vosita qatorlarida egasining ismi.
 - **Foydalanuvchiga modullar.** Sozlamalar → Foydalanuvchilar: har foydalanuvchiga ruxsat etilgan modullarni belgilash (menyu va API).

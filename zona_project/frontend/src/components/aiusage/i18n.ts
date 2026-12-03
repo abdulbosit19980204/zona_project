@@ -132,6 +132,10 @@ const D: Record<string, [string, string]> = {
   "Bu hafta": ["Эта неделя", "This week"], "5 soat": ["5 часов", "5 hours"], "yangilanadi {t}": ["сброс {t}", "resets {t}"],
   "Shu sur'atda {t} da tugaydi — yangilanishdan oldin": ["При таком темпе закончится {t} — до сброса", "At this pace it runs out {t} — before the reset"],
   "Shu sur'atda yangilanishgacha yetadi": ["При таком темпе хватит до сброса", "At this pace it lasts until the reset"],
+  "Haqiqiy foiz {t} olingan — ko'rsatkich taxminiy. Aniq qilish: Claude Code'da /usage buyrug'i yoki pastda claude.ai dagi foizni kiriting.": ["Реальный процент получен {t} — показатель приблизительный. Для точности: команда /usage в Claude Code или введите процент из claude.ai ниже.", "The real percentage was taken {t} — this figure is an estimate. To make it exact: run /usage in Claude Code or enter the claude.ai percentage below."],
+  "Yig'indi {n}% — 100% bo'lishi kerak": ["Сумма {n}% — должна быть 100%", "Sum is {n}% — it must be 100%"],
+  "o'shandan beri +{b}": ["с тех пор +{b}", "since then +{b}"],
+  "«This week's usage by product» ulushlari (ixtiyoriy, yig'indisi 100%) — limit faqat qurilmalardagi Claude Code qismidan hisoblanadi:": ["Доли из «This week's usage by product» (необязательно, сумма 100%) — лимит считается только по части Claude Code на устройствах:", "Shares from «This week's usage by product» (optional, sum 100%) — the limit is computed only from the Claude Code part on devices:"],
   "ma'lumot {t}": ["данные {t}", "data {t}"],
   "Limit foizi hali kelmagan: agent 1.2.0 va Claude Code status satri kerak (Claude Code'ni qayta oching).":
     ["Процент лимита ещё не пришёл: нужен агент 1.2.0 и строка статуса Claude Code (перезапустите Claude Code).",

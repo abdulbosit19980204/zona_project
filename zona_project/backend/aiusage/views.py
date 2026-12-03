@@ -437,7 +437,15 @@ def account_detail_apply(request, a, status=200):
             return bad("Foiz (0–100) va yangilanish vaqtini kiriting.")
         if timezone.is_naive(resets):
             resets = timezone.make_aware(resets)
-        services.set_manual_limit(a, pct, resets)
+        shares = None
+        if isinstance(d.get("real_shares"), dict) and any(d["real_shares"].get(k) not in (None, "") for k in services.PRODUCTS):
+            try:  # claude.ai «This week's usage by product»: Claude Code / Chats / Cowork / Other ulushlari
+                shares = {k: float(d["real_shares"].get(k) or 0) for k in services.PRODUCTS}
+            except (TypeError, ValueError):
+                return bad("Ulushlar — 0 dan 100 gacha son.")
+            if any(not 0 <= v <= 100 for v in shares.values()) or not 95 <= sum(shares.values()) <= 105:
+                return bad("Mahsulotlar ulushi yig'indisi 100% bo'lishi kerak (claude.ai dagi kabi).")
+        services.set_manual_limit(a, pct, resets, shares)
         a.refresh_from_db()
     Audit.objects.create(user=request.user, action="account_edit", target=a.email, data={"person": a.person_id, "plan": a.plan, "holder": a.holder_id, "stage": a.stage})
     return Response(account_payload(a), status=status)
