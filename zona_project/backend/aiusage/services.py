@@ -426,15 +426,38 @@ def week_window(acc, now=None):
     return r - timedelta(days=7), r
 
 
-def account_usage(acc, start, end):
+def account_usage(acc, start, end, per_device=False):
+    """Akkauntning shu davrdagi sarfi — barcha qurilmalari yig'indisi (telemetriya bor soatda u, aks holda log)."""
     qs = UsageHour.objects.filter(account=acc, hour__gte=start.replace(minute=0, second=0, microsecond=0), hour__lt=end)
     otel = set(qs.filter(source=UsageHour.OTEL).values_list("device_id", "hour"))
-    usd, new = 0.0, 0
-    for r in qs.values("device_id", "hour", "source", "input", "output", "cache_write", "cost_usd"):
+    usd, new, dev = 0.0, 0, defaultdict(lambda: [0.0, 0, 0])
+    for r in qs.values("device_id", "hour", "source", "input", "output", "cache_write", "cost_usd", "requests"):
         if r["source"] == UsageHour.OTEL or (r["device_id"], r["hour"]) not in otel:
+            n = r["input"] + r["output"] + r["cache_write"]
             usd += float(r["cost_usd"])
-            new += r["input"] + r["output"] + r["cache_write"]
-    return usd, new
+            new += n
+            x = dev[r["device_id"]]
+            x[0] += float(r["cost_usd"]); x[1] += n; x[2] += r["requests"]
+    return (usd, new, dict(dev)) if per_device else (usd, new)
+
+
+def owner_suggestions(devs):
+    """Egasiz qurilma uchun ehtimoliy ega: shu akkaunt, shu Windows/Mac foydalanuvchisi yoki shu kompyuter nomi ildizi egasining boshqa qurilmasi."""
+    stem = lambda h: re.sub(r"[-_ ]?(pc|laptop|desktop|mac|macbook|\d+)$", "", (h or "").lower())  # noqa: E731
+    owned = list(Device.objects.exclude(owner=None).exclude(status=Device.REVOKED).select_related("owner"))
+    out = {}
+    for d in devs:
+        if d.owner_id:
+            continue
+        for why, ok in (("account", lambda o: d.account_id and o.account_id == d.account_id),
+                        ("os_user", lambda o: d.os_user and o.os_user.lower() == d.os_user.lower()),
+                        ("hostname", lambda o: stem(d.hostname) and stem(o.hostname) == stem(d.hostname))):
+            hit = {o.owner_id: o for o in owned if ok(o)}
+            if len(hit) == 1:
+                o = next(iter(hit.values()))
+                out[d.pk] = (o.owner, why, o.hostname)
+                break
+    return out
 
 
 def calibrate(acc):

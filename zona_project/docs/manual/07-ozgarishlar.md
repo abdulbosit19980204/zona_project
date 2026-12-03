@@ -4,6 +4,9 @@
 
 ## 2026-12-04
 
+- **AI sarfi — qurilma egasi va profil analitikasi.** Egasiz qurilmaga ega taklifi va bir bosishda biriktirish, istalgan xodimni tanlash;
+  xodim profilida erkin analitika (soat / kun / hafta, qurilma / model / akkaunt / loyiha / vosita) va akkaunt kartasi: haqiqiy foiz,
+  hafta sarfi va limit, qurilmalar bo'yicha taqsimot (jami = akkaunt sarfi). Eski agentga «agentni yangilang» belgisi.
 - **AI sarfi — bir nechta akkaunt va xodim profili (agent 1.3.0).** Akkaunt almashtirib ishlatilsa har akkaunt sarfi alohida (har xabar
   o'z akkauntiga); haqiqiy haftalik foiz Claude Code keshidan (desktop / VS Code'da ham), tarif turi o'zi aniqlanadi. Xodim profili:
   ochiq sessiyalar (real vaqtda), sessiyalar tarixi, skill, plugin, MCP, rejalashtirilgan vazifalar, hook, loyihalar. Agent faqat

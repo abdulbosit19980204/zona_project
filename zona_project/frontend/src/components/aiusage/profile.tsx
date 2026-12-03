@@ -1,8 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Apple, Blocks, CalendarClock, Circle, FolderGit2, MonitorSmartphone, Plug, Puzzle, Search, Server, Settings2, Sparkles, SquareTerminal, UserRound } from "lucide-react";
+import { Apple, Blocks, Gauge, CalendarClock, Circle, FolderGit2, MonitorSmartphone, Plug, Puzzle, Search, Server, Settings2, Sparkles, SquareTerminal, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+import { CHART, SERIES, axisProps, tooltipStyle } from "@/components/charts/chart-kit";
 
 import { EmptyState } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
@@ -19,12 +22,15 @@ import { useT } from "./i18n";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- inventar bo'limlari agentdan erkin JSON bo'lib keladi */
 type Inv = Record<string, any>;
-interface PDevice { id: number; hostname: string; os_user: string; os: string; platform: string; model: string; agent_version: string; last_seen_at: string | null;
+type MiniU = { new_tokens: number; cache_read: number; requests: number; cost_usd: number };
+interface PDevice { usage: { d1?: MiniU; d7?: MiniU; d30?: MiniU } | null; spark: number[]; last_use: string | null; id: number; hostname: string; os_user: string; os: string; platform: string; model: string; agent_version: string; last_seen_at: string | null;
   owner: { full_name: string; email: string; telegram: string } | null; account: { email: string } | null; inventory: Inv; inventory_changed: Record<string, string>; inventory_at: string | null }
 interface PSession { id: string; device: number; account: string | null; project: string; entrypoint: string; first_at: string; last_at: string; requests: number;
   new_tokens: number; cache_read: number; cost_usd: number; models: Record<string, number>; tools: Record<string, number> }
 interface PAccount { id: number; email: string; plan?: string; org_type: string; rate_tier: string; usage_breakdown: { key: string; percent: number; of_limit: number }[] | null;
-  limits: { pct?: number | null; pct_source?: string | null; resets_at?: string; known: boolean } }
+  limits: { pct?: number | null; pct_source?: string | null; resets_at?: string; start?: string; known: boolean; used_usd?: number; new_tokens?: number; limit_usd?: number | null;
+    real_pct?: number | null; real_at?: string | null; five_pct?: number | null; five_resets_at?: string | null; runs_out_at?: string | null; before_reset?: boolean };
+  week_devices?: { device: number; hostname: string | null; mine: boolean; cost_usd: number; new_tokens: number; requests: number }[] }
 interface Profile { devices: PDevice[]; sessions: PSession[]; accounts: PAccount[] }
 export interface PersonRow { key: number | "none"; owner: { id: number; full_name: string; email: string; telegram: string } | null; devices: { id: number; hostname: string; online: boolean }[];
   accounts: string[]; live: number; sessions_7d: number; skills: number; plugins: number; mcp: number; scheduled: number; last_seen: string | null;
@@ -83,6 +89,116 @@ function Kv({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="flex justify-between gap-3 border-b py-1.5 text-sm last:border-0"><span className="text-muted-foreground">{t(k)}</span><span className="text-right font-medium">{v || "—"}</span></div>;
 }
 
+type AStep = "hour" | "day" | "week";
+type AGroup = "device" | "model" | "account" | "project" | "tool";
+type AMetric = "new_tokens" | "cost_usd" | "requests";
+interface An { buckets: string[]; step: AStep; series: { key: string | number | null; label: string | number | null; new_tokens: number; cost_usd: number; requests: number }[];
+  data: Record<string, number[]>; total: { new_tokens: number; cost_usd: number; requests: number; cache_read: number }; prev: { new_tokens: number; cost_usd: number; requests: number } }
+const DAYS: Record<string, number> = { "24h": 1, "7d": 7, "30d": 30, "90d": 90 };
+
+function Seg<V extends string>({ v, set, items }: { v: V; set: (x: V) => void; items: [V, string][] }) {
+  const t = useT();
+  return <div className="inline-flex rounded-lg bg-muted p-0.5">{items.map(([k, l]) => (
+    <button key={k} type="button" onClick={() => set(k)} className={cn("rounded-md px-2.5 py-1 text-xs", v === k ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}>{t(l)}</button>))}</div>;
+}
+
+/** Xodim / qurilma bo'yicha erkin analitika: davr, qadam (soat / kun / hafta), guruh, ko'rsatkich. */
+function ProfileAnalytics({ target }: { target: ProfileTarget }) {
+  const t = useT();
+  const [range, setRange] = useState("30d");
+  const [step, setStep] = useState<AStep>("day");
+  const [group, setGroup] = useState<AGroup>("device");
+  const [metric, setMetric] = useState<AMetric>("new_tokens");
+  const st: AStep = range === "24h" ? "hour" : step === "hour" && DAYS[range] > 31 ? "day" : step;
+  const q = useQuery({
+    queryKey: ["aiu", "profile-an", target.me ? "me" : target.owner ?? "", target.device ?? "", range, st, group, metric],
+    queryFn: async () => {
+      const from = new Date(Date.now() - DAYS[range] * 86400_000).toISOString();
+      const ps = new URLSearchParams({ from, step: st, group, metric });
+      if (target.device) ps.set("device", String(target.device));
+      if (!target.me && target.owner != null) ps.set("owner", String(target.owner));
+      return (await api.get<An>(`aiusage/${target.me ? "me/" : ""}analytics/?${ps}`)).data;
+    },
+    refetchInterval: 60_000,
+    placeholderData: (p) => p,
+  });
+  const A = q.data;
+  const fmt = (n: number) => (metric === "cost_usd" ? USD(n) : M(n));
+  const rows = useMemo(() => !A ? [] : A.buckets.map((b, i) => {
+    const r: Record<string, string | number> = { b: A.step === "hour" ? `${b.slice(8, 10)}.${b.slice(5, 7)} ${b.slice(11, 13)}h` : `${b.slice(8, 10)}.${b.slice(5, 7)}` };
+    for (const k of Object.keys(A.data)) r[k] = A.data[k][i];
+    return r;
+  }), [A]);
+  const keys = useMemo(() => !A ? [] : Object.keys(A.data).map((k) => ({ id: k, name: k === "__other" ? t("boshqa") : String(A.series.find((s) => String(s.key) === k)?.label ?? (k === "null" ? t("(noma'lum)") : k)).replace(/^claude-/, "") })), [A, t]);
+  const delta = (c: number, p: number) => (p ? Math.round(((c - p) / p) * 100) : null);
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Seg v={range} set={setRange} items={[["24h", "24 soat"], ["7d", "7 kun"], ["30d", "30 kun"], ["90d", "90 kun"]]} />
+        {range !== "24h" && <Seg v={step} set={setStep} items={[["hour", "Soat"], ["day", "Kun"], ["week", "Hafta"]]} />}
+        <Seg v={group} set={setGroup} items={[["device", "Qurilma"], ["model", "Model"], ["account", "Akkaunt"], ["project", "Loyiha"], ["tool", "Vosita"]]} />
+        <Seg v={metric} set={setMetric} items={[["new_tokens", "Yangi token"], ["cost_usd", "$"], ["requests", "So'rov"]]} />
+      </div>
+      {!A ? <Skeleton className="h-64" /> : (<>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {([["Yangi token", M(A.total.new_tokens), delta(A.total.new_tokens, A.prev.new_tokens)], ["API narxi", USD(A.total.cost_usd), delta(A.total.cost_usd, A.prev.cost_usd)],
+            ["So'rovlar", fmtNum(A.total.requests), delta(A.total.requests, A.prev.requests)], ["Kesh o'qish", M(A.total.cache_read), null]] as const).map(([l, v, d]) => (
+            <Card key={l} className="gap-0.5 px-3 py-2.5"><div className="text-[11px] text-muted-foreground">{t(l)}</div><div className="font-mono text-base font-semibold">{v}</div>
+              {d != null && <div className={cn("text-[11px]", d > 0 ? "text-warning" : "text-success")}>{d > 0 ? "+" : ""}{d}% {t("oldingi davrga")}</div>}</Card>))}
+        </div>
+        {!A.total.requests ? <p className="py-10 text-center text-sm text-muted-foreground">{t("Bu davrda ma'lumot yo'q")}</p> : (
+          <div className={cn("h-64", q.isFetching && "opacity-70")}><ResponsiveContainer width="100%" height="100%">
+            <BarChart data={rows} margin={{ left: -4, right: 4, top: 4 }}>
+              <CartesianGrid vertical={false} stroke={CHART.grid} /><XAxis dataKey="b" {...axisProps} minTickGap={16} /><YAxis {...axisProps} tickFormatter={(v) => fmt(Number(v))} width={60} />
+              <Tooltip {...tooltipStyle} formatter={(v) => fmt(Number(v))} /><Legend wrapperStyle={{ fontSize: 11 }} />
+              {keys.map((k, i) => <Bar key={k.id} dataKey={k.id} name={k.name} stackId="a" fill={SERIES[i % SERIES.length]} isAnimationActive={false} />)}
+            </BarChart>
+          </ResponsiveContainer></div>)}
+        {A.series.length > 0 && <Table head={["", "Yangi token", "$", "So'rov", "Ulush"]} empty="" rows={A.series.slice(0, 12).map((x, i) => [
+          <span key="n" className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full" style={{ background: SERIES[i % SERIES.length] }} />{String(x.label ?? t("(noma'lum)")).replace(/^claude-/, "")}</span>,
+          <span key="a" className="font-mono text-xs">{M(x.new_tokens)}</span>, <span key="b" className="font-mono text-xs">{USD(x.cost_usd)}</span>, <span key="c" className="font-mono text-xs">{fmtNum(x.requests)}</span>,
+          <span key="d" className="font-mono text-xs">{A.total[metric] ? `${fmtNum((x[metric] / A.total[metric]) * 100, 1)}%` : "—"}</span>])} />}
+      </>)}
+    </div>
+  );
+}
+
+/** Akkaunt: haqiqiy / kalibrlangan haftalik foiz, sarf va limit ($), qaysi qurilmadan qancha — jami akkaunt sarfiga teng. */
+function AccountWeek({ a }: { a: PAccount }) {
+  const t = useT();
+  const w = a.limits;
+  const pct = w.pct ?? null;
+  const sum = (a.week_devices ?? []).reduce((s, x) => s + x.cost_usd, 0);
+  return (
+    <Card className="gap-3 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="flex items-center gap-2 font-medium"><Gauge className="size-4 text-primary" />{a.email}</span>
+        <span className="text-xs text-muted-foreground">{[a.plan && a.plan.toUpperCase(), a.org_type, a.rate_tier].filter(Boolean).join(" · ")}</span>
+      </div>
+      {!w.known ? <p className="text-xs text-muted-foreground">{t("Haftalik foiz hali noma'lum: agent 1.3.0 Claude Code saqlagan haqiqiy foizni yuboradi.")}</p> : (<>
+        <div>
+          <div className="mb-1 flex items-baseline justify-between text-sm"><span className="font-mono text-2xl font-semibold">{pct != null ? `${fmtNum(pct, 1)}%` : "—"}</span>
+            <span className="text-xs text-muted-foreground">{w.pct_source === "real" ? t("haqiqiy (Claude)") : w.pct_source === "calibrated" ? t("haqiqiy foizdan hisoblangan") : ""} · {t("yangilanadi")} {dt(w.resets_at)}</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", (pct ?? 0) >= 90 ? "bg-destructive" : (pct ?? 0) >= 70 ? "bg-warning" : "bg-primary")} style={{ width: `${Math.min(100, pct ?? 0)}%` }} /></div>
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-4">
+          <Kv k="Hafta sarfi" v={USD(w.used_usd ?? 0)} /><Kv k="Hafta limiti ≈" v={w.limit_usd ? USD(w.limit_usd) : "—"} />
+          <Kv k="Yangi token" v={M(w.new_tokens ?? 0)} /><Kv k="5 soatlik" v={w.five_pct != null ? `${fmtNum(w.five_pct)}%` : "—"} />
+        </div>
+        <p className="text-[11px] text-muted-foreground">{t("Oxirgi haqiqiy foiz: {p}% ({at}). Limit ($) shu haqiqiy foiz va shu haftadagi jami sarfdan kalibrlanadi; oradagi foiz sarf bo'yicha hisoblanadi.", { p: w.real_pct != null ? fmtNum(w.real_pct, 1) : "—", at: dt(w.real_at) })}
+          {w.before_reset && <span className="text-warning"> {t("Shu sur'atda limit {d} da tugaydi.", { d: dt(w.runs_out_at) })}</span>}</p>
+        {a.usage_breakdown && <div className="flex flex-wrap gap-1.5">{a.usage_breakdown.filter((x) => x.percent).map((x) => <Badge key={x.key} variant="outline">{t(x.key)}: {fmtNum(x.percent)}% · {t("limitdan")} {fmtNum(x.of_limit)}%</Badge>)}</div>}
+        {!!a.week_devices?.length && <Table head={["Shu haftada qurilmalar", "Yangi token", "$", "So'rov", "Ulush"]} empty="" rows={[...a.week_devices.map((x) => [
+          <span key="h" className={cn(!x.mine && "text-muted-foreground")}>{x.hostname ?? t("boshqa qurilma")}</span>, <span key="n" className="font-mono text-xs">{M(x.new_tokens)}</span>,
+          <span key="c" className="font-mono text-xs">{USD(x.cost_usd)}</span>, <span key="r" className="font-mono text-xs">{fmtNum(x.requests)}</span>,
+          <span key="s" className="font-mono text-xs">{sum ? `${fmtNum((x.cost_usd / sum) * 100, 1)}%` : "—"}</span>]),
+          [<span key="t" className="font-semibold">{t("Akkaunt jami")}</span>, <span key="n" className="font-mono text-xs font-semibold">{M(w.new_tokens ?? 0)}</span>,
+            <span key="c" className="font-mono text-xs font-semibold">{USD(sum)}</span>, "", <span key="p" className="font-mono text-xs font-semibold">{pct != null ? `${fmtNum(pct, 1)}%` : ""}</span>]]} />}
+      </>)}
+    </Card>
+  );
+}
+
 export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null; onClose: () => void }) {
   const t = useT();
   const q = useProfile(target);
@@ -117,10 +233,14 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
                 <Card key={l} className="gap-1 px-4 py-3"><div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><I className="size-3.5" />{t(l)}</div><div className="font-mono text-lg font-semibold">{v}</div></Card>
               ))}
             </div>
-            <Tabs defaultValue="overview">
+            <Tabs defaultValue="analytics">
               <TabsList className="mb-3 flex h-auto flex-wrap">
-                {[["overview", "Umumiy"], ["sessions", "Sessiyalar"], ["skills", "Skillar"], ["plugins", "Pluginlar"], ["mcp", "MCP"], ["tasks", "Vazifalar"], ["projects", "Loyihalar"]].map(([k, l]) => <TabsTrigger key={k} value={k} className="text-xs">{t(l)}</TabsTrigger>)}
+                {[["analytics", "Analitika"], ["overview", "Umumiy"], ["sessions", "Sessiyalar"], ["skills", "Skillar"], ["plugins", "Pluginlar"], ["mcp", "MCP"], ["tasks", "Vazifalar"], ["projects", "Loyihalar"]].map(([k, l]) => <TabsTrigger key={k} value={k} className="text-xs">{t(l)}</TabsTrigger>)}
               </TabsList>
+              <TabsContent value="analytics" className="grid gap-4">
+                {target && <ProfileAnalytics target={target} />}
+                {q.data.accounts.map((a) => <AccountWeek key={a.id} a={a} />)}
+              </TabsContent>
               <TabsContent value="overview" className="grid gap-3">
                 {devs.map((d) => {
                   const c = d.inventory?.claude ?? {};
@@ -128,9 +248,12 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
                   return (
                     <Card key={d.id} className="gap-2 p-4">
                       <div className="flex items-center gap-2 font-medium">{d.platform === "mac" ? <Apple className="size-4" /> : <MonitorSmartphone className="size-4" />}{d.hostname}<span className="text-xs font-normal text-muted-foreground">/ {d.os_user} · {d.os}</span></div>
+                      {d.usage && <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-2 text-center">{(["d1", "d7", "d30"] as const).map((k) => (
+                        <div key={k}><div className="text-[11px] text-muted-foreground">{t(k === "d1" ? "24 soat" : k === "d7" ? "7 kun" : "30 kun")}</div>
+                          <div className="font-mono text-sm font-semibold">{M(d.usage?.[k]?.new_tokens ?? 0)}</div><div className="font-mono text-[11px] text-muted-foreground">{USD(d.usage?.[k]?.cost_usd ?? 0)}</div></div>))}</div>}
                       <div className="grid gap-x-6 sm:grid-cols-2">
                         <div>
-                          <Kv k="Claude Code versiyasi" v={c.version} /><Kv k="Agent" v={d.agent_version && `v${d.agent_version}`} />
+                          <Kv k="Claude Code versiyasi" v={c.version} /><Kv k="Agent" v={d.agent_version && <span className={cn(d.agent_version < "1.3.0" && "text-warning")}>v{d.agent_version}{d.agent_version < "1.3.0" ? ` · ${t("o'rnatishni qayta ishga tushiring")}` : ""}</span>} />
                           <Kv k="Hozirgi akkaunt" v={c.email || d.account?.email} /><Kv k="Tashkilot" v={c.organization} />
                           <Kv k="Tarif turi / daraja" v={[c.organization_type, c.user_tier || c.rate_tier].filter(Boolean).join(" · ")} />
                           <Kv k="Rol / to'lov" v={[c.role, c.billing].filter(Boolean).join(" · ")} />
@@ -145,13 +268,6 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
                     </Card>
                   );
                 })}
-                {q.data.accounts.map((a) => (
-                  <Card key={a.id} className="gap-2 p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-medium">{a.email}</span>
-                      <span className="text-xs text-muted-foreground">{[a.org_type, a.rate_tier].filter(Boolean).join(" · ")}{a.limits.pct != null ? ` · ${t("bu hafta")} ${fmtNum(a.limits.pct, 1)}%` : ""}</span></div>
-                    {a.usage_breakdown && <div className="flex flex-wrap gap-1.5">{a.usage_breakdown.filter((x) => x.percent).map((x) => <Badge key={x.key} variant="outline">{t(x.key)}: {fmtNum(x.percent)}% · {t("limitdan")} {fmtNum(x.of_limit)}%</Badge>)}</div>}
-                  </Card>
-                ))}
               </TabsContent>
               <TabsContent value="sessions">
                 <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className="size-2 animate-pulse rounded-full bg-success" />{t("Hozir ochiq")} ({live.length})</h4>

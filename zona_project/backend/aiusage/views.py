@@ -334,7 +334,10 @@ def with_usage(devs):
 
 @panel_api(["GET"])
 def devices(request):
-    return Response([device_payload(d) | x for d, x in with_usage(Device.objects.select_related(*DEVICE_QS))])
+    devs = list(Device.objects.select_related(*DEVICE_QS))
+    sug = services.owner_suggestions(devs)
+    return Response([device_payload(d) | x | ({"owner_suggest": user_of(sug[d.pk][0]) | {"why": sug[d.pk][1], "via": sug[d.pk][2]}} if d.pk in sug else {})
+                     for d, x in with_usage(devs)])
 
 
 @panel_api(["PATCH", "DELETE"])
@@ -689,7 +692,18 @@ def _profile(request, devs, admin):
         days = 30
     ss = ClaudeSession.objects.filter(device__in=devs, last_at__gte=timezone.now() - timedelta(days=days)).select_related("account").order_by("-last_at")[:300]
     acc_ids = set(UsageHour.objects.filter(device__in=devs, hour__gte=timezone.now() - timedelta(days=30)).values_list("account_id", flat=True))
-    accs = [account_payload(a) | {"limits": limits_of(a)} for a in ClaudeAccount.objects.filter(pk__in=acc_ids - {None})]
+    acc_ids |= {d.account_id for d in devs}
+    mine_ids = {d.pk for d in devs}
+    accs = []
+    for a in ClaudeAccount.objects.filter(pk__in=acc_ids - {None}):
+        x = account_payload(a)
+        w = x["limits"]
+        if w.get("known"):  # akkaunt haftasi: barcha qurilmalari bo'yicha (jami = limitdagi sarf)
+            _, _, per = services.account_usage(a, w["start"], timezone.now(), per_device=True)
+            names = {d.pk: (d.hostname, d.owner_id) for d in Device.objects.filter(pk__in=list(per)).select_related("owner")}
+            x["week_devices"] = sorted(({"device": k, "hostname": names.get(k, ("?", None))[0] if (admin or k in mine_ids) else None, "mine": k in mine_ids,
+                                         "cost_usd": round(v[0], 2), "new_tokens": v[1], "requests": v[2]} for k, v in per.items()), key=lambda r: -r["cost_usd"])
+        accs.append(x)
     return Response({"devices": out, "sessions": [session_payload(x) for x in ss], "accounts": accs})
 
 
@@ -820,6 +834,8 @@ def _analytics(request, hours, slices, admin):
         flt["device_id"] = int(p["device"])
     if admin and p.get("owner", "").isdigit():
         flt["device__owner_id"] = int(p["owner"])
+    elif admin and p.get("owner") == "none":
+        flt["device__owner__isnull"] = True
     hflt = dict(flt)
     if p.get("account", "").isdigit():
         hflt["account_id"] = int(p["account"])

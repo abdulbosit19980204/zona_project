@@ -301,3 +301,32 @@ class AiUsageTests(TestCase):
         self.assertEqual((w.week_pct, w.limits_source, w.plan, w.rate_tier), (25.0, "cache", "max", "default_claude_max_20x"))
         self.assertEqual(w.usage_breakdown[0]["key"], "claude_code")
         self.assertIsNone(ClaudeAccount.objects.get(account_uuid="acc-1").week_pct)
+
+    def test_owner_suggestion_assign_and_account_week_by_device(self):
+        from django.contrib.auth import get_user_model
+        _, t1 = self.enroll(machine_guid="G-A", hostname="BLACKTIGER", os_user="BlackTiger", serial="S-A")
+        _, t2 = self.enroll(machine_guid="G-B", hostname="BLACKTIGER-PC", os_user="BlackTiger", serial="S-B")
+        d1, d2 = Device.objects.get(machine_guid="G-A"), Device.objects.get(machine_guid="G-B")
+        boss = get_user_model().objects.create_user("emp", "emp@stargroup.uz", "x", first_name="Emp")
+        d1.owner = boss
+        d1.save()
+        # egasiz qurilmaga taklif: shu Windows foydalanuvchisi egasining boshqa qurilmasi
+        rows = {r["id"]: r for r in self.admin.get("/api/aiusage/devices/").data}
+        self.assertEqual(rows[d2.pk]["owner_suggest"]["id"], boss.pk)
+        self.assertNotIn("owner_suggest", rows[d1.pk])
+        self.assertEqual(self.admin.patch(f"/api/aiusage/devices/{d2.pk}/", {"owner": boss.pk}, format="json").status_code, 200)
+        # bitta akkaunt ikki qurilmada: akkaunt haftasi = qurilmalar yig'indisi; xodim profili ikkala qurilma va analitikasi bilan
+        h = hour(1).isoformat()
+        self.post("/api/aiusage/ingest/", t1, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 1000}], "complete": True})
+        self.post("/api/aiusage/ingest/", t2, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 3000}], "complete": True})
+        acc = ClaudeAccount.objects.get()
+        acc.week_pct, acc.week_resets_at, acc.limits_at, acc.limits_source = 10, timezone.now() + timedelta(days=3), timezone.now(), "cache"
+        acc.save()
+        p = self.admin.get(f"/api/aiusage/profile/?owner={boss.pk}").data
+        self.assertEqual(len(p["devices"]), 2)
+        a = p["accounts"][0]
+        self.assertAlmostEqual(sum(x["cost_usd"] for x in a["week_devices"]), a["limits"]["used_usd"], places=1)
+        self.assertEqual([x["new_tokens"] for x in a["week_devices"]], [3000, 1000])
+        an = self.admin.get(f"/api/aiusage/analytics/?owner={boss.pk}&group=device&step=day&from={hour(48).isoformat()}").data
+        self.assertEqual(an["total"]["new_tokens"], 4000)
+        self.assertEqual(self.admin.get("/api/aiusage/analytics/?owner=none").data["total"]["new_tokens"], 0)

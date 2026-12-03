@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api/client";
 import { fmtNum } from "@/lib/format";
@@ -36,7 +37,8 @@ interface Week { known: boolean; start?: string; resets_at?: string; used_usd?: 
 interface DeviceRow { id: number; uuid: string; hostname: string; os_user: string; os: string; platform: string; model: string;
   owner: UserRef | null; pending_owner: UserRef | null; account: { id: number; email: string; organization_name: string } | null; account_seen_at: string | null;
   status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string;
-  usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null }
+  usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
+  owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
 interface AccountRow { id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
   last_used_at: string | null; tip?: string; mine_week?: Totals }
 interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
@@ -383,7 +385,61 @@ function Spark({ v }: { v: number[] }) {
 
 type DevFilter = "all" | "on" | "off" | "revoked";
 
-function DevicesTable({ devices, admin, onAnalyze, onRevoke, onDetails }: { devices: DeviceRow[]; admin: boolean; onAnalyze: (id: number) => void; onRevoke: (d: DeviceRow) => void; onDetails: (d: DeviceRow) => void }) {
+const WHY: Record<string, string> = { account: "shu Claude akkaunti", os_user: "shu Windows / Mac foydalanuvchisi", hostname: "shu kompyuter nomi" };
+
+/** Administrator: qurilma egasini biriktirish / almashtirish (taklif — shu akkaunt yoki foydalanuvchi nomidagi boshqa qurilma egasi). */
+function OwnerCell({ d, onProfile }: { d: DeviceRow; onProfile: (o: UserRef) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const dq = useDeferredValue(q);
+  const users = useQuery({ queryKey: ["aiu", "users", dq], queryFn: async () => (await api.get<UserRef[]>(`${B}users/?q=${encodeURIComponent(dq)}`)).data, enabled: open });
+  const set = async (owner: number | null) => {
+    try {
+      await api.patch(`${B}devices/${d.id}/`, { owner });
+      toast.success(owner ? t("Ega biriktirildi") : t("Ega olib tashlandi"));
+      setOpen(false);
+      void qc.invalidateQueries({ queryKey: ["aiu"] });
+    } catch (e) { toast.error(errorMessage(e)); }
+  };
+  const s = d.owner_suggest;
+  return (
+    <div className="min-w-0">
+      {d.owner ? (
+        <button type="button" className="text-left hover:underline" onClick={() => onProfile(d.owner!)}>
+          <div className="text-sm">{d.owner.full_name}</div>
+          <div className="text-xs text-muted-foreground">{[d.owner.email, d.owner.telegram && `@${d.owner.telegram}`].filter(Boolean).join(" · ")}</div>
+        </button>
+      ) : (
+        <div className="grid gap-1">
+          <span className="text-xs text-warning">{t("Egasi biriktirilmagan")}</span>
+          {s && <Button size="sm" variant="outline" className="h-auto justify-start whitespace-normal py-1 text-left text-xs" title={t("{why}: {via}", { why: t(WHY[s.why]), via: s.via })}
+            onClick={() => void set(s.id)}><UserRoundCog className="size-3.5" />{t("Biriktirish: {n}", { n: s.full_name })}</Button>}
+        </div>
+      )}
+      {d.status !== "revoked" && (
+        <Popover open={open} onOpenChange={(v) => { setOpen(v); if (!v) setQ(""); }}>
+          <PopoverTrigger asChild><button type="button" className="mt-0.5 text-[11px] text-primary hover:underline">{d.owner ? t("almashtirish") : t("tanlash")}</button></PopoverTrigger>
+          <PopoverContent align="start" className="w-80">
+            {s && !d.owner && <p className="text-[11px] text-muted-foreground">{t("Taklif: {n} — {why} ({via})", { n: s.full_name, why: t(WHY[s.why]), via: s.via })}</p>}
+            <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Ism, email yoki Telegram")} className="h-8 text-xs" />
+            <div className="max-h-64 overflow-y-auto">
+              {(users.data ?? []).map((u) => (
+                <button key={u.id} type="button" onClick={() => void set(u.id)} className={cn("flex w-full flex-col rounded-md px-2 py-1.5 text-left hover:bg-muted", d.owner?.id === u.id && "bg-muted")}>
+                  <span className="text-sm">{u.full_name}</span><span className="text-[11px] text-muted-foreground">{[u.email, u.telegram && `@${u.telegram}`].filter(Boolean).join(" · ")}</span>
+                </button>))}
+              {users.data && !users.data.length && <p className="p-2 text-xs text-muted-foreground">{t("Topilmadi")}</p>}
+            </div>
+            {d.owner && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void set(null)}><X />{t("Egasini olib tashlash")}</Button>}
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+function DevicesTable({ devices, admin, onAnalyze, onRevoke, onDetails, onOwner }: { devices: DeviceRow[]; admin: boolean; onAnalyze: (id: number) => void; onRevoke: (d: DeviceRow) => void; onDetails: (d: DeviceRow) => void; onOwner: (o: UserRef) => void }) {
   const { t, M, ago } = useFmt();
   const [q, setQ] = useState("");
   const [f, setF] = useState<DevFilter>("all");
@@ -421,12 +477,13 @@ function DevicesTable({ devices, admin, onAnalyze, onRevoke, onDetails }: { devi
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5"><span className="font-medium">{d.hostname}</span><span className="text-xs text-muted-foreground">/ {d.os_user}</span>
-                      {d.pending_owner && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning">{t("egasi almashmoqda")}</Badge>}</div>
+                      {d.pending_owner && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning">{t("egasi almashmoqda")}</Badge>}
+                      {d.status !== "revoked" && d.agent_version && d.agent_version < "1.2.0" && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning" title={t("Eski agent o'zini yangilay olmaydi: shu kompyuterda «Qurilmani ulash» buyrug'ini bir marta qayta ishga tushiring (yozuv o'sha qoladi).")}>{t("agentni yangilang")}</Badge>}</div>
                     <div className="max-w-72 truncate text-xs text-muted-foreground">{[d.os.replace("Microsoft ", ""), d.model, d.agent_version && `v${d.agent_version}`, d.otel ? t("telemetriya") : t("faqat log")].filter(Boolean).join(" · ")}</div>
                   </div>
                 </div>
               </td>
-              {admin && <td className="px-4 py-3">{d.owner ? <><div className="text-sm">{d.owner.full_name}</div><div className="text-xs text-muted-foreground">{[d.owner.email, d.owner.telegram && `@${d.owner.telegram}`].filter(Boolean).join(" · ")}</div></> : <span className="text-xs text-muted-foreground">{t("Egasi biriktirilmagan")}</span>}</td>}
+              {admin && <td className="max-w-64 px-4 py-3"><OwnerCell d={d} onProfile={onOwner} /></td>}
               <td className="px-4 py-3">{d.account ? <><div className="max-w-56 truncate text-xs">{d.account.email}</div><div className="text-[11px] text-muted-foreground">{ago(d.account_seen_at)}</div></> : <span className="text-muted-foreground">—</span>}</td>
               {(["d1", "d7", "d30"] as const).map((k) => (
                 <td key={k} className="px-4 py-3 font-mono text-xs">{u?.[k] ? <><div>{M(u[k]!.new_tokens)}</div><div className="text-muted-foreground">{USD(u[k]!.cost_usd)}</div></> : <span className="text-muted-foreground">—</span>}</td>
@@ -676,7 +733,8 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
 
       <div className="mt-6">
         {devices.isPending ? <Skeleton className="h-48" /> : <DevicesTable devices={devices.data ?? []} admin={admin} onAnalyze={analyze} onRevoke={(d) => void revoke(d)}
-          onDetails={(d) => setProf(admin ? { device: d.id, title: `${d.hostname}${d.owner ? ` · ${d.owner.full_name}` : ""}` } : { me: true, device: d.id, title: d.hostname })} />}
+          onDetails={(d) => setProf(admin ? { device: d.id, title: `${d.hostname}${d.owner ? ` · ${d.owner.full_name}` : ""}` } : { me: true, device: d.id, title: d.hostname })}
+          onOwner={(o) => setProf({ owner: o.id, title: o.full_name })} />}
       </div>
       <ProfileSheet target={prof} onClose={() => setProf(null)} />
       <EnrollDialog open={enroll} onOpenChange={setEnroll} scope={scope} mine={devices.data ?? []} />

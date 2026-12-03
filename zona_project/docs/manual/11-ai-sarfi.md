@@ -76,6 +76,25 @@ Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egas
 token va $, 14 kunlik mini grafik, oxirgi signal va oxirgi ishlatilgan vaqt. Qidiruv va «Faol / Onlayn / Oflayn / Bekor qilingan» filtri;
 «Analitika» tugmasi grafiklarni shu qurilmaga filtrlaydi.
 
+## Qurilma egasi
+Qurilmalar jadvalida «Xodim» ustuni: egasiz qurilmada **«Biriktirish: …»** tugmasi — tizim taklif qiladi (shu Claude akkaunti, shu Windows / Mac
+foydalanuvchisi yoki shu kompyuter nomi ildizi bo'lgan boshqa qurilmaning egasi). «tanlash» / «almashtirish» — istalgan xodimni qidirib
+biriktirish yoki egasini olib tashlash. Xodim ismini bosing — uning profili.
+
+Eski agent (1.0 / 1.1) o'zini yangilay olmaydi — jadvalda «agentni yangilang» belgisi. O'sha kompyuterda «Qurilmani ulash» buyrug'ini
+bir marta qayta ishga tushiring: yozuv o'sha qoladi, agent 1.3.0 boshlang'ich ma'lumotni to'liq yuboradi, keyin faqat o'zgarishlarni.
+
+## Xodim profili — analitika va akkaunt limiti
+Profilning birinchi bo'limi **Analitika**: davr (24 soat / 7 / 30 / 90 kun), qadam (soat / kun / hafta), guruh (qurilma, model, akkaunt,
+loyiha, vosita), ko'rsatkich (yangi token, $, so'rov) — xodimning barcha qurilmalari bo'yicha, oldingi davr bilan solishtirish.
+Pastda har akkaunt kartasi: haqiqiy haftalik foiz, hafta sarfi va limit ($), 5 soatlik foiz, qayerda ishlatilgani va **shu haftada
+qaysi qurilmadan qancha** — qurilmalar yig'indisi akkaunt jamiga teng (limit foizi aynan shu jamidan). Boshqa xodimning qurilmasi
+xodimning o'z ko'rinishida «boshqa qurilma» deb ko'rsatiladi.
+
+**Haqiqiy foiz qayerdan**: shaxsiy Pro / Max / Ultra uchun Anthropic ochiq API bermaydi — agent Claude Code o'zi saqlagan foizni oladi
+(Claude Code limitni ko'rsatganda yangilanadi; CLI status satri har xabarda). Ikkisi orasida foiz shu akkauntning haqiqiy sarfidan
+kalibrlangan limit bo'yicha hisoblanadi. Avvalgidek claude.ai → Settings → Usage dagi foizni qo'lda kiritish ham mumkin.
+
 ## Bir nechta akkaunt (almashtirib ishlatish)
 Bitta kompyuterda bir nechta Claude akkaunti (masalan shaxsiy Ultra va ishdagi Max / Team) almashtirib ishlatilsa — har akkaunt sarfi
 **alohida** yoziladi. Agent har 5 daqiqada qaysi akkaunt kirilganini eslab qoladi va har xabarni o'sha vaqtdagi akkauntga yozadi
