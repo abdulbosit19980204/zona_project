@@ -58,7 +58,7 @@ def scan(client, max_pages=4):
             if t is None and pname not in groups:
                 continue  # guruhimiz loyihasi emas
             sy = (t.sync or {}) if t is not None else {}
-            if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")) and (sy.get("question") or "creator" in sy):
+            if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")) and (sy.get("question") or sy.get("creator")):
                 if not sy.get("question") and sy.get("tg_chat"):
                     link(t, sy["tg_chat"], sy.get("tg_topic"), sy.get("tg_msg"), sy.get("creator", ""))  # bazadan qayta urinish
                 continue  # o'zgarmagan (bog'lanmagan, muallifi saqlanmagan eski nusxa — bir marta to'liq o'qiladi)
@@ -78,7 +78,7 @@ def scan(client, max_pages=4):
         if chat is None or chat not in chats:
             continue
         t = _mirror(it, kind=GROUP)
-        link(t, chat, topic, mid, ((it.get("created_by") or {}).get("full_name") or "")[:150])
+        link(t, chat, topic, mid, ((it.get("created_by") or {}).get("full_name") or "-")[:150])  # «-» — to'liq o'qilgan, muallif yo'q
         n += 1
     return n
 
@@ -107,7 +107,7 @@ def link(t, chat, topic, mid, creator=""):
     m = Message.objects.filter(chat_id=chat, message_id=mid).select_related("question").first() if mid else None
     if m is not None:
         q = m if m.kind == Message.QUESTION else m.question
-    if q is None and t.prbc_created_at and creator:
+    if q is None and t.prbc_created_at and creator and creator != "-":
         at = t.prbc_created_at
         mine = Message.objects.filter(chat_id=chat, kind=Message.QUESTION, created_at__gte=at - timedelta(minutes=AGENT_MIN),
                                       created_at__lte=at + timedelta(minutes=LINK_MIN)).exclude(stage="dup").select_related("user")

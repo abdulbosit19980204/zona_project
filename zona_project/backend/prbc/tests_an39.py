@@ -87,7 +87,7 @@ class GroupTaskTests(Base):
         Message.objects.filter(pk=q.pk).update(user=agent, created_at=timezone.now() - timedelta(minutes=6))
         r = row(9011, "TASK-3478", 351)
         Task.objects.create(prbc_id=9011, code="TASK-3478", title="x", kind="group", prbc_updated_at=r["updated_at"],
-                            sync={"tg_chat": -100300, "tg_topic": 32, "tg_msg": 351, "question": None})
+                            sync={"tg_chat": -100300, "tg_topic": 32, "tg_msg": 351, "question": None, "creator": ""})  # prod holati
         full = {**r, "created_by": {"id": 294, "full_name": "YULDOSHOVA SHAXNOZA XAMDILLAYEVNA"}}
         lst = dict(r)
         lst.pop("telegram_source")
