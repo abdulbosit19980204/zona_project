@@ -137,6 +137,7 @@ pre{margin:0;height:calc(100% - 58px);overflow:auto;padding:12px 16px;background
     <button data-t="overview" class="on">Umumiy</button>
     <button data-t="resources">Resurslar</button>
     <button data-t="services">Servislar</button>
+    <button data-t="modules">Modullar<span class="cnt" id="modCnt" style="display:none"></span></button>
     <button data-t="procs">Jarayonlar</button>
     <button data-t="security">Xavfsizlik<span class="cnt" id="riskCnt" style="display:none"></span></button>
     <button data-t="events">Hodisalar</button>
@@ -180,6 +181,12 @@ pre{margin:0;height:calc(100% - 58px);overflow:auto;padding:12px 16px;background
     <div id="groups"></div>
     <div class="grp">Serverdagi barcha servislar (BioLab va tizim — faqat kuzatish)</div>
     <div class="card"><div class="wrap" id="allSvc"></div></div>
+  </section>
+
+  <section class="tab" id="t-modules">
+    <div class="card" style="margin-bottom:12px"><h2>Modullar<span class="sub">— oʻchirilgan modul menyuda koʻrinmaydi, APIʼsi va servislari toʻxtaydi; maʼlumoti oʻchirilmaydi, yoqilganda hammasi joyida</span></h2>
+      <div class="grid g3" id="mods"></div></div>
+    <div class="card"><h2>Oʻzgarishlar tarixi</h2><div class="events" id="modHist"></div></div>
   </section>
 
   <section class="tab" id="t-procs">
@@ -326,6 +333,27 @@ function bars(pts, color){
 }
 
 // ---------------- holat (servislar)
+// ---------------- modullar
+function renderMods(d){
+  const off = d.modules.filter(m => !m.enabled).length;
+  $("modCnt").textContent = off; $("modCnt").style.display = off ? "" : "none";
+  $("mods").innerHTML = d.modules.map(m => `<div class="card svc">
+    <div class="top"><span class="dot ${m.enabled ? "running" : "stopped"}"></span><span class="nm">${esc(m.label)}</span><span class="state">${m.enabled ? "Yoqilgan" : "Oʻchirilgan"}</span></div>
+    <div class="meta"><span>${esc(m.description)}</span>${m.services.length ? `<span>servislar: <code>${m.services.map(esc).join(", ")}</code></span>` : ""}
+      ${m.at ? `<span>oxirgi oʻzgarish: ${new Date(m.at).toLocaleString()} · ${esc(m.by)}</span>` : ""}</div>
+    <div class="acts">${m.core ? '<span class="sub">Asosiy modul — oʻchirilmaydi</span>' : m.enabled
+      ? `<button class="b sm dan" onclick="modSet('${m.key}', false, '${esc(m.label).replace(/&#39;/g, "")}')">■ Oʻchirish</button>`
+      : `<button class="b sm pri" onclick="modSet('${m.key}', true, '${esc(m.label).replace(/&#39;/g, "")}')">▶ Yoqish</button>`}</div></div>`).join("");
+  $("modHist").innerHTML = d.history.length ? d.history.map(h => `<div><time>${new Date(h.at).toLocaleString()}</time>${esc(h.label)} — ${h.enabled ? "yoqildi" : "oʻchirildi"} · ${esc(h.by)}</div>`).join("") : '<span class="sub">Oʻzgarish yoʻq</span>';
+}
+async function loadMods(){ try { renderMods(await api("api/modules")); } catch(e){} }
+async function modSet(key, on, label){
+  const msg = on ? `«${label}» yoqilsinmi? Servislari ishga tushadi.` : `«${label}» oʻchirilsinmi?\n\nMenyuda koʻrinmaydi, APIʼsi «oʻchirilgan» deb javob beradi, servislari toʻxtaydi. Maʼlumot oʻchirilmaydi.`;
+  if (!confirm(msg)) return;
+  try { const r = await api(`api/modules/${key}/${on ? "on" : "off"}`, "POST"); renderMods(r); toast(on ? "Yoqildi" : "Oʻchirildi"); loadStatus(); }
+  catch(e){ toast("Xato: " + e.message); }
+}
+
 function renderStatus(d){
   ST = d;
   const crashed = d.services.filter(s => ["crashed","failed"].includes(s.state)).length;
@@ -341,7 +369,7 @@ function card(s){
   const on = ["running","starting","external"].includes(s.state);
   const u = (RES?.current?.services || []).find(x => x.key === s.name || x.label === s.label);
   return `<div class="card svc">
-    <div class="top"><span class="dot ${s.state}"></span><span class="nm">${esc(s.label)}</span><span class="state">${STATE[s.state] || s.state}</span></div>
+    <div class="top"><span class="dot ${s.state}"></span><span class="nm">${esc(s.label)}</span><span class="state">${s.module_off ? "Modul oʻchirilgan" : (STATE[s.state] || s.state)}</span></div>
     <div class="meta"><span><code>${esc(s.name)}</code></span>${s.port?`<span>port <code>${s.port}</code></span>`:""}${s.pid?`<span>pid <code>${s.pid}</code></span>`:""}
       <span>ishlash vaqti: ${dur(s.uptime)}</span>${s.restarts?`<span>qayta: ${s.restarts}</span>`:""}${h?`<span>${h}</span>`:""}
       ${u?`<span>RAM <code>${bytes(u.mem)}</code></span><span>CPU <code>${pc(u.cpu)}</code></span>`:""}</div>
@@ -492,7 +520,7 @@ document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { procBy = 
 async function loadStatus(){ try { renderStatus(await api("api/status")); if (SEC) renderSites(); } catch(e){ if(e.message!=="auth"){ $("live").classList.add("off"); $("sub").textContent = "Nazoratchi bilan aloqa yoʻq"; } } }
 async function loadRes(){ try { renderRes(await api("api/resources?range=" + range)); } catch(e){} }
 async function loadSec(){ try { renderSec(await api("api/security")); } catch(e){} }
-loadStatus(); loadRes(); loadSec();
+loadStatus(); loadRes(); loadSec(); loadMods(); setInterval(loadMods, 15000);
 setInterval(loadStatus, 3000); setInterval(loadRes, 10000); setInterval(loadSec, 60000);
 </script>
 </body>

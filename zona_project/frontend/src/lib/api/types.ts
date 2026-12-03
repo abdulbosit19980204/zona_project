@@ -187,6 +187,7 @@ export interface Me {
   last_login: string | null;
   date_joined: string;
   can: Permissions;
+  modules?: Record<string, boolean>; // boshqaruv markazida o'chirilgan modul — false
   nsi?: "manager" | "editor" | "viewer" | null; // NSI tozalash moduliga kirish darajasi
   inventory?: "manager" | "director" | "collector" | null; // IT inventarizatsiya moduliga kirish darajasi
   anonymous?: false;

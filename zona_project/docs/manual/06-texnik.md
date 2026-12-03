@@ -59,6 +59,14 @@ taqsimlanadi, og'ir so'rovlar (`entries`, `category-stats`, `messages`) bitta wo
 brauzerda (DevTools → Network, sahifani 20 marta ochib) yoki serverda shu 10 ta API'ni parallel so'rab (p95) —
 natijani shu jadvalga yozing. Sekinlashsa: avval N+1 (har qatorga so'rov), keyin worker soni.
 
+## Modullarni o'chirish-yoqish
+Boshqaruv markazi (`/control/`) → **Modullar**: Support bot, PRBC integratsiya, NSI tozalash, IT inventarizatsiya, QR Drive, AI sarfi.
+- O'chirilganda: menyuda ko'rinmaydi, API'si 503 «moduli vaqtincha o'chirilgan» qaytaradi, servislari to'xtaydi va nazoratchi ularni
+  qayta ishga tushirmaydi. Ma'lumot o'chirilmaydi — yoqilganda hammasi joyida, servislar o'zi ishga tushadi.
+- Login, sozlamalar, foydalanuvchilar, qo'llanma va Mas'uliyat platformasi — asosiy qism, o'chirilmaydi.
+- Holat: `/var/lib/foydali/modules.json` (markaz yozadi, sayt o'qiydi; `ZONA_MODULES_FILE`). Fayl yo'q yoki buzilgan — hamma modul yoqilgan.
+- Har o'zgarish markazdagi «O'zgarishlar tarixi» va «Hodisalar»da: kim (IP) va qachon.
+
 ## Domenlar
 
 Panel ikkita manzilda ochiladi — bitta tizim, bitta baza, login va parollar bir xil:

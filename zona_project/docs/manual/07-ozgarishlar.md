@@ -84,6 +84,11 @@
   (operatorlar guruhida — operator mas'uli). Endi hisobot yiqilsa yoki yuborilmasa bot 5 daqiqadan keyin qayta urinadi, 3 urinishdan
   keyin admin chatiga «⚠️ Nazorat hisoboti bugun yuborilmadi» keladi. 02.12 ning hisoboti qo'lda yuborildi.
 
+## 2026-12-03
+
+- **Modullarni o'chirish-yoqish.** Boshqaruv markazida «Modullar» bo'limi: modul o'chirilsa menyudan yo'qoladi, API'si «o'chirilgan» deb javob beradi,
+  servislari to'xtaydi; ma'lumot saqlanadi. Batafsil — «Texnik» bobi.
+
 ## 2026-12-01
 
 - **Ikkinchi manzil: foydali.stargroup.uz.** Panel shu domenda ham ochiladi (foydali.xisobchim.uz o'zgarishsiz ishlaydi). Login va parol bir xil,

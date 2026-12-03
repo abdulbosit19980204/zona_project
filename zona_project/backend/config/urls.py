@@ -1,10 +1,12 @@
 from django.contrib import admin
+from zona.modules import modules_view
 from django.urls import include, path
 
 from support import views as support_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/modules/", modules_view, name="modules"),  # boshqaruv markazidagi o'chirish-yoqish holati
     path("api/home/", support_views.home_view, name="home"),  # bosh sahifa — butun tizim tahlili (H)
     path("api/support/", include("support.urls")),
     path("api/nsi/", include("nsi.urls")),

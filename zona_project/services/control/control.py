@@ -134,6 +134,7 @@ class Supervisor:
         self.services: list[Service] = [
             Service(**{k: v for k, v in s.items() if k in Service.__dataclass_fields__}) for s in config["services"]]
         self.by_name = {s.name: s for s in self.services}
+        self.modules: Any = None  # modules.Modules — o'chirilgan modul servislari ishga tushirilmaydi
         self.stop_event = threading.Event()
         self.events: deque = deque(maxlen=200)
 
@@ -229,8 +230,16 @@ class Supervisor:
         s.desired = "running" if s.state in ("running", "starting") else "stopped"
         s.ext_pid = int(props.get("MainPID") or 0) or None
 
+    def blocked(self, s: Service) -> bool:
+        try:
+            return bool(self.modules) and s.name in self.modules.disabled_services()
+        except Exception:  # noqa: BLE001 — modullar fayli buzilsa ham servislar boshqariladi
+            return False
+
     # ---------- umumiy amallar ----------
     def start(self, s: Service) -> str:
+        if self.blocked(s):
+            return "Modul o'chirilgan — avval «Modullar» bo'limida yoqing"
         with s.lock:
             s.desired = "running"
             if self.mode == "systemd":
@@ -265,6 +274,8 @@ class Supervisor:
             return "ok"
 
     def restart(self, s: Service) -> str:
+        if self.blocked(s):
+            return "Modul o'chirilgan — avval «Modullar» bo'limida yoqing"
         if self.mode == "systemd":
             with s.lock:
                 s.desired = "running"
@@ -276,7 +287,8 @@ class Supervisor:
 
     def start_all(self) -> None:
         for s in self.services:
-            self.start(s)
+            if not self.blocked(s):
+                self.start(s)
 
     def stop_all(self) -> None:
         for s in reversed(self.services):
@@ -313,7 +325,7 @@ class Supervisor:
                 # jarayon tugagan
                 s.last_exit, s.proc = code, None
                 s.log(f"[control] jarayon to'xtadi (kod {code})")
-                if s.desired != "running" or not s.autorestart:
+                if s.desired != "running" or not s.autorestart or self.blocked(s):
                     s.state = "stopped" if code == 0 else "crashed"
                     continue
                 s.restarts = [t for t in s.restarts if now() - t < RESTART_WINDOW]
@@ -360,6 +372,7 @@ class Supervisor:
                 "uptime": int(now() - s.started_at) if s.started_at and s.state in ("running", "starting") else None,
                 "restarts": s.total_restarts, "last_exit": s.last_exit, "error": s.last_error,
                 "health": None if not s.health else {"ok": s.health_ok, "ms": s.health_ms, "at": iso(s.health_at)},
+                "module_off": self.blocked(s),
             })
         running = sum(1 for i in items if i["state"] in ("running", "external"))
         return {"mode": self.mode, "host": socket.gethostname(), "time": iso(now()), "services": items,
@@ -565,7 +578,7 @@ def html_escape(s: str) -> str:
 
 
 def make_handler(sup: Supervisor, auth: Auth, res: Any = None, rec: "Recovery | None" = None, sec: Any = None,
-                 log_units: list[str] | None = None):
+                 log_units: list[str] | None = None, mods: Any = None):
     page = (HERE / "page.html").read_text("utf-8")
 
     def login_page(err: str = "", msg: str = "") -> str:
@@ -632,6 +645,8 @@ def make_handler(sup: Supervisor, auth: Auth, res: Any = None, rec: "Recovery | 
                 rest = route[i + 1:]
                 if rest == ["status"]:
                     return self._json(200, sup.status())
+                if rest == ["modules"] and mods is not None:
+                    return self._json(200, {"modules": mods.status(), "history": mods.history()})
                 if rest == ["security"] and sec is not None:
                     data = sec.snapshot()
                     data["control"] = {"failed_logins_15m": sum(len([t for t in v if now() - t < 900]) for v in auth.fails.values()),
@@ -680,6 +695,21 @@ def make_handler(sup: Supervisor, auth: Auth, res: Any = None, rec: "Recovery | 
             if "api" not in route:
                 return self._json(404, {"detail": "Topilmadi"})
             rest = route[route.index("api") + 1:]
+            if len(rest) == 3 and rest[0] == "modules" and mods is not None and rest[1] in mods.by_key and rest[2] in ("on", "off"):
+                on = rest[2] == "on"
+                try:
+                    res_ = mods.set(rest[1], on, f"markaz, IP {self._ip()}")
+                except ValueError as e:
+                    return self._json(400, {"detail": str(e)})
+                m = mods.by_key[rest[1]]
+                done = []
+                for name in m.get("services") or []:  # o'chirish — servislar to'xtaydi; yoqish — ishga tushadi
+                    s = sup.by_name.get(name)
+                    if s:
+                        done.append(f"{s.label}: {(sup.start if on else sup.stop)(s)}")
+                if res_["changed"]:
+                    sup.event(f"Modul «{m.get('label', rest[1])}» {'yoqildi' if on else 'oʻchirildi'} (IP {self._ip()})")
+                return self._json(200, {"modules": mods.status(), "history": mods.history(), "services": done})
             actions = {"start": sup.start, "stop": sup.stop, "restart": sup.restart}
             if len(rest) == 2 and rest[0] == "all" and rest[1] in ("start", "stop", "restart"):
                 if rest[1] in ("stop", "restart"):
@@ -722,7 +752,10 @@ def main(argv: list[str] | None = None) -> None:
     from security import Security
     sec = Security(config)
     log_units = (config.get("security") or {}).get("log_units") or []
-    server = http.server.ThreadingHTTPServer((args.host, args.port), make_handler(sup, auth, res, rec, sec, log_units))
+    from modules import Modules
+    mods = Modules(config, Path(args.data))
+    sup.modules = mods
+    server = http.server.ThreadingHTTPServer((args.host, args.port), make_handler(sup, auth, res, rec, sec, log_units, mods))
     url = f"http://{args.host}:{args.port}/"
     print("=" * 64)
     print(f"  Servislar boshqaruv markazi: {url}   (rejim: {sup.mode})")
@@ -735,7 +768,7 @@ def main(argv: list[str] | None = None) -> None:
     threading.Thread(target=res.loop, args=(sup.stop_event,), daemon=True).start()  # server resurslari
     threading.Thread(target=sec.loop, args=(sup.stop_event,), daemon=True).start()  # xavfsizlik (5 daqiqada)
     if not args.no_autostart and sup.mode == "process":
-        threading.Thread(target=lambda: [sup.start(s) for s in sup.services if s.autostart], daemon=True).start()
+        threading.Thread(target=lambda: [sup.start(s) for s in sup.services if s.autostart and not sup.blocked(s)], daemon=True).start()
 
     def shutdown(*_: Any) -> None:
         sup.stop_event.set()

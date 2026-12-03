@@ -84,5 +84,49 @@
     "QRDRIVE_URL": "http://127.0.0.1:8100"
    }
   }
+ ],
+ "modules": [
+  {
+   "key": "support",
+   "label": "Support bot",
+   "description": "Telegram guruhlaridagi savollarga avto-javob, bilim bazasi, 1C ma'lumotlari",
+   "services": []
+  },
+  {
+   "key": "prbc",
+   "label": "PRBC integratsiya",
+   "description": "PRBC vazifalari, xodimlar sinxroni, nazorat",
+   "services": [
+    "prbc-worker"
+   ]
+  },
+  {
+   "key": "nsi",
+   "label": "NSI tozalash",
+   "description": "Бух ↔ ДМС ma'lumotnomalarini tozalash",
+   "services": []
+  },
+  {
+   "key": "inventory",
+   "label": "IT inventarizatsiya",
+   "description": "Qurilmalar, filiallar, dalolatnomalar",
+   "services": []
+  },
+  {
+   "key": "qrdrive",
+   "label": "QR Drive",
+   "description": "Fayllar va QR havolalar",
+   "services": [
+    "qrdrive-api",
+    "qrdrive-worker",
+    "qrdrive-bot"
+   ]
+  },
+  {
+   "key": "aiusage",
+   "label": "AI sarfi",
+   "description": "Claude akkauntlari va qurilmalarning token sarfi",
+   "services": []
+  }
  ]
 }

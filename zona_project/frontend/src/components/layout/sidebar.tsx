@@ -138,7 +138,7 @@ function ModuleSection({ module, counts, down, collapsed }: {
             transition={{ duration: 0.18 }} className={cn("overflow-hidden", !collapsed && "ml-3 border-l pl-2")}
           >
             {module.groups.map((group, gi) => {
-              const items = group.items.filter((i) => !i.perm || (can && (i.perm === "admin" ? can.admin : can.edit)));
+              const items = group.items.filter((i) => (!i.perm || (can && (i.perm === "admin" ? can.admin : can.edit))) && itemOn(model?.state.me, i.href));
               if (!items.length) return null;
               return (
                 <div key={group.key} className="mb-1.5">
@@ -160,6 +160,21 @@ function ModuleSection({ module, counts, down, collapsed }: {
       </AnimatePresence>
     </div>
   );
+}
+
+/** Boshqaruv markazida o'chirilgan modul menyuda ko'rinmaydi (ma'lumot noma'lum bo'lsa — ko'rinadi). */
+const NAV_MODULE: Record<string, string> = { support: "support", qrdrive: "qrdrive", inventory: "inventory", nsi: "nsi" };
+function moduleOn(me: unknown, key: string): boolean {
+  const mods = (me as { modules?: Record<string, boolean> } | undefined)?.modules;
+  const k = NAV_MODULE[key];
+  return !k || !mods || mods[k] !== false;
+}
+export function itemOn(me: unknown, href: string): boolean {
+  const mods = (me as { modules?: Record<string, boolean> } | undefined)?.modules;
+  if (!mods) return true;
+  if (href === "/prbc" || href.startsWith("/prbc/")) return mods.prbc !== false;
+  if (href === "/onec") return mods.support !== false;
+  return true;
 }
 
 /** Servislar boshqaruv markazi — alohida servis (lokalda :8900, serverda /control/). */
@@ -214,7 +229,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   return (
     <>
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3">
-        {MODULES.filter((m) => m.key !== "nsi" || (model?.state.me && !model.state.me.anonymous && model.state.me.nsi)).filter((m) => m.key !== "inventory" || (model?.state.me && !model.state.me.anonymous && model.state.me.inventory))
+        {MODULES.filter((m) => moduleOn(model?.state.me, m.key)).filter((m) => m.key !== "nsi" || (model?.state.me && !model.state.me.anonymous && model.state.me.nsi)).filter((m) => m.key !== "inventory" || (model?.state.me && !model.state.me.anonymous && model.state.me.inventory))
           .map((m) => <ModuleSection key={m.key} module={m} counts={counts} down={down[m.key]} collapsed={collapsed} />)}
       </nav>
       <ControlCenterLink collapsed={collapsed} />

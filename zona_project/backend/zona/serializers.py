@@ -394,6 +394,7 @@ def user_payload(user):
         "last_login": user.last_login, "date_joined": user.date_joined,
         "can": {"edit": role in (Profile.ADMIN, Profile.EDITOR), "admin": role == Profile.ADMIN},
         "inventory": _inventory_level(user), "nsi": _nsi_level(user),
+        "modules": __import__("zona.modules", fromlist=["states"]).states(),
     }
 
 

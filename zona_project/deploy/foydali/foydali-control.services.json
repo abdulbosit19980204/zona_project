@@ -133,5 +133,52 @@
    "nginx",
    "ssh"
   ]
- }
+ },
+ "modules": [
+  {
+   "key": "support",
+   "label": "Support bot",
+   "description": "Telegram guruhlaridagi savollarga avto-javob, bilim bazasi, 1C ma'lumotlari",
+   "services": [
+    "foydali-support-bot"
+   ]
+  },
+  {
+   "key": "prbc",
+   "label": "PRBC integratsiya",
+   "description": "PRBC vazifalari, xodimlar sinxroni, nazorat",
+   "services": [
+    "foydali-prbc"
+   ]
+  },
+  {
+   "key": "nsi",
+   "label": "NSI tozalash",
+   "description": "Бух ↔ ДМС ma'lumotnomalarini tozalash",
+   "services": []
+  },
+  {
+   "key": "inventory",
+   "label": "IT inventarizatsiya",
+   "description": "Qurilmalar, filiallar, dalolatnomalar",
+   "services": []
+  },
+  {
+   "key": "qrdrive",
+   "label": "QR Drive",
+   "description": "Fayllar va QR havolalar",
+   "services": [
+    "foydali-qrdrive-api",
+    "foydali-qrdrive-worker",
+    "foydali-qrdrive-bot"
+   ]
+  },
+  {
+   "key": "aiusage",
+   "label": "AI sarfi",
+   "description": "Claude akkauntlari va qurilmalarning token sarfi",
+   "services": []
+  }
+ ],
+ "modules_file": "/var/lib/foydali/modules.json"
 }

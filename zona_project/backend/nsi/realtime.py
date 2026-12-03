@@ -23,6 +23,10 @@ class NsiConsumer(AsyncJsonWebsocketConsumer):
         if not (user and user.is_authenticated):
             await self.close(code=4401)
             return
+        from zona.modules import enabled
+        if not enabled("nsi"):
+            await self.close(code=4403)
+            return
         self.sections = await _allowed(user)
         if not self.sections:
             await self.close(code=4403)
