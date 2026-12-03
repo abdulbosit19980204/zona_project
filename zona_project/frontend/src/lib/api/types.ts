@@ -2,7 +2,7 @@
 
 export type RoleKey = "owner" | "executor" | "approver" | "supervisor" | "contributor" | "backup";
 export type ProcessRoleKey = Exclude<RoleKey, "executor">;
-export type AppRole = "admin" | "editor" | "viewer" | "inventory" | "nsi";
+export type AppRole = "admin" | "editor" | "viewer" | "inventory" | "nsi" | "aiusage";
 
 /** AI tarjimalari: {"ru": {"title": "..."}, "en": {...}}. Faqat asl matnga mos (yaroqli) tarjimalar keladi. */
 export type I18n = Partial<Record<"uz" | "ru" | "en", Record<string, string>>>;

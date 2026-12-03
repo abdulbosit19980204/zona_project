@@ -6,7 +6,7 @@
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -161,7 +161,7 @@ function run(argv) {
       chunk.forEach((r) => { delete state.pending[r.hour]; });
     }
     const s = readJson(CLAUDE + "/settings.json");
-    post(cfg, "heartbeat/", { agent_version: VERSION, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length });
+    post(cfg, "heartbeat/", { agent_version: VERSION, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc });
     state.last_sent = new Date().toISOString(); state.last_error = "";
   } catch (e) {
     state.last_error = String(e).slice(0, 200);

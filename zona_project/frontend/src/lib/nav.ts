@@ -154,7 +154,7 @@ export const INVENTORY_NAV: NavGroup[] = [
 
 /** AI sarfi: Claude akkauntlari va qurilmalar token sarfi (faqat administrator). */
 export const AI_NAV: NavGroup[] = [
-  { key: "aiMain", items: [{ href: "/ai", key: "aiOverview", icon: Gauge, perm: "admin" }] },
+  { key: "aiMain", items: [{ href: "/ai", key: "aiOverview", icon: Gauge, perm: "admin" }, { href: "/my-ai", key: "aiMine", icon: Laptop }] },
 ];
 
 /** NSI tozalash: mustaqil sahifa (/nsi) — faqat ruxsati borlarga ko'rinadi. */

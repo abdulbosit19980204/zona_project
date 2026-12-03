@@ -10,7 +10,7 @@
 param([switch]$Backfill, [switch]$Status, [switch]$Uninstall, [switch]$DryRun,
       [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "$env:USERPROFILE\.claude")
 $ErrorActionPreference = 'Stop'
-$Version = '1.0.0'
+$Version = '1.1.0'
 $TaskName = 'StarGroup AI sarfi'
 $KeepDays = 31
 
@@ -171,7 +171,7 @@ try {
   $otel = $false
   $s = Read-Json "$ClaudeDir\settings.json"
   if ($s -and $s['env'] -and $s['env']['CLAUDE_CODE_ENABLE_TELEMETRY'] -eq '1') { $otel = $true }
-  $null = Post 'heartbeat/' @{ agent_version = $Version; otel = $otel; rows = $rows.Count }
+  $null = Post 'heartbeat/' @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account }
   $state['last_sent'] = (Get-Date).ToString('s'); $state['last_error'] = ''
 } catch {
   $state['last_error'] = "$($_.Exception.Message)".Substring(0, [Math]::Min(200, "$($_.Exception.Message)".Length))

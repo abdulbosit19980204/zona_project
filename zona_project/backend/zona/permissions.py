@@ -6,7 +6,7 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from . import conf
 from .models import Profile
 
-RANK = {Profile.INVENTORY: 0, Profile.NSI: 0, Profile.VIEWER: 1, Profile.EDITOR: 2, Profile.ADMIN: 3}
+RANK = {Profile.INVENTORY: 0, Profile.NSI: 0, Profile.AIUSAGE: 0, Profile.VIEWER: 1, Profile.EDITOR: 2, Profile.ADMIN: 3}
 
 
 def role_of(user):

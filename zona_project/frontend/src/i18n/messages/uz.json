@@ -76,6 +76,7 @@
     "aiHistory": "AI tahlillar",
     "nsiOpen": "Ochish",
     "aiOverview": "Umumiy va qurilmalar",
+    "aiMine": "Mening qurilmalarim",
     "invOverview": "Natijalar va analitika",
     "invItems": "Qurilmalar",
     "invEmployees": "Xodimlar",
@@ -176,7 +177,8 @@
     "editor": "Muharrir",
     "viewer": "Kuzatuvchi",
     "inventory": "Faqat inventarizatsiya",
-    "nsi": "Faqat NSI tozalash"
+    "nsi": "Faqat NSI tozalash",
+    "aiusage": "Faqat AI sarfi (o'z qurilmalari)"
   },
   "login": {
     "title": "Tizimga kirish",

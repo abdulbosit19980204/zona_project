@@ -94,18 +94,61 @@ class AiUsageTests(TestCase):
         self.assertEqual(self.c.post("/api/aiusage/otlp/v1/metrics", b"\x00", content_type="application/x-protobuf",
                                      HTTP_AUTHORIZATION=f"Bearer {token}").status_code, 415)
 
-    def test_inventory_match_and_panel_access(self):
-        from inventory.models import Branch, DeviceType, Item
-        b = Branch.objects.create(code="AIU", name="AI test filiali")
-        t = DeviceType.objects.create(name="AI test noutbuk")
-        it = Item.objects.create(inv_number="INV-1", branch=b, device_type=t, serial="SN12345")
+    def test_panel_access(self):
         self.enroll()
-        self.assertEqual(Device.objects.get().inv_item_id, it.pk)
+        self.assertIsNone(Device.objects.get().inv_item_id)  # inventarga bog'lanmaydi
         viewer = get_user_model().objects.create_user("v", password="x")
         c = APIClient()
         c.force_authenticate(viewer)
         self.assertEqual(c.get("/api/aiusage/devices/").status_code, 403)
         self.assertEqual(self.c.get("/api/aiusage/devices/").status_code, 401)
+
+    def register(self, **kw):
+        from django.core.cache import cache
+        cache.clear()
+        body = {"first_name": "Ali", "last_name": "Valiyev", "email": "Ali.V@StarGroup.uz", "telegram": "@ali_valiyev", "password": "Kuchli-parol-2026"} | kw
+        return self.c.post("/api/aiusage/register/", body, format="json")
+
+    def test_register_and_only_own_devices(self):
+        r = self.register(email="ali@gmail.com")
+        self.assertIn("email", r.data)
+        self.assertIn("telegram", self.register(telegram="ab").data)
+        r = self.register()
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data["user"]["role"], "aiusage")
+        self.assertEqual(self.register(telegram="@boshqa_user").status_code, 400)  # email band
+        me = get_user_model().objects.get(username="ali.v@stargroup.uz")
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Bearer {r.data['access']}")
+        # o'zi kod oladi -> qurilma unga tegishli
+        code = c.post("/api/aiusage/me/enroll-codes/", {"platform": "windows"}, format="json").data["code"]
+        tok = self.c.post("/api/aiusage/enroll/", json.dumps({"code": code, "hostname": "ALI-PC"}), content_type="application/json").data["token"]
+        _, other = self.enroll()  # administrator ulagan boshqa qurilma
+        for t, out in ((tok, 5), (other, 7)):
+            self.post("/api/aiusage/ingest/", t, {"rows": [{"hour": hour(2).isoformat(), "model": "claude-opus-5-5", "account": ACC, "output": out}]})
+        mine = c.get("/api/aiusage/me/devices/").data
+        self.assertEqual([d["hostname"] for d in mine], ["ALI-PC"])
+        self.assertEqual(mine[0]["account"]["email"], "ali@star.uz")
+        self.assertNotIn("last_ip", mine[0])
+        self.assertEqual([p["output"] for p in c.get("/api/aiusage/me/timeseries/?days=2").data["points"]], [5])
+        self.assertEqual(c.get("/api/aiusage/me/summary/?period=week").data["total"]["output"], 5)
+        self.assertEqual(len(c.get("/api/aiusage/me/accounts/").data), 1)
+        theirs = Device.objects.exclude(owner=me).get()
+        self.assertEqual(c.delete(f"/api/aiusage/me/devices/{theirs.pk}/").status_code, 404)
+        # boshqa modullar yopiq
+        for url in ("/api/aiusage/devices/", "/api/aiusage/summary/", "/api/aiusage/users/", "/api/state/", "/api/home/", "/api/inventory/items/", "/api/inventory/bootstrap/", "/api/prbc/tasks/", "/api/nsi/bootstrap/",
+                    "/api/support/stats/"):
+            self.assertEqual(c.get(url).status_code, 403, url)
+        self.assertEqual(c.delete(f"/api/aiusage/me/devices/{Device.objects.get(owner=me).pk}/").status_code, 200)
+
+    def test_account_switch_not_double_counted(self):
+        _, token = self.enroll()
+        row = {"hour": hour(1).isoformat(), "model": "claude-opus-5-5", "account": ACC, "output": 10}
+        self.post("/api/aiusage/ingest/", token, {"rows": [row]})
+        self.post("/api/aiusage/ingest/", token, {"rows": [row | {"output": 15, "account": {"email": "b@star.uz"}}]})
+        self.assertEqual(list(UsageHour.objects.values_list("output", flat=True)), [15])
+        self.post("/api/aiusage/heartbeat/", token, {"account": {"email": "c@star.uz", "account_uuid": "acc-c"}})
+        self.assertEqual(Device.objects.get().account.email, "c@star.uz")
 
     def test_scripts_and_rate_limit(self):
         r = self.c.get("/api/aiusage/install.ps1", HTTP_HOST="foydali.xisobchim.uz", secure=True)

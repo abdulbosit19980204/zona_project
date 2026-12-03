@@ -129,11 +129,21 @@ def ingest_log(device, rows, backfill=False):
             if key not in accounts:
                 accounts[key] = account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
             acc = accounts[key]
+            # agent shu soatning to'liq jamini yuboradi: akkaunt almashgan bo'lsa, eski akkaunt qatori ikki marta sanalmasin
+            UsageHour.objects.filter(device=device, hour=h, model=model, source=UsageHour.LOG).exclude(account=acc).delete()
             UsageHour.objects.update_or_create(device=device, account=acc, hour=h, model=model, source=UsageHour.LOG,
                                                defaults={**vals, "requests": reqs, "cost_usd": cost(model, table=table, **vals)})
             saved += 1
         touch(device, accounts.values())
+        if len(accounts) == 1:  # agent bitta — hozir kirilgan — akkauntni yuboradi
+            set_account(device, next(iter(accounts.values())))
     return {"saved": saved, "skipped": skipped}
+
+
+def set_account(device, acc):
+    """Qurilmada hozir qaysi Claude akkaunti ishlatilyapti (agent har yuborishda aytadi)."""
+    if acc:
+        Device.objects.filter(pk=device.pk).update(account=acc, account_seen_at=timezone.now())
 
 
 def touch(device, accounts):

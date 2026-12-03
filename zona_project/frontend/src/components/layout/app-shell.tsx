@@ -82,14 +82,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const refresh = useAuth((s) => s.refresh);
   const inventoryOnly = useAuth((s) => s.user?.role === "inventory");
   const nsiOnly = useAuth((s) => s.user?.role === "nsi");
+  const aiOnly = useAuth((s) => s.user?.role === "aiusage");
 
   useEffect(() => {
     if (!access && !refresh) router.replace("/login");
+    else if (aiOnly) router.replace("/my-ai");  // faqat AI sarfi — o'z qurilmalari
     else if (nsiOnly) router.replace("/nsi");  // faqat NSI logini — boshqa sahifalar yopiq
     else if (inventoryOnly) router.replace("/inventory");  // faqat inventarizatsiya logini — boshqa sahifalar yopiq
-  }, [access, refresh, inventoryOnly, nsiOnly, router]);
+  }, [access, refresh, inventoryOnly, nsiOnly, aiOnly, router]);
 
-  if ((!access && !refresh) || inventoryOnly || nsiOnly) return <ShellSkeleton />;
+  if ((!access && !refresh) || inventoryOnly || nsiOnly || aiOnly) return <ShellSkeleton />;
   return (
     <I18nProvider>
       <Shell>{children}</Shell>

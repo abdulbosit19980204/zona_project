@@ -76,6 +76,7 @@
     "aiHistory": "AI analyses",
     "nsiOpen": "Open",
     "aiOverview": "Overview and devices",
+    "aiMine": "My devices",
     "invOverview": "Results & analytics",
     "invItems": "Devices",
     "invEmployees": "Employees",
@@ -176,7 +177,8 @@
     "editor": "Editor",
     "viewer": "Viewer",
     "inventory": "Inventory only",
-    "nsi": "NSI cleaning only"
+    "nsi": "NSI cleaning only",
+    "aiusage": "AI usage only (own devices)"
   },
   "login": {
     "title": "Sign in",

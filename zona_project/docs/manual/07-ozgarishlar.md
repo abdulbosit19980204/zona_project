@@ -4,10 +4,18 @@
 
 ## 2026-12-04
 
+- **AI sarfi — xodim o'zi ro'yxatdan o'tadi.** `/register`: ism, korporativ email (standart @stargroup.uz), Telegram username, parol.
+  Ro'yxatdan o'tgan xodim «Faqat AI sarfi» rolini oladi: faqat **o'z qurilmalari** sarfini ko'radi va o'zi «Qurilmani ulash» qiladi
+  (`/my-ai`); boshqa bo'limlar yopiq — administrator Sozlamalar → Foydalanuvchilar'da rolni o'zgartirsa ochiladi.
+- **Inventarga avtomatik bog'lash olib tashlandi.** Qurilma endi xodimga (sayt foydalanuvchisiga) bog'lanadi.
+- **Qaysi Claude akkaunti ishlatilyapti.** Agent har yuborishda hozir kirilgan akkauntni aytadi — qurilmalar jadvalida «Claude akkaunti»
+  ustuni. Akkaunt almashsa, o'sha soat ikki marta sanalmaydi. Agent 1.1.0.
 - **AI sarfi — qurilmani ulash va panel.** Saytda «Qurilmani ulash»: bitta buyruq (Windows PowerShell yoki Mac Terminal) qurilmani ro'yxatdan o'tkazadi va darhol 30 kunlik sarfni yuboradi, keyin har 15 daqiqada; Claude Code telemetriyasi ham yoqiladi. Panel: kunlik grafik, soatlar xaritasi, qurilmalar solishtiruvi, akkaunt limiti.
 
 ## 2026-12-03
 
+- **Modullarni o'chirish-yoqish.** Boshqaruv markazida «Modullar» bo'limi: modul o'chirilsa menyudan yo'qoladi, API'si «o'chirilgan» deb javob beradi,
+  servislari to'xtaydi; ma'lumot saqlanadi. Batafsil — «Texnik» bobi.
 - **AI sarfi — server qismi.** Qurilmani ro'yxatdan o'tkazish kodi, Claude Code telemetriyasini va lokal log yig'indilarini qabul qilish, akkauntlar, qurilmalar, yig'ma va grafik ma'lumoti (panel va agent — keyingi bosqich). «AI sarfi» bobi.
 - **@ bilan chaqirilgan xodim yozmasa — ijrochi ishni olganga o'tadi (AN47).** 30 daqiqa ichida boshqa ichki xodim ishni olsa, bot
   ochgan PRBC vazifasi o'shanga o'tkaziladi (eski vazifalarga tegilmaydi).
@@ -88,11 +96,6 @@
   topish qismida xato qolgan — uzatilgan, toifali savol bo'lsa hisobot yiqilardi. Tuzatildi: mas'ul savol guruhi profili bo'yicha
   (operatorlar guruhida — operator mas'uli). Endi hisobot yiqilsa yoki yuborilmasa bot 5 daqiqadan keyin qayta urinadi, 3 urinishdan
   keyin admin chatiga «⚠️ Nazorat hisoboti bugun yuborilmadi» keladi. 02.12 ning hisoboti qo'lda yuborildi.
-
-## 2026-12-03
-
-- **Modullarni o'chirish-yoqish.** Boshqaruv markazida «Modullar» bo'limi: modul o'chirilsa menyudan yo'qoladi, API'si «o'chirilgan» deb javob beradi,
-  servislari to'xtaydi; ma'lumot saqlanadi. Batafsil — «Texnik» bobi.
 
 ## 2026-12-01
 

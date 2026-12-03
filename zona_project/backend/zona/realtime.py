@@ -24,7 +24,7 @@ GROUP = "zona"
 @database_sync_to_async
 def _inventory_only(user):
     from .permissions import role_of
-    return role_of(user) in ("inventory", "nsi")
+    return role_of(user) in ("inventory", "nsi", "aiusage")
 
 
 @database_sync_to_async

@@ -10,7 +10,7 @@ $Base = '__BASE__'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 Write-Host "StarGroup AI sarfi: o'rnatilmoqda..." -ForegroundColor Cyan
 
-# 1. Qurilma ma'lumoti (seriya - inventardagi kompyuterga bog'lash uchun)
+# 1. Qurilma ma'lumoti
 $serial = ''; $model = ''; $os = ''
 try { $serial = (Get-CimInstance Win32_BIOS).SerialNumber } catch {}
 try { $cs = Get-CimInstance Win32_ComputerSystem; $model = "$($cs.Manufacturer) $($cs.Model)".Trim() } catch {}
@@ -18,7 +18,7 @@ try { $o = Get-CimInstance Win32_OperatingSystem; $os = "$($o.Caption) $($o.Vers
 $guid = ''
 try { $guid = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid } catch {}
 $body = @{ code = $Code; hostname = $env:COMPUTERNAME; os_user = $env:USERNAME; os = $os; platform = 'windows'; machine_guid = $guid;
-           serial = $serial; model = $model; agent_version = '1.0.0' } | ConvertTo-Json -Compress
+           serial = $serial; model = $model; agent_version = '1.1.0' } | ConvertTo-Json -Compress
 try {
   $r = Invoke-RestMethod -Uri "$Base/api/aiusage/enroll/" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8' -UseBasicParsing
 } catch {
@@ -82,4 +82,4 @@ if (-not $NoTask) {
 # 5. Darhol: oxirgi 30 kunlik sarf
 Write-Host "Oxirgi 30 kunlik sarf yuborilmoqda (birinchi marta bir necha daqiqa olishi mumkin)..."
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$Dir\agent.ps1" -Backfill -Dir $Dir -ClaudeDir $ClaudeDir
-Write-Host "Tayyor. Qurilma: $env:COMPUTERNAME / $env:USERNAME$(if ($r.inv_item) { " · inventar $($r.inv_item)" })" -ForegroundColor Green
+Write-Host "Tayyor. Qurilma: $env:COMPUTERNAME / $env:USERNAME" -ForegroundColor Green

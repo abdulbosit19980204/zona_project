@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockKeyhole } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { use, useEffect, useState } from "react";
@@ -28,6 +29,7 @@ type Values = z.infer<typeof schema>;
 /** Kirgandan keyin: faqat inventarizatsiya logini — o'z moduliga; ?next= bo'lsa — o'sha sahifaga. */
 function home(role?: string) {
   if (role === "nsi") return "/nsi";
+  if (role === "aiusage") return "/my-ai";
   if (role === "inventory") return "/inventory";
   const next = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("next") : null;
   return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
@@ -82,6 +84,7 @@ function LoginForm() {
           </FieldGroup>
         </form>
         <p className="text-xs text-muted-foreground">{t("hint")}</p>
+        <p className="-mt-3 text-xs text-muted-foreground">Claude sarfini kuzatish uchun: <Link href="/register" className="text-primary underline-offset-4 hover:underline">ro&apos;yxatdan o&apos;tish</Link></p>
       </Card>
     </div>
   );
