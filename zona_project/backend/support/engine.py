@@ -203,7 +203,14 @@ def is_question(text, has_photo=False, forwarded=False):
         return False
     if greeting_only(t):
         return False  # «Assalam aleykum», «Всем доброе утро», «Добрый день» — salom, savol emas
+    if KEYBOARD_RX.match(t):
+        return False  # AN43 (a): klaviatura qoldig'i («Tu SwiftKey», «Gboard») — savol emas, AI chaqirilmaydi (29028)
     return True
+
+
+# klaviatura / tizim qoldig'i: 1–3 so'z, faqat klaviatura nomlari va tasodifiy qisqa lotin so'z
+KEYBOARD_RX = re.compile(r"(?i)^\W*(?:[a-z]{1,3}\s+){0,2}(swift\s?key|gboard|g\s?board|samsung\s+keyboard|keyboard|клавиатура|"
+                         r"yandex\s+keyboard|microsoft\s+swiftkey)(?:\s+[a-z]{1,3})?\W*$")
 
 
 _GREET_PREFIX = ("assal", "asal", "aleyk", "alayk", "alek", "salom", "salam", "zdrav", "dobr", "utr", "den", "dnya",

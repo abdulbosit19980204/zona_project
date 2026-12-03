@@ -205,6 +205,7 @@ def build(now=None, day=None):
     lines += _announce_lines(start, end)  # M12 (b)
     lines += _claim_lines(qs)  # M12 (c)
     lines += _unbound_lines(start, end)  # AN24 (2)
+    lines += _group_task_lines()  # AN39
 
     pr = _prbc_rows(now)
     if pr is not None:
@@ -310,9 +311,32 @@ def _unbound_lines(start, end):
     for sync in Task.objects.filter(support_task__created_at__gte=start, support_task__created_at__lt=end).values_list("sync", flat=True):
         if (sync or {}).get("unbound"):
             rows[sync["unbound"]] += 1
+    # AN41 (3): bog'lanmagan xodim (@stargroupUlugbek) o'zi javob bergan, vazifasiz savollar — vazifa boshqaga tushirilmaydi
+    from .tasks import reply_kind, unbound_staff
+    asked = Counter()
+    for a in (Message.objects.filter(kind=Message.STAFF, created_at__gte=start, created_at__lt=end, question__task__isnull=True,
+                                     user__contact__isnull=False, user__member__isnull=True)
+              .exclude(question__group__is_test=True).select_related("user__contact__member", "question")[:300]):
+        if unbound_staff(a.user) and reply_kind(a.text, a.question):
+            asked[a.user.username or a.user.staff_name()] += 1
+    if not rows and not asked:
+        return []
+    parts = [f"@{esc(u)} — {n} vazifa" for u, n in rows.most_common(5)]
+    parts += [f"@{esc(u)} — {n} savolga javob (vazifasiz)" for u, n in asked.most_common(5)]
+    return ["\n<b>PRBC'da bog'lanmagan ijrochi:</b> " + ", ".join(parts)]
+
+
+def _group_task_lines(limit=8):
+    """AN39: agentlar guruhdan PRBC'ning o'z /vazifa'si bilan ochgan, ijrochisiz ochiq vazifalar — ijrochini PRBC'da egasi qo'yadi."""
+    try:
+        from prbc.group_tasks import unassigned
+        rows = list(unassigned()[:50])
+    except Exception:  # noqa: BLE001
+        return []
     if not rows:
         return []
-    return ["\n<b>PRBC'da bog'lanmagan ijrochi:</b> " + ", ".join(f"@{esc(u)} — {n} vazifa" for u, n in rows.most_common(5))]
+    codes = ", ".join(esc(t.code or str(t.prbc_id)) for t in rows[:limit]) + (" …" if len(rows) > limit else "")
+    return [f"\n<b>Ijrochisiz PRBC vazifalari (guruhdan):</b> {len(rows)} — {codes}"]
 
 
 def _claim_lines(qs, limit=5):

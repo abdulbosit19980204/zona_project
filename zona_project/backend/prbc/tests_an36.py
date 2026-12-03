@@ -71,6 +71,13 @@ class ExtMentionTests(Base):
         self.assertFalse(st_tasks.mentions_ext("@StargroupSaid ko'ring"))
         self.assertFalse(st_tasks.mentions_ext("hech kim yo'q"))
 
+    def test_ext_contact_without_telegram_found_by_tg_user(self):
+        from zona.models import TeamContact
+        from support.models import TgUser
+        c = TeamContact.objects.create(member=self.pt, name="Eldar 2", telegram="")      # prod: kontaktda Telegram yozilmagan
+        TgUser.objects.create(tg_id=8190, name="Eldar 2", username="eldar_pt2", contact=c)
+        self.assertTrue(st_tasks.mentions_ext("urganch k3 korib bering @eldar_pt2"))
+
     def test_decide_task_ext_mention_not_moved_to_other_staff(self):
         q = self.question("Assalamu alekum urganch k3 korib bering @anarbekoov")
         d = Decision("", None, 0, "", True, [_person(self.xus)])

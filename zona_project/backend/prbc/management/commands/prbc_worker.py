@@ -142,6 +142,11 @@ class Command(BaseCommand):
                         last_task = time.time()
                         tasks.poll(client=Client(Connection.get()))  # holat va "bajarildi" hisoboti
                         tasks.await_agent()  # Done, dalilsiz — savol egasidan «hal bo'ldimi?» / muddat (AN3)
+                        try:  # AN39: guruhdan PRBC'ning o'z /vazifa'si bilan ochilgan vazifalar — faqat o'qish, savolga bog'lash
+                            from prbc import group_tasks
+                            group_tasks.scan(Client(Connection.get()))
+                        except Exception:  # noqa: BLE001
+                            log.exception("guruh vazifalari")
                 elif conn.sync_requested:  # ulanish yoqilmagan — so'rov bajarilmaydi, aniq sababi yoziladi
                     from prbc.views import not_ready
                     Connection.objects.filter(pk=1).update(sync_requested=False, last_error=not_ready(conn))

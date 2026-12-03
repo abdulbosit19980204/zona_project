@@ -1218,6 +1218,7 @@
     "tab": "Pers. no.",
     "emptyPeople": "No employees yet. Set up the connection and press “Sync now”.",
     "kindOurs": "Created by us",
+    "kindGroup": "From a group (opened by an agent)",
     "kindLeave": "Leaving",
     "kindHire": "New employee",
     "openOnly": "Open only",

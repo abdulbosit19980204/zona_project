@@ -490,6 +490,8 @@ class Handler:
                 root = parent.question
                 if not self._has_issue_mark(root, text) and not (photo and engine.learnable_question(text or "")):
                     return self.on_info(msg, group, user, text, photo, root, mode)
+                if self._reply_is_new_issue(root, text, photo) and self._case_continues(root, parent, text, photo, mode, staff=True):
+                    return self._continue_case(msg, group, user, text, photo, root, mode)  # AN42: 29029 ← 28856
                 if self._reply_is_new_issue(root, text, photo):
                     fresh, orig = True, root
                 else:
@@ -502,6 +504,9 @@ class Handler:
                 q = Message.objects.filter(bot=self.bot, chat_id=chat["id"], bot_reply_id=reply_to,
                                            kind=Message.QUESTION).first()
             via_clarify = bool(parent and parent.kind == Message.CLARIFY)
+            if (q and not parent and q.user_id == user.pk and self._reply_is_new_issue(q, text, photo)
+                    and self._case_continues(q, None, text, photo, mode, staff=False)):
+                return self._continue_case(msg, group, user, text, photo, q, mode)  # AN42: bot javobiga ertasi kun «нету / не исправлен»
             if q and self._reply_is_new_issue(q, text, photo, via_clarify=via_clarify):
                 if via_clarify and mode == MODE_LIVE and self._short_complaint(q, text, photo):
                     # «Чикмаяпти», «не выходит», «iwlamadi» — yangi savol emas, shu savol qayta ochiladi (PM 30.11 23:00)
@@ -816,6 +821,8 @@ class Handler:
                 return None
             m = user.member if user.member_id else None
             it = bool(user.contact_id and user.contact.operator_id)
+            if tasks.unbound_staff(user) or tasks.REDIRECT_RX.search(text or ""):
+                return None  # AN41: bog'lanmagan xodim (TASK-3485) yoki yo'naltirish — vazifa boshqaga tushirilmaydi
             if self._bare(q):
                 if self._polite(text) and not mark:
                     return None  # «rahmat», «Salom», «tushundim» — ish emas
@@ -921,6 +928,44 @@ class Handler:
                 or levels.asks(t)):
             return True
         return bool(case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}"))
+
+    CONTINUE_DAYS = 3  # AN42: savol zanjiridagi xodim / bot xabariga shu kun ichidagi reply — o'sha savolning davomi
+    NOT_SOLVED_RX = re.compile(r"(?i)((?<!\w)нету(?!\w)|нет\s+ответа|ответа\s+(\w+\s+)?нет|как\s+(это\s+)?исправ\w*|hal\s+bo.?lmadi|"
+                               r"hali\s*ham|xali\s*ham|javob\s+yo.?q|жавоб\s+й[ўу]қ|до\s+сих\s+пор|всё\s+ещё|все\s+еще)")
+
+    OTHER_OBJECT_RX = re.compile(r"(?i)(друг(ой|ого|ому|ая|ой|ие|их)\s+(клиент|точк|магазин|агент)\w*|boshqa\s+(klient|kilent|mijoz|nuqta|"
+                                 r"do.?kon|dokon|agent)\w*|бошқа\s+(клиент|нуқта|дўкон)\w*)")
+
+    def _case_continues(self, root, parent, text, photo, mode, staff=True):
+        """AN42 (PM 03.12 10:40): savol egasi yopilgan / eski (AN1 bo'yicha yangi savol bo'lardi) savol zanjiridagi xodim xabariga (staff)
+        yoki bot javobiga 3 kun ichida reply qildi va
+        boshqa obyekt (UZ-kod, zakaz, STIR) yo'q — yangi savol emas, o'sha savolning davomi. Xodim xabariga: «нету / не исправлен /
+        как исправить / hal bo'lmadi / hali ham» belgisi bilan (boshqa mavzudagi / boshqa klient haqidagi yangi muammo avvalgidek yangi
+        savol, AN1). Rasm — avvalgi qoida (OCR'dan keyin)."""
+        from .tasks import case_keys
+        if self.history or mode != MODE_LIVE or photo or not (text or "").strip() or root.kind != Message.QUESTION:
+            return False
+        if root.status == Message.IGNORED or resolution.is_final(root):
+            return False
+        since = timezone.now() - timezone.timedelta(days=self.CONTINUE_DAYS)
+        if (parent.created_at if parent is not None else root.created_at) < since:
+            return False
+        if case_keys(text) - case_keys(f"{root.text or ''} {root.ocr_text or ''}") - conversation.root_keys(root):
+            return False  # boshqa nuqta / zakaz — yangi holat
+        if self.OTHER_OBJECT_RX.search(text):
+            return False  # «у другого клиента», «boshqa nuqtada» — yangi muammo (AN1 / AN2 b)
+        return bool(self.NOT_SOLVED_RX.search(text) or conversation.NOT_FIXED_RX.search(text))
+
+    def _continue_case(self, msg, group, user, text, photo, root, mode):
+        """AN42: davom — savolga qo'shimcha, savol qayta ochiladi (hal bo'ldi → hal bo'lmadi; vazifa Done bo'lsa — qayta ochiladi,
+        yo'q bo'lsa — AN9 b / AN35 egasi), yangi AI javobi va qayta ma'lumot so'rash yo'q; guruhda mas'ulga eslatma."""
+        info = self.on_followup(msg, group, user, text, photo, root, conversation.REOPEN, mode)
+        root.refresh_from_db()
+        if root.status != Message.ESCALATED and not resolution.is_final(root):
+            Message.objects.filter(pk=root.pk).update(status=Message.ESCALATED)  # xodim javob bergan savol ham — odam navbatiga
+            root.status = Message.ESCALATED
+        self._nudge(root, text, force=True)
+        return info
 
     def _reply_is_new_issue(self, q, text, photo, via_clarify=False):
         """AN1: bot so'rovi (ask) emas, savol yopilgan («hal bo'ldi») yoki REPLY_OPEN_MIN dan eski — reply'da mazmunli matn,
@@ -1044,10 +1089,11 @@ class Handler:
         self._bg("_info_work", info.pk, q.pk, mode, bool(photo), asked)
         return info
 
-    def _nudge(self, q, text):
-        """Odamga uzatilgan, hal bo'lmagan savolga agentning «javob kutyapman» xabari — guruhda mas'ulni eslatadi."""
+    def _nudge(self, q, text, force=False):
+        """Odamga uzatilgan, hal bo'lmagan savolga agentning «javob kutyapman» xabari — guruhda mas'ulni eslatadi.
+        force — AN42: qayta ochilgan savol (xodim xabariga ertasi kun «нету / не исправлен») — iborasiz ham."""
         from django.core.cache import cache
-        if not NUDGE_RX.search(text or "") or q.status != Message.ESCALATED or q.resolution == Message.YES:
+        if not (force or NUDGE_RX.search(text or "")) or q.status != Message.ESCALATED or q.resolution == Message.YES:
             return False
         if q.group_id and q.group.is_test:
             return False
@@ -2184,8 +2230,11 @@ class Handler:
                 return a
         if settings.learn_from_staff:
             asks = list(q.staff_replies.filter(kind=Message.CLARIFY).order_by("created_at").values_list("text", flat=True))
+            from .tasks import staff_doer
+            # AN38 (3): mas'ul — javob bergan ichki xodim (umumiy akkaunt — operatori), tashqi jamoa — o'z jamoasi; bo'lmasa toifa egasi
+            owner = staff_doer(user) or (user.contact.member if user.contact_id and user.contact.member_id else None)
             entry, new = learn(q, text, staff_name, priority=corrected, ask_first="\n".join(asks),
-                               source="history" if self.history else "staff")
+                               source="history" if self.history else "staff", responsible=owner)
             if new and not self.history and len(text.strip()) >= 25 and not engine.ANSWER_HINT.fullmatch(text.strip()):
                 from . import selflearn
                 if selflearn.trusted(user, settings):  # ishonchli xodim — darhol tasdiqlanadi (bot keyingi safar o'zi javob beradi)
@@ -2719,6 +2768,35 @@ class Handler:
 
 
 # ====================================================================== bilim bazasi amallari
+# AN38 (PM 02.12 17:30): xodim javobi bilim emas — yo'naltirish, savolga savol / ma'lumot so'rash, aniq holatda bajarilgan ish
+# (bugun #2475–#2490: «это не ко мне, супервайзер», «Обратитесь к супервайзеру», «Видео запишите…», «Ikkalasini alohida ajratip berdim»)
+LEARN_ASK_RX = re.compile(r"(?i)(anydesk|эни\s?деск|видео\s+запиш\w*|запишите\s+видео|video\s+(oling|oberin|yozing|yuboring|tashlang)|"
+                          r"непонятно|tushunmadim|tushunarsiz)")
+LEARN_CASE_RX = re.compile(r"(?i)(?<!\w)(yuborildi|yubordim|berdim|berildi|qildim|qilindi|qo.?shildi|qo.?shdim|ochildi|ochdim|tuzatildi|"
+                           r"tuzatdim|o.?chirildi|o.?chirdim|ajrat\w*|отвяза\w*|привяза\w*|отправил\w*|отправлен\w*|исправил\w*|"
+                           r"исправлен\w*|добавил\w*|добавлен\w*|удалил\w*|удален\w*|сделал\w*|сделано|готово|открыл\w*)(?!\w)")
+SHOT_NAME_RX = re.compile(r"(?im)^\W*(screenshot|скриншот|снимок\s+экрана|img[_\-]?\d+)\b[^\n]*$")
+
+
+def staff_knowledge(answer):
+    """AN38: xodim javobi bilim bazasi nomzodi bo'la oladimi (umumiy qoida, bir martalik ish emas)."""
+    from .tasks import DONE_MARK_RX, REDIRECT_RX
+    a = " ".join((answer or "").split())
+    words = len(re.findall(r"\w+", a))
+    if words < 2 or engine.greeting_only(a) or engine.is_clarifying(a) or REDIRECT_RX.search(a) or LEARN_ASK_RX.search(a):
+        return False
+    if "?" in a and words <= 20:
+        return False  # savolga savol bilan javob — aniqlashtirish («В уведомлениях что написано? …»)
+    return not ((DONE_MARK_RX.search(a) or LEARN_CASE_RX.search(a)) and words <= 12)  # shu holatda bajarilgan ish
+
+
+def learn_question(text):
+    """AN38 (2): bilim nomzodi sarlavhasi — salom, @username, «Screenshot (…)» fayl nomisiz (mazmunsiz bo'lsa — "")."""
+    from .tasks import MENTION_RX, strip_greeting
+    lines = [strip_greeting(" ".join(MENTION_RX.sub(" ", x).split())) for x in SHOT_NAME_RX.sub("", text or "").splitlines()]
+    return "\n".join(x for x in lines if x).strip()
+
+
 def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", responsible=None, answer_ru=""):
     """Xodim javobidan bilim bazasiga nomzod (status=new). Tasdiqlanmaguncha bot uni ishlatmaydi.
 
@@ -2727,7 +2805,7 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
     """
     if source != "panel" and q.group_id and q.group.is_test:
         return None, False  # test guruh (egasining sinovi) — bilim bazasiga o'rganilmaydi (T1); paneldan — admin qarori
-    text = q.text.strip()
+    text = q.text.strip() if source == "panel" else learn_question(q.text)  # AN38 (2): salom, @, «Screenshot (…)» siz
     if engine.substantive(text) or not q.ocr_text:
         question = text or q.ocr_text.strip()[:300]
     else:
@@ -2736,10 +2814,13 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
         question = " — ".join(x for x in (text, main) if x) or q.ocr_text.strip()[:300]
     if not question or len(answer.strip()) < 3 or (source != "panel" and engine.not_an_answer(answer)):
         return None, False
-    if source != "panel" and (not engine.learnable_answer(answer)
-                              or (not q.photo_file_id and not engine.learnable_question(question))):
-        # salomlashuv / "Нукус к3" / "тоже самое" (rasmsiz) yoki "Готово ✅", "Bu so'rovni X bajaradi" — bilim emas.
-        # Rasmli savolda savol — ekranning o'zi (izoh "bu nima" bo'lsa ham ekran o'rganiladi)
+    if source != "panel" and not staff_knowledge(answer):
+        return None, False  # AN38 (1): yo'naltirish, aniqlashtirish, shu holatdagi bajarilgan ish — bilim emas
+    if source != "panel" and not text and len(re.findall(r"[^\W\d_]{2,}", question)) < 3:
+        return None, False  # AN38 (2): izohsiz skrin, ekran matni 1–2 so'z («Ваш доступ») — sarlavha mazmunsiz
+    if source != "panel" and (not engine.learnable_answer(answer) or not engine.learnable_question(question)):
+        # salomlashuv / "Нукус к3" / "тоже самое" yoki "Готово ✅", "Bu so'rovni X bajaradi" — bilim emas. Rasmli savolda ham
+        # (AN38 (2)): ekran matni mazmunsiz bo'lsa («Ваш доступ», «Screenshot (…)») — yozuv yo'q
         return None, False
     with engine.group_profile(q.group if q.group_id else None):
         pool = [e for e in Entry.objects.filter(kind=Entry.FAQ, status__in=[Entry.NEW, Entry.REVIEW, Entry.APPROVED]) if engine.visible(e)]

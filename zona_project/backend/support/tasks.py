@@ -118,15 +118,23 @@ def mentions_ext(text):
     """AN36 (1): matnda tashqi jamoa xodimi @ bilan ko'rsatilgan (@anarbekoov, @Guzel_Taipova), ichki xodim esa yo'q — so'rov
     tashqi jamoaga yozilgan: vazifa ochilmaydi va boshqa xodimga «tushirilmaydi» (28941 → TASK-3473 Xusniddinga tushgan edi)."""
     from .engine import _norm_username, _people_index
+    from .models import TgUser
     ext = inner = False
     for u in re.findall(r"@(\w+)", text or ""):
         un = _norm_username(u)
+        found = False
         for m, _n, users in _people_index():
             if un in users:
+                found = True
                 if getattr(m, "level", "") == "EXT":
                     ext = True
                 else:
                     inner = True
+        if not found:  # kontakt kartasida Telegram yozilmagan — bog'langan Telegram foydalanuvchisi bo'yicha (prod: @anarbekoov)
+            tu = TgUser.objects.filter(username__iexact=u).select_related("member", "contact__member").first()
+            m = (tu.member or (tu.contact.member if tu.contact_id else None)) if tu is not None else None
+            if m is not None:
+                ext, inner = (True, inner) if m.level == "EXT" else (ext, True)
     return ext and not inner
 
 
@@ -493,6 +501,24 @@ ANSWERED_REASON = "answered:"  # AN17 b: xodim javob bergan savol — vazifa his
 DONE_MARK_RX = re.compile(r"(?i)(✅|☑|✔|(?<!\w)(tayyor|готово|сделано|проверьте|tekshiring|tekshirib\s+ko.?ring)(?!\w))")
 
 
+# AN41 (PM 03.12 10:40): yo'naltirish — ish emas (28978 Said «Обратитесь к супервайзеру» Done bo'lib qolardi); uz / ru, lotin / kirill
+REDIRECT_RX = re.compile(r"(?i)(не\s+ко\s+мне|не\s+по\s+мне|не\s+по\s+адресу|обрат(итесь|ись)\s|обращайтесь|^\W*пусть\s|"
+                         r"murojaat\s+qil\w*|мурожаат\s+қил\w*|мурожаат\s+кил\w*|tegishli\s+emas|тегишли\s+эмас|"
+                         r"m[ae]nga\s+emas|м[еа]нга\s+эмас|\w*ga\s+yozing|\w*га\s+ёзинг|к\s+(своему\s+)?супервайзер\w*|"
+                         r"\w+ga\s+(berish|o.?tkazish)\s+kerak|\w+га\s+(бериш|ўтказиш)\s+керак|"
+                         r"supervayzer\w*ga(?!\w)|супервайзер\w*га(?!\w)|напишите\s+(своему\s+)?супервайзер\w*|"
+                         r"(?<!\w)супервайзер\w*\W*$)")
+
+
+def unbound_staff(user):
+    """AN41 (3): PRBC'da bog'lanmagan xodim — kontakt bor, lekin operatori ham, Member'i ham yo'q va tashqi jamoa emas
+    (@stargroupUlugbek, @Alisher_1c_prog: «Dasturchilar jamoasi» a'zolari). Uning javobi uchun vazifa boshqaga tushirilmaydi."""
+    if user is None or not user.contact_id or user.member_id or user.contact.operator_id:
+        return False
+    team = user.contact.member if user.contact.member_id else None
+    return team is None or team.level != "EXT"
+
+
 def staff_doer(user):
     """Ishni qilgan ichki xodim: umumiy akkaunt (@IT_StarGroup) — operatori; xodim — o'zi; EXT / jamoa / agent — None."""
     if user is None:
@@ -512,6 +538,8 @@ def reply_kind(text, q=None):
     from . import levels
     from .engine import greeting_only, is_clarifying
     t = (text or "").strip()
+    if REDIRECT_RX.search(t):
+        return ""  # yo'naltirish — ish emas; @ichki xodim bo'lsa — unga staff-mention (runner._mention_task)
     if DONE_MARK_RX.search(t):
         return "done"
     if not t or greeting_only(t) or is_clarifying(t) or not meaningful(t, question=q):

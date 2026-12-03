@@ -4,6 +4,22 @@
 
 ## 2026-12-03
 
+- **Klaviatura qoldig'i savol emas; «Технические работы» — Pro-target (AN43).** «Tu SwiftKey», «Gboard» kabi xabarga bot jim (AI
+  chaqirilmaydi, odamga uzatilmaydi). ProTarget'ning «Ведутся технические работы» ekrani — toifa «Sinxronizatsiya» (Pro-target), tarmoq
+  (Jahongir) emas; tungi AI belgisi buni o'zgartirmaydi. Haqiqiy internet / VPN savollari — avvalgidek Jahongir. Standart javob —
+  egasining tasdig'idan keyin. Ichki: AI kuzatuvi kesh kaliti bo'shliqsiz (CacheKeyWarning yo'q).
+- **Guruhdan agent ochgan PRBC vazifalari ko'rinadi (AN39).** J&J agenti PRBC botining /vazifa buyrug'i bilan ochgan, ijrochisiz
+  vazifalar (TASK-3465, 3476, 3478) faqat o'qib olinadi: PRBC → Vazifalar «Guruhdan (agent ochgan)» filtri, savolga bog'lanadi (bot ikkinchi
+  vazifa ochmaydi), ertalabki hisobotda «Ijrochisiz PRBC vazifalari (guruhdan)». Ijrochini egasi qo'yadi — PRBC'ga yozilmaydi.
+- **Ertasi kungi reply — o'sha savol (AN42).** Supervayzer xodim xabariga ertasi kun «Ответа нету… как это исправлять» deb reply qilsa
+  (29029 ← 28856) — yangi savol va AI qayta so'rovi emas: o'sha savol qayta ochiladi, guruhda mas'ulga eslatma; vazifa bo'lsa — qayta
+  ochiladi. 3 kun ichida, o'sha obyekt bo'yicha.
+- **Yo'naltirish — ish emas (AN41).** «Обратитесь к супервайзеру», «manga tegishli emas», «… murojaat qiling» kabi javob uchun
+  yo'naltirgan xodimga Done vazifa ochilmaydi va «Vazifasiz ichki ish» ga kirmaydi; «… @StargroupSaid ga yozing» — Saidabrorga vazifa.
+  PRBC'da bog'lanmagan xodim (@stargroupUlugbek) javobi — vazifa Xusniddinga tushirilmaydi, hisobotda «bog'lanmagan ijrochi» qatorida.
+- **Bilim bazasiga suhbat bo'laklari tushmaydi (AN38).** Yo'naltirish, aniqlashtirish, savolga savol, aniq holatdagi bajarilgan ish,
+  salomdan yozuv yaratilmaydi; sarlavha salom / @ / «Screenshot (…)» siz; nomzod mas'uli — javob bergan ichki xodim. 02.12 dagi 16 ta
+  manbadan yangi qoida bilan 3 tasi qoladi (#2483, #2486, #2490); mavjud yozuvlarga tegilmadi — qarorni PM / egasi qiladi.
 - **Xodim yopgan har bir ish — vazifa (AN35).** Bot javob bergan yoki Pro-target toifali savolni Saidabror, Xusniddin yoki IT support
   akkaunti yopsa («✅✅✅ chiqib qayta kiring», «Проверьте», «☑️») — hisob uchun Done vazifa, ijrochi — ishni qilgan xodim (IT support
   akkauntida — operator). «Toliq yozing» — aniqlashtirish, vazifa emas. Agent bot javobidan keyin «@ganiyevxusniddin» deb chaqirsa — o'sha

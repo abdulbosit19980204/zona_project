@@ -172,8 +172,18 @@ faollashadi.
   emas); IT support akkauntida — uning operatori (Xusniddin). Aniqlashtirish («Toliq yozing», «ism familya?»), faqat salom, «ok», «+»,
   «👍», «rahmat», tashqi jamoa javobi — vazifa emas; «hal bo'ldi» dan keyingi xushmuomala gap ham. Agent bot javobidan keyin ichki
   xodimni @ bilan chaqirsa («@ganiyevxusniddin») — o'sha xodimga ochiq vazifa (tashqi jamoa — yo'q).
+  **Yo'naltirish ish emas (AN41):** «Обратитесь к супервайзеру», «manga tegishli emas», «… murojaat qiling», «… ga yozing», «не по
+  адресу», «buxgalteriyaga berish kerak» — yo'naltirgan xodimga vazifa ochilmaydi; matnda ichki xodim @ bilan ko'rsatilsa («… @StargroupSaid
+  ga yozing») — o'sha xodimga ochiq vazifa. PRBC'da **bog'lanmagan** xodim (@stargroupUlugbek, @Alisher_1c_prog — kontakt bor, lekin
+  operatori / xodim kartasi yo'q) javob bersa — vazifa Xusniddinga yoki toifa egasiga tushirilmaydi; ertalabki hisobotda «PRBC'da
+  bog'lanmagan ijrochi» qatorida («… savolga javob (vazifasiz)»). Egasi ularni PRBC'da bog'lagach — avvalgidek.
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
+- **Ertasi kun ham — o'sha savol (AN42).** Savol egasi **3 kun ichida** savol zanjiridagi xodim xabariga yoki bot javobiga reply qilib
+  «нету», «нет ответа», «не исправлен», «как исправить», «hal bo'lmadi», «hali ham», «javob yo'q» desa — yangi savol ochilmaydi va bot qayta ma'lumot so'ramaydi: xabar o'sha savolga qo'shiladi, savol qayta ochiladi
+  («hal bo'lmadi», odam navbatida), vazifasi Done bo'lsa — qayta ochiladi, guruhda mas'ulga «⏰» eslatma. Boshqa nuqta / zakaz kodi,
+  «другой клиент / boshqa nuqta», rasm, boshqa agent yoki 3 kundan eski — avvalgidek yangi savol. Hali ochiq, yangi savolga reply —
+  avvalgi qoida (bot qayta javob beradi yoki mas'ulga).
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).
 
 ## Kunlik jonli audit (M7)
@@ -202,6 +212,12 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
 
 - Bot xodimlarning javoblaridan o'rganadi: e'tirozsiz javoblardagi savol ko'rinishlari bazaga qo'shiladi, xodim
   tuzatishi AI orqali javobga kiritiladi (daraja sozlamada). Hammasi versiyada qoladi.
+- **Qaysi xodim javobidan yozuv (nomzod) yaratilmaydi (AN38).** Yo'naltirish («это не ко мне», «Обратитесь к супервайзеру»,
+  «Supervayzeringizga murojaat qiling»), aniqlashtirish va ma'lumot so'rash («Toliq yozing», «Видео запишите…», «anydesk yuboring»),
+  savolga savol bilan javob, aniq holatda bajarilgan ish («Ikkalasini alohida ajratip berdim», «yangi login yuborildi», «✅✅✅ chiqib
+  qayta kiring»), faqat salom. Nomzod sarlavhasi salomsiz, @username'siz va «Screenshot (…)» fayl nomisiz; mazmunsiz bo'lsa
+  (izohsiz skrin, ekranda 1–2 so'z — «Ваш доступ») — yozuv yo'q. Nomzod mas'uli — **javob bergan ichki xodim** (IT support akkaunti —
+  operatori; tashqi jamoa xodimi — o'z jamoasi), toifa egasi emas.
 - **Xodim javobimi yoki aniqlashtirishmi.** «Код тт дайте», «TT kodini bering», «Фото магазина скиньте», «?» bilan tugagan
   matn — aniqlashtirish (javob sifatida o'rganilmaydi). «?» siz **ko'rsatma yoki izoh** — «переподключите этот код»,
   «код у каждого филиала должен быть разный», «оба кода в подключениях, не перепутайте», «нельзя внутри магазина
@@ -568,7 +584,8 @@ Har savolga daraja beriladi (toifa, tanilgan yozuv va xodim javobi bo'yicha):
 panelidan pastda — «L1 (7 kun): bot o'zi X% (a/b) · maqsad 90% · xodimga ketgan L1: N — sabablar»; bosilsa ro'yxat
 (har biri savolga havola). Ertalabki nazorat hisobotida ham (kecha bo'yicha).
 
-**Savol emas — hisobga kirmaydi:** minnatdorchilik («Ishladi katta raxmat», «спасибо», «ok»), xodimga @ bilan shaxsiy gap
+**Savol emas — hisobga kirmaydi:** minnatdorchilik («Ishladi katta raxmat», «спасибо», «ok»), klaviatura qoldig'i («Tu SwiftKey»,
+«Gboard» — AN43), xodimga @ bilan shaxsiy gap
 («@Said в какое время тебе удобно?») va xodim so'roviga javob (reply qilingan rasm + 1–3 so'z, masalan «Фасад магазина»).
 Xabarda haqiqiy so'rov bo'lsa (muammo so'zi — «chiqmayapti», «не работает»; amal so'rovi; nuqta yoki agent kodi —
 «Sr 1», «UZ-…»; «дайте доступ», «безнал очинг», «parolni yangilang», «проверьте») — u savol bo'lib qoladi, rahmat

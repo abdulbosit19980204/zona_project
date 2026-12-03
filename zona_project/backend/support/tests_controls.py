@@ -81,7 +81,8 @@ class ClarifyTests(ControlsBase):
         Settings.objects.update(auto_approve_level="off")  # nomzod -> tasdiqlash oqimi (avto-tasdiq alohida tekshiriladi)
         h = self.handler()
         h.handle(group_msg(1, 10, "Klientni boshqa agentga o'tkazish kerak"))
-        h.handle(group_msg(2, 77, "Supervayzer o'tkazadi, unga yozing", "op_saida", reply_to=1))
+        # AN38: «unga yozing» — yo'naltirish, nomzod emas; ma'lumotli javob birlashtiriladi
+        h.handle(group_msg(2, 77, "Klientni boshqa agentga 1C da supervayzer o'tkazadi", "op_saida", reply_to=1))
         h.handle(group_msg(3, 11, "klientni boshqa agentga o'tkazish kerak edi"))
         h.handle(group_msg(4, 77, "Supervayzer o'tkazadi", "op_saida", reply_to=3))
         self.assertEqual(Entry.objects.filter(source="staff").count(), 1)

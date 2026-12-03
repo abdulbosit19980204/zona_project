@@ -115,7 +115,8 @@ class ImageAnswerTests(Media0):
         tg = FakeClientMedia(screen(kind="prbc", name="Oleg"))
         h = Handler(self.bot, tg)
         with mock.patch("support.runner.ocr.read_text", return_value=""):
-            h.handle(group_msg(1, 10, "bu nima", photo=True))
+            # AN38 (2): izohi mazmunsiz («bu nima») va ekran matni yo'q skrin — nomzod emas; ekran mazmunli izoh bilan o'rganiladi
+            h.handle(group_msg(1, 10, "agent roli yo'q deb chiqyapti, nima qilay", photo=True))
             h.handle(group_msg(2, 77, "Sizda agent roli yo'q, supervayzer rol beradi", "guzel_t", reply_to=1))
         m = Media.objects.get(message__message_id=1)
         self.assertTrue(m.label_id and m.label_auto)

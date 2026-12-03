@@ -37,9 +37,15 @@ HELP = {
 _mem: dict = {}
 
 
+def _ck(key):
+    """Kesh kaliti bo'shliqsiz (PM 03.12 P3: «aiwatch:state:Anthrophic claude» — har tick'da CacheKeyWarning)."""
+    import re
+    return "aiwatch:" + re.sub(r"[^\w:.-]+", "_", key or "")
+
+
 def _get(key, default=None):
     try:
-        v = cache.get("aiwatch:" + key)
+        v = cache.get(_ck(key))
     except Exception:  # noqa: BLE001 — kesh ishlamasa ham kuzatuv to'xtamasin
         v = None
     return _mem.get(key, default) if v is None else v
@@ -48,7 +54,7 @@ def _get(key, default=None):
 def _set(key, value, ttl=40 * 86400):
     _mem[key] = value
     try:
-        cache.set("aiwatch:" + key, value, ttl)
+        cache.set(_ck(key), value, ttl)
     except Exception:  # noqa: BLE001
         pass
 

@@ -17,7 +17,7 @@ APP_RX = {
                        r"awaiting approval|outlet created in 1c|marshrutga qo.shildi|команды продаж|sotuv jamoa)", re.I),
     "protarget": re.compile(r"(pro.?target|протаргет|визиты|корзин|геотег|радиус активной зоны|active visit|"
                             r"inactive user account|торговая точка .{0,80}модерац|новая торговая точка|"
-                            r"синхронизир|начать визит|tashrif|vizit)", re.I),
+                            r"синхронизир|начать визит|tashrif|vizit|ведутся техническ|технически\w* работ)", re.I),
     "1c": re.compile(r"(1с:предприят|1c:enterprise|конфигураци|проведени[ея] документ|1[сc] (da|de|ga)\b|"
                      r"в 1[сc]\b|1[сc]['’]?da)", re.I),
     "telegram": re.compile(r"(telegram|телеграм)", re.I),
@@ -51,7 +51,8 @@ CAT_RX = [
               r"|доступ|dostup|ruxsat|рухсат|позывн|pozivn|позивн"),
     ("route", r"marshrut|маршрут"),
     ("report", r"hisobot|отчет|отчёт|plan\b|план\b|bajarilish"),
-    ("sync", r"sinxron|синхрон|almashinuv|обмен"
+    # AN43 (b): ProTarget «Ведутся технические работы» ekrani — ilova vaqtincha (Pro-target), tarmoq (Jahongir) emas (29027)
+    ("sync", r"sinxron|синхрон|almashinuv|обмен|технически\w* работ|ведутся техническ|texnik ish\w*"
              r"|(програм|program|prgram|прилож|ilova|protarget|про ?таргет)\w*\W{0,3}.{0,30}"
              r"(секин|sekin|медлен|долго|груз|ishlamay|не работ|завис|qotib|вылет)"
              # teskari tartib: «не работает приложение», «долго грузит программа» (0m b)

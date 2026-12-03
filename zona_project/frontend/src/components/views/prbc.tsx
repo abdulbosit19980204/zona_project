@@ -444,7 +444,7 @@ function TasksTab({ conn }: { conn?: Conn }) {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  const kinds = kind === "all" ? "ours,leave,hire" : kind;
+  const kinds = kind === "all" ? "ours,group,leave,hire" : kind;
   const params: Record<string, string | number> = { kind: kinds, state, with_counts: 1, ...(days ? { days } : {}), ...(who ? { assignee: who } : {}), ...(group ? { group } : {}) };
   const list = useQuery({ queryKey: ["prbc", "tasks", params], queryFn: () => get<{ items: PTask[]; counts: Record<TState, number> }>("prbc/tasks/", params), refetchInterval: 30_000 });
   const stats = useQuery({ queryKey: ["prbc", "task-stats", kinds, days], refetchInterval: 60_000,
@@ -478,7 +478,7 @@ function TasksTab({ conn }: { conn?: Conn }) {
         {/* filtr qatori — bilim bazasi naqshi (U4): tur va davr — segmentlar */}
         <div className="flex flex-wrap items-center gap-2">
           <Segmented value={kind} onChange={(k) => { setKind(k); clear(); }}
-            options={[["ours", "kindOurs"], ["leave", "kindLeave"], ["hire", "kindHire"], ["all", "all"]].map(([k, l]) => ({ value: k, label: t(l) }))} />
+            options={[["ours", "kindOurs"], ["group", "kindGroup"], ["leave", "kindLeave"], ["hire", "kindHire"], ["all", "all"]].map(([k, l]) => ({ value: k, label: t(l) }))} />
           <Segmented className="ml-auto" value={String(days)} onChange={(v) => setDays(Number(v))}
             options={[7, 30, 90, 0].map((n) => ({ value: String(n), label: n ? t("daysN", { n }) : t("all") }))} />
         </div>

@@ -173,6 +173,14 @@ haqiqiy tuzatish keyin bo'lgan). Shuning uchun:
 Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasida (sync → await) so'rov vaqti va natijasi
 (yes / timeout / stop) ko'rinadi; prbc_worker ishlab turganini tekshiring (Vazifalar nazorati → worker).
 
+### Guruhdan agent ochgan PRBC vazifalari (AN39)
+- Agent guruhda PRBC botining o'z buyrug'i bilan vazifa ochsa (masalan J&J: «подключить акцию @StargroupSaid»), vazifa PRBC'da
+  **ijrochisiz** qoladi. Tizim bunday vazifalarni (PRBC'dagi «telegram_source» — guruh va xabar havolasi bizning guruhimizdan) har
+  2 daqiqada **faqat o'qiydi**: PRBC → Vazifalar sahifasida «Guruhdan (agent ochgan)» filtri bilan ko'rinadi, o'sha savolga bog'lanadi
+  (o'sha xabar, bo'lmasa o'sha guruh / mavzudagi ±5 daqiqadagi savol). Bog'langan savolga bot o'zi ikkinchi vazifa ochmaydi.
+- Ertalabki hisobotda **«Ijrochisiz PRBC vazifalari (guruhdan): N — TASK-…»**. Ijrochini PRBC'da **egasi** qo'yadi — tizim bu
+  vazifalarga hech narsa yozmaydi (holat, izoh, ijrochi).
+
 ### Vazifasiz ichki ish bo'lmasin (AN9)
 - **Bajarilgan vazifaga yangi shikoyat** — shu agent shu mavzuda yana yozsa va savol vazifaga takror sifatida tushsa, vazifa
   yopilganidan keyin kelgan (yoki takrorida «hal bo'lmadi» bosilgan) bo'lsa — PRBC vazifasi **qayta ochiladi** (In Progress,
