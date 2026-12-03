@@ -149,6 +149,16 @@ class RepeatCardTests(FlowTests):
     def test_bot_answers_with_own_requests(self):
         pass
 
+    def setUp(self):
+        super().setUp()
+        # PM 04.12 00:35: «shu kun» qoidasi (AN37) — yarim tundan keyin (00:00–01:40) 100 daqiqa oldingi savol kechagi kunga o'tib
+        # ketardi; vaqt shu kunning o'rtasiga qotiriladi (Toshkent 12:00)
+        local = timezone.localtime()
+        noon = local.replace(hour=12, minute=0, second=0, microsecond=0)
+        p = mock.patch("django.utils.timezone.now", return_value=noon)
+        p.start()
+        self.addCleanup(p.stop)
+
     def ask(self, n, rows):
         mine._cache.clear()
         with mock.patch("prbc.control._prbc_of_tg", return_value=42), \
