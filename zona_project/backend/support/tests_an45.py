@@ -74,3 +74,11 @@ class SameOrderTests(FlowBase):
         task = SupportTask.objects.create(message=root, assignee="StargroupSaid", title="Yetkazish marshruti")
         later = self.q(401, "", OCR_ORDER, systems.detect("", OCR_ORDER)["category"])
         self.assertEqual(_same_topic(later, Decision("", None, 0, "", True, [])), task)
+
+
+class CompletedAfterComplaintTests(NotSolvedReopenTests):
+    def test_task_closed_after_complaint_not_reopened_by_it(self):
+        """Prod: 29231 (14:07) — 29135 vazifasi 17:47 da Done bo'lgan; shikoyat paytida Done emas edi — AN32 yo'li ishlamaydi."""
+        Task.objects.filter(code="TASK-3516").update(completed_at=timezone.now() + timezone.timedelta(hours=1))
+        self.h().handle(group_msg(507, 1196, "Xaliyam kirolmayapman"))
+        self.assertNotEqual(Message.objects.get(message_id=507, chat_id=-100).stage, "dup")

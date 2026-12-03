@@ -363,6 +363,7 @@ def done_task_root(bot, chat_id, user, text, now=None):
     now = now or timezone.now()
     keys = case_keys(t)
     rows = (Task.objects.filter(status_category="done", completed_at__gte=now - timezone.timedelta(days=DONE_DAYS),
+                                completed_at__lte=now,  # shikoyatdan OLDIN yopilgan vazifa (keyin yopilgani — boshqa holat)
                                 support_task__message__bot=bot, support_task__message__chat_id=chat_id,
                                 support_task__message__created_at__lt=now)
             .exclude(support_task__message__group__is_test=True)
