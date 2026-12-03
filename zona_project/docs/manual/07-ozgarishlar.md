@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- **AI sarfi — haqiqiy tariflar va NDS.** Tarif rejasida claude.com/pricing narxlari (Pro, Max, Ultra, Team, Enterprise), NDS bilan narx
+  (standart 12%, o'zgartiriladi), tavsiya — eng arzon yetadigan tarif. Loyiha / vosita qatorlarida egasining ismi.
 - **Foydalanuvchiga modullar.** Sozlamalar → Foydalanuvchilar: har foydalanuvchiga ruxsat etilgan modullarni belgilash (menyu va API).
 - **AI sarfi — akkauntlar.** Akkauntni qo'lda ro'yxatga olish (Sinovda / Faol / Yopilgan, kimga berilgani); telefon va claude.ai chat
   qismi foizda alohida, limit faqat Claude Code qismidan kalibrlanadi.

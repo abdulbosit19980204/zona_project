@@ -22,7 +22,7 @@ from zona.auth import AUTHENTICATION
 from zona.permissions import IsAuthenticatedUser, IsZonaAdmin
 
 from . import services
-from .models import Audit, ClaudeAccount, ClaudeSession, Device, EnrollCode, UsageHour, UsageSlice
+from .models import AiConfig, Audit, ClaudeAccount, PlanPrice, ClaudeSession, Device, EnrollCode, UsageHour, UsageSlice
 
 MAX_BODY = 256 * 1024
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -277,7 +277,8 @@ def limits_of(a):
 
 
 def account_payload(a):
-    return {"holder": user_of(a.holder), "stage": a.stage, "manual": a.manual, "org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
+    net, gross = services.sub_cost(a)
+    return {"sub_net": net, "sub_gross": gross, "holder": user_of(a.holder), "stage": a.stage, "manual": a.manual, "org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
             "monthly_cost_usd": a.monthly_cost_usd, "billing": a.billing, "renew_on": a.renew_on, "person": name_of(a.person),
             "weekly_new_token_limit": a.weekly_new_token_limit, "is_active": a.is_active, "note": a.note, "last_used_at": a.last_used_at}
 
@@ -641,32 +642,33 @@ def me_breakdown(request):
     return _breakdown(request, UsageSlice.objects.filter(device__owner=request.user))
 
 
-PLAN_RATIO = {"pro": 1.0, "team_standard": 1.25, "max": 5.0, "team_premium": 6.25, "ultra": 10.0}  # tariflar nisbati (Pro = 1), taxminiy
 
 
 def calibrated_limits():
     """Haqiqiy foizdan kalibrlangan akkauntlar → har tarifning haftalik limiti ($ ekvivalent). Kalibrovka yo'q — None (taxmin qilinmaydi)."""
     anchors, measured = [], {}
-    for a in ClaudeAccount.objects.filter(week_limit_usd__gt=0, plan__in=list(PLAN_RATIO)):
-        anchors.append(a.week_limit_usd / PLAN_RATIO[a.plan])
+    ratio = services.plan_ratio()  # katalogdagi nisbat (Pro = 1)
+    for a in ClaudeAccount.objects.filter(week_limit_usd__gt=0, plan__in=list(ratio)):
+        anchors.append(a.week_limit_usd / ratio[a.plan])
         measured.setdefault(a.plan, []).append(a.week_limit_usd)
     if not anchors:
         return None, []
     base = sum(anchors) / len(anchors)
-    out = {k: base * r for k, r in PLAN_RATIO.items()}
+    out = {k: base * r for k, r in ratio.items()}
     out.update({k: sum(v) / len(v) for k, v in measured.items()})
     return out, sorted(measured)
 
 
 def suggest_plan(weekly_usd, limits):
-    """Eng yuqori haftaga 20% zaxira bilan yetadigan eng kichik tarif."""
+    """Eng yuqori haftaga 20% zaxira bilan yetadigan eng arzon tarif (narxi bo'lmasa — eng kichik limit)."""
     if not limits:
         return None
-    order = sorted(limits, key=lambda k: limits[k])
-    for plan in order:
-        if limits[plan] >= weekly_usd * 1.2:
-            return plan
-    return order[-1]
+    cat = services.plan_catalog()
+    cost = lambda k: services.price_of(k, cat)[0] or 1e9  # noqa: E731
+    fits = [k for k in limits if limits[k] >= weekly_usd * 1.2]
+    if fits:
+        return min(fits, key=lambda k: (cost(k), limits[k]))
+    return max(limits, key=lambda k: limits[k])
 
 
 @panel_api(["GET"])
@@ -698,7 +700,59 @@ def planning(request):
                     "account": {"email": a.email, "plan": a.plan, "pct": lw.get("pct"), "pct_source": lw.get("pct_source")} if a else None,
                     "suggest": suggest_plan(peak_usd, limits), "peak_pct_of_plan": round(peak_usd / limits[a.plan] * 100) if a and limits and a.plan in limits else None})
     out.sort(key=lambda x: -x["peak_week"])
-    return Response({"limits": limits, "measured": measured, "people": out})
+    return Response({"limits": limits, "measured": measured, "people": out, **plans_payload()})
+
+
+def plans_payload():
+    cat = services.plan_catalog()
+    cfg = AiConfig.get()
+    rows = []
+    for k, p in cat.items():
+        net, gross = services.price_of(k, cat)
+        rows.append({"key": k, "name": p.name, "monthly_usd": float(p.monthly_usd) if p.monthly_usd is not None else None,
+                     "annual_monthly_usd": float(p.annual_monthly_usd) if p.annual_monthly_usd is not None else None, "usage_x": p.usage_x,
+                     "per_seat": p.per_seat, "note": p.note, "price_net": net, "price_gross": gross})
+    return {"plans": rows, "vat_pct": float(cfg.vat_pct), "prices_checked_at": cfg.prices_checked_at}
+
+
+@panel_api(["GET", "PATCH"])
+def plans(request):
+    """Tariflar narxi (claude.com/pricing, soliqsiz) va NDS foizi — administrator o'zgartiradi."""
+    if request.method == "PATCH":
+        d = request.data
+        cfg = AiConfig.get()
+        if "vat_pct" in d:
+            try:
+                v = float(d["vat_pct"])
+            except (TypeError, ValueError):
+                return bad("NDS foizi noto'g'ri.")
+            if not 0 <= v <= 50:
+                return bad("NDS 0–50% oralig'ida.")
+            cfg.vat_pct = v
+            cfg.prices_checked_at = timezone.localdate()
+            cfg.save()
+        for r in d.get("plans") or []:
+            p = PlanPrice.objects.filter(key=r.get("key")).first() if isinstance(r, dict) else None
+            if not p:
+                continue
+            for f in ("monthly_usd", "annual_monthly_usd"):
+                if f in r:
+                    try:
+                        setattr(p, f, None if r[f] in (None, "") else max(0.0, float(r[f])))
+                    except (TypeError, ValueError):
+                        return bad(f"{p.name}: narx noto'g'ri.")
+            if "usage_x" in r:
+                try:
+                    p.usage_x = None if r["usage_x"] in (None, "") else max(0.1, float(r["usage_x"]))
+                except (TypeError, ValueError):
+                    return bad(f"{p.name}: limit nisbati noto'g'ri.")
+            if "note" in r:
+                p.note = str(r["note"] or "")[:200]
+            p.save()
+            cfg.prices_checked_at = timezone.localdate()
+            cfg.save(update_fields=["prices_checked_at"])
+        Audit.objects.create(user=request.user, action="plans_edit", target="plans", data={"vat": float(cfg.vat_pct)})
+    return Response(plans_payload())
 
 
 # ------------------------------------------------------------------ xodim profili: qurilmalar, Claude muhiti, sessiyalar
@@ -895,7 +949,7 @@ def _analytics(request, hours, slices, admin):
     prev = totals(effective(hours.filter(hour__gte=start - span, hour__lt=start, **hflt)))
     owner_of = dict(Device.objects.values_list("pk", "owner_id")) if group == "owner" else {}
     if group in (UsageSlice.PROJECT, UsageSlice.TOOL):
-        rows = list(slices.filter(dim=group, hour__gte=start, hour__lt=end, **flt).values("hour", "key", "model", *services.FIELDS, "requests", "cost_usd"))
+        rows = list(slices.filter(dim=group, hour__gte=start, hour__lt=end, **flt).values("hour", "key", "model", "device_id", *services.FIELDS, "requests", "cost_usd"))
         for r in rows:
             r["active_seconds"] = 0
         keyf = lambda r: r["key"]  # noqa: E731
@@ -936,6 +990,15 @@ def _analytics(request, hours, slices, admin):
             heat[m][t.weekday()][t.hour] += tt[m]
     for x in series:
         x["label"] = labels.get(x["key"], x["key"]) if group in ("device", "account", "owner") else x["key"]
+    if admin and group in (UsageSlice.PROJECT, UsageSlice.TOOL):  # bir xil nomli loyiha — kimlarniki (aralashmasin)
+        from django.contrib.auth import get_user_model
+        dev_owner = dict(Device.objects.values_list("pk", "owner_id"))
+        names = {u.pk: u.get_full_name() or u.username for u in get_user_model().objects.filter(pk__in=set(dev_owner.values()) - {None})}
+        for x in series[:60]:
+            share = defaultdict(int)
+            for r in by_key[x["key"]]:
+                share[dev_owner.get(r["device_id"])] += r["input"] + r["output"] + r["cache_write"]
+            x["owners"] = [names.get(o, "—") for o, _ in sorted(share.items(), key=lambda i: -i[1])[:3]]
     return Response({"from": start, "to": end, "step": step, "group": group, "metric": metric, "buckets": buckets,
                      "series": series[:60], "data": {str(k): v for k, v in data.items()}, "total": totals(hrows), "prev": prev, "heat": heat})
 

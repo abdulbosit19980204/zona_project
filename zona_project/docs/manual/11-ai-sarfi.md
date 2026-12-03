@@ -153,10 +153,29 @@ qisqa tavsiflar (skill / vazifa tavsifi 200 belgigacha), sessiya nomi, sonlar va
 oraliqda o'zgarganlari, sarfdan faqat yangi soatlar. Odatiy ishga tushish 1–4 soniya, bir necha KB.
 
 ## Tarif rejasi (kimga qaysi tarif)
-Administrator panelida «Tarif rejasi»: har xodim bo'yicha 4 haftalik yangi token (mini grafik), shu hafta va eng yuqori hafta ($ ekvivalenti
-bilan), akkaunt va uning foizi, **tavsiya etilgan tarif** — eng yuqori haftaga 20% zaxira bilan yetadigan eng kichik tarif. Tavsiya uchun
-kamida bitta akkauntning tarifi va haqiqiy foizi kerak: o'sha tarif limiti haqiqiydan o'lchanadi (✓), boshqa tariflar nisbat bo'yicha
-(Pro 1 : Team Standard 1.25 : Max 5 : Team Premium 6.25 : Ultra 10 — taxminiy). Narxlar dasturda yo'q — oylik narxni kartada o'zingiz yozasiz.
+Administrator panelida «Tarif rejasi»: avval **haqiqiy Claude tariflari jadvali** — narx oyiga va yillik to'lovda (oyiga), **NDS bilan**
+narx, haftalik limit nisbati (Pro = 1) va haftalik limit ($ ekvivalenti; ✓ — haqiqiy foizdan o'lchangan). Narxlar claude.com/pricing
+dan olingan (04.12.2026, soliqsiz): Pro $20 (yillik $17), Max $100, Ultra $200, Team Standard $25 / o'rin (yillik $20), Team Premium
+$125 / o'rin (yillik $100), Enterprise $20 / o'rin yillik + sarf API narxida. Anthropic narxni o'zgartirsa — **Tariflar va narxlar**
+tugmasi: narxlar, limit nisbati va **NDS foizi** (standart 12%). NDS obuna hisob-kitoblarining hammasiga (akkaunt kartasi, rahbariyat
+hisoboti, Excel) qo'shiladi. Akkaunt kartasidagi «$/oy» bo'sh bo'lsa — tarif narxi olinadi.
+
+Pastda har xodim bo'yicha 4 haftalik yangi token, shu va eng yuqori hafta, akkaunt foizi va **tavsiya** — eng yuqori haftaga 20% zaxira
+bilan yetadigan **eng arzon** tarif (NDS bilan narxi). Tavsiya uchun kamida bitta akkauntning tarifi va haqiqiy foizi kerak.
+
+Loyihalar va «Nimaga sarflanyapti» ro'yxatida har qator yonida kichik qilib **kimniki** ekani yoziladi — bir xil nomli papka bir
+nechta xodimda bo'lsa aralashmaydi.
+
+## Akkauntga kirish kodi va Claude'ga ulanish — nega yo'q
+- **Pochtaga keladigan kirish kodini panelga yo'naltirib xodimlarga tarqatish qilinmaydi.** Bu bitta shaxsiy (Pro / Max / Ultra)
+  akkauntni bir necha kishi ishlatishi — Anthropic shartlari buni taqiqlaydi, akkaunt bloklanishi mumkin; kod esa parol bilan teng
+  sir, uni uchinchi tizimda saqlash va uzatish xavfli.
+- **Panel claude.ai ga sizning login / parol / Google orqali kira olmaydi** va u yerdan ma'lumot ololmaydi: buning uchun ochiq API yo'q.
+- **To'g'ri yo'l — Team yoki Enterprise.** Har xodimga alohida o'rin (Standard $25 / Premium $125, yillik $20 / $100): administrator
+  taklif qiladi va chiqaradi, xodim o'z pochtasi bilan kiradi, kod tarqatish kerak emas. Team va Enterprise'da SSO (Google Workspace
+  bilan kirish) va claude.ai dagi **Analytics** (har a'zo sarfi) bor; Enterprise'da SCIM (xodimni avtomatik qo'shish / o'chirish) va
+  **Enterprise Analytics API** — har xodimning kunlik Claude Code va chat faoliyati: shu kalit berilsa panel uni to'g'ridan-to'g'ri
+  ulay oladi. Hozircha haqiqiy foiz va sarf agent (Claude Code keshidan) va qo'lda kiritish orqali keladi.
 
 ## Yangilanish va tezlik
 Panel har 30 soniyada o'zi yangilanadi; agent har 5 daqiqada, telemetriya har daqiqada yuboradi. Agent serverda yangi versiya bo'lsa o'zini

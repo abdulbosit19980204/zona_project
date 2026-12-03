@@ -390,3 +390,28 @@ class AiUsageTests(TestCase):
         self.assertEqual(self.admin.delete(f"/api/aiusage/accounts/{acc_id}/").data["stage"], "closed")
         r2 = self.admin.post("/api/aiusage/accounts/", {"email": "new@x.uz"}, format="json")
         self.assertEqual(self.admin.delete(f"/api/aiusage/accounts/{r2.data['id']}/").status_code, 204)
+
+    def test_plan_prices_vat_and_project_owners(self):
+        r = self.admin.get("/api/aiusage/plans/").data
+        p = {x["key"]: x for x in r["plans"]}
+        self.assertEqual((p["max"]["monthly_usd"], p["ultra"]["monthly_usd"], r["vat_pct"]), (100.0, 200.0, 12.0))
+        self.assertEqual(p["ultra"]["price_gross"], 224.0)
+        r = self.admin.patch("/api/aiusage/plans/", {"vat_pct": 15, "plans": [{"key": "ultra", "monthly_usd": 210}]}, format="json").data
+        self.assertEqual({x["key"]: x for x in r["plans"]}["ultra"]["price_gross"], 241.5)
+        self.assertEqual(self.admin.patch("/api/aiusage/plans/", {"vat_pct": 99}, format="json").status_code, 400)
+        # akkaunt obunasi: o'z narxi bo'lmasa — katalog + NDS
+        _, tok = self.enroll(machine_guid="G-P")
+        h = hour(1).isoformat()
+        self.post("/api/aiusage/ingest/", tok, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 10}],
+                                                "slices": [{"hour": h, "dim": "project", "key": "zona_project", "model": "claude-opus-5-5", "output": 10}]})
+        acc = ClaudeAccount.objects.get()
+        acc.plan = "ultra"
+        acc.save()
+        a = self.admin.get("/api/aiusage/accounts/").data[0]
+        self.assertEqual((a["sub_net"], a["sub_gross"]), (210.0, 241.5))
+        # bir xil loyiha nomi — egasi ko'rsatiladi
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_user("own", first_name="Ali", last_name="Valiyev")
+        Device.objects.update(owner=u)
+        an = self.admin.get(f"/api/aiusage/analytics/?group=project&from={hour(30).isoformat()}").data
+        self.assertEqual(an["series"][0]["owners"], ["Ali Valiyev"])

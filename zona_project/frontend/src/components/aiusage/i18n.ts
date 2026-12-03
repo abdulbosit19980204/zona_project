@@ -5,6 +5,20 @@ import { useUI } from "@/stores/ui";
 /** AI sarfi tarjimalari: kalit — o'zbekcha matn (uz tilida o'zi chiqadi). {n} kabi o'rinlar vars bilan almashtiriladi. */
 type Lang = "uz" | "ru" | "en";
 const D: Record<string, [string, string]> = {
+  "4 hafta, xodim bo'yicha. Tavsiya — eng yuqori haftaga 20% zaxira bilan yetadigan eng arzon tarif; limitlar haqiqiy foizdan hisoblanadi.": ["4 недели, по сотрудникам. Рекомендация — самый дешёвый тариф, которого хватает на пиковую неделю с запасом 20%; лимиты считаются от реального процента.", "4 weeks, per employee. Suggestion — the cheapest plan that covers the peak week with a 20% margin; limits come from the real %."],
+  "Bo'sh — tarif narxi (katalog). NDS alohida qo'shiladi.": ["Пусто — цена тарифа (каталог). НДС добавляется отдельно.", "Empty — plan price (catalog). VAT is added separately."],
+  "NDS, %": ["НДС, %", "VAT, %"],
+  "Narxlar soliqsiz, USD (claude.com/pricing). NDS barcha obuna hisob-kitoblariga qo'shiladi. Limit nisbati — haftalik limit Pro ga nisbatan.": ["Цены без налога, USD (claude.com/pricing). НДС добавляется во все расчёты подписки. Коэффициент лимита — недельный лимит относительно Pro.", "Prices exclude tax, USD (claude.com/pricing). VAT is added to all subscription figures. Limit ratio — weekly limit relative to Pro."],
+  "Narxlar — claude.com/pricing (soliqsiz), tekshirilgan: {d}. Haftalik limit — API narxi ekvivalentida; ✓ — haqiqiy foizdan o'lchangan.": ["Цены — claude.com/pricing (без налога), проверено: {d}. Недельный лимит — в эквиваленте цены API; ✓ — измерен по реальному проценту.", "Prices — claude.com/pricing (excl. tax), checked: {d}. Weekly limit — in API-cost equivalent; ✓ — measured from the real %."],
+  "Tariflar va narxlar": ["Тарифы и цены", "Plans and prices"],
+  "o'rin": ["место", "seat"],
+  "{p}/oy NDS bilan": ["{p}/мес с НДС", "{p}/mo incl. VAT"],
+  "Oyiga": ["В месяц", "Monthly"],
+  "Yillik (oyiga)": ["Годовой (в месяц)", "Annual (per month)"],
+  "Limit (Pro = 1)": ["Лимит (Pro = 1)", "Limit (Pro = 1)"],
+  "Haftalik limit ≈": ["Недельный лимит ≈", "Weekly limit ≈"],
+  "Oyiga, $": ["В месяц, $", "Monthly, $"],
+  "Yillik (oyiga), $": ["Годовой (в мес.), $", "Annual (per mo), $"],
   "Akkaunt qo'shildi": ["Аккаунт добавлен", "Account added"],
   "Akkaunt qo'shish": ["Добавить аккаунт", "Add account"],
   "Akkauntga ulangan qurilmalarni (Local devices) o'chirish va sessiyalardan chiqish — faqat claude.ai sozlamalarida: Anthropic buning uchun ochiq API bermaydi, akkaunt paroli yoki tokenini bu saytga berish xavfli. Team akkauntida a'zoni chiqarish — tashkilot administratori sozlamalarida.": ["Удалить подключённые к аккаунту устройства (Local devices) и выйти из сессий можно только в настройках claude.ai: у Anthropic нет открытого API для этого, а передавать пароль или токен аккаунта этому сайту небезопасно. Убрать участника Team — в настройках администратора организации.", "Removing devices linked to the account (Local devices) and signing out of sessions is only possible in claude.ai settings: Anthropic has no public API for it, and giving this site the account password or token is unsafe. Removing a Team member — in the organization admin settings."],

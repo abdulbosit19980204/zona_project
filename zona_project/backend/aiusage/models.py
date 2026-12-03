@@ -215,3 +215,28 @@ class ClaudeSession(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["device", "session_id"], name="aiusage_session_key")]
+
+
+class PlanPrice(models.Model):
+    """Claude tariflari va narxlari (claude.com/pricing, soliqsiz). Administrator o'zgartiradi; NDS — AiConfig.vat_pct."""
+    key = models.CharField(max_length=16, unique=True)  # ClaudeAccount.PLANS kaliti
+    name = models.CharField(max_length=60)
+    monthly_usd = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)  # oylik to'lovda
+    annual_monthly_usd = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)  # yillik to'lovda, oyiga
+    usage_x = models.FloatField(null=True, blank=True)  # haftalik limit, Pro = 1
+    per_seat = models.BooleanField(default=False)
+    note = models.CharField(max_length=200, blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "key"]
+
+
+class AiConfig(models.Model):
+    """Bitta qator: AI sarfi sozlamalari."""
+    vat_pct = models.DecimalField(max_digits=5, decimal_places=2, default=12)  # O'zbekiston QQS (NDS)
+    prices_checked_at = models.DateField(null=True, blank=True)
+
+    @classmethod
+    def get(cls):
+        return cls.objects.get_or_create(pk=1)[0]

@@ -72,10 +72,12 @@ def build(start, end):
     for r in rows:
         by_acc[r["account_id"]].append(r)
     accounts = []
+    catalog = services.plan_catalog()
     for a in ClaudeAccount.objects.filter(pk__in=[k for k in by_acc if k]):
         x = _t(by_acc[a.pk])
-        sub = float(a.monthly_cost_usd) * months if a.monthly_cost_usd else None
-        accounts.append({"id": a.pk, "email": a.email, "plan": a.plan, "org_type": a.org_type, "monthly_cost_usd": float(a.monthly_cost_usd) if a.monthly_cost_usd else None,
+        _net, gross = services.sub_cost(a, catalog)  # NDS bilan (akkaunt narxi yoki katalog)
+        sub = gross * months if gross else None
+        accounts.append({"id": a.pk, "email": a.email, "plan": a.plan, "org_type": a.org_type, "monthly_cost_usd": gross,
                          **x, "subscription_usd": round(sub, 2) if sub else None, "value_x": round(x["cost_usd"] / sub, 1) if sub else None,
                          "people": sorted({(devs[r["device_id"]].owner.get_full_name() or devs[r["device_id"]].owner.username)
                                            for r in by_acc[a.pk] if r["device_id"] in devs and devs[r["device_id"]].owner})})
@@ -161,7 +163,7 @@ def xlsx(rep):
            [((p["owner"] or {}).get("full_name") or "Egasi biriktirilmagan", (p["owner"] or {}).get("email", ""), _m(p["new_tokens"]), round(p["cost_usd"], 2), p["share"],
              p["requests"], p["sessions"], p["active_days"], ", ".join(d["hostname"] + (" (bloklangan)" if d["revoked"] else "") for d in p["devices"]),
              ", ".join(p["accounts"]), ", ".join(p["top_projects"]), ", ".join(p["top_tools"])) for p in rep["people"]])
-    _sheet(wb, "Akkauntlar", [("Akkaunt", 34), ("Tarif", 14), ("Obuna $/oy", 12), ("Davr obunasi, $", 14), ("API narxi, $", 14), ("Qiymat, x", 10),
+    _sheet(wb, "Akkauntlar", [("Akkaunt", 34), ("Tarif", 14), ("Obuna $/oy (NDS bilan)", 14), ("Davr obunasi, $ (NDS bilan)", 16), ("API narxi, $", 14), ("Qiymat, x", 10),
                               ("Yangi token, mln", 16), ("So'rovlar", 12), ("Xodimlar", 40)],
            [(a["email"] or "(noma'lum)", a["plan"], a.get("monthly_cost_usd"), a["subscription_usd"], round(a["cost_usd"], 2), a["value_x"], _m(a["new_tokens"]),
              a["requests"], ", ".join(a["people"])) for a in rep["accounts"]])

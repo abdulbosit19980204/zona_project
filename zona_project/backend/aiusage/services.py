@@ -11,7 +11,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Audit, ClaudeAccount, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
+from .models import AiConfig, Audit, ClaudeAccount, PlanPrice, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
 
 # 1M token uchun USD: input, output, kesh yozish 5 daqiqa, kesh yozish 1 soat, kesh o'qish (admin «Narxlar» da o'zgartiradi)
 DEFAULT_PRICES = {
@@ -645,3 +645,38 @@ def set_usage_cache(acc, c):
     LimitSample.objects.create(account=acc, at=at, week_pct=week, five_pct=five, week_resets_at=acc.week_resets_at)
     calibrate(acc)
     return True
+
+
+# ------------------------------------------------------------------ tariflar narxi (claude.com/pricing) va NDS
+def plan_catalog():
+    """{kalit: PlanPrice} — tartib bilan."""
+    return {p.key: p for p in PlanPrice.objects.all()}
+
+
+def plan_ratio():
+    """Tariflar haftalik limiti nisbati (Pro = 1) — katalogdan."""
+    return {k: p.usage_x for k, p in plan_catalog().items() if p.usage_x}
+
+
+def vat():
+    return float(AiConfig.get().vat_pct or 0)
+
+
+def price_of(key, catalog=None):
+    """Tarifning oylik narxi: (soliqsiz, NDS bilan). Oylik bo'lmasa — yillik narxning oyiga."""
+    p = (catalog or plan_catalog()).get(key)
+    if not p:
+        return None, None
+    net = p.monthly_usd if p.monthly_usd is not None else p.annual_monthly_usd
+    if net is None:
+        return None, None
+    net = float(net)
+    return net, round(net * (1 + vat() / 100), 2)
+
+
+def sub_cost(acc, catalog=None):
+    """Akkaunt obunasi oyiga: (soliqsiz, NDS bilan). Akkauntda o'z narxi kiritilgan bo'lsa — o'sha (soliqsiz deb), aks holda katalog."""
+    if acc.monthly_cost_usd:
+        net = float(acc.monthly_cost_usd)
+        return net, round(net * (1 + vat() / 100), 2)
+    return price_of(acc.plan, catalog)

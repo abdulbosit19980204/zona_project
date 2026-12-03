@@ -40,6 +40,7 @@ urlpatterns = [
     path("me/breakdown/", views.me_breakdown),
     path("breakdown/", views.breakdown),
     path("planning/", views.planning),
+    path("plans/", views.plans),
     path("limits/", views.limits),
     path("timeseries/", views.timeseries),
 ]

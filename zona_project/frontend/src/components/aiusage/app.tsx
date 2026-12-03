@@ -40,11 +40,11 @@ interface DeviceRow { id: number; uuid: string; hostname: string; os_user: strin
   status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string;
   usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
   owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
-interface AccountRow { holder?: UserRef | null; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
+interface AccountRow { sub_net?: number | null; sub_gross?: number | null; holder?: UserRef | null; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
   id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
   last_used_at: string | null; tip?: string; mine_week?: Totals }
 interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
-  series: (Totals & { key: string | number | null; label: string | number | null })[]; data: Record<string, number[]>; total: Totals; prev: Totals;
+  series: (Totals & { key: string | number | null; label: string | number | null; owners?: string[] })[]; data: Record<string, number[]>; total: Totals; prev: Totals;
   heat: Record<"new_tokens" | "requests" | "cost_usd", number[][]> }
 interface PlanRow { owner: UserRef | null; weeks: number[]; this_week: number; avg_week: number; peak_week: number; usd_weeks: number[]; peak_usd: number;
   account: { email: string; plan: string; pct: number | null; pct_source: string | null } | null; suggest: string | null; peak_pct_of_plan: number | null }
@@ -59,6 +59,8 @@ const base = (scope: Scope) => (scope === "me" ? `${B}me/` : B);
 const LIVE = 30_000;  // agent har 5 daqiqada, telemetriya har daqiqada yuboradi
 const PLANS: Record<string, string> = { "": "—", pro: "Pro", max: "Max", ultra: "Ultra", team_standard: "Team Standard", team_premium: "Team Premium", enterprise: "Enterprise", api: "API" };
 const USD = (n: number) => `$${fmtNum(n, n < 10 ? 2 : 0)}`;
+/** Narx: tiyin bo'lsa — 2 xona. */
+const PR = (n: number) => `$${fmtNum(n, Number.isInteger(n) ? 0 : 2)}`;
 const shortModel = (m: string) => m.replace(/^claude-/, "").replace(/-\d{8}$/, "");
 const METRICS: [Metric, string][] = [["new_tokens", "Yangi token"], ["all_tokens", "Barcha token"], ["input", "Input"], ["output", "Output"],
   ["cache_write", "Kesh yozish"], ["cache_read", "Kesh o'qish"], ["requests", "So'rovlar"], ["cost_usd", "API narxi ($)"]];
@@ -339,7 +341,7 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gauge className="size-5" /></div>
         <div className="min-w-0 flex-1 basis-48">
           <div className="truncate font-semibold" title={a.email}>{a.email}</div>
-          <div className="truncate text-xs text-muted-foreground">{[a.plan && PLANS[a.plan], a.organization_name, t("oxirgi faollik {t}", { t: ago(a.last_used_at) })].filter(Boolean).join(" · ")}</div>
+          <div className="truncate text-xs text-muted-foreground">{[a.plan && PLANS[a.plan], a.sub_gross != null && t("{p}/oy NDS bilan", { p: PR(a.sub_gross) }), a.organization_name, t("oxirgi faollik {t}", { t: ago(a.last_used_at) })].filter(Boolean).join(" · ")}</div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             {a.stage && a.stage !== "active" && <Badge variant="outline" className={cn(a.stage === "test" ? "border-warning/50 text-warning" : "text-muted-foreground")}>{t(STAGES[a.stage])}</Badge>}
             {admin ? <><span className="text-muted-foreground">{t("Kimga berilgan")}:</span><UserPick value={a.holder} onPick={(u) => void onPatch(a.id, { holder: u?.id ?? null })} label="biriktirish" /></>
@@ -349,7 +351,7 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
         {admin && <div className="flex gap-1.5">
           <select aria-label={t("Tarif")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.plan ?? ""} onChange={(e) => void onPatch(a.id, { plan: e.target.value })}>
             {Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <Input aria-label={t("Oylik narx, $")} className="h-8 w-20 text-xs" placeholder={t("$/oy")} defaultValue={a.monthly_cost_usd ?? ""}
+          <Input aria-label={t("Oylik narx, $")} title={t("Bo'sh — tarif narxi (katalog). NDS alohida qo'shiladi.")} className="h-8 w-20 text-xs" placeholder={a.sub_net != null ? `$${fmtNum(a.sub_net)}` : t("$/oy")} defaultValue={a.monthly_cost_usd ?? ""}
             onBlur={(e) => { if (e.target.value !== (a.monthly_cost_usd ?? "")) void onPatch(a.id, { monthly_cost_usd: e.target.value || null }); }} />
           <select aria-label={t("Holat")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.stage ?? "active"} onChange={(e) => void onPatch(a.id, { stage: e.target.value })}>
             {Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select>
@@ -431,16 +433,28 @@ function OwnerOffers({ devices, scope }: { devices: DeviceRow[]; scope: Scope })
 /* ------------------------------------------------------------------ tarif rejasi (administrator) */
 function Planning() {
   const { t, M } = useFmt();
-  const q = useQuery({ queryKey: ["aiu", "planning"], queryFn: async () => (await api.get<{ limits: Record<string, number> | null; measured: string[]; people: PlanRow[] }>(`${B}planning/`)).data, refetchInterval: LIVE });
+  const q = useQuery({ queryKey: ["aiu", "planning"], queryFn: async () => (await api.get<{ limits: Record<string, number> | null; measured: string[]; people: PlanRow[] } & PlansData>(`${B}planning/`)).data, refetchInterval: LIVE });
+  const [edit, setEdit] = useState(false);
   if (!q.data) return <Skeleton className="h-40" />;
   const lim = q.data.limits;
+  const price = Object.fromEntries(q.data.plans.map((p) => [p.key, p]));
   return (
-    <ChartCard title={t("Tarif rejasi — kimga qaysi tarif")} description={t("4 hafta, xodim bo'yicha. Tavsiya — eng yuqori haftaga 20% zaxira bilan yetadigan eng kichik tarif; limitlar haqiqiy foizdan hisoblanadi.")}>
-      {lim ? (
-        <div className="mb-3 flex flex-wrap gap-1.5">{Object.entries(lim).sort((a, b) => a[1] - b[1]).map(([k, v]) => (
-          <Badge key={k} variant="outline" className={cn(q.data.measured.includes(k) && "border-success/50 text-success")}>{PLANS[k] ?? k}: ≈{USD(v)} / {t("hafta")}{q.data.measured.includes(k) ? " ✓" : ""}</Badge>))}</div>
-      ) : <div className="mb-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{t("Tavsiya uchun kamida bitta akkauntning haqiqiy haftalik foizi va tarifi kerak (yuqorida «claude.ai dagi foizni kiritish»).")}</div>}
-      {lim && <p className="mb-3 text-xs text-muted-foreground">{t("✓ — shu tarif haqiqiy foizdan o'lchangan; qolganlari tariflar nisbati bo'yicha (taxminiy). Narx — API narxi ekvivalenti.")}</p>}
+    <ChartCard title={t("Tarif rejasi — kimga qaysi tarif")} description={t("4 hafta, xodim bo'yicha. Tavsiya — eng yuqori haftaga 20% zaxira bilan yetadigan eng arzon tarif; limitlar haqiqiy foizdan hisoblanadi.")}
+      actions={<Button variant="outline" size="sm" onClick={() => setEdit(true)}><Coins />{t("Tariflar va narxlar")}</Button>}>
+      <div className="mb-3 overflow-x-auto"><table className="w-full min-w-[720px] text-xs">
+        <thead><tr className="border-b text-left text-muted-foreground">{["Tarif", "Oyiga", "Yillik (oyiga)", `NDS ${fmtNum(q.data.vat_pct)}% bilan`, "Limit (Pro = 1)", "Haftalik limit ≈", ""].map((h) => <th key={h} className="px-2 py-1.5 font-medium">{t(h)}</th>)}</tr></thead>
+        <tbody>{q.data.plans.filter((p) => p.price_net != null).map((p) => (
+          <tr key={p.key} className="border-b last:border-0">
+            <td className="px-2 py-1.5 font-medium">{p.name}{p.per_seat && <span className="ml-1 text-muted-foreground">/ {t("o'rin")}</span>}</td>
+            <td className="px-2 py-1.5 font-mono">{p.monthly_usd != null ? PR(p.monthly_usd) : "—"}</td>
+            <td className="px-2 py-1.5 font-mono">{p.annual_monthly_usd != null ? PR(p.annual_monthly_usd) : "—"}</td>
+            <td className="px-2 py-1.5 font-mono font-semibold">{p.price_gross != null ? PR(p.price_gross) : "—"}</td>
+            <td className="px-2 py-1.5 font-mono">{p.usage_x != null ? `${fmtNum(p.usage_x, 2)}×` : "—"}</td>
+            <td className={cn("px-2 py-1.5 font-mono", q.data.measured.includes(p.key) && "text-success")}>{lim?.[p.key] != null ? `${USD(lim[p.key])}${q.data.measured.includes(p.key) ? " ✓" : ""}` : "—"}</td>
+            <td className="px-2 py-1.5 text-muted-foreground">{p.note}</td>
+          </tr>))}</tbody></table>
+        <p className="mt-1 text-[11px] text-muted-foreground">{t("Narxlar — claude.com/pricing (soliqsiz), tekshirilgan: {d}. Haftalik limit — API narxi ekvivalentida; ✓ — haqiqiy foizdan o'lchangan.", { d: q.data.prices_checked_at ?? "—" })}</p></div>
+      {!lim && <div className="mb-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{t("Tavsiya uchun kamida bitta akkauntning haqiqiy haftalik foizi va tarifi kerak (yuqorida «claude.ai dagi foizni kiritish»).")}</div>}
       <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-sm">
         <thead><tr className="border-b text-left text-xs text-muted-foreground">{["Xodim", "Akkaunt / tarif", "4 hafta (yangi token)", "Shu hafta", "Eng yuqori hafta", "Tavsiya"].map((h) => <th key={h} className="px-3 py-2 font-medium">{t(h)}</th>)}</tr></thead>
         <tbody>{q.data.people.map((p, i) => {
@@ -452,10 +466,51 @@ function Planning() {
               <td className="px-3 py-2.5"><div className="flex h-8 items-end gap-1">{[...p.weeks].reverse().map((w, j) => <div key={j} title={M(w)} className="w-4 rounded-sm bg-primary/70" style={{ height: `${Math.max(6, (w / mx) * 100)}%` }} />)}</div></td>
               <td className="px-3 py-2.5 font-mono text-xs">{M(p.this_week)}<div className="text-muted-foreground">{USD(p.usd_weeks[0])}</div></td>
               <td className="px-3 py-2.5 font-mono text-xs">{M(p.peak_week)}<div className="text-muted-foreground">{USD(p.peak_usd)}{p.peak_pct_of_plan != null ? ` · ${p.peak_pct_of_plan}%` : ""}</div></td>
-              <td className="px-3 py-2.5">{p.suggest ? <Badge className={cn(p.account?.plan && p.account.plan !== p.suggest && "bg-warning text-warning-foreground")}>{PLANS[p.suggest] ?? p.suggest}</Badge> : <span className="text-xs text-muted-foreground">—</span>}</td>
+              <td className="px-3 py-2.5">{p.suggest ? <><Badge className={cn(p.account?.plan && p.account.plan !== p.suggest && "bg-warning text-warning-foreground")}>{PLANS[p.suggest] ?? p.suggest}</Badge>
+                {price[p.suggest]?.price_gross != null && <div className="mt-0.5 text-[11px] text-muted-foreground">{t("{p}/oy NDS bilan", { p: PR(price[p.suggest].price_gross!) })}</div>}</> : <span className="text-xs text-muted-foreground">—</span>}</td>
             </tr>);
         })}</tbody></table></div>
+      <PlansDialog open={edit} onOpenChange={setEdit} data={q.data} />
     </ChartCard>
+  );
+}
+
+interface PlanPriceRow { key: string; name: string; monthly_usd: number | null; annual_monthly_usd: number | null; usage_x: number | null; per_seat: boolean; note: string; price_net: number | null; price_gross: number | null }
+interface PlansData { plans: PlanPriceRow[]; vat_pct: number; prices_checked_at: string | null }
+
+/** Tariflar narxi va NDS — administrator claude.com/pricing ga qarab yangilaydi. */
+function PlansDialog({ open, onOpenChange, data }: { open: boolean; onOpenChange: (v: boolean) => void; data: PlansData }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [vat, setVat] = useState(String(data.vat_pct));
+  const [rows, setRows] = useState<Record<string, Partial<PlanPriceRow>>>({});
+  const [busy, setBusy] = useState(false);
+  const val = (p: PlanPriceRow, f: "monthly_usd" | "annual_monthly_usd" | "usage_x") => String(rows[p.key]?.[f] ?? p[f] ?? "");
+  const set = (k: string, f: string, v: string) => setRows((r) => ({ ...r, [k]: { ...r[k], [f]: v } }));
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.patch(`${B}plans/`, { vat_pct: vat, plans: Object.entries(rows).map(([key, v]) => ({ key, ...v })) });
+      toast.success(t("Saqlandi")); setRows({});
+      void qc.invalidateQueries({ queryKey: ["aiu"] });
+      onOpenChange(false);
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{t("Tariflar va narxlar")}</DialogTitle>
+          <DialogDescription>{t("Narxlar soliqsiz, USD (claude.com/pricing). NDS barcha obuna hisob-kitoblariga qo'shiladi. Limit nisbati — haftalik limit Pro ga nisbatan.")}</DialogDescription></DialogHeader>
+        <div className="flex items-center gap-2 text-sm"><span>{t("NDS, %")}</span><Input value={vat} onChange={(e) => setVat(e.target.value)} className="h-8 w-20" /></div>
+        <div className="max-h-[50vh] overflow-y-auto"><table className="w-full text-sm">
+          <thead><tr className="text-left text-xs text-muted-foreground">{["Tarif", "Oyiga, $", "Yillik (oyiga), $", "Limit (Pro = 1)"].map((h) => <th key={h} className="px-1 py-1 font-medium">{t(h)}</th>)}</tr></thead>
+          <tbody>{data.plans.map((p) => (
+            <tr key={p.key}><td className="px-1 py-1 font-medium">{p.name}</td>
+              {(["monthly_usd", "annual_monthly_usd", "usage_x"] as const).map((f) => <td key={f} className="px-1 py-1"><Input value={val(p, f)} onChange={(e) => set(p.key, f, e.target.value)} className="h-8 w-24 text-xs" /></td>)}
+            </tr>))}</tbody></table></div>
+        <DialogFooter><Button onClick={() => void save()} disabled={busy}>{t("Saqlash")}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -694,7 +749,8 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
         {!x ? <Skeleton className="h-64" /> : !items.length ? <EmptyState icon={Icon} title={t("Hali ma'lumot yo'q")} hint={t("Loyiha ma'lumoti agent 1.2.0 dan keladi")} /> : (
           <div className="grid gap-2.5">{items.map((i, n) => (
             <div key={String(i.key)} className="grid gap-1">
-              <div className="flex items-baseline gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{seriesLabel(g, i.key, i.label, t)}</span>
+              <div className="flex items-baseline gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{seriesLabel(g, i.key, i.label, t)}
+                {i.owners?.length ? <span className="ml-1.5 text-[11px] text-muted-foreground">· {i.owners.join(", ")}</span> : null}</span>
                 <span className="font-mono text-xs">{fmt(i[metric])}</span><span className="w-10 text-right text-[11px] text-muted-foreground">{fmtNum((i[metric] / total) * 100)}%</span></div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${(i[metric] / mx) * 100}%`, background: SERIES[n % SERIES.length] }} /></div>
             </div>))}
