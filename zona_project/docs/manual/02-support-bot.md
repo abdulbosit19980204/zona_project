@@ -176,7 +176,8 @@ faollashadi.
   адресу», «buxgalteriyaga berish kerak» — yo'naltirgan xodimga vazifa ochilmaydi; matnda ichki xodim @ bilan ko'rsatilsa («… @StargroupSaid
   ga yozing») — o'sha xodimga ochiq vazifa. PRBC'da **bog'lanmagan** xodim (@stargroupUlugbek, @Alisher_1c_prog — kontakt bor, lekin
   operatori / xodim kartasi yo'q) javob bersa — vazifa Xusniddinga yoki toifa egasiga tushirilmaydi; ertalabki hisobotda «PRBC'da
-  bog'lanmagan ijrochi» qatorida («… savolga javob (vazifasiz)»). Egasi ularni PRBC'da bog'lagach — avvalgidek.
+  bog'lanmagan ijrochi» qatorida («… savolga javob (vazifasiz)»). Egasi ularni PRBC'da bog'lagach — avvalgidek. «Nima muommo» (so'roq),
+  «Yaxshi, ishlaringizga omad», «Понятно» — ham ish emas; «Hozir tekshiraman» — ish (va'da, vazifa ochiq qoladi).
 - **Xodim javobiga reply** («Уже заказ пробит, накладные вышли») — o'sha suhbat davomi; «?», «hali bo'lmadi» yoki yangi kod bo'lsa —
   yangi savol yoki odatdagi davom.
 - **Ertasi kun ham — o'sha savol (AN42).** Savol egasi **3 kun ichida** savol zanjiridagi xodim xabariga yoki bot javobiga reply qilib
@@ -217,7 +218,10 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   savolga savol bilan javob, aniq holatda bajarilgan ish («Ikkalasini alohida ajratip berdim», «yangi login yuborildi», «✅✅✅ chiqib
   qayta kiring»), faqat salom. Nomzod sarlavhasi salomsiz, @username'siz va «Screenshot (…)» fayl nomisiz; mazmunsiz bo'lsa
   (izohsiz skrin, ekranda 1–2 so'z — «Ваш доступ») — yozuv yo'q. Nomzod mas'uli — **javob bergan ichki xodim** (IT support akkaunti —
-  operatori; tashqi jamoa xodimi — o'z jamoasi), toifa egasi emas.
+  operatori; tashqi jamoa xodimi — o'z jamoasi), toifa egasi emas; keyin o'xshash savolga tashqi jamoa javob bersa ham mas'ul
+  almashmaydi. Xodimga yozilgan gap («@anarbekoov Почему…»), «Не знаю, это вопрос к …», «К Саиду тогда», «?» siz so'roq gap
+  («Почему…», «Nima muommo») — ham yozuv emas. **Avto-tasdiq** (ishonchli xodim) yo'q: javob bergan PRBC'da bog'lanmagan bo'lsa yoki
+  javobda summa / hujjat raqami / UZ-kod bo'lsa — nomzod navbatga tushadi.
 - **Xodim javobimi yoki aniqlashtirishmi.** «Код тт дайте», «TT kodini bering», «Фото магазина скиньте», «?» bilan tugagan
   matn — aniqlashtirish (javob sifatida o'rganilmaydi). «?» siz **ko'rsatma yoki izoh** — «переподключите этот код»,
   «код у каждого филиала должен быть разный», «оба кода в подключениях, не перепутайте», «нельзя внутри магазина

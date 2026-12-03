@@ -2259,7 +2259,10 @@ class Handler:
                                source="history" if self.history else "staff", responsible=owner)
             if new and not self.history and len(text.strip()) >= 25 and not engine.ANSWER_HINT.fullmatch(text.strip()):
                 from . import selflearn
-                if selflearn.trusted(user, settings):  # ishonchli xodim — darhol tasdiqlanadi (bot keyingi safar o'zi javob beradi)
+                from .tasks import unbound_staff
+                # AN38 (e): bog'lanmagan xodim yoki aniq holat raqamlari (summa, hujjat, UZ-kod) — avto-tasdiq yo'q, navbatga (#2499)
+                if (selflearn.trusted(user, settings) and not unbound_staff(user)
+                        and not CASE_NUMBER_RX.search(text)):  # ishonchli xodim — darhol tasdiqlanadi
                     approve(entry, f"avto: {staff_name}")
                     new = False
             if new and settings.notify_candidates and not self.history:
@@ -2797,14 +2800,19 @@ LEARN_ASK_RX = re.compile(r"(?i)(anydesk|эни\s?деск|видео\s+запи
 LEARN_CASE_RX = re.compile(r"(?i)(?<!\w)(yuborildi|yubordim|berdim|berildi|qildim|qilindi|qo.?shildi|qo.?shdim|ochildi|ochdim|tuzatildi|"
                            r"tuzatdim|o.?chirildi|o.?chirdim|ajrat\w*|отвяза\w*|привяза\w*|отправил\w*|отправлен\w*|исправил\w*|"
                            r"исправлен\w*|добавил\w*|добавлен\w*|удалил\w*|удален\w*|сделал\w*|сделано|готово|открыл\w*)(?!\w)")
+CASE_NUMBER_RX = re.compile(r"(?i)\d{1,3}(?:[ .,]\d{3})+|\d{5,}|[A-Z]{2,5}-\d{4,}|№\s?\d+|UZ-\d{6,}")
 SHOT_NAME_RX = re.compile(r"(?im)^\W*(screenshot|скриншот|снимок\s+экрана|img[_\-]?\d+)\b[^\n]*$")
 
 
 def staff_knowledge(answer):
     """AN38: xodim javobi bilim bazasi nomzodi bo'la oladimi (umumiy qoida, bir martalik ish emas)."""
-    from .tasks import DONE_MARK_RX, REDIRECT_RX
+    from .tasks import DONE_MARK_RX, REDIRECT_RX, asks_back, mentions_ext, mentions_internal, pleasantry
     a = " ".join((answer or "").split())
     words = len(re.findall(r"\w+", a))
+    if re.match(r"^\W*@\w+", a) or mentions_internal(a) or mentions_ext(a):
+        return False  # AN38 (a): xodimga yozilgan (xodimlararo) gap — «@anarbekoov Почему сегодня много запросов»
+    if asks_back(a) or pleasantry(a):
+        return False  # AN38 (c): «?» siz so'roq gap; xushmuomala gap
     if words < 2 or engine.greeting_only(a) or engine.is_clarifying(a) or REDIRECT_RX.search(a) or LEARN_ASK_RX.search(a):
         return False
     if "?" in a and words <= 20:
@@ -2854,8 +2862,10 @@ def learn(q, answer, staff_name, priority=False, ask_first="", source="staff", r
             match.questions = list(dict.fromkeys([*(match.questions or []), question[:1000]]))[:50]
             if ask_first and not match.ask_first:
                 match.ask_first = ask_first[:1000]
-            if responsible is not None:
-                match.responsible = responsible  # xodim aniq kimga uzatgan bo'lsa — o'sha mas'ul
+            if responsible is not None and (not match.responsible_id or (match.responsible.level == "EXT" and responsible.level != "EXT")):
+                # AN38 (d): nomzod mas'uli — birinchi javob bergan ichki xodim; keyingi tashqi jamoa javobi uni almashtirmaydi
+                # (#2496: Saidabror nomzodi 11:48 da Pro-target bo'lib qolgan)
+                match.responsible = responsible
             elif not match.responsible_id:
                 match.responsible = learn_owner(question)
             match.priority = match.priority or priority

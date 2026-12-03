@@ -507,7 +507,27 @@ REDIRECT_RX = re.compile(r"(?i)(не\s+ко\s+мне|не\s+по\s+мне|не\s
                          r"m[ae]nga\s+emas|м[еа]нга\s+эмас|\w*ga\s+yozing|\w*га\s+ёзинг|к\s+(своему\s+)?супервайзер\w*|"
                          r"\w+ga\s+(berish|o.?tkazish)\s+kerak|\w+га\s+(бериш|ўтказиш)\s+керак|"
                          r"supervayzer\w*ga(?!\w)|супервайзер\w*га(?!\w)|напишите\s+(своему\s+)?супервайзер\w*|"
-                         r"(?<!\w)супервайзер\w*\W*$)")
+                         r"(?<!\w)супервайзер\w*\W*$|"
+                         # AN38 (b), PM 03.12 12:35: «Не знаю, это вопрос к @IT_StarGroup», «К Саиду тогда»
+                         r"вопрос\s+к\s|(?<!\w)это\s+к\s|^\W*к\s+\w+\s+тогда|(?<!\w)не\s+знаю(?!\w)|bilmayman|билмайман)")
+# AN38 (c) / AN41 (PM 03.12 10:45): «?» siz so'roq gap — «Nima muommo», «Почему сегодня много запросов» — aniqlashtirish, ish emas
+ASK_WORD_RX = re.compile(r"(?i)^\W*(@\w+\s+)*(почему|зачем|что|чего|как(ой|ая|ое|ие|им)?|где|когда|кто|сколько|какую|nega|nimaga|nima|"
+                         r"qanday|qanaqa|qachon|qayer\w*|kim|qaysi|нега|нимага|нима|қандай|қанақа|қачон|қаер\w*|ким|қайси)(?!\w)")
+# AN41 (PM 03.12 10:45): xushmuomala gap — «Yaxshi, ishlaringizga omad», «Понятно» — ish emas
+PLEASANT_RX = re.compile(r"(?i)(omad|удач\w*|хорошего\s+дня|ishlaringizga|ишларингизга|sog.?\s?bo.?ling|salomat\s+bo.?ling|"
+                         r"(?<!\w)понятно(?!\w)|(?<!\w)tushunarli(?!\w))")  # «Yaxshi, endi qayta kiring» — ko'rsatma, ish
+
+
+def asks_back(text):
+    """«?» siz so'roq gap (≤ 20 so'z): xodim savolga savol bilan javob berdi — aniqlashtirish (AN38 (c))."""
+    t = " ".join((text or "").split())
+    return bool(ASK_WORD_RX.match(t)) and len(re.findall(r"\w+", t)) <= 20
+
+
+def pleasantry(text):
+    """Faqat xushmuomala gap (≤ 6 so'z, ish mazmunisiz): «Yaxshi, ishlaringizga omad», «Понятно» (AN41, PM 03.12 10:45)."""
+    t = " ".join((text or "").split())
+    return bool(PLEASANT_RX.search(t)) and len(re.findall(r"\w+", t)) <= 6
 
 
 def unbound_staff(user):
@@ -542,8 +562,8 @@ def reply_kind(text, q=None):
         return ""  # yo'naltirish — ish emas; @ichki xodim bo'lsa — unga staff-mention (runner._mention_task)
     if DONE_MARK_RX.search(t):
         return "done"
-    if not t or greeting_only(t) or is_clarifying(t) or not meaningful(t, question=q):
-        return ""
+    if not t or greeting_only(t) or is_clarifying(t) or not meaningful(t, question=q) or asks_back(t) or pleasantry(t):
+        return ""  # «Nima muommo», «Yaxshi, ishlaringizga omad» — ish emas (AN41, PM 03.12 10:45)
     left = re.sub(r"(?i)\w*(?:tushund|тушунд|понял|принят)\w*", " ", levels.THANKS_RX.sub(" ", t))
     if len(re.findall(r"[^\W\d_]", left)) < 4 and not (q is not None and yes_no(t, q)):
         return ""  # «rahmat», «tushundim», «Принято»

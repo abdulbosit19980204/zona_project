@@ -4,6 +4,9 @@
 
 ## 2026-12-03
 
+- **Bilim nomzodlari yanada toza (AN38, PM 12:35).** Xodimga yozilgan gap, «Не знаю, это вопрос к …», «К Саиду тогда», «?» siz so'roq
+  gap — yozuv emas; nomzod mas'ulini keyingi tashqi jamoa javobi almashtirmaydi (#2496); bog'lanmagan xodim yoki summa / hujjat raqamli
+  javob avto-tasdiqlanmaydi (#2499). «Nima muommo», «Yaxshi, ishlaringizga omad» — xodim ishi hisoblanmaydi (AN41).
 - **Klaviatura qoldig'i savol emas; «Технические работы» — Pro-target (AN43).** «Tu SwiftKey», «Gboard» kabi xabarga bot jim (AI
   chaqirilmaydi, odamga uzatilmaydi). ProTarget'ning «Ведутся технические работы» ekrani — toifa «Sinxronizatsiya» (Pro-target), tarmoq
   (Jahongir) emas; tungi AI belgisi buni o'zgartirmaydi. Haqiqiy internet / VPN savollari — avvalgidek Jahongir. Standart javob —
