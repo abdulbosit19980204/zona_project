@@ -435,18 +435,44 @@ def week_window(acc, now=None):
     return r - timedelta(days=7), r
 
 
+NO_MODEL = ("unknown", "")
+
+
+def pick_rows(rows):
+    """Bir qurilma-soat uchun bitta manba: log (Claude Code jurnali) va OTel (telemetriya) dan qaysi biri ko'proq sarfni ko'rgan bo'lsa,
+    o'sha (ikki marta sanalmaydi, qisman telemetriya to'liq jurnalni yashirmaydi). Modelsiz qatorlar (OTel faol vaqt — tokeni yo'q)
+    shu soatda eng ko'p ishlatilgan modelga yoziladi — «unknown» ko'rinmaydi."""
+    by = defaultdict(lambda: {UsageHour.LOG: [], UsageHour.OTEL: []})
+    for r in rows:
+        by[(r["device_id"], r["hour"])][r["source"]].append(r)
+    out = []
+    for g in by.values():
+        val = {src: (sum(float(r["cost_usd"] or 0) for r in rs), sum(r["input"] + r["output"] + r["cache_write"] for r in rs)) for src, rs in g.items()}
+        src = UsageHour.OTEL if g[UsageHour.OTEL] and val[UsageHour.OTEL] >= val[UsageHour.LOG] else UsageHour.LOG
+        other = UsageHour.LOG if src == UsageHour.OTEL else UsageHour.OTEL
+        keep = g[src] + [r for r in g[other] if not (r["input"] or r["output"] or r["cache_write"] or r["cache_read"] or float(r["cost_usd"] or 0))]
+        known = defaultdict(int)
+        for r in keep:
+            if r["model"] not in NO_MODEL:
+                known[r["model"]] += r["input"] + r["output"] + r["cache_write"] + r["cache_read"]
+        top = max(known, key=known.get) if known else None
+        for r in keep:
+            if r["model"] in NO_MODEL and top:
+                r = {**r, "model": top}
+            out.append(r)
+    return out
+
+
 def account_usage(acc, start, end, per_device=False):
-    """Akkauntning shu davrdagi sarfi — barcha qurilmalari yig'indisi (telemetriya bor soatda u, aks holda log)."""
+    """Akkauntning shu davrdagi sarfi — barcha qurilmalari yig'indisi (har qurilma-soatda to'liqroq manba: log yoki OTel)."""
     qs = UsageHour.objects.filter(account=acc, hour__gte=start.replace(minute=0, second=0, microsecond=0), hour__lt=end)
-    otel = set(qs.filter(source=UsageHour.OTEL).values_list("device_id", "hour"))
     usd, new, dev = 0.0, 0, defaultdict(lambda: [0.0, 0, 0])
-    for r in qs.values("device_id", "hour", "source", "input", "output", "cache_write", "cost_usd", "requests"):
-        if r["source"] == UsageHour.OTEL or (r["device_id"], r["hour"]) not in otel:
-            n = r["input"] + r["output"] + r["cache_write"]
-            usd += float(r["cost_usd"])
-            new += n
-            x = dev[r["device_id"]]
-            x[0] += float(r["cost_usd"]); x[1] += n; x[2] += r["requests"]
+    for r in pick_rows(qs.values("device_id", "hour", "source", "model", "input", "output", "cache_write", "cache_read", "cost_usd", "requests")):
+        n = r["input"] + r["output"] + r["cache_write"]
+        usd += float(r["cost_usd"])
+        new += n
+        x = dev[r["device_id"]]
+        x[0] += float(r["cost_usd"]); x[1] += n; x[2] += r["requests"]
     return (usd, new, dict(dev)) if per_device else (usd, new)
 
 
@@ -515,10 +541,11 @@ def live_week(acc, now=None):
     if acc.week_limit_usd:
         if this_week:  # oxirgi haqiqiy foizga tayanadi: unga faqat o'shandan keyingi sarf qo'shiladi
             since_usd = max(0.0, usd - account_usage(acc, start, acc.limits_at)[0])
-            est = round(min(acc.week_pct + since_usd / acc.week_limit_usd * 100, 999), 1)
+            est = acc.week_pct + since_usd / acc.week_limit_usd * 100
         else:
-            est = round(usd / acc.week_limit_usd * 100, 1)
-    pct = acc.week_pct if fresh else est
+            est = usd / acc.week_limit_usd * 100
+        est = round(min(est, 100.0), 1)  # limit 100% dan oshmaydi: unga yetganda Claude to'xtatadi
+    pct = min(acc.week_pct, 100.0) if fresh else est
     elapsed = max((now - start).total_seconds() / 3600, 1)
     runs_out = None
     if pct and pct > 0:

@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- **AI sarfi — aniq model va to'liq sarf.** «unknown» model yo'q (telemetriyaning faol vaqti shu soat modeliga yoziladi); qisman
+  telemetriya bo'lgan soatda to'liq jurnal yo'qolmaydi (ko'proq sarfni ko'rgan manba olinadi); hisoblangan foiz 100% dan oshmaydi.
 - **AI sarfi — haftalik foiz aniqroq.** Hisoblangan foiz endi oxirgi haqiqiy foizdan davom etadi (faqat keyingi sarf qo'shiladi);
   claude.ai «usage by product» ulush sifatida olinadi (Claude Code qismi = umumiy × ulush); qo'lda kiritishda ulushlar; haqiqiy foiz
   eskirsa ogohlantirish.

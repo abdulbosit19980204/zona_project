@@ -86,11 +86,11 @@ class AiUsageTests(TestCase):
             self.post("/api/aiusage/otlp/v1/metrics", token, self.otlp(v, temporality=2, typ="input"))
         self.assertEqual(UsageHour.objects.get(source="otel").input, 260)
         self.assertTrue(Device.objects.get().otel_enabled)
-        # shu soat log ham kelsa — hisobotda faqat OTel (ikki marta sanalmaydi)
+        # shu soat log ham kelsa — bitta, to'liqroq manba olinadi (ikki marta sanalmaydi: 999, 1149 emas)
         h = timezone.now().replace(minute=0, second=0, microsecond=0)
         self.post("/api/aiusage/ingest/", token, {"rows": [{"hour": h.isoformat(), "model": "claude-sonnet-5-5", "account": ACC, "output": 999}]})
         s = self.admin.get("/api/aiusage/summary/?period=day").data
-        self.assertEqual(s["total"]["output"], 150)
+        self.assertEqual(s["total"]["output"], 999)
         self.assertEqual(self.c.post("/api/aiusage/otlp/v1/metrics", b"\x00", content_type="application/x-protobuf",
                                      HTTP_AUTHORIZATION=f"Bearer {token}").status_code, 415)
 
@@ -412,6 +412,26 @@ class AiUsageTests(TestCase):
         w = services.live_week(acc)
         self.assertEqual((w["pct_source"], w["pct"], w["other_pct"], w["since_real_usd"]), ("calibrated", 96.0, 12.0, 100.0))
         self.assertEqual(w["code_pct"], 84.0)
+
+    def test_partial_otel_does_not_hide_log_unknown_model_and_cap(self):
+        """Qisman OTel (faol vaqt + kichik sarf) shu soatdagi to'liq jurnalni yashirmaydi; modelsiz qator — shu soat modeliga; foiz ≤ 100."""
+        acc = ClaudeAccount.objects.create(email="c@x.uz", plan="max")
+        dev = Device.objects.create(hostname="H2", machine_guid="G-C", account=acc)
+        h = hour(2)
+        UsageHour.objects.create(device=dev, account=acc, hour=h, model="claude-opus-5-5", source="log", output=5000, cost_usd=50)
+        UsageHour.objects.create(device=dev, account=acc, hour=h, model="claude-opus-5-5", source="otel", output=100, cost_usd=1)
+        UsageHour.objects.create(device=dev, account=acc, hour=h, model="unknown", source="otel", active_seconds=600)
+        rows = views.effective(UsageHour.objects.filter(device=dev))
+        self.assertEqual({r["model"] for r in rows}, {"claude-opus-5-5"})
+        self.assertEqual((sum(r["output"] for r in rows), sum(r["active_seconds"] for r in rows)), (5000, 600))
+        self.assertEqual(round(services.account_usage(acc, h, timezone.now())[0]), 50)
+        r = self.admin.get("/api/aiusage/analytics/?step=day&group=model&metric=output")
+        self.assertNotIn("unknown", r.data["data"])
+        now = timezone.now()
+        acc.week_pct, acc.week_resets_at, acc.limits_at, acc.limits_source, acc.week_limit_usd = 90, now + timedelta(days=2), now - timedelta(hours=3), "manual", 100
+        acc.save()
+        UsageHour.objects.create(device=dev, account=acc, hour=hour(0), model="claude-opus-5-5", source="log", output=1, cost_usd=40)
+        self.assertEqual(services.live_week(acc)["pct"], 100.0)
 
     def test_plan_prices_vat_and_project_owners(self):
         r = self.admin.get("/api/aiusage/plans/").data

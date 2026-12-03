@@ -8,7 +8,9 @@ Panel: chap menyu → **AI sarfi** (faqat administrator). Telegram xabarlari va 
   (`OTEL_EXPORTER_OTLP_PROTOCOL=http/json`). Metrikalar: `claude_code.token.usage`, `claude_code.cost.usage`, `claude_code.active_time.total`.
   Standart — delta; cumulative kelsa ham to'g'ri hisoblanadi.
 - **Lokal log agenti** — `~/.claude/projects/**/*.jsonl` dagi `message.usage` sonlari, soatlik jami: `POST /api/aiusage/ingest`
-  (qayta yuborilsa ustidan yoziladi, ikki marta qo'shilmaydi). Bir soat uchun ikkalasi kelsa — hisobotda telemetriya ustun.
+  (qayta yuborilsa ustidan yoziladi, ikki marta qo'shilmaydi). Bir qurilma-soat uchun ikkalasi kelsa — **ko'proq sarfni ko'rgani** olinadi (ikki marta sanalmaydi;
+  qisman ishlagan telemetriya to'liq jurnalni yashirmaydi). Telemetriyaning modelsiz qatori (faol vaqt) shu soatda eng ko'p ishlatilgan
+  modelga yoziladi — «unknown» model chiqmaydi.
 - claude.ai chat, telefon ilovasi qurilma bo'yicha ko'rinmaydi.
 
 ## Xodim o'zi ro'yxatdan o'tadi
@@ -66,6 +68,7 @@ Qo'lda kiritishda shu ulushlarni ham yozing (ixtiyoriy) — yozilmasa oxirgi ma'
 Keyingi soatlarda foiz **oxirgi haqiqiy foizdan** davom etadi: unga faqat o'shandan keyingi Claude Code sarfi qo'shiladi
 (belgi «hisoblangan · haqiqiy N% dan · o'shandan beri +$X»). Haqiqiy foiz 6 soatdan eski bo'lsa kartada ogohlantirish chiqadi —
 `/usage` yoki claude.ai dagi foizni kiritish ko'rsatkichni yana aniq qiladi. Kuniga bir marta yangilash yetarli.
+Hisoblangan foiz **100% dan oshmaydi** — 100% da Claude haftalik limitga yetgan bo'ladi.
 
 ## Analitika — erkin davr va bo'linma
 Sahifadagi filtr paneli:

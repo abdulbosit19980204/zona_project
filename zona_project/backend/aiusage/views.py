@@ -452,10 +452,9 @@ def account_detail_apply(request, a, status=200):
 
 
 def effective(qs):
-    """OTel bor soatda faqat OTel, yo'q soatda log (ikki marta sanalmaydi)."""
+    """Har qurilma-soatda bitta, to'liqroq manba (log yoki OTel) — services.pick_rows."""
     rows = list(qs.values("device_id", "account_id", "hour", "model", "source", *services.FIELDS, "requests", "cost_usd", "active_seconds"))
-    otel = {(r["device_id"], r["hour"]) for r in rows if r["source"] == UsageHour.OTEL}
-    return [r for r in rows if r["source"] == UsageHour.OTEL or (r["device_id"], r["hour"]) not in otel]
+    return services.pick_rows(rows)
 
 
 def totals(rows):
