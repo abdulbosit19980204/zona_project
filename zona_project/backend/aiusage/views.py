@@ -277,7 +277,7 @@ def limits_of(a):
 
 
 def account_payload(a):
-    return {"org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
+    return {"holder": user_of(a.holder), "stage": a.stage, "manual": a.manual, "org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
             "monthly_cost_usd": a.monthly_cost_usd, "billing": a.billing, "renew_on": a.renew_on, "person": name_of(a.person),
             "weekly_new_token_limit": a.weekly_new_token_limit, "is_active": a.is_active, "note": a.note, "last_used_at": a.last_used_at}
 
@@ -369,16 +369,39 @@ def revoke(request, d, admin=True):
     return Response(device_payload(d, admin))
 
 
-@panel_api(["GET"])
+@panel_api(["GET", "POST"])
 def accounts(request):
-    return Response([account_payload(a) for a in ClaudeAccount.objects.select_related("person")])
+    if request.method == "POST":  # qo'lda ro'yxat: xodimga berishdan oldin o'zi sinab ko'rish uchun
+        d = request.data
+        email = str(d.get("email") or "").strip().lower()[:200]
+        if "@" not in email:
+            return bad("Akkaunt emailini kiriting.")
+        if ClaudeAccount.objects.filter(email=email).exists():
+            return bad("Bu akkaunt allaqachon ro'yxatda.")
+        a = ClaudeAccount.objects.create(email=email, manual=True, stage="test" if d.get("stage") == "test" else "active")
+        return account_detail_apply(request, a, status=201)
+    return Response([account_payload(a) for a in ClaudeAccount.objects.select_related("person", "holder__zona_profile")])
 
 
-@panel_api(["PATCH"])
+@panel_api(["PATCH", "DELETE"])
 def account_detail(request, pk):
     a = ClaudeAccount.objects.filter(pk=pk).first()
     if not a:
         return bad("Topilmadi.", 404)
+    if request.method == "DELETE":
+        used = UsageHour.objects.filter(account=a).exists() or ClaudeSession.objects.filter(account=a).exists()
+        if used:  # tarix bor — o'chirilmaydi, yopiladi
+            a.stage, a.is_active = "closed", False
+            a.save(update_fields=["stage", "is_active", "updated_at"])
+            Audit.objects.create(user=request.user, action="account_close", target=a.email, data={})
+            return Response(account_payload(a))
+        Audit.objects.create(user=request.user, action="account_delete", target=a.email, data={})
+        a.delete()
+        return Response(status=204)
+    return account_detail_apply(request, a)
+
+
+def account_detail_apply(request, a, status=200):
     d = request.data
     if "plan" in d and d["plan"] in dict(ClaudeAccount.PLANS) | {"": ""}:
         a.plan = d["plan"]
@@ -392,6 +415,12 @@ def account_detail(request, pk):
         a.renew_on = d["renew_on"] or None
     if "is_active" in d:
         a.is_active = bool(d["is_active"])
+    if d.get("stage") in ("test", "active", "closed"):
+        a.stage = d["stage"]
+        a.is_active = a.stage != "closed"
+    if "holder" in d:
+        from django.contrib.auth import get_user_model
+        a.holder = get_user_model().objects.filter(pk=d.get("holder")).first() if d.get("holder") else None
     if "person" in d:
         from prbc.models import Person
         a.person = Person.objects.filter(pk=d.get("person")).first()
@@ -409,8 +438,8 @@ def account_detail(request, pk):
             resets = timezone.make_aware(resets)
         services.set_manual_limit(a, pct, resets)
         a.refresh_from_db()
-    Audit.objects.create(user=request.user, action="account_edit", target=a.email, data={"person": a.person_id, "plan": a.plan})
-    return Response(account_payload(a))
+    Audit.objects.create(user=request.user, action="account_edit", target=a.email, data={"person": a.person_id, "plan": a.plan, "holder": a.holder_id, "stage": a.stage})
+    return Response(account_payload(a), status=status)
 
 
 def effective(qs):
@@ -572,7 +601,8 @@ def me_accounts(request):
         by[r["account_id"]].append(r)
     ids = set(UsageHour.objects.filter(device__owner=request.user).values_list("account_id", flat=True).distinct())
     ids |= set(mine(request).exclude(account=None).values_list("account_id", flat=True))
-    return Response([{"id": a.pk, "email": a.email, "organization_name": a.organization_name, "last_used_at": a.last_used_at, "plan": a.plan,
+    ids |= set(ClaudeAccount.objects.filter(holder=request.user).values_list("pk", flat=True))  # unga berilgan akkauntlar
+    return Response([{"stage": a.stage, "id": a.pk, "email": a.email, "organization_name": a.organization_name, "last_used_at": a.last_used_at, "plan": a.plan,
                       "limits": limits_of(a), "mine_week": totals(by.get(a.pk, []))} for a in ClaudeAccount.objects.filter(pk__in=ids - {None})])
 
 

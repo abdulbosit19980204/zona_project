@@ -302,7 +302,13 @@ Sozlamalar → **Foydalanuvchilar** (`?s=users`), **AI va limitlar** (`?s=ai`), 
 ![Foydalanuvchilar va rollar](img/zona-foydalanuvchilar.jpg)
 
 **Foydalanuvchilar** — panelga kim kiradi va qaysi rol bilan (administrator / muharrir / kuzatuvchi / faqat
-inventarizatsiya).
+inventarizatsiya / faqat NSI / faqat AI sarfi).
+
+**Modullar** (foydalanuvchi oynasining pastida): Support bot, PRBC integratsiya, IT inventarizatsiya, NSI tozalash, QR Drive,
+AI sarfi. Hech biri belgilanmasa — rol bo'yicha hamma modul. Belgilansa — foydalanuvchi **faqat shu modullarni** ko'radi:
+qolganlari menyuda yashiriladi va ularning API'si «moduliga ruxsatingiz yo'q» (403) qaytaradi. Administratorga taalluqli emas.
+Modul ichidagi daraja (masalan inventarizatsiyada menejer / filial) o'sha modulning o'z sozlamasida qoladi. Boshqaruv markazida
+butunlay o'chirilgan modul hech kimga ochilmaydi.
 
 ![AI provayderlar](img/zona-ai.jpg)
 

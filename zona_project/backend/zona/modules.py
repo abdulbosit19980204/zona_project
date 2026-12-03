@@ -47,6 +47,24 @@ def enabled(key):
     return states().get(key, True)
 
 
+def allowed(user, key):
+    """Foydalanuvchiga modul ruxsat etilganmi: administrator — hammasi; profil.modules bo'sh — hammasi (rol bo'yicha)."""
+    if not user or not getattr(user, "is_authenticated", False) or user.is_superuser:
+        return True
+    p = getattr(user, "zona_profile", None)
+    if p is None:
+        from .models import Profile
+        p = Profile.objects.filter(user=user).first()
+    if p is None or p.role == "admin" or not p.modules:
+        return True
+    return key in p.modules
+
+
+def user_states(user):
+    """Menyu uchun: modul yoqilgan VA shu foydalanuvchiga ruxsat etilgan."""
+    return {k: v and allowed(user, k) for k, v in states().items()}
+
+
 def module_of(url):
     for key, (_, prefixes) in MODULES.items():
         if any(url.startswith(p) for p in prefixes):
@@ -70,4 +88,27 @@ class ModulesMiddleware:
         key = module_of(request.path)
         if key and not enabled(key):
             return JsonResponse({"detail": f"«{MODULES[key][0]}» moduli vaqtincha o'chirilgan.", "module": key, "disabled": True}, status=503)
+        return self.get_response(request)
+
+
+class UserModulesMiddleware:
+    """Foydalanuvchiga ruxsat etilmagan modul API'si — 403. Kirish: sessiya yoki JWT (qurilma / bot tokenlari bu yerda tekshirilmaydi)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        key = module_of(request.path)
+        if key:
+            user = getattr(request, "user", None)
+            if not (user and user.is_authenticated) and request.headers.get("Authorization", "").startswith("Bearer "):
+                try:
+                    from rest_framework.request import Request
+                    from rest_framework_simplejwt.authentication import JWTAuthentication
+                    res = JWTAuthentication().authenticate(Request(request))
+                    user = res[0] if res else None
+                except Exception:  # noqa: BLE001 — JWT emas (masalan qurilma tokeni): DRF o'zi tekshiradi
+                    user = None
+            if user and user.is_authenticated and not allowed(user, key):
+                return JsonResponse({"detail": f"«{MODULES[key][0]}» moduliga ruxsatingiz yo'q. Administratorga murojaat qiling.", "module": key}, status=403)
         return self.get_response(request)

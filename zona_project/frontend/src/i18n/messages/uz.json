@@ -640,6 +640,16 @@
       "users": "Foydalanuvchilar",
       "ai": "AI",
       "dictionary": "Lugʻat"
+    },
+    "modules": "Modullar",
+    "modulesHint": "Hech biri belgilanmasa — rol bo'yicha hammasi. Belgilansa — faqat shu modullar (menyu va API). Administratorga taalluqli emas.",
+    "moduleNames": {
+      "support": "Support bot",
+      "prbc": "PRBC integratsiya",
+      "inventory": "IT inventarizatsiya",
+      "nsi": "NSI tozalash",
+      "qrdrive": "QR Drive",
+      "aiusage": "AI sarfi"
     }
   },
   "ai": {

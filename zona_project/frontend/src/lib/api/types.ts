@@ -169,6 +169,7 @@ export interface Permissions {
 }
 
 export interface Me {
+  allowed_modules?: string[];
   id: number;
   username: string;
   first_name: string;
@@ -430,6 +431,7 @@ export interface Synonym {
 }
 
 export interface AdminUserInput {
+  modules?: string[];
   username: string;
   password?: string;
   first_name: string;

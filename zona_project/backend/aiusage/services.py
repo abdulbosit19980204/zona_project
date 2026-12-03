@@ -460,15 +460,31 @@ def owner_suggestions(devs):
     return out
 
 
+def split_pct(acc):
+    """Haqiqiy foizning qismi: (Claude Code, boshqa joylar — telefon, claude.ai chat, Cowork). Claude Code taqsimoti bo'lmasa — hammasi Claude Code."""
+    if acc.week_pct is None:
+        return None, 0.0
+    bd = acc.usage_breakdown if acc.limits_source == "cache" and isinstance(acc.usage_breakdown, list) else None
+    cc = next((x.get("of_limit") for x in bd or [] if x.get("key") == "claude_code" and x.get("of_limit") is not None), None)
+    if cc is None:
+        return acc.week_pct, 0.0
+    cc = min(float(cc), acc.week_pct)
+    return cc, round(acc.week_pct - cc, 1)
+
+
 def calibrate(acc):
-    """Haqiqiy foiz (≥3%) kelganda: limit = shu haftadagi sarf (API narxi ekvivalenti) / foiz. Boshqa vaqtda foiz shundan hisoblanadi."""
+    """Haqiqiy foiz (≥3%) kelganda: limit = shu haftadagi Claude Code sarfi (API narxi ekvivalenti) / Claude Code foizi.
+    Telefon va claude.ai chat sarfi qurilmalarda ko'rinmaydi — ular foizdan ayriladi (Claude Code taqsimoti bo'lsa)."""
     if acc.week_pct is None or acc.week_pct < 3 or not acc.week_resets_at or not acc.limits_at:
+        return None
+    cc, _other = split_pct(acc)
+    if not cc or cc < 2:
         return None
     start, _ = week_window(acc, acc.limits_at)
     usd, _new = account_usage(acc, start, acc.limits_at)
     if usd <= 0:
         return None
-    acc.week_limit_usd = usd / (acc.week_pct / 100)
+    acc.week_limit_usd = usd / (cc / 100)
     ClaudeAccount.objects.filter(pk=acc.pk).update(week_limit_usd=acc.week_limit_usd)
     return acc.week_limit_usd
 
@@ -481,7 +497,9 @@ def live_week(acc, now=None):
         return {"known": False}
     usd, new = account_usage(acc, start, now)
     fresh = bool(acc.limits_at and acc.week_pct is not None and now - acc.limits_at < timedelta(minutes=20) and acc.limits_at >= start)
-    est = round(usd / acc.week_limit_usd * 100, 1) if acc.week_limit_usd else None
+    cc_pct, other = split_pct(acc)
+    other = other if acc.limits_at and acc.limits_at >= start else 0.0  # telefon / chat qismi — oxirgi haqiqiy o'lchovdan (shu hafta)
+    est = round(usd / acc.week_limit_usd * 100 + other, 1) if acc.week_limit_usd else None
     pct = acc.week_pct if fresh else est
     elapsed = max((now - start).total_seconds() / 3600, 1)
     runs_out = None
@@ -490,7 +508,8 @@ def live_week(acc, now=None):
     return {"known": True, "start": start, "resets_at": resets, "used_usd": round(usd, 2), "new_tokens": new, "pct": pct,
             "pct_source": "real" if fresh else ("calibrated" if est is not None else None), "real_pct": acc.week_pct, "real_at": acc.limits_at,
             "source": acc.limits_source, "limit_usd": round(acc.week_limit_usd, 2) if acc.week_limit_usd else None,
-            "runs_out_at": runs_out, "before_reset": bool(runs_out and runs_out < resets)}
+            "runs_out_at": runs_out, "before_reset": bool(runs_out and runs_out < resets), "other_pct": other or None,
+            "code_pct": round(pct - other, 1) if pct is not None else None}
 
 
 # ------------------------------------------------------------------ sessiyalar va Claude muhiti (inventar)

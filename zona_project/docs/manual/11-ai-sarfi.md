@@ -76,6 +76,24 @@ Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egas
 token va $, 14 kunlik mini grafik, oxirgi signal va oxirgi ishlatilgan vaqt. Qidiruv va «Faol / Onlayn / Oflayn / Bekor qilingan» filtri;
 «Analitika» tugmasi grafiklarni shu qurilmaga filtrlaydi.
 
+## Akkauntni qo'lda ro'yxatga olish
+«Akkauntlar va haftalik limit» → **Akkaunt qo'shish**: email, tarif, $/oy, holati (**Sinovda** / Faol) va kimga berilgani.
+Akkauntni xodimga berishdan oldin o'zingiz sinab ko'rishingiz uchun: shu akkaunt bilan Claude Code ishlatilgan har qanday ulangan
+qurilmadagi agent sarfni avtomatik shu yozuvga yozadi (email bo'yicha). Kartada holatni (Sinovda / Faol / Yopilgan) va «Kimga
+berilgan»ni istalgan vaqtda almashtirish mumkin; xodim o'ziga berilgan akkauntni «Mening AI sarfim» da ko'radi. Sarf tarixi yo'q
+qo'lda qo'shilgan akkauntni ro'yxatdan o'chirish mumkin; tarixi bor akkaunt o'chirilmaydi — «Yopilgan» bo'ladi.
+
+## Telefon va claude.ai
+Telefon (Claude ilovasi), claude.ai sayti va Cowork sarfi qurilmalar jadvalida ko'rinmaydi (u yerda agent yo'q), lekin akkauntning
+**haqiqiy haftalik foiziga kiradi**. Claude Code foizni qismlarga bo'lib bersa, kartada alohida: «Claude Code (qurilmalar)» va
+«Telefon, claude.ai chat, Cowork». Limit ($) faqat Claude Code qismidan kalibrlanadi, shuning uchun telefon sarfi qurilmalardagi
+hisobni buzmaydi; oradagi foiz = qurilmalar sarfi bo'yicha Claude Code qismi + oxirgi o'lchangan telefon / chat qismi.
+
+claude.ai dagi **Local devices** ro'yxatidan qurilmani o'chirish va sessiyalardan chiqish — faqat claude.ai sozlamalarida (kartadagi
+«Telefon va boshqa qurilmalar» → claude.ai/settings). Anthropic buning uchun ochiq API bermaydi, akkaunt paroli yoki tokenini bu
+saytga berish esa xavfli — shuning uchun panel buni qilmaydi. Team akkauntida a'zoni chiqarish — tashkilot administratori
+sozlamalarida. Panelda esa qurilmadagi agentni bloklash mumkin (tarix saqlanadi).
+
 ## Rahbariyat hisoboti
 «AI sarfi» → **Rahbariyat hisoboti** (`/ai/report`, administrator). Davr: shu oy, o'tgan oy, 30 kun, chorak, yil yoki istalgan sanalar.
 - Jami: yangi token, API narxi ekvivalenti, davr uchun obuna narxi va **qiymat** (API narxi / obuna — akkauntlarda «$/oy» kiritilgan

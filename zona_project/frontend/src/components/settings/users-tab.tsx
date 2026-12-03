@@ -6,13 +6,14 @@ import { formatDistanceToNow } from "date-fns";
 import { Pencil, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { DATE_LOCALES } from "@/components/common/activity";
 import { CheckboxField, FormDialog, fromId, Row, SelectField, TextareaField, TextField, toId } from "@/components/forms/form-kit";
 import { memberOptions } from "@/components/forms/options";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,7 +35,11 @@ const schema = z.object({
   address: z.string().max(300),
   note: z.string().max(2000),
   is_active: z.boolean(),
+  modules: z.array(z.string()),
 });
+
+/** Foydalanuvchiga beriladigan modullar (backend zona.modules.MODULES). */
+const USER_MODULES = ["support", "prbc", "inventory", "nsi", "qrdrive", "aiusage"] as const;
 type Values = z.infer<typeof schema>;
 
 /** Foydalanuvchilar (faqat admin): rol, xodim bilan bog'lash, aloqa ma'lumotlari. */
@@ -96,7 +101,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       username: user?.username ?? "", password: "", first_name: user?.first_name ?? "", last_name: user?.last_name ?? "",
       email: user?.email ?? "", role: user?.role ?? "viewer", member: fromId(user?.member), position: user?.position ?? "",
       phone: user?.phone ?? "", telegram: user?.telegram ?? "", address: user?.address ?? "", note: user?.note ?? "",
-      is_active: user?.is_active ?? true,
+      is_active: user?.is_active ?? true, modules: user?.allowed_modules ?? [],
     });
   }, [open, user, form]);
 
@@ -135,7 +140,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       <Row>
         <SelectField
           control={form.control} name="role" label={t("settings.role")}
-          options={(["admin", "editor", "viewer"] as const).map((r) => ({ value: r, label: t(`appRoles.${r}`) }))}
+          options={(["admin", "editor", "viewer", "inventory", "nsi", "aiusage"] as const).map((r) => ({ value: r, label: t(`appRoles.${r}`) }))}
           description={t("settings.roleHint")}
         />
         <SelectField control={form.control} name="member" label={t("settings.linkedMember")} options={memberOptions(model, "—")} />
@@ -150,6 +155,18 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       </Row>
       <TextField control={form.control} name="address" label={t("settings.address")} />
       <TextareaField control={form.control} name="note" label={t("settings.note")} rows={2} />
+      <Controller control={form.control} name="modules" render={({ field }) => (
+        <div className="grid gap-2 rounded-lg border p-3">
+          <div className="text-sm font-medium">{t("settings.modules")}</div>
+          <p className="text-xs text-muted-foreground">{t("settings.modulesHint")}</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {USER_MODULES.map((k) => (
+              <label key={k} className="flex items-center gap-2 text-sm">
+                <Checkbox checked={field.value?.includes(k)} onCheckedChange={(v) => field.onChange(v === true ? [...(field.value ?? []), k] : (field.value ?? []).filter((x) => x !== k))} />
+                {t(`settings.moduleNames.${k}`)}
+              </label>))}
+          </div>
+        </div>)} />
       <CheckboxField control={form.control} name="is_active" label={t("settings.active")} />
     </FormDialog>
   );

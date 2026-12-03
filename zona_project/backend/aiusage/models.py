@@ -23,6 +23,10 @@ class ClaudeAccount(models.Model):
     weekly_new_token_limit = models.BigIntegerField(null=True, blank=True)  # taxminiy, admin o'zgartiradi
     is_active = models.BooleanField(default=True)
     note = models.CharField(max_length=300, blank=True)
+    # qo'lda ro'yxat: kimga berilgan va holati (sinovda — administrator o'zi tekshirmoqda; yopilgan — endi ishlatilmaydi)
+    holder = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="claude_accounts")
+    stage = models.CharField(max_length=8, default="active", choices=[("test", "Sinovda"), ("active", "Faol"), ("closed", "Yopilgan")])
+    manual = models.BooleanField(default=False)  # administrator qo'lda qo'shgan (agent hali ko'rmagan bo'lishi mumkin)
     # claude.ai limiti (Claude Code status satri beradi): haftalik va 5 soatlik foiz, yangilanish vaqti
     week_pct = models.FloatField(null=True, blank=True)
     week_resets_at = models.DateTimeField(null=True, blank=True)

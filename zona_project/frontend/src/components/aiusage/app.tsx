@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, Apple, Blocks, FileBarChart, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
+  Activity, Apple, Blocks, FileBarChart, Smartphone, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
   LineChart as LineIcon, ListTree, MonitorSmartphone, PencilLine, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, UserRoundCog, Users, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
@@ -33,14 +33,15 @@ interface Totals { input: number; output: number; cache_write: number; cache_wri
 type Mini = Pick<Totals, "new_tokens" | "cache_read" | "requests" | "cost_usd">;
 interface UserRef { id: number; full_name: string; email: string; telegram: string; role: string }
 interface Week { known: boolean; start?: string; resets_at?: string; used_usd?: number; new_tokens?: number; pct?: number | null;
-  pct_source?: "real" | "calibrated" | null; real_pct?: number | null; real_at?: string | null; source?: string; limit_usd?: number | null;
+  pct_source?: "real" | "calibrated" | null; real_pct?: number | null; real_at?: string | null; source?: string; limit_usd?: number | null; other_pct?: number | null; code_pct?: number | null;
   runs_out_at?: string | null; before_reset?: boolean; five_pct: number | null; five_resets_at: string | null }
 interface DeviceRow { id: number; uuid: string; hostname: string; os_user: string; os: string; platform: string; model: string;
   owner: UserRef | null; pending_owner: UserRef | null; account: { id: number; email: string; organization_name: string } | null; account_seen_at: string | null;
   status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string;
   usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
   owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
-interface AccountRow { id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
+interface AccountRow { holder?: UserRef | null; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
+  id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
   last_used_at: string | null; tip?: string; mine_week?: Totals }
 interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
   series: (Totals & { key: string | number | null; label: string | number | null })[]; data: Record<string, number[]>; total: Totals; prev: Totals;
@@ -258,8 +259,78 @@ function ManualLimit({ a, onSave }: { a: AccountRow; onSave: (body: object) => P
   );
 }
 
+/** Foydalanuvchini qidirib tanlash (akkaunt kimga berilgani). */
+function UserPick({ value, onPick, label }: { value: UserRef | null | undefined; onPick: (u: UserRef | null) => void; label: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const dq = useDeferredValue(q);
+  const users = useQuery({ queryKey: ["aiu", "users", dq], queryFn: async () => (await api.get<UserRef[]>(`${B}users/?q=${encodeURIComponent(dq)}`)).data, enabled: open });
+  return (
+    <Popover open={open} onOpenChange={(v) => { setOpen(v); if (!v) setQ(""); }}>
+      <PopoverTrigger asChild><button type="button" className="text-left text-xs text-primary hover:underline">{value ? value.full_name : t(label)}</button></PopoverTrigger>
+      <PopoverContent align="start" className="w-80">
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Ism, email yoki Telegram")} className="h-8 text-xs" />
+        <div className="max-h-64 overflow-y-auto">
+          {(users.data ?? []).map((u) => (
+            <button key={u.id} type="button" onClick={() => { onPick(u); setOpen(false); }} className={cn("flex w-full flex-col rounded-md px-2 py-1.5 text-left hover:bg-muted", value?.id === u.id && "bg-muted")}>
+              <span className="text-sm">{u.full_name}</span><span className="text-[11px] text-muted-foreground">{[u.email, u.telegram && `@${u.telegram}`].filter(Boolean).join(" · ")}</span>
+            </button>))}
+        </div>
+        {value && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { onPick(null); setOpen(false); }}><X />{t("Olib tashlash")}</Button>}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const STAGES: Record<string, string> = { test: "Sinovda", active: "Faol", closed: "Yopilgan" };
+
+/** Akkauntni qo'lda ro'yxatdan o'tkazish: xodimga berishdan oldin sinab ko'rish uchun. Agent shu emaildagi akkauntni ko'rsa — shu yozuvga qo'shiladi. */
+function AddAccount({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [f, setF] = useState({ email: "", plan: "", monthly_cost_usd: "", stage: "test", note: "" });
+  const [holder, setHolder] = useState<UserRef | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.post(`${B}accounts/`, { ...f, monthly_cost_usd: f.monthly_cost_usd || null, holder: holder?.id ?? null });
+      toast.success(t("Akkaunt qo'shildi"));
+      void qc.invalidateQueries({ queryKey: ["aiu"] });
+      onOpenChange(false);
+      setF({ email: "", plan: "", monthly_cost_usd: "", stage: "test", note: "" }); setHolder(null);
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>{t("Claude akkauntini qo'shish")}</DialogTitle>
+          <DialogDescription>{t("Akkauntni xodimga berishdan oldin ro'yxatga oling va o'zingiz sinab ko'ring. Shu akkaunt bilan Claude Code ishlatilgan qurilmadagi agent sarfni avtomatik shu yozuvga yozadi.")}</DialogDescription></DialogHeader>
+        <div className="grid gap-3">
+          <Input placeholder="name@example.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+          <div className="grid grid-cols-2 gap-2">
+            <select aria-label={t("Tarif")} className="h-9 rounded-lg border bg-background px-2 text-sm" value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value })}>
+              {Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+            <Input placeholder={t("$/oy")} value={f.monthly_cost_usd} onChange={(e) => setF({ ...f, monthly_cost_usd: e.target.value })} />
+          </div>
+          <Seg value={f.stage} onChange={(v) => setF({ ...f, stage: v })} t={t} items={[["test", "Sinovda"], ["active", "Faol"]]} />
+          <div className="flex items-center gap-2 text-sm"><span className="text-muted-foreground">{t("Kimga berilgan")}:</span><UserPick value={holder} onPick={setHolder} label="tanlash (ixtiyoriy)" /></div>
+          <Input placeholder={t("Izoh")} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+        </div>
+        <DialogFooter><Button onClick={() => void save()} disabled={busy || !f.email.includes("@")}><Plus />{t("Qo'shish")}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onPatch: (id: number, body: object) => Promise<void> }) {
   const { t, M, when, ago } = useFmt();
+  const qc = useQueryClient();
+  const onDelete = async (x: AccountRow) => {
+    if (!window.confirm(t("{e} ro'yxatdan o'chirilsinmi? (sarf tarixi yo'q)", { e: x.email }))) return;
+    try { await api.delete(`${B}accounts/${x.id}/`); void qc.invalidateQueries({ queryKey: ["aiu"] }); } catch (e) { toast.error(errorMessage(e)); }
+  };
   const w = a.limits;
   const src = w.pct_source === "real" ? t("haqiqiy · {t}", { t: ago(w.real_at) }) : w.pct_source === "calibrated" ? t("hisoblangan · haqiqiy {p}% ({t}) dan", { p: fmtNum(w.real_pct ?? 0), t: ago(w.real_at) }) : "";
   return (
@@ -269,12 +340,19 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
         <div className="min-w-0 flex-1 basis-48">
           <div className="truncate font-semibold" title={a.email}>{a.email}</div>
           <div className="truncate text-xs text-muted-foreground">{[a.plan && PLANS[a.plan], a.organization_name, t("oxirgi faollik {t}", { t: ago(a.last_used_at) })].filter(Boolean).join(" · ")}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            {a.stage && a.stage !== "active" && <Badge variant="outline" className={cn(a.stage === "test" ? "border-warning/50 text-warning" : "text-muted-foreground")}>{t(STAGES[a.stage])}</Badge>}
+            {admin ? <><span className="text-muted-foreground">{t("Kimga berilgan")}:</span><UserPick value={a.holder} onPick={(u) => void onPatch(a.id, { holder: u?.id ?? null })} label="biriktirish" /></>
+              : a.holder && <span className="text-muted-foreground">{t("Kimga berilgan")}: {a.holder.full_name}</span>}
+          </div>
         </div>
         {admin && <div className="flex gap-1.5">
           <select aria-label={t("Tarif")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.plan ?? ""} onChange={(e) => void onPatch(a.id, { plan: e.target.value })}>
             {Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <Input aria-label={t("Oylik narx, $")} className="h-8 w-20 text-xs" placeholder={t("$/oy")} defaultValue={a.monthly_cost_usd ?? ""}
             onBlur={(e) => { if (e.target.value !== (a.monthly_cost_usd ?? "")) void onPatch(a.id, { monthly_cost_usd: e.target.value || null }); }} />
+          <select aria-label={t("Holat")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.stage ?? "active"} onChange={(e) => void onPatch(a.id, { stage: e.target.value })}>
+            {Object.entries(STAGES).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select>
         </div>}
       </div>
       {w.known ? (
@@ -288,6 +366,8 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
             <span>{t("{a} yangi token · {b}", { a: M(w.new_tokens ?? 0), b: USD(w.used_usd ?? 0) })}</span>
             <span>{t("yangilanadi {t}", { t: when(w.resets_at) })}</span>
           </div>
+          {w.other_pct ? <div className="flex flex-wrap gap-x-3 text-xs"><span>{t("Claude Code (qurilmalar)")}: <b className="font-mono">{fmtNum(w.code_pct ?? 0, 1)}%</b></span>
+            <span>{t("Telefon, claude.ai chat, Cowork")}: <b className="font-mono">{fmtNum(w.other_pct, 1)}%</b></span></div> : null}
           {src && <div className="text-[11px] text-muted-foreground">{src}</div>}
         </div>
       ) : (
@@ -308,6 +388,7 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
       {a.mine_week && <div className="text-xs text-muted-foreground">{t("7 kun (sizning qurilmalaringizda): {a} yangi token · {b}", { a: M(a.mine_week.new_tokens), b: USD(a.mine_week.cost_usd) })}</div>}
       {a.tip && <div className="flex items-center gap-2 text-xs"><ShieldAlert className="size-3.5 text-warning" />{t(a.tip)}</div>}
       {admin && <ManualLimit a={a} onSave={(body) => onPatch(a.id, body)} />}
+      {admin && a.manual && !a.last_used_at && <Button variant="ghost" size="sm" className="justify-self-start text-destructive" onClick={() => void onDelete(a)}><Trash2 />{t("Ro'yxatdan o'chirish")}</Button>}
     </Card>
   );
 }
@@ -549,6 +630,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
   const [acc, setAcc] = useState("");
   const [enroll, setEnroll] = useState(false);
   const [prof, setProf] = useState<ProfileTarget | null>(null);
+  const [addAcc, setAddAcc] = useState(false);
   const chartRef = useRef<HTMLDivElement>(null);
   const get = async <R,>(u: string) => (await api.get<R>(P + u)).data;
 
@@ -635,9 +717,18 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
 
       <OwnerOffers devices={devices.data ?? []} scope={scope} />
 
-      {accList.length > 0 && (
+      {(accList.length > 0 || admin) && (
         <section className="mb-6">
-          <h2 className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"><Users className="size-3.5" />{t(admin ? "Akkauntlar va haftalik limit" : "Ishlatilgan Claude akkauntlari")}</h2>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="mr-auto flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"><Users className="size-3.5" />{t(admin ? "Akkauntlar va haftalik limit" : "Ishlatilgan Claude akkauntlari")}</h2>
+            {admin && <Popover><PopoverTrigger asChild><Button variant="ghost" size="sm"><Smartphone />{t("Telefon va boshqa qurilmalar")}</Button></PopoverTrigger>
+              <PopoverContent align="end" className="w-96 text-xs leading-relaxed">
+                <p>{t("Telefon, claude.ai sayti va Cowork sarfi qurilmalar jadvalida ko'rinmaydi (u yerda agent yo'q), lekin akkauntning haqiqiy haftalik foiziga kiradi. Claude Code taqsimoti kelganda kartada alohida ko'rsatiladi: «Claude Code» va «Telefon, claude.ai chat, Cowork».")}</p>
+                <p>{t("Akkauntga ulangan qurilmalarni (Local devices) o'chirish va sessiyalardan chiqish — faqat claude.ai sozlamalarida: Anthropic buning uchun ochiq API bermaydi, akkaunt paroli yoki tokenini bu saytga berish xavfli. Team akkauntida a'zoni chiqarish — tashkilot administratori sozlamalarida.")}</p>
+                <a href="https://claude.ai/settings" target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">claude.ai/settings →</a>
+              </PopoverContent></Popover>}
+            {admin && <Button size="sm" variant="outline" onClick={() => setAddAcc(true)}><Plus />{t("Akkaunt qo'shish")}</Button>}
+          </div>
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{accList.map((a) => <AccountCard key={a.id} a={a} admin={admin} onPatch={patchAccount} />)}</div>
         </section>
       )}
@@ -739,6 +830,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
           onOwner={(o) => setProf({ owner: o.id, title: o.full_name })} />}
       </div>
       <ProfileSheet target={prof} onClose={() => setProf(null)} />
+      {admin && <AddAccount open={addAcc} onOpenChange={setAddAcc} />}
       <EnrollDialog open={enroll} onOpenChange={setEnroll} scope={scope} mine={devices.data ?? []} />
       <div className="h-6" />
     </Page>

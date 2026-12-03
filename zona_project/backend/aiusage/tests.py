@@ -354,3 +354,39 @@ class AiUsageTests(TestCase):
         x = self.admin.get(f"/api/aiusage/report/?from={f}&export=xlsx")
         self.assertEqual(x.status_code, 200)
         self.assertTrue(x.content[:2] == b"PK")
+
+    def test_manual_account_holder_and_phone_share(self):
+        from django.contrib.auth import get_user_model
+        emp = get_user_model().objects.create_user("emp2", "e2@stargroup.uz", "x")
+        r = self.admin.post("/api/aiusage/accounts/", {"email": "Test@Team.uz", "plan": "max", "stage": "test", "holder": emp.pk}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual((r.data["stage"], r.data["holder"]["id"], r.data["manual"]), ("test", emp.pk, True))
+        self.assertEqual(self.admin.post("/api/aiusage/accounts/", {"email": "test@team.uz"}, format="json").status_code, 400)
+        acc_id = r.data["id"]
+        # agent shu emailni ko'rsa — shu yozuvga yozadi
+        _, tok = self.enroll(machine_guid="G-M")
+        h = hour(1).isoformat()
+        self.post("/api/aiusage/ingest/", tok, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": {"email": "test@team.uz", "account_uuid": "u-m"}, "output": 2000}], "complete": True})
+        self.assertEqual(ClaudeAccount.objects.count(), 1)
+        acc = ClaudeAccount.objects.get(pk=acc_id)
+        # haqiqiy 30% = Claude Code 20% + telefon / chat 10%: limit faqat Claude Code qismidan kalibrlanadi
+        now = timezone.now()
+        acc.week_pct, acc.week_resets_at, acc.limits_at, acc.limits_source = 30, now + timedelta(days=3), now, "cache"
+        acc.usage_breakdown = [{"key": "claude_code", "percent": 66, "of_limit": 20}, {"key": "chat", "percent": 34, "of_limit": 10}]
+        acc.save()
+        services.calibrate(acc)
+        acc.refresh_from_db()
+        usd, _ = services.account_usage(acc, services.week_window(acc, now)[0], now)
+        self.assertAlmostEqual(acc.week_limit_usd, usd / 0.20, places=3)
+        acc.limits_at = now - timedelta(hours=1)  # real foiz eskirdi: hisoblangan = Claude Code + telefon qismi
+        acc.save()
+        w = services.live_week(acc)
+        self.assertEqual((w["pct_source"], w["other_pct"], w["code_pct"]), ("calibrated", 10.0, 20.0))
+        self.assertEqual(w["pct"], 30.0)
+        # xodim o'ziga berilgan akkauntni ko'radi; tarixi bor akkaunt o'chirilmaydi — yopiladi
+        c = APIClient()
+        c.force_authenticate(emp)
+        self.assertIn(acc_id, [x["id"] for x in c.get("/api/aiusage/me/accounts/").data])
+        self.assertEqual(self.admin.delete(f"/api/aiusage/accounts/{acc_id}/").data["stage"], "closed")
+        r2 = self.admin.post("/api/aiusage/accounts/", {"email": "new@x.uz"}, format="json")
+        self.assertEqual(self.admin.delete(f"/api/aiusage/accounts/{r2.data['id']}/").status_code, 204)

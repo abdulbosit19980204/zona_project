@@ -394,7 +394,8 @@ def user_payload(user):
         "last_login": user.last_login, "date_joined": user.date_joined,
         "can": {"edit": role in (Profile.ADMIN, Profile.EDITOR), "admin": role == Profile.ADMIN},
         "inventory": _inventory_level(user), "nsi": _nsi_level(user),
-        "modules": __import__("zona.modules", fromlist=["states"]).states(),
+        "modules": __import__("zona.modules", fromlist=["user_states"]).user_states(user),
+        "allowed_modules": list(profile.modules or []),
     }
 
 
@@ -430,6 +431,8 @@ class UserAdminSerializer(serializers.Serializer):
     telegram = serializers.CharField(max_length=64, required=False, allow_blank=True)
     address = serializers.CharField(max_length=255, required=False, allow_blank=True)
     note = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    modules = serializers.ListField(child=serializers.ChoiceField(choices=list(__import__("zona.modules", fromlist=["MODULES"]).MODULES)),
+                                    required=False, max_length=20)
 
     def validate_username(self, value):
         value = value.strip()
@@ -462,6 +465,8 @@ class UserAdminSerializer(serializers.Serializer):
         for f in PROFILE_FIELDS + ["role", "member"]:
             if f in data:
                 setattr(profile, f, data[f])
+        if "modules" in data:
+            profile.modules = sorted(set(data["modules"]))
         profile.save()
         user.zona_profile = profile
         self.instance = user
@@ -475,7 +480,7 @@ class MeSerializer(UserAdminSerializer):
     """O'z profilini tahrirlash: rol, faollik va xodim bog'lanishini o'zgartirib bo'lmaydi."""
 
     def validate(self, attrs):
-        for f in ("role", "is_active", "member", "password", "username"):
+        for f in ("role", "is_active", "member", "password", "username", "modules"):
             attrs.pop(f, None)
         return attrs
 

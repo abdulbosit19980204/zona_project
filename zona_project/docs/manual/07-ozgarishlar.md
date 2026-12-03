@@ -4,6 +4,9 @@
 
 ## 2026-12-04
 
+- **Foydalanuvchiga modullar.** Sozlamalar → Foydalanuvchilar: har foydalanuvchiga ruxsat etilgan modullarni belgilash (menyu va API).
+- **AI sarfi — akkauntlar.** Akkauntni qo'lda ro'yxatga olish (Sinovda / Faol / Yopilgan, kimga berilgani); telefon va claude.ai chat
+  qismi foizda alohida, limit faqat Claude Code qismidan kalibrlanadi.
 - **AI sarfi — rahbariyat hisoboti.** `/ai/report`: davr bo'yicha xodimlar, akkauntlar (obuna qiymati), nimaga / loyiha / model,
   qurilmalar, 12 oylik trend; Excel va chop etish. Bloklangan qurilmalar tarixi profil, xodimlar ro'yxati va hisobotda saqlanadi.
 - **AI sarfi — qurilma egasi va profil analitikasi.** Egasiz qurilmaga ega taklifi va bir bosishda biriktirish, istalgan xodimni tanlash;

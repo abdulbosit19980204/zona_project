@@ -63,6 +63,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "zona.modules.ModulesMiddleware",  # boshqaruv markazida o'chirilgan modul API'si — 503
+    "zona.modules.UserModulesMiddleware",  # foydalanuvchiga ruxsat etilmagan modul API'si — 403
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

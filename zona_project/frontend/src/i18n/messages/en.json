@@ -640,6 +640,16 @@
       "users": "Users",
       "ai": "AI",
       "dictionary": "Dictionary"
+    },
+    "modules": "Modules",
+    "modulesHint": "Nothing checked — everything allowed by the role. Checked — only these modules (menu and API). Does not apply to administrators.",
+    "moduleNames": {
+      "support": "Support bot",
+      "prbc": "PRBC integration",
+      "inventory": "IT inventory",
+      "nsi": "NSI cleanup",
+      "qrdrive": "QR Drive",
+      "aiusage": "AI usage"
     }
   },
   "ai": {
