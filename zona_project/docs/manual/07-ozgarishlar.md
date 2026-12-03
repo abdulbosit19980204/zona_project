@@ -4,6 +4,7 @@
 
 ## 2026-12-03
 
+- **AI sarfi — server qismi.** Qurilmani ro'yxatdan o'tkazish kodi, Claude Code telemetriyasini va lokal log yig'indilarini qabul qilish, akkauntlar, qurilmalar, yig'ma va grafik ma'lumoti (panel va agent — keyingi bosqich). «AI sarfi» bobi.
 - **@ bilan chaqirilgan xodim yozmasa — ijrochi ishni olganga o'tadi (AN47).** 30 daqiqa ichida boshqa ichki xodim ishni olsa, bot
   ochgan PRBC vazifasi o'shanga o'tkaziladi (eski vazifalarga tegilmaydi).
 - **PRBC kartasida keyingi qadam (AN48)** — tashrif kuni / «Добавить в мой маршрут»; Support → Sozlamalar → Javob berish → «PRBC kartasi:

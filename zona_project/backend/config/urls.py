@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/modules/", modules_view, name="modules"),  # boshqaruv markazidagi o'chirish-yoqish holati
     path("api/home/", support_views.home_view, name="home"),  # bosh sahifa — butun tizim tahlili (H)
     path("api/support/", include("support.urls")),
+    path("api/aiusage/", include("aiusage.urls")),
     path("api/nsi/", include("nsi.urls")),
     path("api/inventory/", include("inventory.urls")),
     path("api/prbc/", include("prbc.urls")),

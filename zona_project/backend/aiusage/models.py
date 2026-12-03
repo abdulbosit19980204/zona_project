@@ -1,0 +1,129 @@
+"""AI sarfi: Claude akkauntlari va qurilmalarning token sarfi. Faqat yangi jadvallar (aiusage_*).
+
+Qurilma xom so'rov emas, soatlik yig'indi yuboradi (UsageHour). Prompt, javob, fayl mazmuni, OAuth token hech qachon saqlanmaydi.
+"""
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+
+class ClaudeAccount(models.Model):
+    PLANS = [("team_standard", "Team Standard"), ("team_premium", "Team Premium"), ("pro", "Pro"), ("max", "Max"), ("ultra", "Ultra"),
+             ("enterprise", "Enterprise"), ("api", "API")]
+    email = models.CharField(max_length=200, unique=True)
+    account_uuid = models.CharField(max_length=64, blank=True, db_index=True)
+    organization_uuid = models.CharField(max_length=64, blank=True)
+    organization_name = models.CharField(max_length=200, blank=True)
+    plan = models.CharField(max_length=16, choices=PLANS, blank=True)
+    monthly_cost_usd = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
+    billing = models.CharField(max_length=8, choices=[("monthly", "Oylik"), ("yearly", "Yillik")], default="monthly")
+    renew_on = models.DateField(null=True, blank=True)
+    person = models.ForeignKey("prbc.Person", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    weekly_new_token_limit = models.BigIntegerField(null=True, blank=True)  # taxminiy, admin o'zgartiradi
+    is_active = models.BooleanField(default=True)
+    note = models.CharField(max_length=300, blank=True)
+    first_seen = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["email"]
+
+
+class Device(models.Model):
+    PENDING, ACTIVE, REVOKED = "pending", "active", "revoked"
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    hostname = models.CharField(max_length=200, blank=True)
+    os_user = models.CharField(max_length=120, blank=True)
+    os = models.CharField(max_length=120, blank=True)  # «Windows 11 Pro 10.0.26300», «macOS 26.1»
+    platform = models.CharField(max_length=8, blank=True)  # windows / mac
+    machine_guid = models.CharField(max_length=80, blank=True, db_index=True)
+    serial = models.CharField(max_length=120, blank=True, db_index=True)
+    model_name = models.CharField(max_length=200, blank=True)
+    person = models.ForeignKey("prbc.Person", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    inv_item = models.ForeignKey("inventory.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    token_hash = models.CharField(max_length=128, blank=True, db_index=True)
+    status = models.CharField(max_length=8, default=PENDING, choices=[(PENDING, "Kutilmoqda"), (ACTIVE, "Faol"), (REVOKED, "Bekor qilingan")])
+    agent_version = models.CharField(max_length=40, blank=True)
+    otel_enabled = models.BooleanField(default=False)
+    log_until = models.DateTimeField(null=True, blank=True)  # agent shu vaqtgacha loglarni o'qib bo'lgan
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    last_ip = models.GenericIPAddressField(null=True, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["hostname", "os_user"]
+
+
+class EnrollCode(models.Model):
+    code_hash = models.CharField(max_length=128, unique=True)
+    person = models.ForeignKey("prbc.Person", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    inv_item = models.ForeignKey("inventory.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    platform = models.CharField(max_length=8, blank=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    device = models.ForeignKey(Device, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ModelPrice(models.Model):
+    """1M token uchun USD. Model nomidagi kalit so'z bo'yicha (masalan «opus», «sonnet-5-5»): eng uzun mos keladigani."""
+    match = models.CharField(max_length=80, unique=True)
+    input = models.DecimalField(max_digits=9, decimal_places=4)
+    output = models.DecimalField(max_digits=9, decimal_places=4)
+    cache_write_5m = models.DecimalField(max_digits=9, decimal_places=4)
+    cache_write_1h = models.DecimalField(max_digits=9, decimal_places=4)
+    cache_read = models.DecimalField(max_digits=9, decimal_places=4)
+    note = models.CharField(max_length=200, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class UsageHour(models.Model):
+    """1 soat × qurilma × akkaunt × model × manba. Hisobotda OTel ustun, log faqat OTel yo'q soatni to'ldiradi."""
+    OTEL, LOG = "otel", "log"
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="usage")
+    account = models.ForeignKey(ClaudeAccount, null=True, on_delete=models.SET_NULL, related_name="usage")
+    hour = models.DateTimeField()  # UTC, soatga yaxlitlangan
+    model = models.CharField(max_length=80)
+    source = models.CharField(max_length=4, choices=[(OTEL, "OpenTelemetry"), (LOG, "Lokal log")])
+    input = models.BigIntegerField(default=0)
+    output = models.BigIntegerField(default=0)
+    cache_write = models.BigIntegerField(default=0)  # 5 daqiqalik + 1 soatlik birga
+    cache_write_1h = models.BigIntegerField(default=0)
+    cache_read = models.BigIntegerField(default=0)
+    requests = models.IntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
+    active_seconds = models.IntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "account", "hour", "model", "source"], name="aiusage_hour_key")]
+        indexes = [models.Index(fields=["hour"], name="aiusage_hour"), models.Index(fields=["device", "hour"], name="aiusage_dev_hour"),
+                   models.Index(fields=["account", "hour"], name="aiusage_acc_hour")]
+
+
+class Audit(models.Model):
+    """Kim nima qildi: akkaunt biriktirish, qurilma bekor qilish, kod yaratish."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    action = models.CharField(max_length=40)
+    target = models.CharField(max_length=200, blank=True)
+    data = models.JSONField(default=dict)
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+class OtelSeries(models.Model):
+    """Cumulative OTel hisoblagichining oxirgi qiymati (delta hisoblash uchun). Standart delta rejimida ishlatilmaydi."""
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=64)
+    value = models.FloatField(default=0)
+    start = models.CharField(max_length=32, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "key"], name="aiusage_series_key")]

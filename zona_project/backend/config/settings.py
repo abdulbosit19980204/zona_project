@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "channels",
     "zona",
     "support",  # Telegram support bot (alohida jadvallar: support_*)
+    "aiusage",  # AI sarfi: Claude akkauntlari va qurilmalar token sarfi (aiusage_*)
     "nsi",  # NSI tozalash (alohida jadvallar: nsi_*)
     "inventory",  # IT inventarizatsiya (alohida jadvallar: inventory_*)
     "onec",  # 1C (DMS) ulanishi — faqat o'qish (tapi), sozlama paneldan
