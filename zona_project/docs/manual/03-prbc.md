@@ -100,7 +100,11 @@ dasturchiga yuboring (qoidaga qo'shiladi).
   (hozir — Xusniddin), undan yozilgan javob uchun ijrochi — operator.
 - **Tashqi jamoa (Pro-target — Guzel, Eldar; daraja EXT) ga PRBC vazifa ochilmaydi.** Savolning asosiy mas'uli
   (toifa mas'uli yoki bilim bazasidagi mas'ul) tashqi jamoa bo'lsa, vazifa umuman ochilmaydi — boshqa xodimga ham
-  «tushirilmaydi». Tashqi jamoa a'zosi javob yozgan bo'lsa ham ijrochi, kuzatuvchi yoki zaxira sifatida PRBC'ga
+  «tushirilmaydi». Agent so'rovni tashqi jamoa xodimiga @ bilan yozsa («… korib bering @anarbekoov») — ham vazifa yo'q (AN36).
+  Bot javobidan keyin agent davom yozib, savol odamga o'tsa — vazifa **asl savolning** yozuvi / toifa egasi bo'yicha (davom matnidan
+  taxmin qilingan «birinchi liniya» emas; jonli kartada 1C tomoni kamchiligi bo'lsa — 1C tomoni egasi, Saidabror). Bitta agentning
+  keyingi xabari ochiq vazifaga takror bo'lib faqat **o'sha toifa oilasidan** qo'shiladi (yetkazish marshruti moderatsiya vazifasiga
+  qo'shilmaydi). Tashqi jamoa a'zosi javob yozgan bo'lsa ham ijrochi, kuzatuvchi yoki zaxira sifatida PRBC'ga
   qo'shilmaydi; savol guruhda ular tomonidan hal qilinadi. **Istisno:** toifa egasi Pro-target bo'lsa-yu, tanilgan
   yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa — vazifa o'sha xodimga ochiladi
   (masalan, «client» toifasidagi PRBC «Данные контрагента не получены» — Xusniddin).
@@ -289,7 +293,8 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 **skrinshotdagi nuqta** agentning 14 kunlik arizalaridan biriga mos kelsa (kirill / lotin farqsiz, ≥ 75% so'z) va faqat o'sha nuqta
 bo'yicha beriladi; mos kelmasa — oddiy moderatsiya javobi. Savol belgisi **matndan**; skrinshotdan — faqat PRBC ekrani («Ожидает
 проверки», «Заявка № …»). 1C ichki izohi agentga qisqa («nuqta turi 1C'da to'liq belgilanmagan (1C tomoni)»), to'liq matn — PRBC
-vazifasida. Aynan shu karta 24 soatda qayta — qisqa holat, 3-marta — mas'ulga; holat o'zgargan bo'lsa — to'liq karta.
+vazifasida. Aynan shu karta shu kun ichida (≤ 3 soat) 10 daqiqadan tez qayta — qisqa holat; 10 daqiqadan keyin yoki 3-marta — mas'ulga
+(AN37); kechagi yoki 3 soatdan eski karta, holat o'zgargan bo'lsa — to'liq karta.
 
 ### «Agentda 19 nuqta o'rniga 4», «marshrut tugagan» — 1C marshrut muddati
 

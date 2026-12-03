@@ -215,6 +215,10 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   standart takrorlanmaydi — savol mas'ulga uzatiladi (28628 → 28652 → 28675). Faqat **xuddi shu nuqta** (skrinshotdagi nom /
   UZ-kod) yoki shikoyat so'zi («yana», «nega ko'p», «опять») bo'lsa: kuniga 3 ta nuqta qo'shgan agentning har bir yangi nuqtasi
   oddiy standart javob oladi.
+  **Qachon «qisqa holat» (AN37):** faqat **shu kun ichida va 3 soatdan yangi** javobga (kechagi javobga bog'lanmaydi — yangi to'liq javob)
+  va agent **10 daqiqadan tez** qayta yuborganda. 10 daqiqadan keyin yana yozsa yoki oldingi javob o'zi «qisqa holat» bo'lsa — bu
+  «hal bo'lmadi»: savol mas'ulga uzatiladi (vazifa bilan), ikkinchi «o'sha holat» bo'lmaydi; «qisqa holat» ga agentning keyingi
+  xabari ham AI qayta javobisiz mas'ulga ketadi.
 - **Bir ish — bitta savol (AN19).** Ochiq savoldan keyin 30 daqiqada shu guruhda savol egasining **supervayzeri** shu ish haqida yozsa (o'z
   kodi, boshqa toifasi, «у меня / menda» bo'lmasa; savol / so'rov belgisi yoki @xodim bilan) yoki xabarda savol egasining **ismi-familiyasi** bo'lsa («Нигора Абдулаева … ктото зашел») — o'sha savolga
   qo'shimcha va PRBC vazifasiga izoh. Botning shu savol bo'yicha istalgan xabariga (uzatish, «hal bo'ldimi?», 👎 dan keyingi) boshqa odam

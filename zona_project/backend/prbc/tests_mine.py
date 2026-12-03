@@ -156,7 +156,8 @@ class RepeatCardTests(FlowTests):
                 mock.patch("prbc.client.Client", return_value=FakeClient(rows)):
             self.handler().handle(group_msg(n, 10, f"arizam moderatsiyada qachon o'tadi {n}?"))
         m = Message.objects.get(message_id=n)
-        Message.objects.filter(pk=m.pk).update(created_at=timezone.now() - timedelta(hours=5 - n), answered_at=timezone.now() - timedelta(hours=5 - n))
+        ago = timedelta(minutes=25 * (5 - n))  # 100, 75, 50, 25 daqiqa oldin — shu kun, ≤ 3 soat (AN37)
+        Message.objects.filter(pk=m.pk).update(created_at=timezone.now() - ago, answered_at=timezone.now() - ago)
         return m
 
     def test_same_card_is_short_changed_card_is_full(self):
@@ -165,8 +166,9 @@ class RepeatCardTests(FlowTests):
         a = self.ask(1, [ROW])
         self.assertIn("Sizning so'nggi arizalaringiz", a.answer_text)
         b = self.ask(2, [ROW])
-        self.assertIn("yuqoridagi holatning o'zi", b.answer_text)
-        self.assertNotIn("Sizning so'nggi arizalaringiz", b.answer_text)
+        # AN37 (PM 02.12 17:30, 28870): aynan shu karta 10 daqiqadan keyin yana so'raldi — hal bo'lmagan, mas'ulga («o'sha holat» emas);
+        # 10 daqiqadan tez qayta yuborish — qisqa holat (support.tests_an37)
+        self.assertEqual(b.status, Message.ESCALATED)
         c = self.ask(3, [{**ROW, "status": "approved"}])
         self.assertIn("Sizning so'nggi arizalaringiz", c.answer_text)  # holat o'zgardi — to'liq karta
         d = self.ask(4, [ROW])

@@ -114,6 +114,22 @@ def _mentioned_staff(q):
     return None
 
 
+def mentions_ext(text):
+    """AN36 (1): matnda tashqi jamoa xodimi @ bilan ko'rsatilgan (@anarbekoov, @Guzel_Taipova), ichki xodim esa yo'q — so'rov
+    tashqi jamoaga yozilgan: vazifa ochilmaydi va boshqa xodimga «tushirilmaydi» (28941 → TASK-3473 Xusniddinga tushgan edi)."""
+    from .engine import _norm_username, _people_index
+    ext = inner = False
+    for u in re.findall(r"@(\w+)", text or ""):
+        un = _norm_username(u)
+        for m, _n, users in _people_index():
+            if un in users:
+                if getattr(m, "level", "") == "EXT":
+                    ext = True
+                else:
+                    inner = True
+    return ext and not inner
+
+
 def decide_task(q, d, s=None):
     """(kerakmi, ijrochi, sabab). d — engine.Decision."""
     s = s or Settings.load()
@@ -128,6 +144,8 @@ def decide_task(q, d, s=None):
         # tashqi jamoa (Pro-target, EXT) mas'ul — PRBC vazifasi umuman ochilmaydi va boshqa xodimga ham tushirilmaydi
         # (egasining qoidasi, 2026-11-27)
         return False, "", "ext"
+    if mentions_ext(q.text):
+        return False, "", "ext"  # agent so'rovni tashqi jamoa xodimiga yozgan (AN36 (1))
     if e is not None and e.creates_task:
         m = e.responsible if e.responsible_id else None
         if getattr(d, "owner", False) and d.responsible:  # toifa mas'uli (masalan, aksiya — operator) ustun
@@ -207,6 +225,17 @@ def clients_line(ids, lang="uz"):
     return f"📋 Xabarda {len(ids)} ta mijoz: {shown} — har biri alohida tekshiriladi."
 
 
+def _family(m, entry=None):
+    """Holat toifasi oilasi (conversation.PHOTO_FAMILY: PRBC yangi nuqta ↔ kirish; klient ↔ vizit ↔ marshrut) — savol toifasi,
+    bo'lmasa yozuv sarlavhasidan; noma'lum — ""."""
+    from .conversation import photo_family
+    cat = getattr(m, "category", "") or ""
+    if not cat and entry is not None:
+        from . import systems
+        cat = systems.detect("", "", entry.title or "")["category"]
+    return photo_family(cat)
+
+
 def _keys_of(m):
     if m is None:
         return set()
@@ -258,7 +287,11 @@ def _same_topic(q, d):
     mine = _keys_of(q)
     many = len(case_clients(q)) >= 2
     text = CMD_RE.sub("", q.text or "").strip()
+    fam = _family(q, d.entry if d is not None else None)
     for t in qs[:20]:
+        other = _family(t.message, t.entry)
+        if fam and other and fam != other:
+            continue  # boshqa toifa oilasi (yetkazish marshruti ≠ moderatsiya) — alohida holat (AN36 (3), 28963 → TASK-3473)
         theirs = _keys_of(t.message)
         if mine and theirs:
             # bir nechta mijozli xabar bitta mijozli eski vazifaga «yutilmaydi»: faqat hammasi o'sha vazifada bo'lsa (T4)

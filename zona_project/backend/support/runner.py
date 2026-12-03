@@ -103,6 +103,32 @@ def not_solved_task(q, tg=None):
 REPEAT_SHORT = {"uz": "ℹ️ Bu — yuqoridagi holatning o'zi ({at} dagi javob): {line}\nYana takrorlansa — mas'ulga uzataman.",
                 "ru": "ℹ️ Это та же ситуация, что и выше (ответ в {at}): {line}\nЕсли повторится — передам ответственному."}
 
+# AN37 (PM 02.12 17:30): «o'sha holat» faqat shu Toshkent kuni ichida va ≤ 3 soat (28885 kechagi 17:15 javobiga bog'langan edi);
+# oldingi javobdan REPEAT_FRESH_MIN daqiqa o'tib yana yozilsa yoki oldingi javob o'zi «o'sha holat» bo'lsa — hal bo'lmagan: mas'ulga
+# (28870: kartadan 34 daqiqa keyin yana skrin). Undan tez qayta yuborish (28916, 5 daqiqa) — avvalgidek qisqa holat
+REPEAT_SHORT_HOURS = 3
+REPEAT_FRESH_MIN = 10
+
+
+def is_repeat_short(text):
+    t = (text or "").lstrip()
+    return t.startswith(REPEAT_SHORT["uz"][:30]) or t.startswith(REPEAT_SHORT["ru"][:30])
+
+
+def repeat_verdict(prev, at):
+    """Shu agentning oldingi (eng yangisi birinchi) bot javoblari -> "" (to'liq javob: oldingi kun / 3 soatdan eski), "short" (qisqa
+    holat), "human" (hal bo'lmagan — mas'ulga)."""
+    from .resolution import TZ
+    day0 = timezone.localtime(at, TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    since = max(at - timezone.timedelta(hours=REPEAT_SHORT_HOURS), day0)
+    recent = [x for x in prev if x.created_at >= since]
+    if not recent:
+        return ""
+    last = recent[0]
+    if is_repeat_short(last.answer_text) or at - last.created_at >= timezone.timedelta(minutes=REPEAT_FRESH_MIN):
+        return "human"
+    return "short"
+
 
 CARD_LINE_RX = re.compile(r"(🏪[^\n]+|(?:Ariza|Заявка|Marshrut|Маршрут|ProTarget|Bo'linma|Подразделение): \*\*[^*\n]+\*\*)")
 
@@ -130,6 +156,13 @@ def repeat_card(q, d):
     if len(prev) >= 2:
         d.needs_human = True
         d.note = f"takroriy: shu karta 24 soatda {len(prev)} marta berilgan — mas'ulga. {d.note or ''}"[:300]
+        return True
+    verdict = repeat_verdict(prev, at)
+    if not verdict:
+        return False  # oldingi kun yoki 3 soatdan eski — to'liq karta (AN37)
+    if verdict == "human":
+        d.needs_human = True
+        d.note = f"takroriy: shu karta {when} da berilgan, agent yana yozdi — hal bo'lmagan, mas'ulga (AN37). {d.note or ''}"[:300]
         return True
     d.text = REPEAT_SHORT["ru" if q.lang == "ru" else "uz"].format(at=when, line=line)
     d.live, d.repeat = "", 1
@@ -164,6 +197,14 @@ def repeat_complaint(q, d):
     if len(prev) >= 2:
         d.needs_human = True
         d.note = (f"takroriy: shu standart 24 soatda {len(prev)} marta berilgan (oxirgisi #{last.pk}, {when}) — mas'ulga. "
+                  + (d.note or ""))[:300]
+        return d
+    verdict = repeat_verdict(prev, at)
+    if not verdict:
+        return d  # oldingi kun yoki 3 soatdan eski — to'liq javob (AN37, 28885)
+    if verdict == "human":
+        d.needs_human = True
+        d.note = (f"takroriy: shu standart #{last.pk} ({when}) da berilgan, agent yana yozdi — hal bo'lmagan, mas'ulga (AN37). "
                   + (d.note or ""))[:300]
         return d
     if d.live:
@@ -1236,13 +1277,26 @@ class Handler:
             from . import tasks
             root = Message.objects.select_related("group", "entry").get(pk=root_id)
             with engine.group_profile(root.group if root.group_id else None):
-                d = engine.Decision("", root.entry, 0, "", True, [])
-                engine.apply_owner(d, root.text or "", root.ocr_text or "")
-                if engine.operators_now():
-                    engine._no_ext(d, root.text or "", root.ocr_text or "")
-                tasks.maybe_create(root, d, self.tg)
+                tasks.maybe_create(root, self._root_decision(root), self.tg)
         except Exception:  # noqa: BLE001 — vazifa xatosi suhbatni to'xtatmasin
             log.exception("reopen task failed")
+
+    @staticmethod
+    def _root_decision(root, d=None):
+        """Davomdan keyin odamga o'tgan savol vazifasi — ildizning yozuvi va toifa egasi bo'yicha (EXT bo'lsa — vazifa yo'q), davom
+        matnidagi AI taxmini (birinchi liniya) emas: AN36 — 28877 / 28941 «Навоий sr3», «@anarbekoov Korinmadi» dan keyin Pro-target
+        ishi Xusniddinga tushgan. Jonli kartada 1C tomoni kamchiligi — 1C tomoni egasi (AN16). Ildiz toifasiz va yozuvsiz — d."""
+        if d is not None and root.entry_id is None and not root.category:
+            return d
+        dd = engine.Decision("", root.entry if root.entry_id else None, 0, "", True, [])
+        engine.apply_owner(dd, root.text or "", root.ocr_text or "")
+        if engine.ONEC_SIDE_RX.search(root.answer_text or ""):
+            m = engine.onec_side_owner()
+            if m is not None:
+                dd.responsible, dd.owner = [engine._person(m)], True
+        if engine.operators_now():
+            engine._no_ext(dd, root.text or "", root.ocr_text or "")
+        return dd
 
     def _reanswer(self, root_id, info_id):
         """Bot javobidan keyin odam davom etdi ("нету его, там только 400"): butun suhbat bilan AI qayta javob beradi.
@@ -1256,7 +1310,8 @@ class Handler:
         settings = self.settings
         if root.status != Message.ANSWERED or root.answered_by != "bot":
             return None
-        first = not root.staff_replies.filter(kind=Message.INFO, stage="re").exists()
+        # «o'sha holat» javobidan keyin agent yana yozdi — hal bo'lmagan: AI qayta javob bermaydi, mas'ulga (AN37 (2))
+        first = not root.staff_replies.filter(kind=Message.INFO, stage="re").exists() and not is_repeat_short(root.answer_text)
         Message.objects.filter(pk=info.pk).update(stage="re" if first else "thread")
         lang = engine.detect_lang(info.text or root.text)
         d = None
@@ -1292,7 +1347,7 @@ class Handler:
             self._send_draft(root, d, escalated=True)
         try:
             from . import tasks
-            tasks.maybe_create(root, d, self.tg)
+            tasks.maybe_create(root, self._root_decision(root, d), self.tg)
         except Exception:  # noqa: BLE001
             log.exception("followup task failed")
         return None

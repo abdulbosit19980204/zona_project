@@ -9,6 +9,12 @@
   akkauntida — operator). «Toliq yozing» — aniqlashtirish, vazifa emas. Agent bot javobidan keyin «@ganiyevxusniddin» deb chaqirsa — o'sha
   xodimga vazifa. «Hal bo'lmadi» da IT support akkaunti qabul qilgan savol — operatoriga. Ertalabki hisobotdagi «Vazifasiz ichki ish»
   xodim yopgan, lekin vazifasiz savollarni ham ko'rsatadi.
+- **Pro-target ishi boshqa xodimga tushmaydi (AN36).** Bot javobidan keyin agent davom yozib, savol odamga o'tganda vazifa asl savolning
+  egasi bo'yicha: moderatsiya (Pro-target) — vazifa yo'q, kartada 1C tomoni kamchiligi — Saidabror (oldin davom matnidan «birinchi
+  liniya» — Xusniddin olinardi: TASK-3461, 3473). «@anarbekoov» kabi tashqi jamoaga yozilgan so'rov — vazifa yo'q. Yetkazish marshruti
+  savoli moderatsiya vazifasiga takror bo'lib qo'shilmaydi.
+- **«Bu — yuqoridagi holatning o'zi» aniqroq (AN37).** Faqat shu kun ichida, 3 soatdan yangi javobga va 10 daqiqadan tez qayta
+  yuborishda; 10 daqiqadan keyin takror yoki «o'sha holat» dan keyin yana yozish — mas'ulga (vazifa bilan).
 
 ## 2026-12-02
 
