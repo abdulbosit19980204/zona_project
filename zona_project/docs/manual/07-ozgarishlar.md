@@ -4,6 +4,16 @@
 
 ## 2026-12-04
 
+- **AI sarfi — bitta kompyuter bitta yozuv, haqiqiy limit, erkin analitika.** Kompyuter qayta ulansa yangi qurilma qo'shilmaydi; boshqa
+  xodim ulasa — «egasini almashtirasizmi?» taklifi. Eski dublikatlar birlashtirildi (sarf 3 baravar sanalgan edi — tuzatildi). Haftalik
+  foiz endi faqat akkauntning haqiqiy foizidan (status satri yoki claude.ai dan qo'lda kiritish) — taxminiy jadval olib tashlandi.
+  Analitika: istalgan davr, soat / kun / hafta / oy, model / qurilma / akkaunt / xodim / loyiha / vosita bo'yicha, oldingi davr bilan
+  solishtirish. Qurilmalar jadvali qayta qilindi: 24 soat / 7 / 30 kun sarfi, 14 kunlik grafik, qidiruv va filtr.
+- **AI sarfi — akkaunt limiti, loyihalar, tarif rejasi.** Har akkauntning haftalik va 5 soatlik foizi (Claude Code status satridan),
+  yangilanish vaqti va «shu sur'atda qachon tugaydi»; loyihalar va «nimaga sarflanyapti» (suhbat / subagent / skill / MCP) bo'yicha token;
+  administrator uchun «Tarif rejasi» — kimga qaysi tarif. Asosiy ko'rsatkich — token (pul emas). Sahifa tashkilot xaritasini kutmasdan
+  darhol ochiladi, har 30 soniyada yangilanadi; uz / ru / en. Agent 1.2.0: har 5 daqiqada, o'zini yangilaydi; qayta o'rnatilganda eski
+  qurilma yozuvi o'zi bekor bo'ladi va tarix ko'chadi.
 - **AI sarfi — xodim o'zi ro'yxatdan o'tadi.** `/register`: ism, korporativ email (standart @stargroup.uz), Telegram username, parol.
   Ro'yxatdan o'tgan xodim «Faqat AI sarfi» rolini oladi: faqat **o'z qurilmalari** sarfini ko'radi va o'zi «Qurilmani ulash» qiladi
   (`/my-ai`); boshqa bo'limlar yopiq — administrator Sozlamalar → Foydalanuvchilar'da rolni o'zgartirsa ochiladi.

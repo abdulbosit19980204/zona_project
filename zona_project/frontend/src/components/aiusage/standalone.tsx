@@ -19,9 +19,11 @@ import { authApi } from "@/lib/api/endpoints";
 import { useAuth } from "@/stores/auth";
 
 import { AiUsageApp } from "./app";
+import { useT } from "./i18n";
 
 /* ------------------------------------------------------------------ /my-ai: xodimning o'z qurilmalari */
 function TopBar() {
+  const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
   const user = useAuth((s) => s.user);
@@ -37,12 +39,12 @@ function TopBar() {
     <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
       <Brand />
       {user && user.role !== "aiusage" && (
-        <Button asChild variant="ghost" size="sm" className="ml-2"><Link href="/"><ArrowLeft />Platforma</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="ml-2"><Link href="/"><ArrowLeft />{t("Platforma")}</Link></Button>
       )}
       <div className="ml-auto flex items-center gap-1">
         <span className="hidden max-w-56 truncate text-sm text-muted-foreground sm:inline">{user?.full_name}</span>
-        <Button variant="ghost" size="icon" aria-label="Mavzu" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>{resolvedTheme === "dark" ? <Sun /> : <Moon />}</Button>
-        <Button variant="ghost" size="sm" onClick={() => void logout()}><LogOut />Chiqish</Button>
+        <Button variant="ghost" size="icon" aria-label={t("Mavzu")} onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>{resolvedTheme === "dark" ? <Sun /> : <Moon />}</Button>
+        <Button variant="ghost" size="sm" onClick={() => void logout()}><LogOut />{t("Chiqish")}</Button>
       </div>
     </header>
   );
@@ -69,6 +71,7 @@ type Errors = Partial<Record<"first_name" | "last_name" | "email" | "telegram" |
 
 export function RegisterScreen() {
   use(browser("JWT localStorage'da saqlanadi"));
+  const t = useT();
   const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
   const [v, setV] = useState({ first_name: "", last_name: "", email: "", telegram: "", password: "", password2: "" });
@@ -81,7 +84,7 @@ export function RegisterScreen() {
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (v.password !== v.password2) { setErr({ password2: "Parollar mos emas." }); return; }
+    if (v.password !== v.password2) { setErr({ password2: t("Parollar mos emas.") }); return; }
     setBusy(true);
     setErr({});
     try {
@@ -97,7 +100,7 @@ export function RegisterScreen() {
   };
   const field = (k: keyof typeof v, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <Field data-invalid={!!err[k]}>
-      <FieldLabel htmlFor={k}>{label}</FieldLabel>
+      <FieldLabel htmlFor={k}>{t(label)}</FieldLabel>
       <Input id={k} value={v[k]} onChange={set(k)} className="h-11 text-base sm:text-sm" {...props} />
       {err[k] && <FieldError>{err[k]}</FieldError>}
     </Field>
@@ -107,8 +110,8 @@ export function RegisterScreen() {
       <Card className="glass w-full max-w-md gap-6 p-8 shadow-2xl">
         <Brand />
         <div>
-          <h1 className="text-xl font-semibold">Ro&apos;yxatdan o&apos;tish</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Kompyuteringizdagi Claude sarfini ko&apos;rish uchun. Ro&apos;yxatdan o&apos;tgach faqat o&apos;z qurilmalaringiz ko&apos;rinadi; boshqa bo&apos;limlarni administrator ochadi.</p>
+          <h1 className="text-xl font-semibold">{t("Ro'yxatdan o'tish")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Kompyuteringizdagi Claude sarfini ko'rish uchun. Ro'yxatdan o'tgach faqat o'z qurilmalaringiz ko'rinadi; boshqa bo'limlarni administrator ochadi.")}</p>
         </div>
         <form onSubmit={(e) => void submit(e)} noValidate>
           <FieldGroup>
@@ -121,10 +124,10 @@ export function RegisterScreen() {
             {field("password", "Parol", { type: "password", autoComplete: "new-password" })}
             {field("password2", "Parolni takrorlang", { type: "password", autoComplete: "new-password" })}
             {err.detail && <FieldError>{err.detail}</FieldError>}
-            <Button type="submit" size="lg" disabled={busy}><UserPlus className="size-4" />{busy ? "Yuborilmoqda…" : "Ro'yxatdan o'tish"}</Button>
+            <Button type="submit" size="lg" disabled={busy}><UserPlus className="size-4" />{busy ? t("Yuborilmoqda…") : t("Ro'yxatdan o'tish")}</Button>
           </FieldGroup>
         </form>
-        <p className="text-xs text-muted-foreground">Hisobingiz bormi? <Link href="/login?next=/my-ai" className="text-primary underline-offset-4 hover:underline">Kirish</Link></p>
+        <p className="text-xs text-muted-foreground">{t("Hisobingiz bormi?")} <Link href="/login?next=/my-ai" className="text-primary underline-offset-4 hover:underline">{t("Kirish")}</Link></p>
       </Card>
     </div>
   );

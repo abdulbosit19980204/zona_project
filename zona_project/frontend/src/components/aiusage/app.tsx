@@ -1,9 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Apple, Coins, Copy, Cpu, KeyRound, Laptop, MonitorSmartphone, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, Zap } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Activity, Apple, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
+  LineChart as LineIcon, ListTree, MonitorSmartphone, PencilLine, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, UserRoundCog, Users, X, Zap,
+} from "lucide-react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
 import { CHART, ChartCard, SERIES, axisProps, tooltipStyle } from "@/components/charts/chart-kit";
@@ -15,48 +18,130 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, errorMessage } from "@/lib/api/client";
-import { fmtDT, fmtNum } from "@/lib/format";
+import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/stores/auth";
 
-/* ------------------------------------------------------------------ API */
+import { LOCALE, useLang, useT, type T } from "./i18n";
+
+/* ------------------------------------------------------------------ API turlari */
 interface Totals { input: number; output: number; cache_write: number; cache_write_1h: number; cache_read: number; requests: number; cost_usd: number;
   active_seconds: number; new_tokens: number; all_tokens: number }
+type Mini = Pick<Totals, "new_tokens" | "cache_read" | "requests" | "cost_usd">;
 interface UserRef { id: number; full_name: string; email: string; telegram: string; role: string }
+interface Week { known: boolean; start?: string; resets_at?: string; used_usd?: number; new_tokens?: number; pct?: number | null;
+  pct_source?: "real" | "calibrated" | null; real_pct?: number | null; real_at?: string | null; source?: string; limit_usd?: number | null;
+  runs_out_at?: string | null; before_reset?: boolean; five_pct: number | null; five_resets_at: string | null }
 interface DeviceRow { id: number; uuid: string; hostname: string; os_user: string; os: string; platform: string; model: string;
-  owner: UserRef | null; account: { id: number; email: string; organization_name: string } | null; account_seen_at: string | null;
-  status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string }
-interface AccountRow { id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null;
-  last_used_at: string | null; week: Totals; limit?: number | null; pct?: number | null; tip?: string }
-interface Point extends Totals { t: string; model: string }
+  owner: UserRef | null; pending_owner: UserRef | null; account: { id: number; email: string; organization_name: string } | null; account_seen_at: string | null;
+  status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string;
+  usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null }
+interface AccountRow { id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
+  last_used_at: string | null; tip?: string; mine_week?: Totals }
+interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
+  series: (Totals & { key: string | number | null; label: string | number | null })[]; data: Record<string, number[]>; total: Totals; prev: Totals;
+  heat: Record<"new_tokens" | "requests" | "cost_usd", number[][]> }
+interface PlanRow { owner: UserRef | null; weeks: number[]; this_week: number; avg_week: number; peak_week: number; usd_weeks: number[]; peak_usd: number;
+  account: { email: string; plan: string; pct: number | null; pct_source: string | null } | null; suggest: string | null; peak_pct_of_plan: number | null }
 /** admin — hamma qurilma va akkauntlar; me — xodimning faqat o'z qurilmalari. */
 export type Scope = "admin" | "me";
+type Step = "hour" | "day" | "week" | "month";
+type Group = "none" | "model" | "device" | "account" | "owner" | "project" | "tool";
+type Metric = "new_tokens" | "all_tokens" | "input" | "output" | "cache_write" | "cache_read" | "requests" | "cost_usd";
 
 const B = "aiusage/";
 const base = (scope: Scope) => (scope === "me" ? `${B}me/` : B);
-const get = async <T,>(u: string) => (await api.get<T>(B + u)).data;  // administrator ro'yxatlari
+const LIVE = 30_000;  // agent har 5 daqiqada, telemetriya har daqiqada yuboradi
 const PLANS: Record<string, string> = { "": "—", pro: "Pro", max: "Max", ultra: "Ultra", team_standard: "Team Standard", team_premium: "Team Premium", enterprise: "Enterprise", api: "API" };
-const M = (n: number) => (n >= 1e9 ? `${fmtNum(n / 1e9, 2)} mlrd` : n >= 1e6 ? `${fmtNum(n / 1e6, 1)} mln` : n >= 1e3 ? `${fmtNum(n / 1e3, 1)} ming` : fmtNum(n));
 const USD = (n: number) => `$${fmtNum(n, n < 10 ? 2 : 0)}`;
 const shortModel = (m: string) => m.replace(/^claude-/, "").replace(/-\d{8}$/, "");
-const ago = (s: string | null) => (s ? fmtDT(s) : "—");
+const METRICS: [Metric, string][] = [["new_tokens", "Yangi token"], ["all_tokens", "Barcha token"], ["input", "Input"], ["output", "Output"],
+  ["cache_write", "Kesh yozish"], ["cache_read", "Kesh o'qish"], ["requests", "So'rovlar"], ["cost_usd", "API narxi ($)"]];
+const STEPS: [Step, string][] = [["hour", "Soat"], ["day", "Kun"], ["week", "Hafta"], ["month", "Oy"]];
+const GROUPS: [Group, string, boolean][] = [["model", "Model", false], ["device", "Qurilma", false], ["account", "Akkaunt", false], ["owner", "Xodim", true],
+  ["project", "Loyiha", false], ["tool", "Vosita", false], ["none", "Umumiy", false]];
+const PRESETS: [string, string][] = [["24h", "24 soat"], ["7d", "7 kun"], ["30d", "30 kun"], ["90d", "90 kun"], ["week", "Limit haftasi"], ["month", "Shu oy"], ["custom", "Davr"]];
+const UZ_DAYS = ["Ya", "Du", "Se", "Ch", "Pa", "Ju", "Sh"];
+const WEEK = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
+const p2 = (n: number) => String(n).padStart(2, "0");
+const isoDay = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 function online(s: string | null) {
   if (!s) return "off";
   const m = (Date.now() - new Date(s).getTime()) / 60000;
   return m < 30 ? "on" : m < 48 * 60 ? "idle" : "off";
 }
 
+function useFmt() {
+  const t = useT();
+  const lang = useLang();
+  const M = (n: number) => (n >= 1e9 ? `${fmtNum(n / 1e9, 2)} ${t("mlrd")}` : n >= 1e6 ? `${fmtNum(n / 1e6, 1)} ${t("mln")}` : n >= 1e3 ? `${fmtNum(n / 1e3, 1)} ${t("ming")}` : fmtNum(n));
+  const when = (s: string | null | undefined) => {
+    if (!s) return "—";
+    const d = new Date(s);
+    if (lang !== "uz") return d.toLocaleString(LOCALE[lang], { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return `${UZ_DAYS[d.getDay()]} ${p2(d.getDate())}.${p2(d.getMonth() + 1)} ${p2(d.getHours())}:${p2(d.getMinutes())}`;  // brauzerda o'zbekcha kun nomlari yo'q
+  };
+  const ago = (s: string | null | undefined) => {
+    if (!s) return "—";
+    const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+    if (m < 1) return t("hozir");
+    if (m < 60) return t("{n} daq oldin", { n: m });
+    if (m < 48 * 60) return t("{n} soat oldin", { n: Math.round(m / 60) });
+    return when(s);
+  };
+  const val = (metric: Metric, v: number) => (metric === "cost_usd" ? USD(v) : metric === "requests" ? fmtNum(v) : M(v));
+  return { t, M, when, ago, val, lang };
+}
+
+function seriesLabel(group: Group, key: string | number | null, label: string | number | null, t: T) {
+  if (key === "__other") return t("Boshqalar");
+  if (key === null || key === "") return group === "owner" ? t("Egasi biriktirilmagan") : t("(noma'lum)");
+  if (group === "model") return shortModel(String(key));
+  if (group === "none") return t("Jami");
+  if (group === "project" || group === "tool") {
+    const k = String(key);
+    if (k === "chat") return t("Oddiy suhbat");
+    if (k === "subagent") return t("Subagentlar");
+    if (k.startsWith("(")) return t(k);
+    const [kind, ...rest] = k.split(":");
+    const name = rest.join(":");
+    if (kind === "skill") return `Skill · ${name}`;
+    if (kind === "mcp") return `MCP · ${/^[0-9a-f-]{36}$/.test(name) ? `${name.slice(0, 8)}…` : name}`;
+    if (kind === "plugin") return `Plugin · ${name}`;
+    return k;
+  }
+  return String(label ?? key);
+}
+
+function Seg<V extends string>({ value, onChange, items, t }: { value: V; onChange: (v: V) => void; items: [V, string][]; t: T }) {
+  return (
+    <div className="flex flex-wrap rounded-lg border bg-background p-0.5">
+      {items.map(([k, l]) => (
+        <button key={k} type="button" onClick={() => onChange(k)}
+          className={cn("h-7 rounded-md px-2.5 text-xs font-medium transition-colors", value === k ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(l)}</button>
+      ))}
+    </div>
+  );
+}
+
+function Sel({ value, onChange, children, label }: { value: string; onChange: (v: string) => void; children: React.ReactNode; label: string }) {
+  return <select aria-label={label} className="h-8 max-w-52 rounded-lg border bg-background px-2 text-xs" value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>;
+}
+
 /* ------------------------------------------------------------------ qurilmani ulash */
-function EnrollDialog({ open, onOpenChange, scope }: { open: boolean; onOpenChange: (v: boolean) => void; scope: Scope }) {
+function EnrollDialog({ open, onOpenChange, scope, mine }: { open: boolean; onOpenChange: (v: boolean) => void; scope: Scope; mine: DeviceRow[] }) {
+  const t = useT();
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const dq = useDeferredValue(q);
   const [owner, setOwner] = useState<UserRef | null>(null);
   const [res, setRes] = useState<{ code: string; expires_at: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const users = useQuery({ queryKey: ["aiu", "users", dq], queryFn: () => get<UserRef[]>(`users/?q=${encodeURIComponent(dq)}`), enabled: open && !res && scope === "admin" });
+  const users = useQuery({ queryKey: ["aiu", "users", dq], queryFn: async () => (await api.get<UserRef[]>(`${B}users/?q=${encodeURIComponent(dq)}`)).data, enabled: open && !res && scope === "admin" });
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const win = res ? `& ([scriptblock]::Create((irm ${origin}/api/aiusage/install.ps1))) -Code ${res.code}` : "";
   const mac = res ? `curl -fsSL ${origin}/api/aiusage/install.sh | bash -s -- ${res.code}` : "";
+  const active = mine.filter((d) => d.status === "active");
   const make = async () => {
     setBusy(true);
     try {
@@ -72,19 +157,25 @@ function EnrollDialog({ open, onOpenChange, scope }: { open: boolean; onOpenChan
     if (!v) { setRes(null); setOwner(null); setQ(""); }
     onOpenChange(v);
   };
-  const copy = (t: string) => { void navigator.clipboard?.writeText(t); toast.success("Nusxa olindi"); };
+  const copy = (s: string) => { void navigator.clipboard?.writeText(s); toast.success(t("Nusxa olindi")); };
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Qurilmani ulash</DialogTitle>
-          <DialogDescription>{scope === "admin" ? "Qurilma egasini tanlang — kod va bitta buyruq chiqadi." : "Kod va bitta buyruq chiqadi."} Buyruqni o&apos;sha kompyuterda ishga tushiring: qurilmani ro&apos;yxatdan o&apos;tkazadi va darhol oxirgi 30 kunlik sarfni yuboradi.</DialogDescription>
+          <DialogTitle>{t("Qurilmani ulash")}</DialogTitle>
+          <DialogDescription>{t(scope === "admin" ? "Qurilma egasini tanlang — kod va bitta buyruq chiqadi." : "Kod va bitta buyruq chiqadi.")} {t("Buyruqni o'sha kompyuterda ishga tushiring: qurilmani ro'yxatdan o'tkazadi va darhol oxirgi 30 kunlik sarfni yuboradi.")}</DialogDescription>
         </DialogHeader>
+        {!res && scope === "me" && active.length > 0 && (
+          <div className="flex gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-xs">
+            <Check className="mt-0.5 size-4 shrink-0 text-success" />
+            <div>{t("Sizda ulangan qurilma bor: {d}. Shu kompyuterni qayta qo'shish shart emas — agent o'zi yangilanadi.", { d: active.map((d) => d.hostname).join(", ") })} {t("Faqat boshqa kompyuter uchun kod oling. Bir kompyuter ikki marta qo'shilmaydi.")}</div>
+          </div>
+        )}
         {!res ? (
           scope === "admin" ? (
             <div className="grid gap-3">
               <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Xodim: ism, email yoki Telegram" className="h-11 pl-9 text-base sm:text-sm" /></div>
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Xodim: ism, email yoki Telegram")} className="h-11 pl-9 text-base sm:text-sm" /></div>
               <div className="max-h-64 overflow-y-auto rounded-lg border">
                 {users.data?.map((u) => (
                   <button key={u.id} type="button" onClick={() => setOwner(owner?.id === u.id ? null : u)}
@@ -93,181 +184,494 @@ function EnrollDialog({ open, onOpenChange, scope }: { open: boolean; onOpenChan
                     <span className="text-xs text-muted-foreground">{[u.email, u.telegram && `@${u.telegram}`].filter(Boolean).join(" · ")}</span>
                   </button>
                 ))}
-                {users.data?.length === 0 && <div className="p-4 text-center text-sm text-muted-foreground">Topilmadi. Xodim saytda o&apos;zi ro&apos;yxatdan o&apos;tishi mumkin: /register</div>}
+                {users.data?.length === 0 && <div className="p-4 text-center text-sm text-muted-foreground">{t("Topilmadi. Xodim saytda o'zi ro'yxatdan o'tishi mumkin: /register")}</div>}
               </div>
-              <p className="text-xs text-muted-foreground">Egasini keyin ham biriktirish mumkin. Kod 24 soat amal qiladi va bir marta ishlaydi.</p>
+              <p className="text-xs text-muted-foreground">{t("Egasini keyin ham biriktirish mumkin. Kod 24 soat amal qiladi va bir marta ishlaydi.")}</p>
             </div>
-          ) : <p className="text-sm text-muted-foreground">Kod 24 soat amal qiladi va bir marta ishlaydi. Qurilma sizning hisobingizga bog&apos;lanadi.</p>
+          ) : <p className="text-sm text-muted-foreground">{t("Kod 24 soat amal qiladi va bir marta ishlaydi. Qurilma sizning hisobingizga bog'lanadi.")}</p>
         ) : (
           <div className="grid gap-4">
-            <div className="rounded-xl bg-muted p-4 text-center"><div className="text-xs text-muted-foreground">Kod (24 soat)</div><div className="mt-1 font-mono text-3xl font-semibold tracking-widest">{res.code}</div></div>
-            {[["Windows — PowerShell'da", win, MonitorSmartphone], ["Mac — Terminal'da", mac, Apple]].map(([label, cmd, Icon]) => {
-              const I = Icon as typeof Apple;
-              return (
-                <div key={label as string} className="grid gap-1.5">
-                  <div className="flex items-center gap-2 text-sm font-medium"><I className="size-4" />{label as string}</div>
-                  <div className="flex items-start gap-2 rounded-lg border bg-card p-3">
-                    <code className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed">{cmd as string}</code>
-                    <Button type="button" variant="outline" size="sm" onClick={() => copy(cmd as string)}><Copy />Nusxa</Button>
-                  </div>
+            <div className="rounded-xl bg-muted p-4 text-center"><div className="text-xs text-muted-foreground">{t("Kod (24 soat)")}</div><div className="mt-1 font-mono text-3xl font-semibold tracking-widest">{res.code}</div></div>
+            {([["Windows — PowerShell'da", win, MonitorSmartphone], ["Mac — Terminal'da", mac, Apple]] as const).map(([label, cmd, I]) => (
+              <div key={label} className="grid gap-1.5">
+                <div className="flex items-center gap-2 text-sm font-medium"><I className="size-4" />{t(label)}</div>
+                <div className="flex items-start gap-2 rounded-lg border bg-card p-3">
+                  <code className="min-w-0 flex-1 break-all font-mono text-xs leading-relaxed">{cmd}</code>
+                  <Button type="button" variant="outline" size="sm" onClick={() => copy(cmd)}><Copy />{t("Nusxa")}</Button>
                 </div>
-              );
-            })}
+              </div>
+            ))}
             <ul className="grid gap-1 text-xs text-muted-foreground">
-              <li>• Administrator huquqi kerak emas. Python o&apos;rnatish kerak emas.</li>
-              <li>• Faqat token sonlari va Claude akkaunti (email) yuboriladi: suhbat matni, fayllar va parollar o&apos;qilmaydi.</li>
-              <li>• O&apos;rnatilgach Claude Code&apos;ni qayta oching — telemetriya ham ishga tushadi. Keyin har 15 daqiqada yuboradi.</li>
+              <li>• {t("Administrator huquqi kerak emas. Python o'rnatish kerak emas.")}</li>
+              <li>• {t("Kompyuter avval ulangan bo'lsa — yangi qurilma qo'shilmaydi, mavjud yozuv yangilanadi. Boshqa xodim nomida bo'lsa — egasini almashtirish taklifi chiqadi.")}</li>
+              <li>• {t("Faqat token sonlari, loyiha papkasi nomi va Claude akkaunti (email) yuboriladi: suhbat matni, fayllar va parollar o'qilmaydi.")}</li>
             </ul>
           </div>
         )}
         <DialogFooter>
-          {!res ? <Button className="h-11" disabled={busy} onClick={() => void make()}><KeyRound />Kod yaratish</Button> : <Button className="h-11" onClick={() => close(false)}>Tayyor</Button>}
+          {!res ? <Button className="h-11" disabled={busy} onClick={() => void make()}><KeyRound />{t("Kod yaratish")}</Button> : <Button className="h-11" onClick={() => close(false)}>{t("Tayyor")}</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-/* ------------------------------------------------------------------ sahifa */
-const RANGES = [[7, "7 kun"], [30, "30 kun"], [90, "90 kun"]] as const;
-type Metric = "cost_usd" | "new_tokens" | "cache_read" | "requests";
-const METRICS: [Metric, string][] = [["cost_usd", "API narxi ($)"], ["new_tokens", "Yangi token"], ["cache_read", "Kesh o'qish"], ["requests", "So'rovlar"]];
+/* ------------------------------------------------------------------ akkaunt limiti: faqat haqiqiy foiz */
+function Meter({ pct, tone }: { pct: number | null | undefined; tone?: string }) {
+  const v = pct ?? 0;
+  return (
+    <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+      <div className={cn("h-full rounded-full transition-[width] duration-500", tone ?? (pct == null ? "bg-muted-foreground/30" : v >= 90 ? "bg-destructive" : v >= 70 ? "bg-warning" : "bg-primary"))} style={{ width: `${Math.min(100, v)}%` }} />
+    </div>
+  );
+}
+
+function nextMonday3() {
+  const d = new Date();
+  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+  d.setHours(3, 0, 0, 0);
+  return d;
+}
+const localInput = (d: Date) => `${isoDay(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+
+function ManualLimit({ a, onSave }: { a: AccountRow; onSave: (body: object) => Promise<void> }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [pct, setPct] = useState("");
+  const [at, setAt] = useState(() => localInput(a.limits.resets_at ? new Date(a.limits.resets_at) : nextMonday3()));
+  if (!open) return <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setOpen(true)}><PencilLine className="size-3.5" />{t("claude.ai dagi foizni kiritish")}</Button>;
+  return (
+    <div className="grid gap-2 rounded-lg border bg-muted/40 p-3">
+      <p className="text-xs text-muted-foreground">{t("claude.ai → Settings → Usage: «This week N%» va «Resets …». Limit shu akkauntning haqiqiy foizidan hisoblanadi.")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input type="number" min={0} max={100} step="0.1" value={pct} onChange={(e) => setPct(e.target.value)} placeholder="84" className="h-8 w-20 text-xs" aria-label={t("Foiz")} />
+        <span className="text-xs">%</span>
+        <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className="h-8 w-48 text-xs" aria-label={t("Yangilanadi")} />
+        <Button size="sm" className="h-8" disabled={!pct} onClick={() => void onSave({ real_week_pct: Number(pct), real_week_resets_at: new Date(at).toISOString() }).then(() => setOpen(false))}>{t("Saqlash")}</Button>
+        <Button size="sm" variant="ghost" className="h-8" onClick={() => setOpen(false)}><X /></Button>
+      </div>
+    </div>
+  );
+}
+
+function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onPatch: (id: number, body: object) => Promise<void> }) {
+  const { t, M, when, ago } = useFmt();
+  const w = a.limits;
+  const src = w.pct_source === "real" ? t("haqiqiy · {t}", { t: ago(w.real_at) }) : w.pct_source === "calibrated" ? t("hisoblangan · haqiqiy {p}% ({t}) dan", { p: fmtNum(w.real_pct ?? 0), t: ago(w.real_at) }) : "";
+  return (
+    <Card className="gap-4 p-5">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gauge className="size-5" /></div>
+        <div className="min-w-0 flex-1 basis-48">
+          <div className="truncate font-semibold" title={a.email}>{a.email}</div>
+          <div className="truncate text-xs text-muted-foreground">{[a.plan && PLANS[a.plan], a.organization_name, t("oxirgi faollik {t}", { t: ago(a.last_used_at) })].filter(Boolean).join(" · ")}</div>
+        </div>
+        {admin && <div className="flex gap-1.5">
+          <select aria-label={t("Tarif")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.plan ?? ""} onChange={(e) => void onPatch(a.id, { plan: e.target.value })}>
+            {Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <Input aria-label={t("Oylik narx, $")} className="h-8 w-20 text-xs" placeholder={t("$/oy")} defaultValue={a.monthly_cost_usd ?? ""}
+            onBlur={(e) => { if (e.target.value !== (a.monthly_cost_usd ?? "")) void onPatch(a.id, { monthly_cost_usd: e.target.value || null }); }} />
+        </div>}
+      </div>
+      {w.known ? (
+        <div className="grid gap-1.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-sm font-medium">{t("Bu hafta")}</span>
+            <span className={cn("font-mono text-2xl font-semibold", (w.pct ?? 0) >= 90 ? "text-destructive" : (w.pct ?? 0) >= 70 ? "text-warning" : "")}>{w.pct != null ? `${fmtNum(w.pct, 1)}%` : "—"}</span>
+          </div>
+          <Meter pct={w.pct} />
+          <div className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
+            <span>{t("{a} yangi token · {b}", { a: M(w.new_tokens ?? 0), b: USD(w.used_usd ?? 0) })}</span>
+            <span>{t("yangilanadi {t}", { t: when(w.resets_at) })}</span>
+          </div>
+          {src && <div className="text-[11px] text-muted-foreground">{src}</div>}
+        </div>
+      ) : (
+        <div className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{t("Haftalik foiz hali noma'lum. U faqat shu akkauntning haqiqiy ma'lumotidan olinadi: Claude Code status satri (CLI) yoki claude.ai dagi foizni qo'lda kiritish.")}</div>
+      )}
+      {w.five_pct != null && (
+        <div className="grid gap-1">
+          <div className="flex justify-between text-xs"><span>{t("5 soat")}</span><span className="font-mono">{fmtNum(w.five_pct)}%</span></div>
+          <Meter pct={w.five_pct} />
+          <div className="text-[11px] text-muted-foreground">{t("yangilanadi {t}", { t: when(w.five_resets_at) })}</div>
+        </div>
+      )}
+      {w.runs_out_at && (
+        <div className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-xs", w.before_reset ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success")}>
+          <ShieldAlert className="size-3.5 shrink-0" />{w.before_reset ? t("Shu sur'atda {t} da tugaydi — yangilanishdan oldin", { t: when(w.runs_out_at) }) : t("Shu sur'atda yangilanishgacha yetadi")}
+        </div>
+      )}
+      {a.mine_week && <div className="text-xs text-muted-foreground">{t("7 kun (sizning qurilmalaringizda): {a} yangi token · {b}", { a: M(a.mine_week.new_tokens), b: USD(a.mine_week.cost_usd) })}</div>}
+      {a.tip && <div className="flex items-center gap-2 text-xs"><ShieldAlert className="size-3.5 text-warning" />{t(a.tip)}</div>}
+      {admin && <ManualLimit a={a} onSave={(body) => onPatch(a.id, body)} />}
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ egasini almashtirish taklifi */
+function OwnerOffers({ devices, scope }: { devices: DeviceRow[]; scope: Scope }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const me = useAuth((s) => s.user?.id);
+  const list = devices.filter((d) => d.pending_owner && d.status === "active");
+  if (!list.length) return null;
+  const act = async (d: DeviceRow, action: "accept" | "decline") => {
+    try {
+      if (scope === "admin") await api.patch(`${B}devices/${d.id}/`, { pending: action });
+      else await api.post(`${B}me/devices/${d.id}/owner/`, { action });
+      void qc.invalidateQueries({ queryKey: ["aiu"] });
+      toast.success(t(action === "accept" ? "Egasi almashtirildi" : "Taklif rad etildi"));
+    } catch (e) { toast.error(errorMessage(e)); }
+  };
+  return (
+    <div className="mb-5 grid gap-2">
+      {list.map((d) => {
+        const forMe = d.pending_owner?.id === me;
+        return (
+          <div key={d.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+            <UserRoundCog className="size-5 shrink-0 text-warning" />
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">{t("{h} kompyuteri allaqachon ro'yxatda", { h: d.hostname })}</div>
+              <div className="text-xs text-muted-foreground">{t("Hozirgi egasi: {a}. Ulagan: {b}. Egasini almashtirasizmi? Sarf tarixi qurilma bilan birga o'tadi.", { a: d.owner?.full_name ?? "—", b: d.pending_owner?.full_name ?? "—" })}</div>
+            </div>
+            {(scope === "admin" || forMe) && <Button size="sm" onClick={() => void act(d, "accept")}><Check />{t(forMe ? "O'zimga o'tkazish" : "Almashtirish")}</Button>}
+            <Button size="sm" variant="outline" onClick={() => void act(d, "decline")}>{t(scope === "me" && !forMe ? "Menda qolsin" : "Rad etish")}</Button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ tarif rejasi (administrator) */
+function Planning() {
+  const { t, M } = useFmt();
+  const q = useQuery({ queryKey: ["aiu", "planning"], queryFn: async () => (await api.get<{ limits: Record<string, number> | null; measured: string[]; people: PlanRow[] }>(`${B}planning/`)).data, refetchInterval: LIVE });
+  if (!q.data) return <Skeleton className="h-40" />;
+  const lim = q.data.limits;
+  return (
+    <ChartCard title={t("Tarif rejasi — kimga qaysi tarif")} description={t("4 hafta, xodim bo'yicha. Tavsiya — eng yuqori haftaga 20% zaxira bilan yetadigan eng kichik tarif; limitlar haqiqiy foizdan hisoblanadi.")}>
+      {lim ? (
+        <div className="mb-3 flex flex-wrap gap-1.5">{Object.entries(lim).sort((a, b) => a[1] - b[1]).map(([k, v]) => (
+          <Badge key={k} variant="outline" className={cn(q.data.measured.includes(k) && "border-success/50 text-success")}>{PLANS[k] ?? k}: ≈{USD(v)} / {t("hafta")}{q.data.measured.includes(k) ? " ✓" : ""}</Badge>))}</div>
+      ) : <div className="mb-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{t("Tavsiya uchun kamida bitta akkauntning haqiqiy haftalik foizi va tarifi kerak (yuqorida «claude.ai dagi foizni kiritish»).")}</div>}
+      {lim && <p className="mb-3 text-xs text-muted-foreground">{t("✓ — shu tarif haqiqiy foizdan o'lchangan; qolganlari tariflar nisbati bo'yicha (taxminiy). Narx — API narxi ekvivalenti.")}</p>}
+      <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-sm">
+        <thead><tr className="border-b text-left text-xs text-muted-foreground">{["Xodim", "Akkaunt / tarif", "4 hafta (yangi token)", "Shu hafta", "Eng yuqori hafta", "Tavsiya"].map((h) => <th key={h} className="px-3 py-2 font-medium">{t(h)}</th>)}</tr></thead>
+        <tbody>{q.data.people.map((p, i) => {
+          const mx = Math.max(1, ...p.weeks);
+          return (
+            <tr key={p.owner?.id ?? `n${i}`} className="border-b last:border-0">
+              <td className="px-3 py-2.5">{p.owner ? <><div className="font-medium">{p.owner.full_name}</div><div className="text-xs text-muted-foreground">{p.owner.email}</div></> : <span className="text-muted-foreground">{t("Egasi biriktirilmagan")}</span>}</td>
+              <td className="px-3 py-2.5 text-xs">{p.account ? <><div>{p.account.email}</div><div className="text-muted-foreground">{PLANS[p.account.plan] ?? "—"}{p.account.pct != null ? ` · ${fmtNum(p.account.pct, 1)}%` : ""}</div></> : "—"}</td>
+              <td className="px-3 py-2.5"><div className="flex h-8 items-end gap-1">{[...p.weeks].reverse().map((w, j) => <div key={j} title={M(w)} className="w-4 rounded-sm bg-primary/70" style={{ height: `${Math.max(6, (w / mx) * 100)}%` }} />)}</div></td>
+              <td className="px-3 py-2.5 font-mono text-xs">{M(p.this_week)}<div className="text-muted-foreground">{USD(p.usd_weeks[0])}</div></td>
+              <td className="px-3 py-2.5 font-mono text-xs">{M(p.peak_week)}<div className="text-muted-foreground">{USD(p.peak_usd)}{p.peak_pct_of_plan != null ? ` · ${p.peak_pct_of_plan}%` : ""}</div></td>
+              <td className="px-3 py-2.5">{p.suggest ? <Badge className={cn(p.account?.plan && p.account.plan !== p.suggest && "bg-warning text-warning-foreground")}>{PLANS[p.suggest] ?? p.suggest}</Badge> : <span className="text-xs text-muted-foreground">—</span>}</td>
+            </tr>);
+        })}</tbody></table></div>
+    </ChartCard>
+  );
+}
+
+/* ------------------------------------------------------------------ qurilmalar jadvali */
+function Spark({ v }: { v: number[] }) {
+  const mx = Math.max(1, ...v);
+  return <div className="flex h-7 w-28 items-end gap-[2px]">{v.map((x, i) => <div key={i} className={cn("flex-1 rounded-[2px]", x ? "bg-primary/70" : "bg-muted")} style={{ height: `${x ? Math.max(10, (x / mx) * 100) : 8}%` }} />)}</div>;
+}
+
+type DevFilter = "all" | "on" | "off" | "revoked";
+
+function DevicesTable({ devices, admin, onAnalyze, onRevoke }: { devices: DeviceRow[]; admin: boolean; onAnalyze: (id: number) => void; onRevoke: (d: DeviceRow) => void }) {
+  const { t, M, ago } = useFmt();
+  const [q, setQ] = useState("");
+  const [f, setF] = useState<DevFilter>("all");
+  const rows = useMemo(() => devices
+    .filter((d) => (f === "revoked" ? d.status === "revoked" : d.status !== "revoked"))
+    .filter((d) => f === "on" ? online(d.last_seen_at) === "on" : f === "off" ? online(d.last_seen_at) !== "on" : true)
+    .filter((d) => !q || [d.hostname, d.os_user, d.model, d.owner?.full_name, d.owner?.email, d.account?.email].join(" ").toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (b.usage?.d7?.new_tokens ?? 0) - (a.usage?.d7?.new_tokens ?? 0)), [devices, f, q]);
+  const counts = { on: devices.filter((d) => d.status !== "revoked" && online(d.last_seen_at) === "on").length, revoked: devices.filter((d) => d.status === "revoked").length };
+  return (
+    <Card className="gap-0 overflow-hidden p-0">
+      <div className="flex flex-wrap items-center gap-2 border-b p-4">
+        <div className="mr-auto">
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><Laptop className="size-4" />{t("Qurilmalar")}</h3>
+          <p className="text-xs text-muted-foreground">{t("{n} ta · {o} ta onlayn · bitta kompyuter — bitta yozuv", { n: devices.length - counts.revoked, o: counts.on })}</p>
+        </div>
+        <div className="relative"><Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Qidirish")} className="h-8 w-48 pl-8 text-xs" /></div>
+        <Seg value={f} onChange={setF} t={t} items={[["all", "Faol"], ["on", "Onlayn"], ["off", "Oflayn"], ...(counts.revoked ? [["revoked", "Bekor qilingan"] as [DevFilter, string]] : [])]} />
+      </div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[1080px] text-sm">
+        <thead><tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          {["Qurilma", ...(admin ? ["Xodim"] : []), "Claude akkaunti", "24 soat", "7 kun", "30 kun", "14 kun", "Signal", ""].map((h, i) => <th key={i} className="px-4 py-2.5 font-medium">{h && t(h)}</th>)}
+        </tr></thead>
+        <tbody>{rows.map((d) => {
+          const st = online(d.last_seen_at);
+          const u = d.usage;
+          return (
+            <tr key={d.id} className={cn("group border-b last:border-0 hover:bg-muted/30", d.status === "revoked" && "opacity-60")}>
+              <td className="px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="relative grid size-9 shrink-0 place-items-center rounded-lg bg-muted">
+                    {d.platform === "mac" ? <Apple className="size-4" /> : <MonitorSmartphone className="size-4" />}
+                    <span className={cn("absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-card", st === "on" ? "bg-success" : st === "idle" ? "bg-warning" : "bg-destructive")} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5"><span className="font-medium">{d.hostname}</span><span className="text-xs text-muted-foreground">/ {d.os_user}</span>
+                      {d.pending_owner && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning">{t("egasi almashmoqda")}</Badge>}</div>
+                    <div className="max-w-72 truncate text-xs text-muted-foreground">{[d.os.replace("Microsoft ", ""), d.model, d.agent_version && `v${d.agent_version}`, d.otel ? t("telemetriya") : t("faqat log")].filter(Boolean).join(" · ")}</div>
+                  </div>
+                </div>
+              </td>
+              {admin && <td className="px-4 py-3">{d.owner ? <><div className="text-sm">{d.owner.full_name}</div><div className="text-xs text-muted-foreground">{[d.owner.email, d.owner.telegram && `@${d.owner.telegram}`].filter(Boolean).join(" · ")}</div></> : <span className="text-xs text-muted-foreground">{t("Egasi biriktirilmagan")}</span>}</td>}
+              <td className="px-4 py-3">{d.account ? <><div className="max-w-56 truncate text-xs">{d.account.email}</div><div className="text-[11px] text-muted-foreground">{ago(d.account_seen_at)}</div></> : <span className="text-muted-foreground">—</span>}</td>
+              {(["d1", "d7", "d30"] as const).map((k) => (
+                <td key={k} className="px-4 py-3 font-mono text-xs">{u?.[k] ? <><div>{M(u[k]!.new_tokens)}</div><div className="text-muted-foreground">{USD(u[k]!.cost_usd)}</div></> : <span className="text-muted-foreground">—</span>}</td>
+              ))}
+              <td className="px-4 py-3"><Spark v={d.spark} /></td>
+              <td className="px-4 py-3 text-xs"><div>{ago(d.last_seen_at)}</div><div className="text-[11px] text-muted-foreground">{t("ishlatilgan {t}", { t: ago(d.last_use) })}</div></td>
+              <td className="px-4 py-3 text-right">
+                <div className="flex justify-end gap-1">
+                  {d.status !== "revoked" && u && <Button variant="ghost" size="sm" onClick={() => onAnalyze(d.id)}><BarChart3 />{t("Analitika")}</Button>}
+                  {d.status !== "revoked" && (admin || d.owner) && !(d.pending_owner && !d.usage) && <Button variant="ghost" size="icon" className="text-destructive" aria-label={t("Bekor qilish")} onClick={() => onRevoke(d)}><Trash2 /></Button>}
+                </div>
+              </td>
+            </tr>);
+        })}</tbody></table></div>
+      {rows.length === 0 && <div className="p-10 text-center text-sm text-muted-foreground">{devices.length ? t("Mos qurilma yo'q") : t("Hali qurilma ulanmagan")}</div>}
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ erkin analitika */
+function bucketLabel(b: string, step: Step, sameDay: boolean) {
+  if (step === "hour") return sameDay ? b.slice(11, 16) : `${b.slice(8, 10)}.${b.slice(5, 7)} ${b.slice(11, 13)}h`;
+  if (step === "month") return `${b.slice(5, 7)}.${b.slice(0, 4)}`;
+  return `${b.slice(8, 10)}.${b.slice(5, 7)}`;
+}
+
+function rangeOf(preset: string, from: string, to: string, week: { start?: string; resets_at?: string } | undefined): [string, string] {
+  const now = new Date();
+  const back = (h: number) => new Date(now.getTime() - h * 3600_000);
+  if (preset === "24h") return [back(24).toISOString(), now.toISOString()];
+  if (preset === "7d") return [back(24 * 7).toISOString(), now.toISOString()];
+  if (preset === "90d") return [back(24 * 90).toISOString(), now.toISOString()];
+  if (preset === "week" && week?.start) return [week.start, now.toISOString()];
+  if (preset === "week") { const d = nextMonday3(); d.setDate(d.getDate() - 7); return [d.toISOString(), now.toISOString()]; }
+  if (preset === "month") return [new Date(now.getFullYear(), now.getMonth(), 1).toISOString(), now.toISOString()];
+  if (preset === "custom" && from && to) return [from, to];
+  return [back(24 * 30).toISOString(), now.toISOString()];
+}
+
+function Delta({ cur, prev }: { cur: number; prev: number }) {
+  const t = useT();
+  if (!prev) return <span>{t("oldingi davrda yo'q")}</span>;
+  const d = ((cur - prev) / prev) * 100;
+  const up = d >= 0;
+  return <span className={cn("inline-flex items-center gap-0.5", up ? "text-warning" : "text-success")}>{up ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}{fmtNum(Math.abs(d))}% {t("oldingi davrga nisbatan")}</span>;
+}
 
 export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
+  const { t, M, val } = useFmt();
   const qc = useQueryClient();
   const P = base(scope);
   const admin = scope === "admin";
-  const [days, setDays] = useState<number>(30);
-  const [metric, setMetric] = useState<Metric>("cost_usd");
+  const [preset, setPreset] = useState("30d");
+  const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 30 * 864e5)));
+  const [to, setTo] = useState(() => isoDay(new Date()));
+  const [step, setStep] = useState<Step | "auto">("auto");
+  const [group, setGroup] = useState<Group>("model");
+  const [metric, setMetric] = useState<Metric>("new_tokens");
+  const [kind, setKind] = useState<"bar" | "area">("bar");
+  const [dev, setDev] = useState("");
+  const [acc, setAcc] = useState("");
   const [enroll, setEnroll] = useState(false);
-  const [dev, setDev] = useState<string>("");
-  const get = async <T,>(u: string) => (await api.get<T>(P + u)).data;
-  const ts = useQuery({ queryKey: ["aiu", scope, "ts", days, dev], queryFn: () => get<{ points: Point[] }>(`timeseries/?days=${days}&step=hour${dev ? `&device=${dev}` : ""}`) });
-  const devices = useQuery({ queryKey: ["aiu", scope, "devices"], queryFn: () => get<DeviceRow[]>("devices/"), refetchInterval: 60_000 });
-  const accounts = useQuery({ queryKey: ["aiu", scope, "limits"], queryFn: () => get<AccountRow[]>(admin ? "limits/" : "accounts/"), refetchInterval: 60_000 });
-  const perDev = useQuery({ queryKey: ["aiu", scope, "sum-dev", days], queryFn: () => get<{ groups: (Totals & { key: number })[] }>(`summary/?period=${days <= 7 ? "week" : "month"}&group=device`) });
+  const chartRef = useRef<HTMLDivElement>(null);
+  const get = async <R,>(u: string) => (await api.get<R>(P + u)).data;
 
-  const pts = useMemo(() => (ts.data?.points ?? []).filter((p) => !p.model.includes("synthetic")), [ts.data]);
-  const models = useMemo(() => [...new Set(pts.map((p) => shortModel(p.model)))], [pts]);
-  const total = useMemo(() => pts.reduce((a, p) => ({ cost: a.cost + p.cost_usd, fresh: a.fresh + p.new_tokens, cache: a.cache + p.cache_read, req: a.req + p.requests }), { cost: 0, fresh: 0, cache: 0, req: 0 }), [pts]);
-  const daily = useMemo(() => {
-    const m = new Map<string, Record<string, number | string>>();
-    for (const p of pts) {
-      const d = p.t.slice(0, 10);
-      const row = m.get(d) ?? { d: `${d.slice(8, 10)}.${d.slice(5, 7)}` };
-      const k = shortModel(p.model);
-      row[k] = ((row[k] as number) ?? 0) + p[metric];
-      m.set(d, row);
-    }
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
-  }, [pts, metric]);
-  const heat = useMemo(() => {  // hafta kuni × soat
-    const g = Array.from({ length: 7 }, () => Array(24).fill(0) as number[]);
-    for (const p of pts) { const t = new Date(p.t); g[(t.getDay() + 6) % 7][t.getHours()] += p[metric]; }
-    const max = Math.max(1, ...g.flat());
-    return { g, max };
-  }, [pts, metric]);
+  const devices = useQuery({ queryKey: ["aiu", scope, "devices"], queryFn: () => get<DeviceRow[]>("devices/"), refetchInterval: LIVE });
+  const accounts = useQuery({ queryKey: ["aiu", scope, "limits"], queryFn: () => get<AccountRow[]>(admin ? "limits/" : "accounts/"), refetchInterval: LIVE });
+  const week0 = accounts.data?.find((a) => a.limits.known)?.limits;
+  const [f0, t0] = rangeOf(preset, preset === "custom" ? new Date(`${from}T00:00`).toISOString() : "", preset === "custom" ? new Date(`${to}T23:59`).toISOString() : "", week0);
+  // kalit daqiqagacha yaxlitlanadi — har render yangi so'rov bo'lmasin
+  const fKey = f0.slice(0, 15);
+  const qs = `from=${encodeURIComponent(f0)}&to=${encodeURIComponent(t0)}&group=${group}&metric=${metric}${step !== "auto" ? `&step=${step}` : ""}${dev ? `&device=${dev}` : ""}${acc ? `&account=${acc}` : ""}`;
+  const an = useQuery({ queryKey: ["aiu", scope, "an", fKey, preset, from, to, step, group, metric, dev, acc], queryFn: () => get<Analytics>(`analytics/?${qs}`), refetchInterval: LIVE, placeholderData: (p) => p });
+  const proj = useQuery({ queryKey: ["aiu", scope, "an-p", fKey, preset, from, to, dev], queryFn: () => get<Analytics>(`analytics/?from=${encodeURIComponent(f0)}&to=${encodeURIComponent(t0)}&group=project&step=month${dev ? `&device=${dev}` : ""}`), refetchInterval: LIVE, placeholderData: (p) => p });
+  const tool = useQuery({ queryKey: ["aiu", scope, "an-t", fKey, preset, from, to, dev], queryFn: () => get<Analytics>(`analytics/?from=${encodeURIComponent(f0)}&to=${encodeURIComponent(t0)}&group=tool&step=month${dev ? `&device=${dev}` : ""}`), refetchInterval: LIVE, placeholderData: (p) => p });
+
+  const A = an.data;
+  const chart = useMemo(() => {
+    if (!A) return { rows: [] as Record<string, number | string>[], keys: [] as { id: string; name: string }[] };
+    const sameDay = A.buckets.length > 0 && A.buckets[0].slice(0, 10) === A.buckets[A.buckets.length - 1].slice(0, 10);
+    const keys = Object.keys(A.data).sort((a, b) => (a === "__other" ? 1 : b === "__other" ? -1 : A.data[b].reduce((s, x) => s + x, 0) - A.data[a].reduce((s, x) => s + x, 0)))
+      .map((k) => { const s = A.series.find((x) => String(x.key) === k); return { id: k, name: seriesLabel(A.group, k === "None" ? null : k === "__other" ? "__other" : (s?.key ?? k), s?.label ?? null, t) }; });
+    const rows = A.buckets.map((b, i) => {
+      const r: Record<string, number | string> = { b: bucketLabel(b, A.step, sameDay) };
+      for (const k of keys) r[k.id] = A.data[k.id][i];
+      return r;
+    });
+    return { rows, keys };
+  }, [A, t]);
+  const stats = useMemo(() => {
+    if (!A) return null;
+    const sums = A.buckets.map((_, i) => Object.values(A.data).reduce((s, v) => s + v[i], 0));
+    const nz = sums.filter((x) => x > 0);
+    const peakI = sums.indexOf(Math.max(...sums));
+    return { avg: nz.length ? nz.reduce((s, x) => s + x, 0) / sums.length : 0, peak: sums[peakI] ?? 0, peakAt: A.buckets[peakI], active: nz.length, n: sums.length };
+  }, [A]);
+  const heatMetric = metric === "requests" ? "requests" : metric === "cost_usd" ? "cost_usd" : "new_tokens";
+  const heat = A?.heat[heatMetric];
+  const heatMax = heat ? Math.max(1, ...heat.flat()) : 1;
   const subs = (accounts.data ?? []).reduce((a, x) => a + Number(x.monthly_cost_usd || 0), 0);
-  const devName = (id: number) => { const d = devices.data?.find((x) => x.id === id); return d ? `${d.hostname}${admin && d.owner ? ` · ${d.owner.full_name.split(" ")[0]}` : ""}` : `#${id}`; };
-  const fmt = (v: number) => (metric === "cost_usd" ? USD(v) : M(v));
+  const days = A ? Math.max(1, (new Date(A.to).getTime() - new Date(A.from).getTime()) / 864e5) : 30;
+  const stepName = t(STEPS.find((s) => s[0] === A?.step)?.[1] ?? "Kun").toLowerCase();
+  const fmt = (v: number) => val(metric, v);
 
   const patchAccount = async (id: number, body: object) => {
-    try { await api.patch(`${B}accounts/${id}/`, body); void qc.invalidateQueries({ queryKey: ["aiu", "limits"] }); toast.success("Saqlandi"); } catch (e) { toast.error(errorMessage(e)); }
+    try { await api.patch(`${B}accounts/${id}/`, body); void qc.invalidateQueries({ queryKey: ["aiu"] }); toast.success(t("Saqlandi")); } catch (e) { toast.error(errorMessage(e)); throw e; }
   };
   const revoke = async (d: DeviceRow) => {
-    if (!confirm(`${d.hostname} / ${d.os_user}: qurilma tokeni bekor qilinsinmi? Sarf tarixi saqlanadi.`)) return;
-    try { await api.delete(`${P}devices/${d.id}/`); void qc.invalidateQueries({ queryKey: ["aiu"] }); toast.success("Bekor qilindi"); } catch (e) { toast.error(errorMessage(e)); }
+    if (!confirm(t("{d}: qurilma tokeni bekor qilinsinmi? Sarf tarixi saqlanadi.", { d: `${d.hostname} / ${d.os_user}` }))) return;
+    try { await api.delete(`${P}devices/${d.id}/`); void qc.invalidateQueries({ queryKey: ["aiu"] }); toast.success(t("Bekor qilindi")); } catch (e) { toast.error(errorMessage(e)); }
+  };
+  const analyze = (id: number) => { setDev(String(id)); setGroup("model"); chartRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const devList = (devices.data ?? []).filter((d) => d.status !== "revoked" && (admin || d.usage));
+  const accList = accounts.data ?? [];
+  const noData = A && A.total.requests === 0 && A.total.new_tokens === 0;
+
+  const top = (x: Analytics | undefined, g: Group, title: string, hint: string, Icon: typeof FolderKanban) => {
+    const items = (x?.series ?? []).slice(0, 10);
+    const mx = Math.max(1, ...items.map((i) => i[metric]));
+    const total = (x?.series ?? []).reduce((s, i) => s + i[metric], 0) || 1;
+    return (
+      <ChartCard title={title} description={hint}>
+        {!x ? <Skeleton className="h-64" /> : !items.length ? <EmptyState icon={Icon} title={t("Hali ma'lumot yo'q")} hint={t("Loyiha ma'lumoti agent 1.2.0 dan keladi")} /> : (
+          <div className="grid gap-2.5">{items.map((i, n) => (
+            <div key={String(i.key)} className="grid gap-1">
+              <div className="flex items-baseline gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{seriesLabel(g, i.key, i.label, t)}</span>
+                <span className="font-mono text-xs">{fmt(i[metric])}</span><span className="w-10 text-right text-[11px] text-muted-foreground">{fmtNum((i[metric] / total) * 100)}%</span></div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${(i[metric] / mx) * 100}%`, background: SERIES[n % SERIES.length] }} /></div>
+            </div>))}
+          </div>)}
+      </ChartCard>
+    );
   };
 
   return (
     <Page>
-      <PageHeader title={admin ? "AI sarfi" : "Mening AI sarfim"} description={admin ? "Claude akkauntlari va qurilmalarning token sarfi. Raqamlar taxminiy: faqat Claude Code sarfi qurilma bo'yicha ko'rinadi; claude.ai chat va telefon — akkauntning umumiy limitida." : "Sizning qurilmalaringizdagi Claude Code sarfi va qaysi Claude akkaunti ishlatilayotgani. Faqat sonlar yuboriladi — suhbat matni va fayllar emas."}
+      <PageHeader title={t(admin ? "AI sarfi" : "Mening AI sarfim")}
+        description={t(admin ? "Claude akkauntlari va qurilmalarning token sarfi. Faqat Claude Code sarfi qurilma bo'yicha ko'rinadi; claude.ai chat va telefon — akkauntning umumiy limitida." : "Sizning qurilmalaringizdagi Claude Code sarfi va qaysi Claude akkaunti ishlatilayotgani. Faqat sonlar yuboriladi — suhbat matni va fayllar emas.")}
         actions={<>
-          <div className="flex rounded-lg border p-0.5">{RANGES.map(([d, l]) => <button key={d} type="button" onClick={() => setDays(d)} className={cn("h-8 rounded-md px-3 text-sm", days === d ? "bg-accent text-primary" : "text-muted-foreground")}>{l}</button>)}</div>
-          <Button variant="outline" size="icon" onClick={() => void qc.invalidateQueries({ queryKey: ["aiu"] })} aria-label="Yangilash"><RefreshCw /></Button>
-          <Button onClick={() => setEnroll(true)}><Plus />Qurilmani ulash</Button>
+          <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:flex"><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-success" /></span>{t("jonli · 30 s")}</span>
+          <Button variant="outline" size="icon" onClick={() => void qc.invalidateQueries({ queryKey: ["aiu"] })} aria-label={t("Yangilash")}><RefreshCw className={cn(an.isFetching && "animate-spin")} /></Button>
+          <Button onClick={() => setEnroll(true)}><Plus />{t("Qurilmani ulash")}</Button>
         </>} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={Coins} label="API narxidagi qiymat" value={USD(total.cost)} hint={admin && subs ? `Obuna: ${USD(subs)}/oy · 1 $ obunaga ≈ ${fmtNum(total.cost / Math.max(1, subs * days / 30), 1)} $` : `${days} kun`} tone="success" />
-        <StatCard icon={Zap} label="Yangi token" value={M(total.fresh)} hint="input + output + kesh yozish" />
-        <StatCard icon={Cpu} label="Kesh o'qish" value={M(total.cache)} hint="arzon, lekin limitga qisman ta'sir qiladi" />
-        <StatCard icon={Activity} label="So'rovlar" value={fmtNum(total.req)} hint={`${devices.data?.filter((d) => d.status === "active").length ?? 0} ta faol qurilma`} />
+      <OwnerOffers devices={devices.data ?? []} scope={scope} />
+
+      {accList.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground"><Users className="size-3.5" />{t(admin ? "Akkauntlar va haftalik limit" : "Ishlatilgan Claude akkauntlari")}</h2>
+          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{accList.map((a) => <AccountCard key={a.id} a={a} admin={admin} onPatch={patchAccount} />)}</div>
+        </section>
+      )}
+
+      {/* filtrlar */}
+      <div ref={chartRef} className="z-10 xl:sticky xl:top-0 -mx-1 mb-4 scroll-mt-4 rounded-xl border bg-background/85 p-3 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap items-center gap-2">
+          <CalendarRange className="size-4 text-muted-foreground" />
+          <Seg value={preset} onChange={setPreset} items={PRESETS} t={t} />
+          {preset === "custom" && <div className="flex items-center gap-1">
+            <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-8 w-36 text-xs" aria-label={t("dan")} />
+            <span className="text-xs text-muted-foreground">—</span>
+            <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-8 w-36 text-xs" aria-label={t("gacha")} />
+          </div>}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Seg value={step} onChange={setStep} items={[["auto", "Avto"], ...STEPS]} t={t} />
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Sel label={t("Guruhlash")} value={group} onChange={(v) => setGroup(v as Group)}>{GROUPS.filter((g) => admin || !g[2]).map(([k, l]) => <option key={k} value={k}>{t("Guruh: {g}", { g: t(l) })}</option>)}</Sel>
+          <Sel label={t("Ko'rsatkich")} value={metric} onChange={(v) => setMetric(v as Metric)}>{METRICS.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</Sel>
+          <Sel label={t("Qurilma")} value={dev} onChange={setDev}><option value="">{t("Barcha qurilmalar")}</option>{devList.map((d) => <option key={d.id} value={d.id}>{d.hostname}{admin && d.owner ? ` · ${d.owner.full_name}` : ""}</option>)}</Sel>
+          {accList.length > 1 && <Sel label={t("Akkaunt")} value={acc} onChange={setAcc}><option value="">{t("Barcha akkauntlar")}</option>{accList.map((a) => <option key={a.id} value={a.id}>{a.email}</option>)}</Sel>}
+          {(dev || acc) && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setDev(""); setAcc(""); }}><X className="size-3.5" />{t("Filtrni tozalash")}</Button>}
+          <div className="ml-auto"><Seg value={kind} onChange={setKind} items={[["bar", "Ustun"], ["area", "Maydon"]]} t={t} /></div>
+        </div>
       </div>
 
-      <ChartCard className="mt-4" title="Kunlik sarf — model bo'yicha" actions={
-        <div className="flex flex-wrap gap-1">{METRICS.map(([k, l]) => <button key={k} type="button" onClick={() => setMetric(k)} className={cn("h-7 rounded-md px-2.5 text-xs", metric === k ? "bg-primary text-primary-foreground" : "border text-muted-foreground")}>{l}</button>)}
-          <select className="h-7 rounded-md border bg-background px-2 text-xs" value={dev} onChange={(e) => setDev(e.target.value)} aria-label="Qurilma">
-            <option value="">Barcha qurilmalar</option>{devices.data?.map((d) => <option key={d.id} value={d.id}>{devName(d.id)}</option>)}</select></div>}>
-        {ts.isError ? <ErrorState title="Yuklanmadi" hint={errorMessage(ts.error)} /> : ts.isPending ? <Skeleton className="h-72" /> : daily.length === 0 ? <EmptyState icon={Sparkles} title="Hali ma'lumot yo'q" hint={admin ? "«Qurilmani ulash» bilan birinchi kompyuterni ulang." : "«Qurilmani ulash» tugmasini bosing va chiqqan buyruqni kompyuteringizda ishga tushiring."} /> : (
-          <div className="h-72"><ResponsiveContainer width="100%" height="100%">
-            <BarChart data={daily} margin={{ left: -4, right: 4, top: 4 }}>
-              <CartesianGrid vertical={false} stroke={CHART.grid} /><XAxis dataKey="d" {...axisProps} minTickGap={16} /><YAxis {...axisProps} tickFormatter={(v) => fmt(Number(v))} width={64} />
-              <Tooltip {...tooltipStyle} formatter={(v) => fmt(Number(v))} /><Legend wrapperStyle={{ fontSize: 12 }} />
-              {models.map((m, i) => <Bar key={m} dataKey={m} stackId="a" fill={SERIES[i % SERIES.length]} radius={i === models.length - 1 ? [4, 4, 0, 0] : 0} />)}
-            </BarChart></ResponsiveContainer></div>)}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard icon={Zap} label={t("Yangi token")} value={A ? M(A.total.new_tokens) : "…"} hint={A ? <Delta cur={A.total.new_tokens} prev={A.prev.new_tokens} /> : t("input + output + kesh yozish")} tone="success" />
+        <StatCard icon={Cpu} label={t("Kesh o'qish")} value={A ? M(A.total.cache_read) : "…"} hint={A ? t("Barcha token: {n}", { n: M(A.total.all_tokens) }) : ""} />
+        <StatCard icon={Activity} label={t("So'rovlar")} value={A ? fmtNum(A.total.requests) : "…"} hint={A ? <Delta cur={A.total.requests} prev={A.prev.requests} /> : ""} />
+        <StatCard icon={Coins} label={t("API narxidagi qiymat")} value={A ? USD(A.total.cost_usd) : "…"} hint={A ? (admin && subs ? t("Obuna: {s}/oy · 1 $ obunaga ≈ {r} $", { s: USD(subs), r: fmtNum(A.total.cost_usd / Math.max(1, (subs * days) / 30), 1) }) : <Delta cur={A.total.cost_usd} prev={A.prev.cost_usd} />) : ""} />
+      </div>
+
+      <ChartCard className="mt-4" title={t("{m} — {g} bo'yicha", { m: t(METRICS.find((x) => x[0] === metric)?.[1] ?? ""), g: t(GROUPS.find((g) => g[0] === group)?.[1] ?? "").toLowerCase() })}
+        description={stats && A ? t("Har {s}: o'rtacha {a} · eng yuqori {p} ({w}) · faol {n}/{all}", { s: stepName, a: fmt(stats.avg), p: fmt(stats.peak), w: stats.peakAt ? bucketLabel(stats.peakAt, A.step, false) : "—", n: stats.active, all: stats.n }) : undefined}
+        actions={kind === "bar" ? <BarChart3 className="size-4 text-muted-foreground" /> : <LineIcon className="size-4 text-muted-foreground" />}>
+        {an.isError ? <ErrorState title={t("Yuklanmadi")} hint={errorMessage(an.error)} /> : !A ? <Skeleton className="h-80" /> : noData ? <EmptyState icon={Sparkles} title={t("Bu davrda ma'lumot yo'q")} hint={t(admin ? "Davrni kengaytiring yoki «Qurilmani ulash» bilan kompyuter ulang." : "Davrni kengaytiring yoki «Qurilmani ulash» tugmasini bosing.")} /> : (
+          <div className={cn("h-80 transition-opacity", an.isFetching && an.isPlaceholderData && "opacity-60")}><ResponsiveContainer width="100%" height="100%">
+            {kind === "bar" ? (
+              <BarChart data={chart.rows} margin={{ left: -4, right: 4, top: 4 }}>
+                <CartesianGrid vertical={false} stroke={CHART.grid} /><XAxis dataKey="b" {...axisProps} minTickGap={18} /><YAxis {...axisProps} tickFormatter={(v) => fmt(Number(v))} width={68} />
+                <Tooltip {...tooltipStyle} formatter={(v) => fmt(Number(v))} /><Legend wrapperStyle={{ fontSize: 12 }} />
+                {chart.keys.map((k, i) => <Bar key={k.id} dataKey={k.id} name={k.name} stackId="a" fill={SERIES[i % SERIES.length]} radius={i === chart.keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />)}
+              </BarChart>
+            ) : (
+              <AreaChart data={chart.rows} margin={{ left: -4, right: 4, top: 4 }}>
+                <CartesianGrid vertical={false} stroke={CHART.grid} /><XAxis dataKey="b" {...axisProps} minTickGap={18} /><YAxis {...axisProps} tickFormatter={(v) => fmt(Number(v))} width={68} />
+                <Tooltip {...tooltipStyle} formatter={(v) => fmt(Number(v))} /><Legend wrapperStyle={{ fontSize: 12 }} />
+                {chart.keys.map((k, i) => <Area key={k.id} dataKey={k.id} name={k.name} stackId="a" type="monotone" stroke={SERIES[i % SERIES.length]} fill={SERIES[i % SERIES.length]} fillOpacity={0.25} isAnimationActive={false} />)}
+              </AreaChart>
+            )}
+          </ResponsiveContainer></div>)}
       </ChartCard>
 
+      <div className="mt-4 grid gap-4 xl:grid-cols-5">
+        <ChartCard className="xl:col-span-3" title={t("Taqsimot — {g} bo'yicha", { g: t(GROUPS.find((g) => g[0] === group)?.[1] ?? "").toLowerCase() })} description={t("Tanlangan davr, ko'rsatkich bo'yicha tartiblangan")}>
+          {!A ? <Skeleton className="h-56" /> : (
+            <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm">
+              <thead><tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">{["", "Yangi token", "Kesh o'qish", "So'rovlar", "API narxi ($)", "Ulush"].map((h, i) => <th key={i} className={cn("px-2 py-2 font-medium", i > 0 && "text-right")}>{h && t(h)}</th>)}</tr></thead>
+              <tbody>{A.series.slice(0, 15).map((s, i) => {
+                const share = (s[metric] / (A.series.reduce((x, y) => x + y[metric], 0) || 1)) * 100;
+                return (
+                  <tr key={String(s.key)} className="border-b last:border-0">
+                    <td className="max-w-64 px-2 py-2"><div className="flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-sm" style={{ background: SERIES[i % SERIES.length] }} /><span className="truncate">{seriesLabel(A.group, s.key, s.label, t)}</span></div></td>
+                    <td className="px-2 py-2 text-right font-mono text-xs">{M(s.new_tokens)}</td>
+                    <td className="px-2 py-2 text-right font-mono text-xs">{M(s.cache_read)}</td>
+                    <td className="px-2 py-2 text-right font-mono text-xs">{fmtNum(s.requests)}</td>
+                    <td className="px-2 py-2 text-right font-mono text-xs">{USD(s.cost_usd)}</td>
+                    <td className="w-32 px-2 py-2"><div className="flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} /></div><span className="w-9 text-right text-[11px] text-muted-foreground">{fmtNum(share)}%</span></div></td>
+                  </tr>);
+              })}</tbody></table>
+              {!A.series.length && <div className="p-6 text-center text-sm text-muted-foreground">{t("Bu davrda ma'lumot yo'q")}</div>}</div>)}
+        </ChartCard>
+        <ChartCard className="xl:col-span-2" title={t("Qachon ishlatiladi — hafta kuni × soat")} description={t("Rang to'qligi — {m}", { m: t(METRICS.find((x) => x[0] === heatMetric)?.[1] ?? "").toLowerCase() })}>
+          {!heat ? <Skeleton className="h-56" /> : (
+            <div className="overflow-x-auto"><div className="grid min-w-[360px] gap-[3px]" style={{ gridTemplateColumns: "26px repeat(24, minmax(0,1fr))" }}>
+              <span />{Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center text-[10px] text-muted-foreground">{h % 3 === 0 ? h : ""}</span>)}
+              {heat.map((row, d) => [<span key={`l${d}`} className="text-[11px] text-muted-foreground">{t(WEEK[d])}</span>,
+                ...row.map((v, h) => <span key={`${d}-${h}`} title={`${t(WEEK[d])} ${h}:00 — ${val(heatMetric, v)}`} className="aspect-square rounded-[3px]"
+                  style={{ background: v ? `color-mix(in srgb, var(--chart-1) ${Math.round(15 + (85 * v) / heatMax)}%, transparent)` : "var(--muted)" }} />)])}
+            </div></div>)}
+        </ChartCard>
+      </div>
+
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <ChartCard title="Qachon ishlatiladi — hafta kuni × soat" description="Rang to'qligi — tanlangan ko'rsatkich">
-          <div className="overflow-x-auto"><div className="grid min-w-[400px] gap-[3px]" style={{ gridTemplateColumns: "28px repeat(24, minmax(0,1fr))" }}>
-            <span />{Array.from({ length: 24 }, (_, h) => <span key={h} className="text-center text-[10px] text-muted-foreground">{h % 3 === 0 ? h : ""}</span>)}
-            {heat.g.map((row, d) => [<span key={`l${d}`} className="text-[11px] text-muted-foreground">{["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"][d]}</span>,
-              ...row.map((v, h) => <span key={`${d}-${h}`} title={`${["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"][d]} ${h}:00 — ${fmt(v)}`} className="aspect-square rounded-[3px]"
-                style={{ background: v ? `color-mix(in srgb, var(--chart-1) ${Math.round(15 + 85 * v / heat.max)}%, transparent)` : "var(--muted)" }} />)])}
-          </div></div>
-        </ChartCard>
-        <ChartCard title="Qurilmalar solishtiruvi" description={`${days <= 7 ? "7" : "30"} kun, API narxi`}>
-          {perDev.data?.groups.length ? (
-            <div className="h-64"><ResponsiveContainer width="100%" height="100%">
-              <BarChart layout="vertical" data={[...perDev.data.groups].sort((a, b) => b.cost_usd - a.cost_usd).slice(0, 10).map((g) => ({ n: devName(g.key), v: g.cost_usd }))} margin={{ left: 8, right: 16 }}>
-                <XAxis type="number" {...axisProps} tickFormatter={(v) => USD(Number(v))} /><YAxis type="category" dataKey="n" {...axisProps} width={150} />
-                <Tooltip {...tooltipStyle} formatter={(v) => USD(Number(v))} /><Bar dataKey="v" fill={CHART.violet} radius={[0, 4, 4, 0]} />
-              </BarChart></ResponsiveContainer></div>) : <EmptyState icon={Laptop} title="Qurilma yo'q" />}
-        </ChartCard>
+        {top(proj.data, "project", t("Loyihalar bo'yicha"), t("Claude Code ishlagan papka nomi bo'yicha (backend/frontend kabi oxirlar birlashtiriladi)"), FolderKanban)}
+        {top(tool.data, "tool", t("Nimaga sarflanyapti"), t("Oddiy suhbat, subagentlar, skill va MCP vositalari"), ListTree)}
       </div>
 
-      <h2 className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{admin ? "Akkauntlar va haftalik limit" : "Ishlatilgan Claude akkauntlari"}</h2>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {accounts.data?.map((a) => (
-          <Card key={a.id} className="gap-3 p-5">
-            <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><div className="truncate font-medium">{a.email}</div>
-              <div className="truncate text-xs text-muted-foreground">{a.organization_name || "—"} · oxirgi faollik {ago(a.last_used_at)}</div></div>
-              {admin && <>
-                <select aria-label="Tarif" className="h-8 rounded-md border bg-background px-2 text-xs" value={a.plan ?? ""} onChange={(e) => void patchAccount(a.id, { plan: e.target.value })}>
-                  {Object.entries(PLANS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-                <Input aria-label="Oylik narx, $" className="h-8 w-20 text-xs" placeholder="$/oy" defaultValue={a.monthly_cost_usd ?? ""}
-                  onBlur={(e) => { if (e.target.value !== (a.monthly_cost_usd ?? "")) void patchAccount(a.id, { monthly_cost_usd: e.target.value || null }); }} /></>}</div>
-            {admin ? (
-              <div><div className="mb-1 flex justify-between text-xs text-muted-foreground"><span>7 kun: {M(a.week.new_tokens)} yangi token · {USD(a.week.cost_usd)}</span><span>{a.pct == null ? "limit noma'lum" : `${a.pct}%`}</span></div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted"><div className={cn("h-full rounded-full", a.pct == null ? "bg-muted-foreground/30" : a.pct > 85 ? "bg-destructive" : a.pct >= 60 ? "bg-warning" : "bg-success")} style={{ width: `${Math.min(100, a.pct ?? 0)}%` }} /></div></div>
-            ) : <div className="text-xs text-muted-foreground">7 kun (sizning qurilmalaringizda): {M(a.week.new_tokens)} yangi token · {USD(a.week.cost_usd)}</div>}
-            {a.tip && <div className="flex items-center gap-2 text-xs"><ShieldAlert className="size-3.5 text-warning" />{a.tip}</div>}
-          </Card>
-        ))}
-        {accounts.data?.length === 0 && <EmptyState icon={KeyRound} title="Akkaunt yo'q" hint="Qurilma ulanganda akkaunt o'zi qo'shiladi." />}
-      </div>
+      {admin && <div className="mt-6"><Planning /></div>}
 
-      <h2 className="mb-3 mt-8 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Qurilmalar</h2>
-      <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full min-w-[820px] text-sm">
-        <thead><tr className="border-b text-left text-xs text-muted-foreground">{(admin ? ["Qurilma", "Xodim", "Claude akkaunti", "Telemetriya", "Oxirgi signal", ""] : ["Qurilma", "Claude akkaunti", "Telemetriya", "Oxirgi signal", ""]).map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
-        <tbody>{devices.data?.map((d) => {
-          const st = online(d.last_seen_at);
-          return (
-            <tr key={d.id} className={cn("border-b last:border-0", d.status === "revoked" && "opacity-50")}>
-              <td className="px-4 py-2.5"><div className="flex items-center gap-2"><span className={cn("size-2 rounded-full", st === "on" ? "bg-success" : st === "idle" ? "bg-warning" : "bg-destructive")} />
-                {d.platform === "mac" ? <Apple className="size-4" /> : <MonitorSmartphone className="size-4" />}<span className="font-medium">{d.hostname}</span><span className="text-xs text-muted-foreground">/ {d.os_user}</span></div>
-                <div className="pl-6 text-xs text-muted-foreground">{d.os}{d.model ? ` · ${d.model}` : ""}</div></td>
-              {admin && <td className="px-4 py-2.5">{d.owner ? <><div>{d.owner.full_name}</div><div className="text-xs text-muted-foreground">{[d.owner.email, d.owner.telegram && `@${d.owner.telegram}`].filter(Boolean).join(" · ")}</div></> : <span className="text-muted-foreground">—</span>}</td>}
-              <td className="px-4 py-2.5">{d.account ? <><div className="text-xs">{d.account.email}</div><div className="text-[11px] text-muted-foreground">{ago(d.account_seen_at)}</div></> : <span className="text-muted-foreground">—</span>}</td>
-              <td className="px-4 py-2.5">{d.otel ? <Badge variant="outline" className="border-success/40 text-success">yoqilgan</Badge> : <Badge variant="outline">faqat log</Badge>}</td>
-              <td className="px-4 py-2.5 text-xs">{ago(d.last_seen_at)}{d.status === "revoked" && <div className="text-destructive">bekor qilingan</div>}</td>
-              <td className="px-4 py-2.5 text-right">{d.status !== "revoked" && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => void revoke(d)}><Trash2 />Bekor qilish</Button>}</td>
-            </tr>);
-        })}</tbody></table>
-        {devices.data?.length === 0 && <div className="p-8 text-center text-sm text-muted-foreground">Hali qurilma ulanmagan</div>}
+      <div className="mt-6">
+        {devices.isPending ? <Skeleton className="h-48" /> : <DevicesTable devices={devices.data ?? []} admin={admin} onAnalyze={analyze} onRevoke={(d) => void revoke(d)} />}
       </div>
-      <EnrollDialog open={enroll} onOpenChange={setEnroll} scope={scope} />
+      <EnrollDialog open={enroll} onOpenChange={setEnroll} scope={scope} mine={devices.data ?? []} />
       <div className="h-6" />
     </Page>
   );

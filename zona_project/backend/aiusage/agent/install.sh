@@ -27,13 +27,14 @@ GUID=$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F'"' '/IOPlatformUUID/{print 
 HOST=$(scutil --get ComputerName 2>/dev/null || hostname)
 OSV="macOS $(sw_vers -productVersion)"
 MODEL=$(sysctl -n hw.model 2>/dev/null || echo Mac)
-json() { /usr/bin/osascript -l JavaScript -e 'function run(a){return JSON.stringify({code:a[0],hostname:a[1],os_user:a[2],os:a[3],platform:"mac",machine_guid:a[4],serial:a[5],model:a[6],agent_version:"1.1.0"})}' "$@"; }
+json() { /usr/bin/osascript -l JavaScript -e 'function run(a){return JSON.stringify({code:a[0],hostname:a[1],os_user:a[2],os:a[3],platform:"mac",machine_guid:a[4],serial:a[5],model:a[6],agent_version:"1.2.0"})}' "$@"; }
 BODY=$(json "$CODE" "$HOST" "$(id -un)" "$OSV" "$GUID" "$SERIAL" "$MODEL")
 RESP=$(curl -sS -m 60 -X POST -H 'Content-Type: application/json' --data-binary "$BODY" "$BASE/api/aiusage/enroll/") || { echo "Server bilan aloqa yo'q"; exit 1; }
 field() { /usr/bin/osascript -l JavaScript -e 'function run(a){var j=JSON.parse(a[0]);return j[a[1]]||""}' "$RESP" "$1"; }
 TOKEN=$(field token)
 if [[ -z "$TOKEN" ]]; then echo "Ro'yxatdan o'tmadi: $(field detail). Saytdan yangi kod oling."; exit 1; fi
 DEVICE=$(field device)
+MSG=$(field message); [[ -n "$MSG" ]] && echo "$MSG"
 
 # 2. Token — Keychain'da; fayllar
 mkdir -p "$DIR"
@@ -50,7 +51,7 @@ chmod 700 "$DIR/headers.sh"
 # 3. Claude Code telemetriyasi (faqat metrikalar; prompt va loglar yuborilmaydi)
 /usr/bin/osascript -l JavaScript "$DIR/agent.js" setup
 
-# 4. Har 15 daqiqada (launchd, shu foydalanuvchi)
+# 4. Har 5 daqiqada (launchd, shu foydalanuvchi)
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -58,7 +59,7 @@ cat > "$PLIST" <<EOF
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array><string>/usr/bin/osascript</string><string>-l</string><string>JavaScript</string><string>$DIR/agent.js</string></array>
-  <key>StartInterval</key><integer>900</integer>
+  <key>StartInterval</key><integer>300</integer>
   <key>RunAtLoad</key><false/>
   <key>StandardOutPath</key><string>$DIR/agent.log</string>
   <key>StandardErrorPath</key><string>$DIR/agent.log</string>

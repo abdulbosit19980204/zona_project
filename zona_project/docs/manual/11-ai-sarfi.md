@@ -42,8 +42,50 @@ o'qilmaydi). Qurilmalar jadvalida «Claude akkaunti» va qachon ko'ringani. Akka
 soat ikki marta sanalmaydi. Birinchi ulashdagi 30 kunlik o'tmish ulash paytidagi akkauntga yoziladi (log faylida akkaunt yozilmaydi).
 Telemetriya (OpenTelemetry) har o'lchovda akkaunt emailini o'zi yuboradi.
 
-Panelda: kunlik sarf (model bo'yicha, $ / yangi token / kesh / so'rov), hafta kuni × soat xaritasi, qurilmalar solishtiruvi, akkaunt tarifi
-va haftalik limit foizi (taxminiy: Pro 23.6, Team Standard 25.1, Max 94.6, Team Premium 107, Ultra 203 mln yangi token / hafta).
+## Bitta kompyuter — bitta yozuv
+- Kompyuter Windows MachineGuid / Mac IOPlatformUUID bo'yicha taniladi (bo'lmasa seriya + nom). Shu kompyuterda buyruq qayta ishga
+  tushirilsa yangi qurilma **qo'shilmaydi** — mavjud yozuv yangilanadi, sarf ikki marta sanalmaydi. O'rnatuvchi buni yozib chiqaradi.
+- Xodimning qurilmasi allaqachon ulangan bo'lsa, «Qurilmani ulash» oynasida «qayta qo'shish shart emas» deb ko'rsatiladi.
+- **Boshqa xodim** o'z kodi bilan shu kompyuterni ulasa, egasi darhol almashmaydi: sahifa tepasida «Bu kompyuter X nomida — egasini
+  almashtirasizmi?» taklifi chiqadi. Yangi xodim «O'zimga o'tkazish» (yoki administrator «Almashtirish») bosadi, hozirgi egasi «Menda qolsin»
+  deyishi mumkin. Sarf tarixi qurilma bilan birga o'tadi.
+- Oldingi versiyada bir kompyuter bir necha marta ulangan bo'lsa, `manage.py aiusage_dedupe` yozuvlarni bittaga qo'shadi (deployda ishlaydi).
+
+## Akkaunt limiti — faqat haqiqiy foiz
+Har akkaunt kartasida: **bu hafta %** (claude.ai dagi «This week N%»), joriy hafta oralig'i (haqiqiy yangilanish vaqtidan, masalan
+Du 03:00 → Du 03:00), shu haftadagi yangi token va $ ekvivalenti, 5 soatlik foiz va «shu sur'atda qachon tugaydi» bashorati.
+Taxminiy tarif jadvali **ishlatilmaydi** — foiz faqat shu akkauntning haqiqiy ma'lumotidan:
+1. **Claude Code status satri** (agent 1.2.0 qo'shadi; CLI / terminalda ishlaydi) — foiz har 5 daqiqada o'zi keladi, belgi «haqiqiy».
+2. **Qo'lda**: administrator akkaunt kartasida «claude.ai dagi foizni kiritish» → claude.ai → Settings → Usage dagi foiz va «Resets» vaqti.
+   Desktop ilova va VS Code status satrini ko'rsatmaydi — bu holda shu usul.
+Haqiqiy foiz kelganda tizim shu akkauntning haftalik limitini hisoblaydi (limit = shu haftadagi sarf ÷ foiz, API narxi ekvivalentida);
+keyingi soatlarda foiz shundan jonli hisoblanadi (belgi «hisoblangan · haqiqiy N% dan»). claude.ai chat va telefon sarfi ham limitga
+kiradi — u kalibrovkada hisobga olinadi. Har hafta bir marta yangi foiz kiritish aniqlikni saqlaydi.
+
+## Analitika — erkin davr va bo'linma
+Sahifadagi filtr paneli:
+- **Davr**: 24 soat, 7 / 30 / 90 kun, «Limit haftasi» (akkauntning joriy haftasi), «Shu oy» yoki istalgan sana oralig'i (1 yilgacha).
+- **Qadam**: avto, soat, kun, hafta, oy (soatlik — 31 kungacha).
+- **Guruhlash**: model, qurilma, akkaunt, xodim (administrator), loyiha, vosita yoki umumiy.
+- **Ko'rsatkich**: yangi token, barcha token, input, output, kesh yozish, kesh o'qish, so'rovlar, API narxi; qurilma va akkaunt filtri.
+Ko'rsatkich kartalarida oldingi shuncha davrga nisbatan o'zgarish (%), grafik ostida o'rtacha / eng yuqori qadam, taqsimot jadvali,
+hafta kuni × soat issiqlik xaritasi, loyihalar va «nimaga sarflanyapti» (suhbat / subagent / skill / MCP) top-10.
+
+## Qurilmalar jadvali
+Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egasi, Claude akkaunti, **24 soat / 7 kun / 30 kun** yangi
+token va $, 14 kunlik mini grafik, oxirgi signal va oxirgi ishlatilgan vaqt. Qidiruv va «Faol / Onlayn / Oflayn / Bekor qilingan» filtri;
+«Analitika» tugmasi grafiklarni shu qurilmaga filtrlaydi.
+
+## Tarif rejasi (kimga qaysi tarif)
+Administrator panelida «Tarif rejasi»: har xodim bo'yicha 4 haftalik yangi token (mini grafik), shu hafta va eng yuqori hafta ($ ekvivalenti
+bilan), akkaunt va uning foizi, **tavsiya etilgan tarif** — eng yuqori haftaga 20% zaxira bilan yetadigan eng kichik tarif. Tavsiya uchun
+kamida bitta akkauntning tarifi va haqiqiy foizi kerak: o'sha tarif limiti haqiqiydan o'lchanadi (✓), boshqa tariflar nisbat bo'yicha
+(Pro 1 : Team Standard 1.25 : Max 5 : Team Premium 6.25 : Ultra 10 — taxminiy). Narxlar dasturda yo'q — oylik narxni kartada o'zingiz yozasiz.
+
+## Yangilanish va tezlik
+Panel har 30 soniyada o'zi yangilanadi; agent har 5 daqiqada, telemetriya har daqiqada yuboradi. Agent serverda yangi versiya bo'lsa o'zini
+yangilaydi (1.2.0 dan boshlab). Eski agent (1.0–1.1) o'rnatilgan kompyuterda bir marta qayta o'rnating: yangi kod oling va buyruqni qayta
+ishga tushiring — eski yozuv o'zi bekor bo'ladi, sarf tarixi yangisiga ko'chadi (ikki marta sanalmaydi).
 
 ## Ro'yxatdan o'tish (API)
 Administrator kod yaratadi (`POST /api/aiusage/enroll-codes/`, 8 belgi, 24 soat, bir marta) → qurilma `POST /api/aiusage/enroll`

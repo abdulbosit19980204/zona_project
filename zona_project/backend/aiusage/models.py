@@ -23,6 +23,15 @@ class ClaudeAccount(models.Model):
     weekly_new_token_limit = models.BigIntegerField(null=True, blank=True)  # taxminiy, admin o'zgartiradi
     is_active = models.BooleanField(default=True)
     note = models.CharField(max_length=300, blank=True)
+    # claude.ai limiti (Claude Code status satri beradi): haftalik va 5 soatlik foiz, yangilanish vaqti
+    week_pct = models.FloatField(null=True, blank=True)
+    week_resets_at = models.DateTimeField(null=True, blank=True)
+    five_pct = models.FloatField(null=True, blank=True)
+    five_resets_at = models.DateTimeField(null=True, blank=True)
+    limits_at = models.DateTimeField(null=True, blank=True)
+    limits_source = models.CharField(max_length=8, blank=True)  # status (Claude Code) / manual (claude.ai dan qo'lda)
+    # haqiqiy foizdan hisoblangan haftalik limit (API narxi ekvivalentida): foiz = shu haftadagi sarf / limit
+    week_limit_usd = models.FloatField(null=True, blank=True)
     first_seen = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -44,6 +53,8 @@ class Device(models.Model):
     person = models.ForeignKey("prbc.Person", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     inv_item = models.ForeignKey("inventory.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")  # ishlatilmaydi (04.12)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="ai_devices")
+    # boshqa xodim shu kompyuterni o'z kodi bilan ulasa: egasi darhol almashmaydi, taklif turadi (yangi xodim yoki admin tasdiqlaydi)
+    pending_owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     account = models.ForeignKey(ClaudeAccount, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")  # hozir kirilgan akkaunt
     account_seen_at = models.DateTimeField(null=True, blank=True)
     token_hash = models.CharField(max_length=128, blank=True, db_index=True)
@@ -131,3 +142,36 @@ class OtelSeries(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["device", "key"], name="aiusage_series_key")]
+
+
+class UsageSlice(models.Model):
+    """Soatlik sarf bo'laklari: dim=project (Claude Code ish papkasi) yoki dim=tool (skill / MCP / subagent / oddiy suhbat)."""
+    PROJECT, TOOL = "project", "tool"
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="+")
+    hour = models.DateTimeField()
+    dim = models.CharField(max_length=8)
+    key = models.CharField(max_length=120)
+    model = models.CharField(max_length=80)
+    input = models.BigIntegerField(default=0)
+    output = models.BigIntegerField(default=0)
+    cache_write = models.BigIntegerField(default=0)
+    cache_write_1h = models.BigIntegerField(default=0)
+    cache_read = models.BigIntegerField(default=0)
+    requests = models.IntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["device", "hour", "dim", "key", "model"], name="aiusage_slice_key")]
+        indexes = [models.Index(fields=["dim", "hour"], name="aiusage_slice_dim_hour")]
+
+
+class LimitSample(models.Model):
+    """Akkaunt limiti tarixi (sur'at va «qachon tugaydi» bashorati uchun). Soatiga ko'pi bilan bittadan."""
+    account = models.ForeignKey(ClaudeAccount, on_delete=models.CASCADE, related_name="+")
+    at = models.DateTimeField()
+    week_pct = models.FloatField(null=True)
+    five_pct = models.FloatField(null=True)
+    week_resets_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["account", "at"], name="aiusage_limit_acc_at")]

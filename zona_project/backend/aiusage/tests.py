@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from zona.models import Profile
 
 from . import services
-from .models import ClaudeAccount, Device, UsageHour
+from .models import ClaudeAccount, Device, UsageHour, UsageSlice
 
 ACC = {"email": "Ali@Star.uz", "account_uuid": "acc-1", "organization_uuid": "org-1", "organization_name": "StarGroup"}
 
@@ -171,3 +171,94 @@ class AiUsageTests(TestCase):
         pts = self.admin.get("/api/aiusage/timeseries/?days=2&step=hour").data["points"]
         self.assertEqual(sorted(p["output"] for p in pts), [5, 7])
         self.assertEqual(services.cost("claude-haiku-5-5", output=1_000_000), services.cost("haiku", output=1_000_000))
+
+    def test_slices_limits_breakdown_planning_and_reinstall(self):
+        _, token = self.enroll(machine_guid="G-1", os_user="ali")
+        h = hour(2).isoformat()
+        sl = [{"hour": h, "dim": "project", "key": "zona_project", "model": "claude-opus-5-5", "output": 100, "input": 10},
+              {"hour": h, "dim": "tool", "key": "skill:dataviz", "model": "claude-opus-5-5", "output": 40},
+              {"hour": h, "dim": "bad", "key": "x", "model": "m", "output": 1}]
+        r = self.post("/api/aiusage/ingest/", token, {"slices": sl})
+        self.assertEqual(r.data["slices"], 2)
+        self.post("/api/aiusage/ingest/", token, {"slices": sl[:1]})  # qayta yuborish — ustidan yoziladi
+        self.assertEqual(UsageSlice.objects.count(), 2)
+        bd = self.admin.get("/api/aiusage/breakdown/?dim=project&days=2").data["items"]
+        self.assertEqual((bd[0]["key"], bd[0]["new_tokens"]), ("zona_project", 110))
+        # limit: status satri ma'lumoti heartbeat bilan
+        now = int(timezone.now().timestamp())
+        lim = {"seven_day": {"used_percentage": 84.2, "resets_at": now + 3 * 86400}, "five_hour": {"used_percentage": 21, "resets_at": now + 3600},
+               "captured_at": now}
+        self.post("/api/aiusage/heartbeat/", token, {"account": ACC, "limits": lim})
+        a = ClaudeAccount.objects.get()
+        self.assertEqual((a.week_pct, a.five_pct), (84.2, 21.0))
+        acc = [x for x in self.admin.get("/api/aiusage/limits/").data if x["email"] == "ali@star.uz"][0]
+        self.assertEqual((acc["limits"]["pct"], acc["limits"]["pct_source"]), (84.2, "real"))
+        self.assertEqual(acc["limits"]["five_pct"], 21.0)
+        old = {**lim, "captured_at": now - 86400}  # eski ma'lumot yangisini bosmaydi
+        self.post("/api/aiusage/heartbeat/", token, {"account": ACC, "limits": old})
+        self.assertEqual(ClaudeAccount.objects.get().week_pct, 84.2)
+        self.post("/api/aiusage/ingest/", token, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 500}]})
+        ClaudeAccount.objects.update(plan="max")
+        self.assertGreater(services.calibrate(ClaudeAccount.objects.get()), 0)  # limit = sarf / haqiqiy foiz
+        plan = self.admin.get("/api/aiusage/planning/").data
+        self.assertEqual(plan["people"][0]["this_week"], 500)
+        self.assertIn(plan["people"][0]["suggest"], plan["limits"])
+        # shu kompyuter qayta ulansa — yangi yozuv qo'shilmaydi, ikki marta sanalmaydi
+        _, token2 = self.enroll(machine_guid="G-1", os_user="ali")
+        self.post("/api/aiusage/ingest/", token2, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 500}]})
+        self.assertEqual(Device.objects.count(), 1)
+        self.assertEqual(sum(UsageHour.objects.values_list("output", flat=True)), 500)
+        self.assertEqual(self.post("/api/aiusage/heartbeat/", token, {}).status_code, 401)
+        self.assertEqual(self.post("/api/aiusage/heartbeat/", token2, {}).data["agent"], "1.2.0")
+
+    def test_one_machine_one_record_owner_change_dedupe_and_analytics(self):
+        U = get_user_model()
+        a, b = U.objects.create_user("a@stargroup.uz"), U.objects.create_user("b@stargroup.uz")
+        ca, cb = APIClient(), APIClient()
+        ca.force_authenticate(a)
+        cb.force_authenticate(b)
+
+        def enroll_as(c, **kw):
+            code = c.post("/api/aiusage/me/enroll-codes/", {}, format="json").data["code"]
+            return self.c.post("/api/aiusage/enroll/", json.dumps({"code": code, "hostname": "PC-9", "machine_guid": "G-9", **kw}),
+                               content_type="application/json").data
+        r1 = enroll_as(ca)
+        self.assertFalse(r1["existing"])
+        r2 = enroll_as(ca, os_user="boshqa")  # o'sha egasi, boshqa Windows foydalanuvchisi ham — bitta yozuv
+        self.assertTrue(r2["existing"])
+        self.assertFalse(r2["owner_conflict"])
+        self.assertEqual(Device.objects.count(), 1)
+        r3 = enroll_as(cb)  # boshqa xodim: egasi darhol almashmaydi, taklif
+        self.assertTrue(r3["owner_conflict"])
+        d = Device.objects.get()
+        self.assertEqual((d.owner_id, d.pending_owner_id), (a.pk, b.pk))
+        self.assertEqual(cb.get("/api/aiusage/me/devices/").data[0]["pending_owner"]["id"], b.pk)
+        self.assertIsNone(cb.get("/api/aiusage/me/devices/").data[0]["usage"])  # tasdiqlanmaguncha sarf ko'rinmaydi
+        self.assertEqual(ca.post(f"/api/aiusage/me/devices/{d.pk}/owner/", {"action": "accept"}, format="json").status_code, 400)
+        self.assertEqual(cb.post(f"/api/aiusage/me/devices/{d.pk}/owner/", {"action": "accept"}, format="json").status_code, 200)
+        d.refresh_from_db()
+        self.assertEqual((d.owner_id, d.pending_owner_id), (b.pk, None))
+        # eski dublikatlar (oldingi versiya): birlashtiriladi, soat ikki marta sanalmaydi
+        h = hour(3)
+        for i in range(2):
+            x = Device.objects.create(hostname="OLD", machine_guid="G-OLD", status="revoked" if i == 0 else "active")
+            UsageHour.objects.create(device=x, hour=h, model="m", source="log", output=100, cost_usd=1)
+        UsageHour.objects.create(device=x, hour=hour(4), model="m", source="log", output=50, cost_usd=1)
+        self.assertEqual(services.dedupe_all(), 1)
+        self.assertEqual(Device.objects.filter(machine_guid="G-OLD").count(), 1)
+        self.assertEqual(sum(UsageHour.objects.filter(device__machine_guid="G-OLD").values_list("output", flat=True)), 150)
+        # erkin analitika
+        r = self.admin.get("/api/aiusage/analytics/?step=hour&group=device&metric=output&from=" + (timezone.now() - timedelta(hours=6)).date().isoformat())
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["total"]["output"], 150)
+        self.assertEqual(sum(sum(v) for v in r.data["data"].values()), 150)
+        self.assertEqual(self.admin.get("/api/aiusage/analytics/?step=week&group=project").status_code, 200)
+        self.assertEqual(cb.get("/api/aiusage/me/analytics/").data["total"]["output"], 0)
+        # qo'lda haqiqiy foiz (claude.ai) → kalibrovka
+        acc = ClaudeAccount.objects.create(email="x@y.z", plan="pro")
+        UsageHour.objects.filter(device__machine_guid="G-OLD").update(account=acc)
+        resets = (timezone.now() + timedelta(days=2)).isoformat()
+        r = self.admin.patch(f"/api/aiusage/accounts/{acc.pk}/", {"real_week_pct": 50, "real_week_resets_at": resets}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["limits"]["limit_usd"], 4.0)  # $2 sarf / 50%
+        self.assertEqual(r.data["limits"]["pct"], 50)

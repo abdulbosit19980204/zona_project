@@ -10,7 +10,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .models import ClaudeAccount, Device, ModelPrice, OtelSeries, UsageHour
+from .models import Audit, ClaudeAccount, Device, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
 
 # 1M token uchun USD: input, output, kesh yozish 5 daqiqa, kesh yozish 1 soat, kesh o'qish (admin «Narxlar» da o'zgartiradi)
 DEFAULT_PRICES = {
@@ -239,3 +239,217 @@ def _delta(device, name, at, value, start):
         d = value - s.value
     OtelSeries.objects.filter(pk=s.pk).update(value=value, start=str(start or ""))
     return d
+
+
+# ------------------------------------------------------------------ loyiha va vosita bo'laklari
+DIMS = (UsageSlice.PROJECT, UsageSlice.TOOL)
+
+
+def ingest_slices(device, slices, backfill=False):
+    """Agent: soatning to'liq jami (ustidan yoziladi). Kalit — papka nomi yoki vosita nomi; matn emas."""
+    if not slices:
+        return 0
+    if not isinstance(slices, list) or len(slices) > MAX_ROWS * 4:
+        raise Bad("Bo'laklar soni noto'g'ri.")
+    table, saved = prices(), 0
+    with transaction.atomic():
+        for r in slices:
+            if not isinstance(r, dict) or r.get("dim") not in DIMS:
+                continue
+            try:
+                h = hour_of(r.get("hour"))
+                check_hour(h, backfill)
+                vals = {f: max(0, int(r.get(f) or 0)) for f in FIELDS}
+                reqs = max(0, int(r.get("requests") or 0))
+            except (Bad, ValueError, TypeError):
+                continue
+            model = clean(r.get("model"), 80) or "unknown"
+            if "synthetic" in model:
+                continue
+            UsageSlice.objects.update_or_create(device=device, hour=h, dim=r["dim"], key=clean(r.get("key"), 120), model=model,
+                                                defaults={**vals, "requests": reqs, "cost_usd": cost(model, table=table, **vals)})
+            saved += 1
+    return saved
+
+
+# ------------------------------------------------------------------ claude.ai limiti (status satri)
+def _epoch(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    if v > 1e11:  # millisekund
+        v /= 1000
+    return datetime.fromtimestamp(v, tz=dt_tz.utc) if v > 0 else None
+
+
+def _pct(v):
+    try:
+        return max(0.0, min(float(v), 1000.0))
+    except (TypeError, ValueError):
+        return None
+
+
+def set_limits(device, acc, limits):
+    """{five_hour: {used_percentage, resets_at}, seven_day: {...}, captured_at} — akkaunt darajasida (barcha qurilmalar bir xil ko'radi)."""
+    if not acc or not isinstance(limits, dict):
+        return False
+    at = _epoch(limits.get("captured_at")) or timezone.now()
+    now = timezone.now()
+    if at > now + timedelta(minutes=5) or at < now - timedelta(hours=12):
+        return False
+    if acc.limits_at and acc.limits_at > at:  # boshqa qurilmadan yangiroq ma'lumot bor
+        return False
+    w = limits.get("seven_day") if isinstance(limits.get("seven_day"), dict) else {}
+    f = limits.get("five_hour") if isinstance(limits.get("five_hour"), dict) else {}
+    upd = {"limits_at": at, "limits_source": "status", "week_pct": _pct(w.get("used_percentage")), "week_resets_at": _epoch(w.get("resets_at")),
+           "five_pct": _pct(f.get("used_percentage")), "five_resets_at": _epoch(f.get("resets_at"))}
+    if upd["week_pct"] is None and upd["five_pct"] is None:
+        return False
+    ClaudeAccount.objects.filter(pk=acc.pk).update(**upd)
+    last = LimitSample.objects.filter(account=acc).order_by("-at").first()
+    if not last or at - last.at >= timedelta(minutes=50) or (last.week_pct or 0) > (upd["week_pct"] or 0):
+        LimitSample.objects.create(account=acc, at=at, week_pct=upd["week_pct"], five_pct=upd["five_pct"], week_resets_at=upd["week_resets_at"])
+    for k, v in upd.items():
+        setattr(acc, k, v)
+    calibrate(acc)
+    return True
+
+
+def set_manual_limit(acc, pct, resets_at):
+    """Administrator claude.ai «Usage» sahifasidagi haqiqiy foizni yozadi (status satri ishlamaydigan joyda — desktop ilova)."""
+    acc.week_pct, acc.week_resets_at, acc.limits_at, acc.limits_source = pct, resets_at, timezone.now(), "manual"
+    ClaudeAccount.objects.filter(pk=acc.pk).update(week_pct=pct, week_resets_at=resets_at, limits_at=acc.limits_at, limits_source="manual")
+    LimitSample.objects.create(account=acc, at=acc.limits_at, week_pct=pct, week_resets_at=resets_at)
+    return calibrate(acc)
+
+
+def forecast(acc):
+    """Shu sur'atda haftalik limit qachon tugaydi (joriy hafta namunalari bo'yicha). None — ma'lumot yetarli emas."""
+    if acc.week_pct is None or not acc.week_resets_at or not acc.limits_at:
+        return None
+    start = acc.week_resets_at - timedelta(days=7)
+    first = LimitSample.objects.filter(account=acc, at__gte=start, week_pct__isnull=False).order_by("at").first()
+    if not first or acc.limits_at - first.at < timedelta(hours=3):
+        hours = max((acc.limits_at - start).total_seconds() / 3600, 1)
+        rate = acc.week_pct / hours
+    else:
+        rate = (acc.week_pct - first.week_pct) / ((acc.limits_at - first.at).total_seconds() / 3600)
+    if rate <= 0:
+        return {"rate_per_hour": 0, "runs_out_at": None, "before_reset": False}
+    out = acc.limits_at + timedelta(hours=max(0, 100 - acc.week_pct) / rate)
+    return {"rate_per_hour": round(rate, 2), "runs_out_at": out, "before_reset": out < acc.week_resets_at}
+
+
+# ------------------------------------------------------------------ bitta kompyuter = bitta yozuv
+def same_machine(machine_guid="", serial="", hostname=""):
+    """Shu kompyuterning yozuvlari: avvalo Windows MachineGuid / Mac IOPlatformUUID, bo'lmasa seriya + nom."""
+    if machine_guid:
+        return Device.objects.filter(machine_guid=machine_guid)
+    if serial and hostname:
+        return Device.objects.filter(machine_guid="", serial=serial, hostname=hostname)
+    return Device.objects.none()
+
+
+def merge_into(keep, others):
+    """Dublikat yozuvlarni bittaga qo'shadi: sarf tarixi ko'chadi (bir soat ikki marta sanalmaydi), dublikat yozuv o'chadi."""
+    n = 0
+    for d in others:
+        if d.pk == keep.pk:
+            continue
+        for u in UsageHour.objects.filter(device=d):
+            if UsageHour.objects.filter(device=keep, account_id=u.account_id, hour=u.hour, model=u.model, source=u.source).exists():
+                u.delete()
+            else:
+                UsageHour.objects.filter(pk=u.pk).update(device=keep)
+        for x in UsageSlice.objects.filter(device=d):
+            if UsageSlice.objects.filter(device=keep, hour=x.hour, dim=x.dim, key=x.key, model=x.model).exists():
+                x.delete()
+            else:
+                UsageSlice.objects.filter(pk=x.pk).update(device=keep)
+        OtelSeries.objects.filter(device=d).delete()
+        EnrollCode.objects.filter(device=d).update(device=keep)
+        if not keep.owner_id and d.owner_id:
+            keep.owner_id = d.owner_id
+        if not keep.account_id and d.account_id:
+            keep.account_id, keep.account_seen_at = d.account_id, d.account_seen_at
+        Audit.objects.create(action="merge", target=keep.hostname, data={"from": d.pk, "into": keep.pk})
+        d.delete()
+        n += 1
+    if n:
+        keep.save(update_fields=["owner", "account", "account_seen_at"])
+    return n
+
+
+def dedupe_all():
+    """Eski dublikatlarni tozalash (bir kompyuter bir necha marta ulangan): faol va oxirgi signal bergan yozuv qoladi."""
+    seen, merged = set(), 0
+    for d in Device.objects.order_by("id"):
+        key = d.machine_guid or (f"{d.serial}|{d.hostname}" if d.serial and d.hostname else None)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        group = list(same_machine(d.machine_guid, d.serial, d.hostname))
+        if len(group) < 2:
+            continue
+        keep = max(group, key=lambda x: (x.status == Device.ACTIVE, x.last_seen_at or x.created_at, x.pk))
+        merged += merge_into(keep, group)
+    return merged
+
+
+# ------------------------------------------------------------------ haftalik limit: faqat haqiqiy foizdan
+def week_window(acc, now=None):
+    """Joriy limit haftasi [boshi, yangilanishi) — akkauntning haqiqiy yangilanish vaqtidan (claude.ai: masalan Du 03:00)."""
+    if not acc.week_resets_at:
+        return None, None
+    now = now or timezone.now()
+    r = acc.week_resets_at
+    while r <= now:
+        r += timedelta(days=7)
+    while r - timedelta(days=7) > now:
+        r -= timedelta(days=7)
+    return r - timedelta(days=7), r
+
+
+def account_usage(acc, start, end):
+    qs = UsageHour.objects.filter(account=acc, hour__gte=start.replace(minute=0, second=0, microsecond=0), hour__lt=end)
+    otel = set(qs.filter(source=UsageHour.OTEL).values_list("device_id", "hour"))
+    usd, new = 0.0, 0
+    for r in qs.values("device_id", "hour", "source", "input", "output", "cache_write", "cost_usd"):
+        if r["source"] == UsageHour.OTEL or (r["device_id"], r["hour"]) not in otel:
+            usd += float(r["cost_usd"])
+            new += r["input"] + r["output"] + r["cache_write"]
+    return usd, new
+
+
+def calibrate(acc):
+    """Haqiqiy foiz (≥3%) kelganda: limit = shu haftadagi sarf (API narxi ekvivalenti) / foiz. Boshqa vaqtda foiz shundan hisoblanadi."""
+    if acc.week_pct is None or acc.week_pct < 3 or not acc.week_resets_at or not acc.limits_at:
+        return None
+    start, _ = week_window(acc, acc.limits_at)
+    usd, _new = account_usage(acc, start, acc.limits_at)
+    if usd <= 0:
+        return None
+    acc.week_limit_usd = usd / (acc.week_pct / 100)
+    ClaudeAccount.objects.filter(pk=acc.pk).update(week_limit_usd=acc.week_limit_usd)
+    return acc.week_limit_usd
+
+
+def live_week(acc, now=None):
+    """Joriy hafta: haqiqiy foiz (agar yangi bo'lsa) yoki kalibrovka bo'yicha hozirgi foiz. Taxminiy tarif jadvali ishlatilmaydi."""
+    now = now or timezone.now()
+    start, resets = week_window(acc, now)
+    if not start:
+        return {"known": False}
+    usd, new = account_usage(acc, start, now)
+    fresh = bool(acc.limits_at and acc.week_pct is not None and now - acc.limits_at < timedelta(minutes=20) and acc.limits_at >= start)
+    est = round(usd / acc.week_limit_usd * 100, 1) if acc.week_limit_usd else None
+    pct = acc.week_pct if fresh else est
+    elapsed = max((now - start).total_seconds() / 3600, 1)
+    runs_out = None
+    if pct and pct > 0:
+        runs_out = now + timedelta(hours=max(0.0, 100 - pct) / (pct / elapsed))
+    return {"known": True, "start": start, "resets_at": resets, "used_usd": round(usd, 2), "new_tokens": new, "pct": pct,
+            "pct_source": "real" if fresh else ("calibrated" if est is not None else None), "real_pct": acc.week_pct, "real_at": acc.limits_at,
+            "source": acc.limits_source, "limit_usd": round(acc.week_limit_usd, 2) if acc.week_limit_usd else None,
+            "runs_out_at": runs_out, "before_reset": bool(runs_out and runs_out < resets)}

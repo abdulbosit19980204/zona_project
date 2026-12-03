@@ -1,12 +1,13 @@
 // StarGroup AI sarfi agenti (macOS, JXA: osascript -l JavaScript). Qo'shimcha dastur kerak emas.
 // Claude Code loglaridan FAQAT token sonlarini o'qiydi va soatlik jami yuboradi. Suhbat matni, fayllar, tokenlar o'qilmaydi.
-//   osascript -l JavaScript agent.js            — oddiy (launchd har 15 daqiqada)
+//   osascript -l JavaScript agent.js            — oddiy (launchd har 5 daqiqada)
+//   osascript -l JavaScript agent.js statusline — Claude Code status satri (limits.raw -> limits.json, qisqa matn)
 //   osascript -l JavaScript agent.js backfill   — oxirgi 30 kun
 //   osascript -l JavaScript agent.js status     — holat
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -57,7 +58,31 @@ function setup(cfg) {
   });
   s.otelHeadersHelper = "\"" + DIR + "/headers.sh\"";  // sarlavha Keychain'dan olinadi — token sozlamada ochiq turmaydi
   writeText(sp, JSON.stringify(s, null, 2));
+  ensure();
   return "Claude Code telemetriyasi yoqildi";
+}
+
+// status satri: Claude Code JSON'idan faqat rate_limits (haftalik / 5 soatlik foiz) saqlanadi
+function ensure() {
+  writeText(DIR + "/status.sh", "#!/bin/bash\nD=\"$HOME/Library/Application Support/StarGroup/aiusage\"\ncat > \"$D/limits.raw\"\n/usr/bin/osascript -l JavaScript \"$D/agent.js\" statusline 2>/dev/null\n");
+  sh("chmod 700 " + q(DIR + "/status.sh"));
+  const sp = CLAUDE + "/settings.json";
+  const s = readJson(sp);
+  if (s && !s.statusLine) { s.statusLine = { type: "command", command: "/bin/bash \"" + DIR + "/status.sh\"" }; writeText(sp, JSON.stringify(s, null, 2)); }
+  const plist = HOME + "/Library/LaunchAgents/uz.stargroup.aiusage.plist";
+  const t = readText(plist);
+  if (t && t.indexOf("<integer>900</integer>") >= 0) writeText(plist, t.replace("<integer>900</integer>", "<integer>300</integer>"));  // keyingi yuklashda 5 daqiqa
+}
+
+function statusline() {
+  const raw = readJson(DIR + "/limits.raw");
+  const r = raw && raw.rate_limits;
+  if (!r) return "";
+  writeText(DIR + "/limits.json", JSON.stringify({ rate_limits: r, captured_at: Math.floor(Date.now() / 1000) }));
+  const p = [];
+  if (r.seven_day) p.push("Hafta " + Math.round(r.seven_day.used_percentage) + "%");
+  if (r.five_hour) p.push("5 soat " + Math.round(r.five_hour.used_percentage) + "%");
+  return p.join(" | ");
 }
 
 function uninstall() {
@@ -66,9 +91,28 @@ function uninstall() {
   if (s) {
     if (s.env) otelKeys().forEach((k) => delete s.env[k]);
     if (String(s.otelHeadersHelper || "").indexOf("StarGroup") >= 0) delete s.otelHeadersHelper;
+    if (s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) delete s.statusLine;
     writeText(sp, JSON.stringify(s, null, 2));
   }
   return "Sozlama olib tashlandi";
+}
+
+const GENERIC = ["backend", "frontend", "src", "app", "web", "server", "client", "api", "packages", "services"];
+function proj(cwd) {  // loyiha = ish papkasi nomi
+  if (!cwd) return "";
+  const p = String(cwd).replace(/\\/g, "/").replace(/\/+$/, "");
+  if (/\/scratch|Claude-Data|\/tmp\/|\/private\/var\//i.test(p)) return "(vaqtinchalik)";
+  if (p === HOME) return "(uy papkasi)";
+  const segs = p.split("/").filter(Boolean);
+  while (segs.length > 1 && (GENERIC.indexOf(segs[segs.length - 1].toLowerCase()) >= 0 || /^_.*wt/.test(segs[segs.length - 1]))) segs.pop();
+  return (segs[segs.length - 1] || "").slice(0, 60);
+}
+function tool(j) {
+  if (j.isSidechain || j.agentName) return "subagent";
+  if (j.attributionSkill) return "skill:" + j.attributionSkill;
+  if (j.attributionMcpServer) return "mcp:" + j.attributionMcpServer;
+  if (j.attributionPlugin) return "plugin:" + j.attributionPlugin;
+  return "chat";
 }
 
 function hourOf(ts) { const d = new Date(ts); d.setUTCMinutes(0, 0, 0); return d.toISOString().slice(0, 19) + "Z"; }
@@ -111,7 +155,7 @@ function scan(state, backfill) {
         if (t < cutoff) return;
         const u = m.usage, h = hourOf(j.timestamp);
         state.msgs[m.id + "|" + j.requestId] = [h, String(m.model || ""), u.input_tokens || 0, u.output_tokens || 0,
-          u.cache_creation_input_tokens || 0, (u.cache_creation || {}).ephemeral_1h_input_tokens || 0, u.cache_read_input_tokens || 0];
+          u.cache_creation_input_tokens || 0, (u.cache_creation || {}).ephemeral_1h_input_tokens || 0, u.cache_read_input_tokens || 0, proj(j.cwd), tool(j)];
         changed[h] = 1;
       });
     }
@@ -122,6 +166,12 @@ function scan(state, backfill) {
   Object.keys(state.msgs).forEach((k) => { if (state.msgs[k][0] < old) delete state.msgs[k]; });
   Object.keys(changed).forEach((h) => { state.pending[h] = 1; });
   if (backfill) Object.keys(state.msgs).forEach((k) => { state.pending[state.msgs[k][0]] = 1; });
+}
+
+function newer(a, b) {
+  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
 }
 
 function account() {
@@ -135,6 +185,7 @@ function run(argv) {
   const cfg = readJson(DIR + "/config.json");
   if (!cfg) return "Agent o'rnatilmagan: " + DIR + "/config.json yo'q";
   if (mode === "setup") return setup(cfg);
+  if (mode === "statusline") return statusline();
   if (mode === "uninstall") return uninstall();
   const statePath = DIR + "/state.json";
   const state = readJson(statePath) || {};
@@ -143,25 +194,51 @@ function run(argv) {
     return ["Server: " + cfg.base, "Qurilma: " + cfg.device, "Oxirgi yuborish: " + (state.last_sent || "—") + "  Xato: " + (state.last_error || "—"),
             "Kutayotgan soatlar: " + Object.keys(state.pending).length + "  Xabarlar: " + Object.keys(state.msgs).length].join("\n");
   }
-  scan(state, mode === "backfill");
-  const acc = account(), agg = {};
+  let backfill = mode === "backfill";
+  if (state.setup !== VERSION) {  // yangi versiya: sozlash; yangilanishda o'tmish qayta o'qiladi (loyiha bo'laklari uchun)
+    try { ensure(); } catch (e) { /* keyingi safar */ }
+    if (state.setup) backfill = true;
+    state.setup = VERSION;
+  }
+  scan(state, backfill);
+  const acc = account(), agg = {}, sl = {};
+  const add = (a, v) => { a.input += v[2]; a.output += v[3]; a.cache_write += v[4]; a.cache_write_1h += v[5]; a.cache_read += v[6]; a.requests += 1; };
   Object.keys(state.msgs).forEach((k) => {
     const v = state.msgs[k];
     if (!state.pending[v[0]]) return;
     const key = v[0] + "|" + v[1];
-    const a = agg[key] || (agg[key] = { hour: v[0], model: v[1], account: acc, input: 0, output: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, requests: 0 });
-    a.input += v[2]; a.output += v[3]; a.cache_write += v[4]; a.cache_write_1h += v[5]; a.cache_read += v[6]; a.requests += 1;
+    add(agg[key] || (agg[key] = { hour: v[0], model: v[1], account: acc, input: 0, output: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, requests: 0 }), v);
+    if (v.length >= 9) [["project", v[7]], ["tool", v[8]]].forEach(([dim, kk]) => {
+      const sk = v[0] + "|" + dim + "|" + kk + "|" + v[1];
+      add(sl[sk] || (sl[sk] = { hour: v[0], dim: dim, key: kk, model: v[1], input: 0, output: 0, cache_write: 0, cache_write_1h: 0, cache_read: 0, requests: 0 }), v);
+    });
   });
   const rows = Object.keys(agg).sort().map((k) => agg[k]);
+  const slices = Object.keys(sl).sort().map((k) => sl[k]);
   const week = hourOf(new Date(Date.now() - 7 * 864e5).toISOString());
   try {
     for (let i = 0; i < rows.length; i += 400) {
       const chunk = rows.slice(i, i + 400);
       post(cfg, "ingest/", { rows: chunk, backfill: chunk.some((r) => r.hour < week) });
-      chunk.forEach((r) => { delete state.pending[r.hour]; });
     }
+    for (let i = 0; i < slices.length; i += 800) {
+      const chunk = slices.slice(i, i + 800);
+      post(cfg, "ingest/", { slices: chunk, backfill: chunk.some((r) => r.hour < week) });
+    }
+    rows.forEach((r) => { delete state.pending[r.hour]; });
     const s = readJson(CLAUDE + "/settings.json");
-    post(cfg, "heartbeat/", { agent_version: VERSION, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc });
+    const lj = readJson(DIR + "/limits.json");
+    const limits = lj && lj.rate_limits ? { five_hour: lj.rate_limits.five_hour, seven_day: lj.rate_limits.seven_day, captured_at: lj.captured_at } : null;
+    const hb = post(cfg, "heartbeat/", { agent_version: VERSION, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
+      limits: limits, statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) });
+    if (hb && hb.agent && newer(hb.agent, VERSION)) {  // o'zini yangilash
+      try {
+        const tmp = DIR + "/agent.new.js";
+        sh("curl -fsSL -m 60 -o " + q(tmp) + " " + q(cfg.base + "/api/aiusage/agent.js"));
+        if ((readText(tmp) || "").indexOf('const VERSION = "' + hb.agent + '"') >= 0) sh("mv -f " + q(tmp) + " " + q(DIR + "/agent.js"));
+        else sh("rm -f " + q(tmp));
+      } catch (e) { /* keyingi safar */ }
+    }
     state.last_sent = new Date().toISOString(); state.last_error = "";
   } catch (e) {
     state.last_error = String(e).slice(0, 200);

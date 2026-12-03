@@ -1,4 +1,4 @@
-﻿<#
+<#
   StarGroup AI sarfi - Windows'ga o'rnatish (administrator huquqi shart emas, shu foydalanuvchi uchun).
   Saytdagi "Qurilmani ulash" oynasi beradigan buyruq:
     & ([scriptblock]::Create((irm __BASE__/api/aiusage/install.ps1))) -Code XXXX-XXXX
@@ -18,7 +18,7 @@ try { $o = Get-CimInstance Win32_OperatingSystem; $os = "$($o.Caption) $($o.Vers
 $guid = ''
 try { $guid = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid } catch {}
 $body = @{ code = $Code; hostname = $env:COMPUTERNAME; os_user = $env:USERNAME; os = $os; platform = 'windows'; machine_guid = $guid;
-           serial = $serial; model = $model; agent_version = '1.1.0' } | ConvertTo-Json -Compress
+           serial = $serial; model = $model; agent_version = '1.2.0' } | ConvertTo-Json -Compress
 try {
   $r = Invoke-RestMethod -Uri "$Base/api/aiusage/enroll/" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8' -UseBasicParsing
 } catch {
@@ -26,6 +26,7 @@ try {
   Write-Host "Saytdan yangi kod oling (kod 24 soat amal qiladi va bir marta ishlaydi)."
   exit 1
 }
+if ($r.message) { Write-Host $r.message -ForegroundColor Yellow }
 
 # 2. Fayllar: token DPAPI bilan shifrlangan (faqat shu Windows foydalanuvchisi ochadi)
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -71,10 +72,10 @@ if (-not $NoOtel) {
   Write-Host "Claude Code telemetriyasi yoqildi (Claude Code'ni qayta oching)." -ForegroundColor Green
 }
 
-# 4. Har 15 daqiqada ishga tushadigan vazifa (shu foydalanuvchi, oyna ochilmaydi)
+# 4. Har 5 daqiqada ishga tushadigan vazifa (shu foydalanuvchi, oyna ochilmaydi)
 if (-not $NoTask) {
   $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument "`"$Dir\run.vbs`""
-  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 15) -RepetitionDuration (New-TimeSpan -Days 3650)
+  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
   $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
   Register-ScheduledTask -TaskName 'StarGroup AI sarfi' -Action $action -Trigger $trigger -Settings $set -Force | Out-Null
 }
