@@ -30,6 +30,7 @@ def connection_payload(c):
     return {**{f: getattr(c, f) for f in EDITABLE}, "password_set": bool(c.password_enc), "organization": c.organization,
             "me": c.me, "last_sync_at": c.last_sync_at, "last_ok_at": c.last_ok_at, "last_error": c.last_error,
             "sync_requested": c.sync_requested, "worker_alive": alive, "worker_beat": c.worker_beat,
+            "hr_sync_requested": c.hr_sync_requested, "hr_sync_at": c.hr_sync_at,
             "ready": not not_ready(c), "not_ready": not_ready(c), "task_all_escalated": _support_flag(),
             "named": _named([*(c.task_default_assignees or []), *(c.task_watchers or []),
                              *(c.assignee_map or {}).values()])}
@@ -143,6 +144,17 @@ def sync(request):
     if problem:  # worker'ga yuborib, keyin umumiy xato ko'rsatish o'rniga — aniq sabab darhol
         return Response({"detail": problem}, status=status.HTTP_400_BAD_REQUEST)
     Connection.objects.filter(pk=1).update(sync_requested=True, last_error="")
+    return Response(connection_payload(Connection.get()))
+
+
+@zona_api(["POST"], ADMIN)
+def hr_sync(request):
+    """HR1: «Kadrlarni yangilash» — PRBC HR'dagi barcha kadrlar (faqat o'qish) worker'da navbatdagi aylanishda."""
+    c = Connection.get()
+    problem = not_ready(c)
+    if problem:
+        return Response({"detail": problem}, status=status.HTTP_400_BAD_REQUEST)
+    Connection.objects.filter(pk=1).update(hr_sync_requested=True, sync_requested=True, last_error="")
     return Response(connection_payload(Connection.get()))
 
 

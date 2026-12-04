@@ -246,6 +246,11 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
 
 ## 1C xodimlari
 
+- **Kadrlar to'liq PRBC HR'dan (HR1, 04.12).** PRBC HR'dagi barcha kadrlar (1C jismoniy shaxslari, 04.12 da 983 ta) **har 6 soatda**
+  faqat o'qib olinadi: F.I.Sh., lavozim, bo'lim, korxona, telefon, tabel raqami, ishga kirgan / bo'shagan sana, holat, PRBC xodim va
+  foydalanuvchi id'lari. Mavjud yozuv bilan moslash: PRBC HR id → PRBC xodim id → PRBC foydalanuvchi id → tabel raqami → ism + telefon;
+  dublikat yaratilmaydi. Qo'lda bog'langan bog'lanishlar va qo'lda kiritilgan agent kodiga tegilmaydi; JShShIR saqlanmaydi; PRBC'ga
+  hech narsa yozilmaydi. Darhol yangilash — PRBC → Xodimlar (yoki Sozlamalar) sahifasining tepasidagi **«Kadrlarni yangilash»**.
 - PRBC HR modulidagi 1C vazifalari (loyiha 15): "Yangi xodim: …" va "Ishdan bo'shash: …" — tizim shulardan xodimlar
   ro'yxatini yuritadi.
 - Xodim faqat **aniq signal** bilan bo'shagan deb belgilanadi (bo'shash vazifasi yoki HR'da nofaol) — ro'yxatda

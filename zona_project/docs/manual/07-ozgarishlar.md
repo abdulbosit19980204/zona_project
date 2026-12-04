@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- **Kadrlar to'liq PRBC HR'dan (HR1).** Barcha kadrlar (983 ta) har 6 soatda PRBC HR'dan olinadi — lavozim, bo'lim, korxona, telefon,
+  tabel, sanalar, holat; PRBC → Xodimlar sahifasida «Kadrlarni yangilash» tugmasi. Qo'lda bog'langanlarga tegilmaydi, dublikat yo'q.
 - **Modullarga kirish — har modulda alohida daraja.** Sozlamalar → Foydalanuvchilar: har modul (endi Mas'uliyat platformasi ham)
   uchun Ruxsat yo'q / Ko'rish / Tahrirlash / To'liq. Belgilanmagan modul yopiq (menyu, sahifa, API); amaldagi foydalanuvchilarga
   hozirgi kirishlari aniq yozildi. Moduldagi «To'liq» butun tizim sozlamalarini bermaydi.

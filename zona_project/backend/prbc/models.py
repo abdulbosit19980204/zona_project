@@ -47,6 +47,8 @@ class Connection(models.Model):
     auto_left = models.BooleanField(default=True)  # bo'shaganni avtomatik belgilash (kontakt o'rni, inventar xodimi)
     comment_devices = models.BooleanField(default=True)  # bo'shash vazifasiga xodimdagi qurilmalar ro'yxati
     sync_requested = models.BooleanField(default=False)  # "Hozir sinxronlash" — worker bir necha soniyada bajaradi
+    hr_sync_requested = models.BooleanField(default=False, db_default=False)  # HR1: «Kadrlarni yangilash» (har 6 soatda ham)
+    hr_sync_at = models.DateTimeField(null=True, blank=True)
     last_sync_at = models.DateTimeField(null=True, blank=True)
     last_ok_at = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True)
@@ -85,6 +87,10 @@ class Person(models.Model):
     STATUSES = [(ACTIVE, "Ishlayapti"), (LEAVING, "Bo'shayapti (oxirgi kun oldinda)"), (LEFT, "Bo'shagan")]
 
     prbc_user = models.IntegerField(null=True, blank=True, unique=True)
+    # HR1 (egasi 04.12): PRBC HR (`/hr/persons/`) — kadrning PRBC'dagi id'lari; sinxron shu bo'yicha moslaydi
+    prbc_hr_id = models.IntegerField(null=True, blank=True, unique=True)       # /hr/persons/ id (1C jismoniy shaxs)
+    prbc_employee = models.IntegerField(null=True, blank=True, unique=True)    # /hr/persons/ → employee.id (PRBC xodim yozuvi)
+    hr_synced_at = models.DateTimeField(null=True, blank=True)
     tab_number = models.CharField(max_length=40, blank=True, db_index=True)  # 1C tabel raqami
     full_name = models.CharField(max_length=200)
     name_key = models.CharField(max_length=200, db_index=True, blank=True)

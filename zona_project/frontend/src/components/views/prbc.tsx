@@ -36,6 +36,7 @@ interface Conn {
   enabled: boolean; base_url: string; phone: string; lifecycle_project: number | null; task_project: number | null;
   task_default_assignees: number[]; sync_minutes: number; auto_left: boolean; comment_devices: boolean; password_set: boolean;
   me: { full_name?: string; position?: string }; last_sync_at: string | null; last_error: string; sync_requested: boolean;
+  hr_sync_requested?: boolean; hr_sync_at?: string | null;
   worker_alive: boolean; task_watchers: number[]; close_on_done: boolean; named: Record<string, string>;
   notify_done: boolean; notify_created: boolean; attach_files: boolean; assignee_map: Record<string, number>;
   watch_self: boolean; outlet_lookup: boolean; ready: boolean; not_ready: string;
@@ -96,6 +97,7 @@ export function PrbcIntegration({ view = "control" }: { view?: PrbcView }) {
   const t = useTranslations("prbc");
   const ov = useQuery({ queryKey: ["prbc", "overview"], queryFn: () => get<Overview>("prbc/overview/"), refetchInterval: 15_000 });
   const sync = useAction(() => api.post("prbc/sync/"), t("syncQueued"));
+  const hrSync = useAction(() => api.post("prbc/hr-sync/"), t("hrSyncQueued"));
   const c = ov.data?.connection;
   return (
     <Page>
@@ -107,6 +109,12 @@ export function PrbcIntegration({ view = "control" }: { view?: PrbcView }) {
             {c?.worker_alive ? t("workerOk") : t("workerDown")}
           </span>
           {c && <span className="hidden text-xs text-muted-foreground md:inline">{t("slaBadge", { n: c.sla_minutes, a: c.work_start, b: c.work_end })}</span>}
+          {(view === "people" || view === "settings") && (
+            <Button variant="outline" onClick={() => hrSync.mutate(undefined)} disabled={hrSync.isPending || c?.hr_sync_requested}
+              title={c?.hr_sync_at ? t("hrSyncAt", { at: new Date(c.hr_sync_at).toLocaleString() }) : undefined}>
+              <RefreshCcwDot className={cn("size-4", c?.hr_sync_requested && "animate-spin")} />{t("hrSyncNow")}
+            </Button>
+          )}
           <Button variant="outline" onClick={() => sync.mutate(undefined)} disabled={sync.isPending || c?.sync_requested}>
             <RefreshCcwDot className={cn("size-4", c?.sync_requested && "animate-spin")} />{t("syncNow")}
           </Button>

@@ -9,6 +9,7 @@ urlpatterns = [
     path("connection/", views.connection, name="connection"),
     path("connection/test/", views.test, name="test"),
     path("sync/", views.sync, name="sync"),
+    path("hr-sync/", views.hr_sync, name="hr-sync"),
     path("overview/", views.overview, name="overview"),
     path("people/", views.people_list, name="people"),
     path("people/<int:pk>/", views.person_edit, name="person-edit"),
