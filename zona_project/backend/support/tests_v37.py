@@ -130,6 +130,9 @@ class SlimTests(MediaBase):
 
     def test_open_question_and_attachment_kept(self):
         q = self.q(mid=90)  # uzatilgan, hal bo'lmagan
+        # q() — NOON (20.11) dan 1 soat oldin; slim.OPEN_KEEP (14 kun) 04.12 11:00 dan keyin uni «eski» qiladi — savol yangi bo'lsin
+        Message.objects.filter(pk=q.pk).update(created_at=timezone.now() - dt.timedelta(hours=1))
+        q.refresh_from_db()
         t = ScreenType.objects.create(title="Mod", count=1)
         a = self.photo(name="OPEN", msg=q, screen=t)
         b = self.photo(kind="prbc", name="ATT", age_h=24 * 10)
