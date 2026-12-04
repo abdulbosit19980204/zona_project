@@ -265,9 +265,10 @@ def hr_due(conn):
 
 def sync_hr_persons(client, stats, conn=None):
     """HR1 (egasi 04.12): PRBC HR'dagi barcha kadrlar (`/hr/persons/`, faqat GET) -> `Person`: PRBC id'lari, F.I.Sh., lavozim,
-    bo'lim, korxona, telefon, tabel, ishga kirgan / bo'shagan sana, holat. Moslash: HR id → PRBC xodim id → PRBC user id → tabel →
-    ism + telefon. Qo'lda bog'langan (link_manual) bog'lanishlar va qo'lda kiritilgan kod (code_manual) — tegilmaydi; JShShIR saqlanmaydi.
-    PRBC'ga hech narsa yozilmaydi."""
+    bo'lim, korxona, telefon, tabel, ishga kirgan / bo'shagan sana, holat. Moslash: HR id → PRBC xodim id → PRBC user id → tabel (ism
+    yoki korxona ham mos — tabel faqat korxona ichida yagona) → ism + telefon. Qo'lda bog'langan (link_manual) bog'lanishlar va qo'lda
+    kiritilgan kod (code_manual) — tegilmaydi; JShShIR saqlanmaydi; PRBC'ga hech narsa yozilmaydi. Tez: barcha yozuvlar bir marta
+    yuklanadi, faqat o'zgargani saqlanadi (birinchi ishga tushish 04.12 — 129,6 s edi)."""
     import time as _t
     t0 = _t.monotonic()
     try:
@@ -279,69 +280,91 @@ def sync_hr_persons(client, stats, conn=None):
         return None
     now = timezone.now()
     st = {"hr": len(rows), "new": 0, "updated": 0, "matched": 0, "left": 0}
-    used_users = set(Person.objects.exclude(prbc_user=None).values_list("prbc_user", flat=True))
-    for r in rows:
-        name = " ".join(str(r.get("full_name") or "").split())
-        if not name:
-            continue
-        emp = r.get("employee") if isinstance(r.get("employee"), dict) else {}
-        job, working = _employment(r)
-        uid = emp.get("user") if str(emp.get("user") or "").isdigit() else None
-        tab = str(job.get("tabel_number") or "").strip()
-        phone = str(r.get("phone") or "").strip()
-        p = (Person.objects.filter(prbc_hr_id=r["id"]).first()
-             or (Person.objects.filter(prbc_employee=emp["id"]).first() if emp.get("id") else None)
-             or (Person.objects.filter(prbc_user=int(uid)).first() if uid else None)
-             or (Person.objects.filter(tab_number=tab, prbc_hr_id=None).first() if tab else None))
-        if p is None:
-            cand = find_person(name, phone)
-            p = cand if cand is not None and cand.prbc_hr_id is None else None
-        values = {"prbc_hr_id": r["id"], "prbc_employee": emp.get("id") or None, "full_name": name,
-                  "position": str(job.get("position") or emp.get("position") or "").strip()[:200],
-                  "department": str(job.get("department") or "").strip()[:200], "company": str(job.get("legal_entity") or "").strip()[:200],
-                  "phone": phone[:32], "tab_number": tab[:40], "hired_on": _date(job.get("hire_date")),
-                  "hr_synced_at": now, "raw": {**{k: v for k, v in r.items() if k not in ("pinfl", "candidates", "twins", "lifecycle")}}}
-        if uid and (p is None or p.prbc_user in (None, int(uid))) and (int(uid) not in used_users or (p and p.prbc_user == int(uid))):
-            values["prbc_user"] = int(uid)
-        if not working:
-            values["left_on"] = _date(job.get("dismissal_date"))
-        if p is None:
-            p = Person.objects.create(full_name=name, name_key=name_key(name), status=Person.ACTIVE if working else Person.LEFT,
-                                      sources=["hr"], **{k: v for k, v in values.items() if k != "full_name" and v not in (None, "")})
-            if p.prbc_user:
-                used_users.add(p.prbc_user)
-            st["new"] += 1
-            stats["new"] += 1
-            _log(p, Change.NEW, f"Yangi (PRBC HR): {p.full_name}" + (f" — {p.position}" if p.position else ""))
-            continue
-        st["matched"] += 1
-        if p.prbc_hr_id and p.prbc_hr_id != r["id"]:
-            continue  # boshqa HR yozuvi (egizak) — birinchisi qoladi
-        values["sources"] = sorted({*(p.sources or []), "hr"})
-        if values.get("prbc_employee") and Person.objects.filter(prbc_employee=values["prbc_employee"]).exclude(pk=p.pk).exists():
-            values.pop("prbc_employee")  # boshqa kadrda — dublikat qilinmaydi
-        quiet = {k: values.pop(k) for k in ("hired_on", "left_on", "hr_synced_at", "raw") if k in values}  # sana / xom — jurnalsiz
-        try:
-            with transaction.atomic():
-                changed = _update(p, values, stats)
-                for k, v in quiet.items():
-                    if v is not None:
-                        setattr(p, k, v)
-                p.save(update_fields=[k for k, v in quiet.items() if v is not None] + ["updated_at"])
-        except Exception as e:  # noqa: BLE001 — bitta kadr xatosi butun sinxronni to'xtatmasin
-            log.warning("hr person %s: %s", r.get("id"), e)
-            continue
-        if values.get("prbc_user"):
-            used_users.add(values["prbc_user"])
-        if not working and p.status == Person.ACTIVE and not p.leave_task:
-            p.status, p.left_reason = Person.LEFT, "PRBC HR: ishdan bo'shagan"
-            p.left_on = p.left_on or values.get("left_on") or timezone.localdate()
-            p.save(update_fields=["status", "left_reason", "left_on", "updated_at"])
-            st["left"] += 1
-            stats["left"] += 1
-            _log(p, Change.LEFT, f"Bo'shagan: {p.full_name} (PRBC HR)")
-        elif changed:
-            st["updated"] += 1
+    people_ = list(Person.objects.all())
+    by_hr = {x.prbc_hr_id: x for x in people_ if x.prbc_hr_id}
+    by_emp = {x.prbc_employee: x for x in people_ if x.prbc_employee}
+    by_user = {x.prbc_user: x for x in people_ if x.prbc_user}
+    by_tab, by_phone, by_name = {}, {}, {}
+    for x in people_:
+        if x.tab_number:
+            by_tab.setdefault(x.tab_number, []).append(x)
+        if phone9(x.phone):
+            by_phone.setdefault(phone9(x.phone), []).append(x)
+        if x.name_key:
+            by_name.setdefault(x.name_key, []).append(x)
+    seen_ids = []
+    with transaction.atomic():
+        for r in rows:
+            name = " ".join(str(r.get("full_name") or "").split())
+            if not name:
+                continue
+            emp = r.get("employee") if isinstance(r.get("employee"), dict) else {}
+            job, working = _employment(r)
+            uid = int(emp["user"]) if str(emp.get("user") or "").isdigit() else None
+            eid = emp.get("id") or None
+            tab = str(job.get("tabel_number") or "").strip()[:40]
+            company = str(job.get("legal_entity") or "").strip()[:200]
+            phone = str(r.get("phone") or "").strip()[:32]
+            key = name_key(name)
+            p = by_hr.get(r["id"]) or (by_emp.get(eid) if eid else None) or (by_user.get(uid) if uid else None)
+            if p is None and tab:  # tabel korxona ichida yagona — ism yoki korxona ham mos bo'lsin
+                p = next((x for x in by_tab.get(tab, []) if not x.prbc_hr_id and (same_person(x.full_name, name) or (company and x.company == company))), None)
+            if p is None:
+                cands = [x for x in by_phone.get(phone9(phone), []) if not x.prbc_hr_id] if phone9(phone) else []
+                cands = cands or [x for x in by_name.get(key, []) if not x.prbc_hr_id]
+                p = cands[0] if len(cands) == 1 else None
+            if p is not None and p.prbc_hr_id and p.prbc_hr_id != r["id"]:
+                st["matched"] += 1
+                continue  # boshqa HR yozuvi (egizak) — birinchisi qoladi
+            seen_ids.append(r["id"])
+            raw = {k: v for k, v in r.items() if k not in ("pinfl", "candidates", "twins", "lifecycle")}
+            values = {"prbc_hr_id": r["id"], "full_name": name, "company": company, "phone": phone, "tab_number": tab,
+                      "position": str(job.get("position") or emp.get("position") or "").strip()[:200],
+                      "department": str(job.get("department") or "").strip()[:200]}
+            if eid and (by_emp.get(eid) in (None, p)):
+                values["prbc_employee"] = eid
+            if uid and (by_user.get(uid) in (None, p)) and (p is None or p.prbc_user in (None, uid)):
+                values["prbc_user"] = uid
+            hired, left_on = _date(job.get("hire_date")), (None if working else _date(job.get("dismissal_date")))
+            if p is None:
+                p = Person.objects.create(full_name=name, name_key=key, status=Person.ACTIVE if working else Person.LEFT, sources=["hr"],
+                                          hired_on=hired, left_on=left_on, raw=raw, hr_synced_at=now,
+                                          **{k: v for k, v in values.items() if k != "full_name" and v not in (None, "")})
+                for m_, k_ in ((by_hr, p.prbc_hr_id), (by_emp, p.prbc_employee), (by_user, p.prbc_user)):
+                    if k_:
+                        m_[k_] = p
+                st["new"] += 1
+                stats["new"] += 1
+                _log(p, Change.NEW, f"Yangi (PRBC HR): {p.full_name}" + (f" — {p.position}" if p.position else ""))
+                continue
+            st["matched"] += 1
+            values["sources"] = sorted({*(p.sources or []), "hr"})
+            try:
+                with transaction.atomic():
+                    changed = _update(p, values, stats)
+                    extra = {}
+                    for k, v in (("hired_on", hired), ("left_on", left_on), ("raw", raw)):
+                        if v not in (None, {}) and getattr(p, k) != v:
+                            setattr(p, k, v)
+                            extra[k] = v
+                    if extra:
+                        p.save(update_fields=[*extra, "updated_at"])
+            except Exception as e:  # noqa: BLE001 — bitta kadr xatosi butun sinxronni to'xtatmasin
+                log.warning("hr person %s: %s", r.get("id"), e)
+                continue
+            for m_, k_ in ((by_hr, p.prbc_hr_id), (by_emp, p.prbc_employee), (by_user, p.prbc_user)):
+                if k_:
+                    m_[k_] = p
+            if not working and p.status == Person.ACTIVE and not p.leave_task:
+                p.status, p.left_reason = Person.LEFT, "PRBC HR: ishdan bo'shagan"
+                p.left_on = p.left_on or left_on or timezone.localdate()
+                p.save(update_fields=["status", "left_reason", "left_on", "updated_at"])
+                st["left"] += 1
+                stats["left"] += 1
+                _log(p, Change.LEFT, f"Bo'shagan: {p.full_name} (PRBC HR)")
+            elif changed:
+                st["updated"] += 1
+        Person.objects.filter(prbc_hr_id__in=seen_ids).update(hr_synced_at=now)
     st["profiles"] = refresh_profiles()
     st["seconds"] = round(_t.monotonic() - t0, 1)
     stats["sources"]["hr_persons"] = st
