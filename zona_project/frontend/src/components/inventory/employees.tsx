@@ -5,7 +5,7 @@ import { AtSign, Download, FileDown, FileSignature, Laptop, Phone, Plus, Upload,
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { HrLink, type HrLabels } from "@/components/settings/hr-link";
+import { HrLeftBadge, HrLink, useHrCards, type HrLabels } from "@/components/settings/hr-link";
 import { errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
@@ -158,6 +158,7 @@ export function EmployeesView({ onShowItems, table }: { onShowItems: (employeeId
     ack: ack && ack !== "contact" ? ack : undefined, contact: ack === "contact" ? 0 : undefined };
   const list = useQuery({ queryKey: ["inv", "employees", "list", params], queryFn: () => inv.employees({ ...params, limit: 5000 }) });
   const rows = useMemo(() => list.data?.results ?? [], [list.data]);
+  const hrCards = useHrCards("inv_employee").data;  // HR3: PRBC kadri — bo'shagan belgisi bir manbadan
   const noBranch = t("Filialsiz");
   const byBranch = useMemo(() => {
     const m = new Map<string, number>();
@@ -266,8 +267,8 @@ export function EmployeesView({ onShowItems, table }: { onShowItems: (employeeId
               <tbody>
                 {rows.slice(0, limit).map((e) => (
                   <tr key={e.id} onClick={() => setEdit(e)} className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
-                    <td className="px-3 py-2.5 font-medium">{e.full_name}</td>
-                    <td className="px-2 text-muted-foreground">{e.position || "—"}</td>
+                    <td className="px-3 py-2.5 font-medium">{e.full_name}<HrLeftBadge card={hrCards?.[String(e.id)]} label={t("Bo'shagan")} /></td>
+                    <td className="px-2 text-muted-foreground">{hrCards?.[String(e.id)]?.position || e.position || "—"}</td>
                     <td className="whitespace-nowrap px-2 text-muted-foreground">{e.phone || <span className="text-warning">—</span>}</td>
                     <td className="px-2 text-muted-foreground">{e.telegram ? `@${e.telegram}` : <span className="text-warning">—</span>}</td>
                     <td className="px-2">{e.branch_name || <span className="text-warning">{t("filialsiz")}</span>}</td>
@@ -293,8 +294,8 @@ export function EmployeesView({ onShowItems, table }: { onShowItems: (employeeId
               {e.full_name.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold">{e.full_name}</div>
-              <div className="truncate text-xs text-muted-foreground">{[e.position, e.project, e.department].filter(Boolean).join(" · ") || "—"}</div>
+              <div className="truncate font-semibold">{e.full_name}<HrLeftBadge card={hrCards?.[String(e.id)]} label={t("Bo'shagan")} /></div>
+              <div className="truncate text-xs text-muted-foreground">{[hrCards?.[String(e.id)]?.position || e.position, e.project, e.department].filter(Boolean).join(" · ") || "—"}</div>
               <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                 <span>{e.branch_name || <span className="text-warning">{t("filialsiz")}</span>}</span>
                 {e.phone && <span className="inline-flex items-center gap-1"><Phone className="size-3" />{e.phone}</span>}

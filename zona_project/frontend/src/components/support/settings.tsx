@@ -5,7 +5,7 @@ import { ChevronDown, History, Link2, LogOut, Plus, Save, Search, Send, ShieldCh
 import { useState } from "react";
 
 import { ConfirmDialog, FormRow } from "@/components/qrdrive/common";
-import { HrLink, useHrLabels, type HrLabels } from "@/components/settings/hr-link";
+import { HrLeftBadge, HrLink, useHrCards, useHrLabels, type HrLabels } from "@/components/settings/hr-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -684,10 +684,20 @@ function TgLinkCell({ u, t }: { u: TgUserInfo; t: ST }) {
 /* ---------------------------------------------------------------- xodimlar */
 function StaffSection({ t }: { t: ST }) {
   const q = useQuery({ queryKey: ["support", "staff"], queryFn: supportApi.staff });
+  const hr = useHrLabels();
+  const hrCards = useHrCards("member").data;
   const teams = Array.from(new Set((q.data ?? []).map((s) => s.team).filter(Boolean)));
   const columns: Column<StaffRow>[] = [
     { key: "name", header: t("staff"), sort: (s) => s.name.toLowerCase(),
-      cell: (s) => <div className="min-w-40 font-medium">{s.name}<div className="text-xs font-normal text-muted-foreground">{s.role}</div></div> },
+      cell: (s) => {
+        const c = s.type === "member" ? hrCards?.[String(s.id)] : undefined;  // HR3: PRBC kadri — lavozim / holat bir manbadan
+        return (
+          <div className="min-w-40 font-medium">{s.name}<HrLeftBadge card={c} label={hr.left} />
+            <div className="text-xs font-normal text-muted-foreground">{s.role}</div>
+            {c && c.position && c.position !== s.role && <div className="text-[11px] font-normal text-muted-foreground">PRBC: {[c.position, c.department].filter(Boolean).join(" · ")}</div>}
+          </div>
+        );
+      } },
     { key: "team", header: t("team"), sort: (s) => s.team || null,
       cell: (s) => (s.team ? <Badge variant="outline" className="font-normal">{s.team}</Badge> : <span className="text-xs text-muted-foreground">—</span>) },
     { key: "level", header: "L", sort: (s) => s.level || null, cell: (s) => <span className="text-xs">{s.level}</span> },

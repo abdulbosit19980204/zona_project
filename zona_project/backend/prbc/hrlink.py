@@ -58,6 +58,37 @@ def can_edit(user, target, obj=None):
     return modules.allowed(user, TARGETS[target]["module"], modules.EDIT)
 
 
+def can_view(user, target, obj=None):
+    """HR3: kadr kartasini ko'rish — yozuv turi modulida kamida ko'rish darajasi (inventar — o'z filiallari doirasida)."""
+    from zona import modules
+    if not (user and user.is_authenticated) or target not in TARGETS:
+        return False
+    if modules.is_admin(user):
+        return True
+    if target == "inv_employee":
+        from inventory.access import branch_scope, level_of
+        if level_of(user) is None:
+            return False
+        ids = branch_scope(user) if obj is not None else None
+        return ids is None or obj.branch_id in ids
+    return modules.allowed(user, TARGETS[target]["module"], modules.VIEW)
+
+
+def cards(user, target):
+    """HR3: {yozuv id: qisqa kadr kartasi} — shu turdagi kadrga bog'langan (qo'lda yoki avtomatik) hamma yozuv uchun."""
+    qs = Person.objects.filter(**{f"{target}__isnull": False})
+    if target == "inv_employee":
+        from inventory.access import branch_scope
+        ids = branch_scope(user)
+        if ids is not None:
+            qs = qs.filter(inv_employee__branch_id__in=ids)
+    out = {}
+    for p in qs.only("id", "full_name", "position", "department", "company", "phone", "tab_number", "status", "left_on",
+                     "prbc_hr_id", f"{target}_id"):
+        out[getattr(p, f"{target}_id")] = card(p)
+    return out
+
+
 def card(p):
     from zona.serializers import _person_card
     return _person_card(p) if p else None

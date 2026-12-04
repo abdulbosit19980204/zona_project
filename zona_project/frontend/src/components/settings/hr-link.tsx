@@ -17,7 +17,24 @@ export interface HrLabels {
   fields: Record<string, string>;
 }
 
-interface HrState { person: PersonCard | null; manual: string[]; fields: string[]; values?: Record<string, string> }
+interface HrState { person: PersonCard | null; manual: string[]; fields: string[]; values?: Record<string, string>; can_edit?: boolean }
+export type HrCards = Record<string, PersonCard>;
+
+/** HR3: ro'yxatlar uchun {yozuv id: kadr kartasi} — kadr ma'lumoti va bo'shagan belgisi bir manbadan (prbc.Person). Ruxsat yo'q — bo'sh. */
+export function useHrCards(target: HrTarget) {
+  return useQuery({
+    queryKey: ["hr", "cards", target],
+    queryFn: async () => (await api.get<{ items: HrCards }>("hr/cards/", { params: { target } })).data.items,
+    staleTime: 5 * 60_000, retry: false,
+  });
+}
+
+/** HR3: bo'shagan kadr belgisi (sana bilan). */
+export function HrLeftBadge({ card, label }: { card?: PersonCard | null; label: string }) {
+  if (!card || card.status !== "left") return null;
+  const d = card.left_on ? ` ${card.left_on.slice(8, 10)}.${card.left_on.slice(5, 7)}.${card.left_on.slice(0, 4)}` : "";
+  return <LeftBadge text={label + d} />;
+}
 type HrRow = PersonCard & { taken: { id: number; label: string } | null };
 
 /** Panel (next-intl) uchun matnlar. Inventar sahifasi o'z tarjimasi bilan HrLabels beradi. */
@@ -73,6 +90,7 @@ export function HrLink({ target, id, labels, onFilled, compact, readOnly, autoEd
     try {
       const r = (await api.post<HrState>("hr/link/", { target, id, person, move })).data;
       qc.setQueryData(key, r);
+      qc.invalidateQueries({ queryKey: ["hr", "cards", target] });
       if (r.values && person) onFilled?.(r.values);
       toast.success(labels.linked);
       setEditing(false);
@@ -90,6 +108,7 @@ export function HrLink({ target, id, labels, onFilled, compact, readOnly, autoEd
   };
 
   const p = st.data?.person;
+  const locked = readOnly || st.data?.can_edit === false;
   const manual = (st.data?.manual ?? []).map((f) => labels.fields[f] ?? f);
   return (
     <div className="grid gap-1.5">
@@ -103,7 +122,7 @@ export function HrLink({ target, id, labels, onFilled, compact, readOnly, autoEd
               {manual.length > 0 && <div className="text-[11px] text-muted-foreground">{labels.manual}: {manual.join(", ")}</div>}
             </div>
           ) : <span className="text-xs text-muted-foreground">{st.isLoading ? "…" : labels.none}</span>}
-          {!readOnly && (
+          {!locked && (
             <div className="flex shrink-0 gap-2">
               <button type="button" className="text-xs text-primary underline" onClick={() => setEditing(true)}>{labels.change}</button>
               {p && <button type="button" className="text-xs text-muted-foreground underline" disabled={busy} onClick={() => send(null)}>{labels.unlink}</button>}

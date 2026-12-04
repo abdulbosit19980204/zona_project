@@ -31,6 +31,11 @@ hammasi shu yerdagi xodim va jamoalardan olinadi.
   (6 soatda) yangilanadi; qo'lda o'zgartirilgan maydon ustidan yozilmaydi (oynada «Qo'lda o'zgartirilgan» deb ko'rinadi).
   **Ism o'zgartirilmaydi** — yo'naltirish, javob matnlari va jamoa ro'yxatlari xodim ismiga tayanadi (PRBC'dagi F.I.Sh.
   kartada ko'rinadi). Huquq: Mas'uliyat platformasida **Tahrirlash** yoki undan yuqori.
+- **Kadr ma'lumoti bir manbadan (HR3, 04.12).** Xodim kadrga bog'langan bo'lsa (qo'lda yoki avtomatik): **Xodim 360°** o'ng
+  panelida «PRBC kadri» — F.I.Sh., lavozim, bo'lim, tabel, telefon, holat PRBC'dan (har sinxronda yangi); **Xodimlar** ro'yxatida
+  lavozim PRBC'dagidan farq qilsa — «PRBC: lavozim · bo'lim» qatori. Kadr **ishdan bo'shagan** bo'lsa — hamma joyda qizil
+  «Bo'shagan (sana)» belgisi, Xodim 360° da esa «mas'uliyatlari va vazifalarini boshqa xodimga o'tkazing» ogohlantirishi va egasi
+  bo'lgan jarayonlar ro'yxati (bosilsa — xaritada ochiladi). Ko'rish — Mas'uliyat platformasida kamida **Ko'rish** darajasi.
 - **Jamoa** (masalan, Pro-target, Supervayzerlar, IT support) — a'zolari (kontaktlar) bilan. Jamoa mas'ul bo'lsa,
   javobda a'zolar belgilanadi; vazifa ijrochisi a'zolardan PRBC'da topilgani.
 - **Jamoa a'zosi (yakka xodim).** O'z kartochkasi bor xodim jamoa ishini ham bajarsa (masalan, Kamoliddin va Timur —

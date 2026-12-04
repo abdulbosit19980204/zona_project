@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
 import { MemberAvatar } from "@/components/common/member-avatar";
+import { HrLeftBadge, useHrCards, type HrCards } from "@/components/settings/hr-link";
 import { LoadBar } from "@/components/common/time";
 import { EmptyState, Page, PageHeader } from "@/components/common/page";
 import { ZoneIcon } from "@/components/common/zone-icon";
@@ -75,6 +76,7 @@ export function Employees() {
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<MemberLevel | "all">("all");
   const [edit, setEdit] = useState<Member | null | undefined>(undefined);
+  const hrCards = useHrCards("member");
   const q = norm(query.trim());
   const members = model.memberOrder.filter(inScope);
   const list = members
@@ -135,7 +137,7 @@ export function Employees() {
 
       {!list.length && <EmptyState icon={Users} title={t("common.nothingFound")} />}
       <div className="grid gap-4 xl:grid-cols-2">
-        {list.map((m) => <PersonCard key={m.id} m={m} model={model} canEdit={can.edit} onEdit={() => setEdit(m)} />)}
+        {list.map((m) => <PersonCard key={m.id} m={m} model={model} canEdit={can.edit} onEdit={() => setEdit(m)} hr={hrCards.data} />)}
       </div>
       <MemberDialog open={edit !== undefined} onOpenChange={(o) => !o && setEdit(undefined)} member={edit ?? undefined} />
     </Page>
@@ -150,8 +152,9 @@ function PersonChip({ m }: { m: Member }) {
   );
 }
 
-function PersonCard({ m, model, canEdit, onEdit }: { m: Member; model: Model; canEdit: boolean; onEdit: () => void }) {
+function PersonCard({ m, model, canEdit, onEdit, hr }: { m: Member; model: Model; canEdit: boolean; onEdit: () => void; hr?: HrCards }) {
   const t = useTranslations();
+  const card = hr?.[String(m.id)];
   const cov = useMemo(() => coverageOf(model, m.id), [model, m.id]);
   const dept = m.department ? model.dept.get(m.department) : undefined;
   const team = m.team ? model.team.get(m.team) : undefined;
@@ -168,8 +171,12 @@ function PersonCard({ m, model, canEdit, onEdit }: { m: Member; model: Model; ca
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/employees/${m.id}`} className="text-base font-semibold hover:text-primary">{m.name}</Link>
             <LevelBadge level={m.level} />
+            <HrLeftBadge card={card} label={t("settings.hrLeft")} />
           </div>
           <div className="text-sm text-muted-foreground">{m.role}</div>
+          {card && card.position && card.position !== m.role && (
+            <div className="truncate text-xs text-muted-foreground">{t("settings.hrPrbcLine")}: {[card.position, card.department].filter(Boolean).join(" · ")}</div>
+          )}
           <div className="text-xs text-muted-foreground">{[dept?.name, team?.name].filter(Boolean).join(" / ")}</div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">

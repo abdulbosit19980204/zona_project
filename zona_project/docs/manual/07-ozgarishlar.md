@@ -4,6 +4,9 @@
 
 ## 2026-12-04
 
+- **Kadr ma'lumoti bir manbadan (HR3).** Xodim 360°: «PRBC kadri» bo'limi (lavozim, bo'lim, tabel, telefon, holat — PRBC'dan) va
+  bo'shagan kadr uchun «mas'uliyatlarini o'tkazing» ro'yxati; Mas'uliyat Xodimlar, Support → Xodimlar va inventar ro'yxatida PRBC
+  lavozimi va qizil «Bo'shagan (sana)» belgisi. Lavozim PRBC'da o'zgarsa — keyingi kadrlar sinxronidan keyin hamma sahifada yangi.
 - **PRBC kadri — a'zo, inventar xodimi, support kontakti (HR2, 2-qism).** Mas'uliyat xodimi oynasida, inventar xodimi oynasida va
   Support → Sozlamalar → Xodimlar jadvalida «PRBC kadri» tanlovi: lavozim / bo'lim / telefon (inventar va kontaktda F.I.Sh. ham, a'zoda
   email) kadrdan va har sinxronda yangilanadi; qo'lda o'zgartirilgani saqlanadi; a'zo ismi o'zgartirilmaydi. Huquq — modul darajasi.

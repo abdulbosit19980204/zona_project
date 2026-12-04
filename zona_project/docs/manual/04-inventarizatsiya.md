@@ -50,6 +50,8 @@ ishlaydi (`/inventory`), boshqaruvchi — kompyuter ko'rinishida (`/inv`).
   kadrni tanlang: F.I.Sh., lavozim, bo'lim, telefon kadrdan yoziladi va har kadrlar sinxronida (6 soatda) yangilanadi; qo'lda
   o'zgartirilgan maydon ustidan yozilmaydi. Bog'lay oladi: boshqaruvchi (IT) — hammasini, filial xodimi — o'z filiali xodimlarini;
   rahbar (faqat ko'rish) — ko'radi. Kadr bo'shagan bo'lsa — qizil «Bo'shagan» belgisi.
+- **Ro'yxatda (HR3).** Kadrga bog'langan (qo'lda yoki avtomatik) xodimning lavozimi PRBC'dan ko'rsatiladi (bog'lanmagan —
+  o'zimizdagi), bo'shagan kadr — ism yonida qizil «Bo'shagan (sana)». Filial xodimi faqat o'z filiallari kadr ma'lumotini ko'radi.
 - **Tasdiqnoma:** xodim havolani ochib, o'ziga biriktirilgan qurilmalarni ko'radi va imzo bilan tasdiqlaydi yoki
   e'tiroz yozadi. Qurilmalar keyin o'zgarsa — tasdiqnoma "eskirgan" bo'ladi.
 - **Havolani IT bo'limi yuboradi** (ichki tizim orqali), filial xodimi emas. Shuning uchun alohida "Tasdiqnomalar"

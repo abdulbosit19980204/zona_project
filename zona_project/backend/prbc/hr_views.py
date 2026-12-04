@@ -47,10 +47,12 @@ def link_view(request):
     obj = hrlink.model_of(target).objects.filter(pk=data.get("id")).first() if target and str(data.get("id") or "").isdigit() else None
     if obj is None:
         return Response({"detail": "Topilmadi"}, status=404)
+    if request.method == "GET":  # HR3: ko'rish — modulda ko'rish darajasi; tahrirlash huquqi javobda
+        if not hrlink.can_view(request.user, target, obj):
+            return Response({"detail": "Ruxsat yo'q."}, status=403)
+        return Response({**hrlink.state(target, obj), "can_edit": hrlink.can_edit(request.user, target, obj)})
     if not hrlink.can_edit(request.user, target, obj):
         return Response({"detail": "Ruxsat yo'q."}, status=403)
-    if request.method == "GET":
-        return Response(hrlink.state(target, obj))
     person = None
     if data.get("person"):
         person = Person.objects.filter(pk=data.get("person")).first()
@@ -61,4 +63,13 @@ def link_view(request):
     except hrlink.Conflict as e:
         return Response({"detail": f"Bu kadr «{e.label}» ga bog'langan.", "taken": e.label}, status=409)
     obj.refresh_from_db()
-    return Response({**hrlink.state(target, obj), "values": values})
+    return Response({**hrlink.state(target, obj), "values": values, "can_edit": True})
+
+
+@zona_api(["GET"], [IsAuthenticatedUser])
+def cards_view(request):
+    """HR3: ?target= — ro'yxatlar uchun {yozuv id: kadr kartasi} (bitta so'rovda; bo'shagan kadr belgisi shundan)."""
+    target = _target(request, request.query_params)
+    if not target or not hrlink.can_view(request.user, target):
+        return Response({"detail": "Ruxsat yo'q."}, status=403)
+    return Response({"items": hrlink.cards(request.user, target)})

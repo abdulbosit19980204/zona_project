@@ -167,6 +167,8 @@ bog'langani (bo'shagan bo'lsa — qizil «Bo'shagan»). **«tanlash»** — ism,
 tanlang: kontaktning haqiqiy ismi (F.I.Sh.), lavozimi, bo'limi va telefoni kadrdan yoziladi va har kadrlar sinxronida (6 soatda)
 yangilanadi; qo'lda o'zgartirilgan maydon ustidan yozilmaydi. Kadr boshqa kontaktga bog'langan bo'lsa — ko'chirishni so'raydi.
 Huquq: Support bot modulida **Tahrirlash** yoki undan yuqori.
+**Xodimlar ro'yxati (HR3).** Mas'uliyat xodimi kadrga bog'langan bo'lsa — lavozimi PRBC'dagidan farq qilganda «PRBC: lavozim ·
+bo'lim» qatori, kadr bo'shagan bo'lsa — qizil «Bo'shagan (sana)» belgisi.
 
 ![Umumiy sozlamalar](img/sup-umumiy.jpg)
 

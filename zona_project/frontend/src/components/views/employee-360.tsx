@@ -16,6 +16,7 @@ import { MemberDialog } from "@/components/forms/member-dialog";
 import { AuthorityDialog } from "@/components/forms/structure-dialogs";
 import { layoutRadial, radialEdgeTypes, radialNodeTypes } from "@/components/graph/radial";
 import { PanelSection } from "@/components/panels/info-panels";
+import { HrLink, useHrCards, useHrLabels } from "@/components/settings/hr-link";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCan, useModel } from "@/hooks/use-org";
@@ -71,6 +72,9 @@ export function Employee360({ memberId }: { memberId: number }) {
   const [edit, setEdit] = useState(false);
   const [authority, setAuthority] = useState<Authority | null | undefined>(undefined);
   const analysis = useMutation({ mutationFn: () => aiApi.person(memberId, locale) });
+  const hrLabels = useHrLabels();
+  const hrCards = useHrCards("member");
+  const tS = useTranslations("settings");
   const m = model.member.get(memberId);
   const order = model.memberOrder;
   const idx = order.findIndex((x) => x.id === memberId);
@@ -113,6 +117,27 @@ export function Employee360({ memberId }: { memberId: number }) {
           <MemberAvatar member={m} size={48} />
           <div className="min-w-0"><h2 className="font-semibold">{m.name}</h2><p className="text-[13px] text-muted-foreground">{m.role}</p></div>
         </div>
+        {hrCards.data?.[String(m.id)]?.status === "left" && (() => {
+          const c = hrCards.data[String(m.id)];
+          const owned = links.filter((l) => l.roles.has("owner"));
+          const date = c.left_on ? ` ${c.left_on.slice(8, 10)}.${c.left_on.slice(5, 7)}.${c.left_on.slice(0, 4)}` : "";
+          return (
+            <div className="border-b bg-destructive/5 px-5 py-3 text-[13px]">
+              <p className="font-medium text-destructive">{tS("hrLeftTransfer", { date })}</p>
+              {owned.length > 0 && <p className="mt-1.5 text-xs text-muted-foreground">{tS("hrOwned")} ({owned.length}):</p>}
+              {owned.slice(0, 12).map((l) => (
+                <Link key={l.processId} href={`/organization?focus=process:${l.processId}`} className="-mx-2 block truncate rounded px-2 py-0.5 hover:bg-muted">
+                  {model.process.get(l.processId)?.name}
+                </Link>
+              ))}
+            </div>
+          );
+        })()}
+        {!m.is_team && (
+          <PanelSection title={hrLabels.title}>
+            <HrLink target="member" id={m.id} labels={hrLabels} compact readOnly={!can.edit} />
+          </PanelSection>
+        )}
         <PanelSection title={t("panel.contacts")}>
           <ContactLinks contact={m} empty={t("panel.noContacts")} />
         </PanelSection>

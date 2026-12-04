@@ -124,3 +124,35 @@ class ApiTests(HrLinkBase):
         self.assertEqual(c.post("/api/hr/link/", {"target": "inv_employee", "id": self.emp.pk, "person": self.p.pk}, format="json").status_code, 403)
         Employee.objects.filter(pk=self.emp.pk).update(branch=b1)
         self.assertEqual(c.post("/api/hr/link/", {"target": "inv_employee", "id": self.emp.pk, "person": self.p.pk}, format="json").status_code, 200)
+
+
+class CardsTests(HrLinkBase):
+    """HR3: kadr ma'lumoti bir manbadan — ro'yxatlar uchun kartalar, ko'rish huquqi bilan; lavozim PRBC'da o'zgarsa — keyingi
+    sinxrondan keyin kartada yangi (avtomatik bog'langan yozuv ham)."""
+
+    def test_cards_view_right_and_position_change(self):
+        Person.objects.filter(pk=self.p.pk).update(member=self.member)        # avtomatik bog'langan (link_manual=False)
+        viewer = self.client_for({"zona": "view"})
+        r = viewer.get("/api/hr/cards/", {"target": "member"})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["items"][self.member.pk]["position"], "IT mutaxassis")
+        r = viewer.get("/api/hr/link/", {"target": "member", "id": self.member.pk})
+        self.assertEqual((r.status_code, r.data["can_edit"], r.data["person"]["full_name"]), (200, False, "GANIYEV XUSNIDDIN"))
+        self.assertEqual(viewer.post("/api/hr/link/", {"target": "member", "id": self.member.pk, "person": None}, format="json").status_code, 403)
+        Person.objects.filter(pk=self.p.pk).update(position="IT bo'lim boshlig'i", status=Person.LEFT)
+        item = viewer.get("/api/hr/cards/", {"target": "member"}).data["items"][self.member.pk]
+        self.assertEqual((item["position"], item["status"]), ("IT bo'lim boshlig'i", "left"))
+        self.assertEqual(self.client_for({"support": "view"}).get("/api/hr/cards/", {"target": "member"}).status_code, 403)
+
+    def test_inventory_cards_scoped_by_branch(self):
+        from inventory.models import Access, Branch
+        b1, b2 = Branch.objects.create(code="B1", name="Filial 1"), Branch.objects.create(code="B2", name="Filial 2")
+        c = self.client_for({"inventory": "edit"})
+        u = get_user_model().objects.order_by("-pk").first()
+        Access.objects.create(user=u, level=Access.COLLECTOR).branches.add(b1)
+        Employee.objects.filter(pk=self.emp.pk).update(branch=b2)
+        Person.objects.filter(pk=self.p.pk).update(inv_employee=self.emp)
+        self.assertEqual(c.get("/api/hr/cards/", {"target": "inv_employee"}).data["items"], {})
+        self.assertEqual(c.get("/api/hr/link/", {"target": "inv_employee", "id": self.emp.pk}).status_code, 403)
+        Employee.objects.filter(pk=self.emp.pk).update(branch=b1)
+        self.assertIn(self.emp.pk, c.get("/api/hr/cards/", {"target": "inv_employee"}).data["items"])
