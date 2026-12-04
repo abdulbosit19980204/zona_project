@@ -184,7 +184,8 @@ class SpeedTests(FlowBase):
         self.assertLessEqual(c.timeout, 12)
         with mock.patch.object(c, "call", return_value=[]) as call:
             c.get_updates(5)
-        self.assertLessEqual(call.call_args.kwargs["timeout"], 15)
+        # AN40 (3), PM 04.12: long-poll 8 s + 20 s (oldin ≤ 15 s — uzilishlar aynan 13 s da edi; kech javob / osilish farqlanadi)
+        self.assertLessEqual(call.call_args.kwargs["timeout"], 28)
 
     def test_network_retry_is_fast(self):
         import time
