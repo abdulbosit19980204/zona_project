@@ -10,6 +10,8 @@ import { useModel, useOrgMutation } from "@/hooks/use-org";
 import { orgApi } from "@/lib/api/endpoints";
 import type { Member, MemberLevel } from "@/lib/api/types";
 
+import { HrLink, useHrLabels } from "../settings/hr-link";
+
 import { CheckboxField, fromId, FormDialog, NONE, NumberField, Row, SelectField, TextareaField, TextField, toId } from "./form-kit";
 import { departmentOptions, memberOptions, teamOptions } from "./options";
 import { TeamContacts } from "./team-contacts";
@@ -78,6 +80,7 @@ export function MemberDialog({ open, onOpenChange, member, presetDepartment }: {
   const remove = useOrgMutation(() => orgApi.members.remove(member!.id), t("common.deleted"));
   const managers = memberOptions(model, t("common.none")).filter((o) => o.value !== String(member?.id));
   const isTeam = useWatch({ control: form.control, name: "is_team" });
+  const hrLabels = useHrLabels();
   const teamsOf = [{ value: NONE, label: t("common.none") },
     ...model.memberOrder.filter((m) => m.is_team && m.id !== member?.id).map((m) => ({ value: String(m.id), label: m.name }))];
 
@@ -103,6 +106,10 @@ export function MemberDialog({ open, onOpenChange, member, presetDepartment }: {
         <SelectField control={form.control} name="manager" label={t("forms.member.manager")} options={managers} />
         <TextField control={form.control} name="location" label={t("forms.member.location")} />
       </Row>
+      {member && !member.is_team && (
+        <HrLink target="member" id={member.id} labels={hrLabels}
+          onFilled={(v) => (["role", "phone", "email"] as const).forEach((k) => v[k] && form.setValue(k, v[k], { shouldDirty: true }))} />
+      )}
       <Row>
         <TextField control={form.control} name="phone" label={t("forms.phone")} placeholder="+998 90 123 45 67" />
         <TextField control={form.control} name="telegram" label="Telegram" placeholder="username" />

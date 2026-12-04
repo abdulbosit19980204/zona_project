@@ -16,6 +16,7 @@ from zona.api import ZonaViewSet, zona_api
 from zona.crypto import decrypt, encrypt, mask
 from zona.models import Member, Profile, TeamContact
 from zona.permissions import CanView, IsZonaAdmin, ReadOrEdit, has_role
+from zona.serializers import _person_card
 
 from . import ocr, runner
 from .engine import ai_quota_left, decide, detect_lang, to_html
@@ -2090,8 +2091,12 @@ def support_task_test(request):
 
 
 # ====================================================================== Telegram foydalanuvchilar <-> kontaktlar
-def _tg_user(u):
+def _tg_user(u, person=False):
+    """person: HR2 — bog'langan PRBC kadri (ro'yxatda oldindan yuklangan; False — shu yerda so'raladi)."""
     from .engine import supervisor_of
+    if person is False:
+        from prbc.models import Person
+        person = Person.objects.filter(tg_user=u).first()
     sp = u.staff_person
     sv = supervisor_of(u) if sp else None
     return {"id": u.id, "name": u.name, "username": u.username, "is_staff": u.is_staff,
@@ -2101,7 +2106,8 @@ def _tg_user(u):
             "supervisor": sv.name if sv else "", "link": u.staff_link,
             "questions": u.n_questions if hasattr(u, "n_questions") else u.messages.filter(kind=Message.QUESTION).count(),
             "last_seen": u.last_seen, "msg_count": u.msg_count, "tg_id": u.tg_id,
-            "real_name": u.real_name, "position": u.position, "department": u.department, "phone": u.phone}
+            "real_name": u.real_name, "position": u.position, "department": u.department, "phone": u.phone,
+            "person_card": _person_card(person) if person else None}
 
 
 @zona_api(["GET"], [CanView])
@@ -2110,7 +2116,9 @@ def tg_users(request):
     if request.query_params.get("unlinked") == "1":
         qs = qs.filter(staff_person__isnull=True, member__isnull=True, contact__isnull=True)
     qs = qs.annotate(n_questions=Count("messages", filter=Q(messages__kind=Message.QUESTION)))  # bitta so'rovda
-    return Response([_tg_user(u) for u in qs.order_by("-last_seen")[:5000]])
+    from prbc.models import Person
+    persons = {p.tg_user_id: p for p in Person.objects.filter(tg_user__isnull=False)}
+    return Response([_tg_user(u, persons.get(u.id)) for u in qs.order_by("-last_seen")[:5000]])
 
 
 @zona_api(["POST"], [ReadOrEdit])

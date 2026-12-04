@@ -259,6 +259,12 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
   nofaol qilinadi, bo'shash vazifasiga undagi qurilmalar ro'yxati izoh bo'lib yoziladi.
 - Har shaxsni zona kontakti, xodim, inventar xodimi va Telegram foydalanuvchisiga bog'lash mumkin; agent kodi
   ("Toshkent K1") qo'lda tuzatiladi.
+- **Kadrga bog'lash har joyda (HR2, 04.12).** Panel foydalanuvchisi (Sozlamalar → Foydalanuvchilar), Mas'uliyat a'zosi (xodim
+  oynasi), inventar xodimi (xodim oynasi) va support kontakti (Support → Sozlamalar → Xodimlar) — **«PRBC kadri»** qidiruvidan
+  tanlanadi. Maydonlar kadrdan yoziladi va har kadrlar sinxronidan keyin yangilanadi; foydalanuvchi qo'lda o'zgartirgan maydon
+  (joriy qiymat biz oxirgi yozgandan farq qiladi) ustidan yozilmaydi; PRBC'dagi bo'sh qiymat mavjudini o'chirmaydi. Shu yo'l bilan
+  bog'langan kadr «qo'lda bog'langan» hisoblanadi (avtomatik moslash o'zgartirmaydi); bog'lash / uzish / ko'chirish — Xodimlar
+  tarixida. Avtomatik (ism / telefon bo'yicha) bog'langan eski yozuvlarning maydonlari o'zgartirilmaydi — kadrni tanlab tasdiqlang.
 
 ## Mijoz holati (jonli tekshiruv)
 

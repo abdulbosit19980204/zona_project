@@ -26,6 +26,11 @@ hammasi shu yerdagi xodim va jamoalardan olinadi.
 ## Xodim va jamoa (mas'ul sifatida)
 
 - **Xodim** (masalan, Saidabror, Xusniddin) — Telegram username'i bilan; PRBC'dagi shaxsga bog'lanadi.
+- **PRBC kadri (HR2, 04.12).** Xodim oynasida (mavjud xodim, jamoa emas) **«PRBC kadri»** — ism, tabel, telefon yoki bo'lim
+  bo'yicha qidirib kadrni tanlang. Bog'langanda **lavozim, telefon, email** kadrdan yoziladi va har kadrlar sinxronida
+  (6 soatda) yangilanadi; qo'lda o'zgartirilgan maydon ustidan yozilmaydi (oynada «Qo'lda o'zgartirilgan» deb ko'rinadi).
+  **Ism o'zgartirilmaydi** — yo'naltirish, javob matnlari va jamoa ro'yxatlari xodim ismiga tayanadi (PRBC'dagi F.I.Sh.
+  kartada ko'rinadi). Huquq: Mas'uliyat platformasida **Tahrirlash** yoki undan yuqori.
 - **Jamoa** (masalan, Pro-target, Supervayzerlar, IT support) — a'zolari (kontaktlar) bilan. Jamoa mas'ul bo'lsa,
   javobda a'zolar belgilanadi; vazifa ijrochisi a'zolardan PRBC'da topilgani.
 - **Jamoa a'zosi (yakka xodim).** O'z kartochkasi bor xodim jamoa ishini ham bajarsa (masalan, Kamoliddin va Timur —

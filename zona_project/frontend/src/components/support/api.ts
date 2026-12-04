@@ -1,5 +1,6 @@
 /** Support bot API (/api/support/...). */
 import { api } from "@/lib/api/client";
+import type { PersonCard } from "@/lib/api/types";
 
 export type Mode = "off" | "collect" | "shadow" | "live";
 export type EntryStatus = "new" | "review" | "approved" | "rejected" | "archived";
@@ -196,7 +197,7 @@ export interface AISuggestion {
 export interface TgUserInfo {
   id: number; name: string; username: string; is_staff: boolean; staff_name: string; staff_person: number | null;
   staff_person_name: string; staff_person_role: string; project: string; supervisor: string; link: string; questions: number;
-  last_seen: string; msg_count?: number;
+  last_seen: string; msg_count?: number; person_card?: PersonCard | null;
 }
 export interface StaffPersonHit { id: number; name: string; role: string; project: string; territory: string; manager: string }
 export interface ImageTypes {

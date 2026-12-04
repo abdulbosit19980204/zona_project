@@ -13,6 +13,7 @@ urlpatterns = [
     path("api/nsi/", include("nsi.urls")),
     path("api/inventory/", include("inventory.urls")),
     path("api/prbc/", include("prbc.urls")),
+    path("api/hr/", include("prbc.hr_urls")),  # HR2: kadr tanlash va bog'lash (huquq — yozuv turi moduli bo'yicha)
     path("api/onec/", include("onec.urls")),
     path("api/docs/", include("zona.docs")),  # qo'llanma (docs/manual/*.md)
     path("", include("zona.urls")),  # boshqa loyihada odatda: path("zona/", include("zona.urls"))

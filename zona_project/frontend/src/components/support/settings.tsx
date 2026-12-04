@@ -1,10 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, History, Link2, LogOut, Plus, Save, Search, Send, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { useState } from "react";
 
 import { ConfirmDialog, FormRow } from "@/components/qrdrive/common";
+import { HrLink, useHrLabels, type HrLabels } from "@/components/settings/hr-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -583,6 +584,7 @@ function Section({ title, hint, open, children }: { title: string; hint?: string
 /* ---------------------------------------------------------------- Telegram foydalanuvchilar <-> kontaktlar */
 function TgUsersSection({ t }: { t: ST }) {
   const users = useQuery({ queryKey: ["support", "tg-users"], queryFn: () => supportApi.tgUsers() });
+  const hr = useHrLabels();
   const columns: Column<TgUserInfo>[] = [
     {
       key: "name", header: "Telegram", sort: (u) => (u.name || u.username || "").toLowerCase(),
@@ -597,6 +599,7 @@ function TgUsersSection({ t }: { t: ST }) {
       ),
     },
     { key: "person", header: t("tgStaff"), sort: (u) => u.staff_person_name || null, className: "min-w-64", cell: (u) => <TgLinkCell u={u} t={t} /> },
+    { key: "hr", header: hr.title, sort: (u) => u.person_card?.full_name || null, className: "min-w-56", cell: (u) => <TgHrCell u={u} labels={hr} /> },
     { key: "sv", header: t("tgSupervisor"), sort: (u) => u.supervisor || null, cell: (u) => <span className="text-sm">{u.supervisor || "—"}</span> },
     { key: "msgs", header: t("anMessages"), align: "right", sort: (u) => u.msg_count ?? 0, cell: (u) => <span className="font-mono text-xs">{u.msg_count ?? 0}</span> },
     { key: "q", header: t("anQuestions"), align: "right", sort: (u) => u.questions, cell: (u) => <span className="font-mono text-xs">{u.questions}</span> },
@@ -608,7 +611,7 @@ function TgUsersSection({ t }: { t: ST }) {
       <p className="mb-3 text-xs text-muted-foreground">{t("tgUsersHint")}</p>
       <DataTable rows={users.data} loading={users.isLoading} columns={columns} rowKey={(u) => u.id} t={t}
         initialSort={{ key: "seen", dir: "desc" }}
-        search={(u) => [u.name, u.username, u.staff_name, u.staff_person_name, u.project, u.supervisor].join(" ")}
+        search={(u) => [u.name, u.username, u.staff_name, u.staff_person_name, u.project, u.supervisor, u.person_card?.full_name ?? ""].join(" ")}
         filters={[
           { value: "all", label: t("dtAll"), test: () => true },
           { value: "staff", label: t("dtStaff"), test: (u) => u.is_staff },
@@ -616,6 +619,28 @@ function TgUsersSection({ t }: { t: ST }) {
           { value: "none", label: t("dtUnlinked"), test: (u) => !u.is_staff && !u.staff_person },
         ]} />
     </section>
+  );
+}
+
+/** HR2: support kontaktining PRBC kadri — ro'yxatdagi karta; «tanlash» — qidiruv (bog'langanda F.I.Sh., lavozim, bo'lim, telefon kadrdan). */
+function TgHrCell({ u, labels }: { u: TgUserInfo; labels: HrLabels }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const p = u.person_card;
+  if (editing) {
+    return <HrLink target="tg_user" id={u.id} labels={labels} compact autoEdit
+      onClose={() => { setEditing(false); qc.invalidateQueries({ queryKey: ["support", "tg-users"] }); }} />;
+  }
+  return (
+    <div className="flex items-start justify-between gap-2">
+      {p ? (
+        <span className="min-w-0 text-sm">{p.full_name}
+          {p.status === "left" && <Badge variant="destructive" className="ml-1">{labels.left}</Badge>}
+          <span className="block truncate text-xs text-muted-foreground">{[p.position, p.department].filter(Boolean).join(" · ")}</span>
+        </span>
+      ) : <span className="text-xs text-muted-foreground">{labels.none}</span>}
+      <Button size="sm" variant="ghost" className="shrink-0" onClick={() => setEditing(true)}>{labels.change}</Button>
+    </div>
   );
 }
 

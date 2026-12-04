@@ -5,6 +5,7 @@ import { AtSign, Download, FileDown, FileSignature, Laptop, Phone, Plus, Upload,
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { HrLink, type HrLabels } from "@/components/settings/hr-link";
 import { errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
@@ -57,10 +58,22 @@ function EmployeeFormBody({ onClose, emp, onShowItems }: {
     }
   };
   const canWrite = boot.me.can.write;
+  const hrLabels: HrLabels = {
+    title: t("PRBC kadri"), search: t("Ism, tabel, telefon yoki bo'lim"), unlink: t("uzish"), change: t("tanlash"), cancel: t("bekor qilish"),
+    left: t("Bo'shagan"), none: t("bog'lanmagan"), notFound: t("Topilmadi"), linked: t("PRBC kadriga bog'landi"),
+    hint: t("Tanlansa F.I.Sh., lavozim, bo'lim, telefon kadrdan yoziladi va har sinxronda yangilanadi; qo'lda o'zgartirilgani saqlanadi."),
+    manual: t("Qo'lda o'zgartirilgan"), taken: (label) => t("bog'langan: {n}", { n: label }),
+    move: (label) => t("Bu kadr «{n}» ga bog'langan. Shu xodimga ko'chirilsinmi?", { n: label }),
+    fields: { full_name: t("F.I.Sh."), position: t("Lavozimi"), phone: t("Telefon"), department: t("Bo'lim") },
+  };
   return (
     <Overlay open onClose={onClose} title={emp ? emp.full_name : t("Yangi xodim")}
       footer={canWrite ? <Btn size="lg" className="w-full" loading={busy} onClick={save}>{t("Saqlash")}</Btn> : undefined}>
       <div className="space-y-4 p-4">
+        {emp && (
+          <HrLink target="inv_employee" id={emp.id} labels={hrLabels} readOnly={!canWrite}
+            onFilled={(v) => { setF((x) => ({ ...x, ...v })); qc.invalidateQueries({ queryKey: ["inv", "employees"] }); }} />
+        )}
         <Field label={t("F.I.Sh.")} required>
           <input className={inputCls} value={f.full_name ?? ""} onChange={(e) => set("full_name", e.target.value)} disabled={!canWrite}
             placeholder={t("Familiya Ism Sharif")} autoFocus={!emp} />

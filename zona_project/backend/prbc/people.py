@@ -366,6 +366,8 @@ def sync_hr_persons(client, stats, conn=None):
                 st["updated"] += 1
         Person.objects.filter(prbc_hr_id__in=seen_ids).update(hr_synced_at=now)
     st["profiles"] = refresh_profiles()
+    from .hrlink import refresh_links
+    st["links"] = refresh_links()  # HR2: kadr orqali bog'langan a'zo / inventar xodimi / support kontakti
     st["seconds"] = round(_t.monotonic() - t0, 1)
     stats["sources"]["hr_persons"] = st
     if conn is not None:

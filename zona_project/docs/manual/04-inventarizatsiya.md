@@ -46,6 +46,10 @@ ishlaydi (`/inventory`), boshqaruvchi — kompyuter ko'rinishida (`/inv`).
 
 - Filial xodimlari ro'yxati (import/eksport, shablon, kontaktlardan olish). Bo'shagan xodim PRBC orqali avtomatik
   nofaol bo'ladi.
+- **PRBC kadri (04.12).** Xodim oynasida (saqlangan xodim) **«PRBC kadri»** — ism, tabel, telefon yoki bo'lim bo'yicha qidirib
+  kadrni tanlang: F.I.Sh., lavozim, bo'lim, telefon kadrdan yoziladi va har kadrlar sinxronida (6 soatda) yangilanadi; qo'lda
+  o'zgartirilgan maydon ustidan yozilmaydi. Bog'lay oladi: boshqaruvchi (IT) — hammasini, filial xodimi — o'z filiali xodimlarini;
+  rahbar (faqat ko'rish) — ko'radi. Kadr bo'shagan bo'lsa — qizil «Bo'shagan» belgisi.
 - **Tasdiqnoma:** xodim havolani ochib, o'ziga biriktirilgan qurilmalarni ko'radi va imzo bilan tasdiqlaydi yoki
   e'tiroz yozadi. Qurilmalar keyin o'zgarsa — tasdiqnoma "eskirgan" bo'ladi.
 - **Havolani IT bo'limi yuboradi** (ichki tizim orqali), filial xodimi emas. Shuning uchun alohida "Tasdiqnomalar"

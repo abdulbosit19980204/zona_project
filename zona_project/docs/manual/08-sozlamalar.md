@@ -162,6 +162,12 @@ Pastda — **yaratilgan vazifalar** ro'yxati (navbatda / yaratildi / bajarildi /
 
 **Xodimlar** — Telegram foydalanuvchilari kim (xodim yoki agent), xodimlar ro'yxati va bog'lanish.
 
+**PRBC kadri (HR2, 04.12).** «Telegram foydalanuvchilar» jadvalida **«PRBC kadri»** ustuni: kontakt qaysi PRBC HR kadriga
+bog'langani (bo'shagan bo'lsa — qizil «Bo'shagan»). **«tanlash»** — ism, tabel, telefon yoki bo'lim bo'yicha qidirib kadrni
+tanlang: kontaktning haqiqiy ismi (F.I.Sh.), lavozimi, bo'limi va telefoni kadrdan yoziladi va har kadrlar sinxronida (6 soatda)
+yangilanadi; qo'lda o'zgartirilgan maydon ustidan yozilmaydi. Kadr boshqa kontaktga bog'langan bo'lsa — ko'chirishni so'raydi.
+Huquq: Support bot modulida **Tahrirlash** yoki undan yuqori.
+
 ![Umumiy sozlamalar](img/sup-umumiy.jpg)
 
 **Umumiy** — **AI javoblari** (yoqish), kunlik AI so'rov limiti (200), AI minimal ishonch (70%) va **Telegram API**

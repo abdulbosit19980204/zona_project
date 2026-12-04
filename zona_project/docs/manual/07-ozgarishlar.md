@@ -4,6 +4,9 @@
 
 ## 2026-12-04
 
+- **PRBC kadri — a'zo, inventar xodimi, support kontakti (HR2, 2-qism).** Mas'uliyat xodimi oynasida, inventar xodimi oynasida va
+  Support → Sozlamalar → Xodimlar jadvalida «PRBC kadri» tanlovi: lavozim / bo'lim / telefon (inventar va kontaktda F.I.Sh. ham, a'zoda
+  email) kadrdan va har sinxronda yangilanadi; qo'lda o'zgartirilgani saqlanadi; a'zo ismi o'zgartirilmaydi. Huquq — modul darajasi.
 - **Foydalanuvchi — PRBC kadri (HR2).** Sozlamalar → Foydalanuvchilar: har login PRBC kadriga bog'lanadi (qidiruv), lavozim / telefon
   kadrdan va sinxron bilan yangilanadi (qo'lda o'zgartirilgani saqlanadi); bo'shagan kadrga bog'langan faol login — ogohlantirish.
 - **Kadrlar to'liq PRBC HR'dan (HR1).** Barcha kadrlar (983 ta) har 6 soatda PRBC HR'dan olinadi — lavozim, bo'lim, korxona, telefon,

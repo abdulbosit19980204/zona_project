@@ -115,6 +115,8 @@ class Person(models.Model):
     inv_employee = models.ForeignKey("inventory.Employee", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     tg_user = models.ForeignKey("support.TgUser", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     link_manual = models.BooleanField(default=False)  # qo'lda bog'langan — avtomatik o'zgartirilmaydi
+    # HR2: kadrdan bizdagi yozuvga oxirgi yozilgan qiymatlar {target: {maydon: qiymat}} — joriy qiymat farq qilsa, qo'lda o'zgartirilgan
+    hr_filled = models.JSONField(null=True, blank=True)
     left_applied = models.BooleanField(default=False)  # bo'shash bizdagi yozuvlarga qo'llangan
     undo = models.JSONField(default=dict, blank=True)  # qaytarish uchun avvalgi holat
     first_seen = models.DateTimeField(auto_now_add=True)
