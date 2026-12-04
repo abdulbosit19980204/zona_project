@@ -265,6 +265,12 @@ Sahifa har 15 soniyada yangilanadi; menyudagi raqam — ochiq vazifalar soni.
   nofaol qilinadi, bo'shash vazifasiga undagi qurilmalar ro'yxati izoh bo'lib yoziladi.
 - Har shaxsni zona kontakti, xodim, inventar xodimi va Telegram foydalanuvchisiga bog'lash mumkin; agent kodi
   ("Toshkent K1") qo'lda tuzatiladi.
+- **Dublikat kadrlarni birlashtirish (HR4, 04.12).** PRBC → Xodimlar, qatordagi ⑂ tugmasi (faqat administrator): qoladigan kadr —
+  shu qator; dublikatni qidirib tanlang. Oldindan ko'rsatiladi: qaysi bog'lanishlar (kontakt o'rni, Mas'uliyat a'zosi, inventar
+  xodimi, Telegram), PRBC id'lari, bo'sh maydonlar (tabel, telefon, agent kodi…) va boshqa yozuvlardagi havolalar (o'zgarishlar
+  tarixi, PRBC vazifalari, panel foydalanuvchilari, AI sarfi) ko'chadi. «Birlashtirish» — bitta tranzaksiya; o'chirilgan kadrning
+  to'liq nusxasi tarixda («merged» yozuvi). Ikkala kadrda bir turdagi turli bog'lanish yoki turli PRBC id bo'lsa — birlashtirilmaydi
+  (avval ortiqchasini uzing). Prod'dagi 397 ↔ 436, 404 ↔ 443 juftlari — egasi ko'rib tasdiqlagach.
 - **Kadrga bog'lash har joyda (HR2, 04.12).** Panel foydalanuvchisi (Sozlamalar → Foydalanuvchilar), Mas'uliyat a'zosi (xodim
   oynasi), inventar xodimi (xodim oynasi) va support kontakti (Support → Sozlamalar → Xodimlar) — **«PRBC kadri»** qidiruvidan
   tanlanadi. Maydonlar kadrdan yoziladi va har kadrlar sinxronidan keyin yangilanadi; foydalanuvchi qo'lda o'zgartirgan maydon

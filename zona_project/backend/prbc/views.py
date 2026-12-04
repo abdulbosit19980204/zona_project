@@ -245,6 +245,25 @@ def person_link(request, pk):
     return Response(person_payload(p))
 
 
+@zona_api(["POST"], ADMIN)
+def person_merge(request, pk):
+    """HR4: dublikat kadrni shu kadrga (pk — qoladi) birlashtirish: {drop: id, dry_run: true} — oldindan ko'rsatish; dry_run'siz — bajarish
+    (bitta tranzaksiya, o'chirilgan kadr nusxasi «merged» yozuvida)."""
+    from . import merge
+    keep = Person.objects.select_related("staff_person", "member", "inv_employee", "tg_user").filter(pk=pk).first()
+    drop = Person.objects.select_related("staff_person", "member", "inv_employee", "tg_user").filter(pk=request.data.get("drop") or 0).first()
+    if not keep or not drop:
+        return Response({"detail": "Topilmadi"}, status=status.HTTP_404_NOT_FOUND)
+    if request.data.get("dry_run"):
+        return Response({"plan": merge.plan(keep, drop), "keep": person_payload(keep), "drop": person_payload(drop)})
+    try:
+        done = merge.merge(keep, drop, actor=_actor(request))
+    except ValueError as e:
+        return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    keep.refresh_from_db()
+    return Response({"plan": done, "person": person_payload(keep)})
+
+
 @zona_api(["PATCH"], ADMIN)
 def person_edit(request, pk):
     """Agent kodini qo'lda kiritish: {agent_code}. Bo'sh qiymat — avtomatik (PRBC/1C yoki kontakt o'rni kodi)."""

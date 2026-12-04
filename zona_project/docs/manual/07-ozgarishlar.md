@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- **Dublikat kadrlarni birlashtirish (HR4).** PRBC → Xodimlar: administrator dublikatni tanlaydi, nima ko'chishini oldindan ko'radi
+  va bitta tranzaksiyada birlashtiradi (o'chirilgan kadr nusxasi tarixda).
 - **Telegram getUpdates — 8 + 20 s (AN40).** Davriy 13 s uzilishlar sababi (kech javob yoki osilgan ulanish) farqlanishi uchun HTTP chegarasi
   kengaytirildi; kech javob jurnalga `tg getUpdates kech`.
 - **Pro-target standartli yetkazish / zakaz savoli — ichki xodimga vazifa yo'q (AN49).** Mos kelgan standart mas'uli Pro-target

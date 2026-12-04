@@ -15,6 +15,7 @@ urlpatterns = [
     path("people/<int:pk>/", views.person_edit, name="person-edit"),
     path("people/<int:pk>/link/", views.person_link, name="person-link"),
     path("people/<int:pk>/left/", views.person_left, name="person-left"),
+    path("people/<int:pk>/merge/", views.person_merge, name="person-merge"),
     path("link-candidates/", views.link_candidates, name="link-candidates"),
     path("changes/", views.changes, name="changes"),
     path("tasks/", views.task_list, name="tasks"),

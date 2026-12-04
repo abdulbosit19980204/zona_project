@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircle2, CircleAlert, ExternalLink, Link2, ListTodo, MessageSquareText, Plug, RefreshCcwDot, RotateCcw, Search, Timer, UserMinus, Users,
+  CheckCircle2, CircleAlert, ExternalLink, GitMerge, Link2, ListTodo, MessageSquareText, Plug, RefreshCcwDot, RotateCcw, Search, Timer, UserMinus, Users,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -198,6 +198,7 @@ function PeopleTab() {
   const [q, setQ] = useState("");
   const [linkFor, setLinkFor] = useState<Person | null>(null);
   const [codeFor, setCodeFor] = useState<Person | null>(null);
+  const [mergeFor, setMergeFor] = useState<Person | null>(null);
   const params: Record<string, string> = { q };
   if (filter === "unlinked") params.unlinked = "1";
   else if (filter !== "all") params.status = filter;
@@ -242,6 +243,7 @@ function PeopleTab() {
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setLinkFor(p)}><Link2 className="size-4" />{t("link")}</Button>
+                      <Button size="sm" variant="ghost" title={t("mergeHint")} onClick={() => setMergeFor(p)}><GitMerge className="size-4" /></Button>
                       {p.status === "left"
                         ? <Button size="sm" variant="ghost" title={t("revertHint")} onClick={() => left.mutate({ id: p.id, revert: true })}><RotateCcw className="size-4" /></Button>
                         : <Button size="sm" variant="ghost" className="text-destructive" title={t("markLeft")} onClick={() => left.mutate({ id: p.id })}><UserMinus className="size-4" /></Button>}
@@ -255,7 +257,69 @@ function PeopleTab() {
       )}
       <LinkDialog person={linkFor} onClose={() => setLinkFor(null)} />
       <CodeDialog person={codeFor} onClose={() => setCodeFor(null)} />
+      {mergeFor && <MergeDialog key={mergeFor.id} person={mergeFor} onClose={() => setMergeFor(null)} />}
     </>
+  );
+}
+
+interface MergePlan {
+  links: { field: LinkField; label: string }[]; ids: string[]; fields: string[]; refs: Record<string, number>;
+  conflicts: { field: string; keep: string; drop: string }[];
+}
+
+/** HR4: dublikat kadrni shu kadrga birlashtirish — tanlash, oldindan ko'rish (nima ko'chadi), tasdiqlash (bitta tranzaksiya). */
+function MergeDialog({ person, onClose }: { person: Person; onClose: () => void }) {
+  const t = useTranslations("prbc");
+  const [q, setQ] = useState(person.full_name.split(" ")[0] ?? "");
+  const [drop, setDrop] = useState<Person | null>(null);
+  const cands = useQuery({ queryKey: ["prbc", "merge-cand", q], queryFn: () => get<{ items: Person[] }>("prbc/people/", { q }), enabled: q.trim().length >= 2 });
+  const preview = useQuery({
+    queryKey: ["prbc", "merge-plan", person.id, drop?.id],
+    queryFn: async () => (await api.post<{ plan: MergePlan }>(`prbc/people/${person.id}/merge/`, { drop: drop!.id, dry_run: true })).data.plan,
+    enabled: !!drop,
+  });
+  const run = useAction(() => api.post(`prbc/people/${person.id}/merge/`, { drop: drop!.id }), t("merged"));
+  const plan = preview.data;
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader><DialogTitle>{t("mergeTitle")}</DialogTitle>
+          <DialogDescription>{t("mergeKeep")}: <b>{person.full_name}</b> (#{person.id}{person.tab_number && ` · ${t("tab")} ${person.tab_number}`})</DialogDescription>
+        </DialogHeader>
+        {!drop ? (
+          <div className="grid gap-2">
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} autoFocus />
+            <div className="max-h-64 overflow-y-auto rounded-lg border">
+              {(cands.data?.items ?? []).filter((c) => c.id !== person.id).map((c) => (
+                <button key={c.id} className="block w-full border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-muted" onClick={() => setDrop(c)}>
+                  <span className="font-medium">{c.full_name}</span> <span className="text-xs text-muted-foreground">#{c.id}</span>
+                  <span className="block text-xs text-muted-foreground">{[c.position, c.tab_number && `${t("tab")} ${c.tab_number}`, c.phone, t(c.status)].filter(Boolean).join(" · ")}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-2 text-sm">
+            <p>{t("mergeDrop")}: <b>{drop.full_name}</b> (#{drop.id}) <button className="ml-1 text-xs text-primary underline" onClick={() => setDrop(null)}>{t("mergeOther")}</button></p>
+            {preview.isPending && <Skeleton className="h-24" />}
+            {plan && (
+              <div className="grid gap-1 rounded-lg border bg-muted/30 p-3 text-xs">
+                {plan.links.map((l) => <div key={l.field}>→ {t(LINK_KEY[l.field])}: {l.label}</div>)}
+                {plan.ids.length > 0 && <div>→ PRBC id: {plan.ids.join(", ")}</div>}
+                {plan.fields.length > 0 && <div>→ {t("mergeFields")}: {plan.fields.join(", ")}</div>}
+                {Object.entries(plan.refs).map(([k, n]) => <div key={k}>→ {k}: {n}</div>)}
+                {plan.conflicts.map((c) => <div key={c.field} className="text-destructive">✕ {c.field}: {c.keep} ≠ {c.drop}</div>)}
+                <p className="mt-1 text-muted-foreground">{plan.conflicts.length ? t("mergeConflict") : t("mergeNote")}</p>
+              </div>
+            )}
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="destructive" disabled={!plan || plan.conflicts.length > 0 || run.isPending}
+            onClick={() => run.mutate(undefined, { onSuccess: onClose })}><GitMerge className="size-4" />{t("mergeDo")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
