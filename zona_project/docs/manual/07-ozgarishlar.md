@@ -4,6 +4,9 @@
 
 ## 2026-12-04
 
+- **Jonli AI — butun zanjir jami 8 s (AN10 (2)).** Oldin har modelga 8 s, zanjir 25 s gacha cho'zilardi (29344: AI 25,4 s, javob
+  63 s). Endi zaxira modellar bilan birga jami 8 s, vaqt tugasa — mas'ulga uzatiladi. Matnli savoldagi rasmning to'liq OCR'i rasm yuklangan
+  zahoti fonda boshlanadi va ko'pi bilan 3 s kutiladi (29344 da 10,9 s edi). `timing.d_ai_models` — har model urinishi.
 - **AI sarfi agenti 1.3.1 — o'z-o'zini tekshirish.** Agent loglarni o'qishdan oldin signal va holat yuboradi (Claude papkasi, akkaunt,
   log fayllar soni, oxirgi xato); qurilma qatorida sarf nega kelmayotgani yoziladi. Bitta buzuq log fayl qolganlarini to'xtatmaydi, katta
   loglar 10 daqiqalik bo'laklarda o'qiladi, o'zini yangilash endi loglardan oldin. `CLAUDE_CONFIG_DIR` hisobga olinadi.

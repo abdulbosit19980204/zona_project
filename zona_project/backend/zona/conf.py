@@ -27,6 +27,9 @@ DEFAULTS = {
     "AI_TIMEOUT": 60,
     # jonli support javobida bitta modelga urinish chegarasi (soniya): osilgan model butun 25 s ni yemasin (AN10)
     "AI_LIVE_PER_CALL": float(os.environ.get("ZONA_AI_LIVE_PER_CALL", "8") or 8),
+    # AN10 (2), PM 03.12 18:50: jonli savolda BUTUN AI zanjiri (zaxira modellar va ichki chaqiruvlar bilan) jami shu soniya —
+    # vaqt tugasa AI natijasi kutilmaydi, savol mas'ulga uzatiladi
+    "AI_LIVE_TOTAL": float(os.environ.get("ZONA_AI_LIVE_TOTAL", "8") or 8),
     "BOT_API_KEY": os.environ.get("ZONA_BOT_API_KEY", ""),  # Telegram bot uchun: X-Bot-Key sarlavhasi
 }
 

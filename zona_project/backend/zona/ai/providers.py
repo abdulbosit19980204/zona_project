@@ -84,6 +84,23 @@ def deadline(seconds, per_call=None):
         _LOCAL.until, _LOCAL.per_call = prev, prev_pc
 
 
+@contextmanager
+def track():
+    """AN10 (2): shu blokdagi har model urinishi — [model, ms, ok] ro'yxati (Message.timing.d_ai_models uchun)."""
+    prev = getattr(_LOCAL, "track", None)
+    _LOCAL.track = rows = []
+    try:
+        yield rows
+    finally:
+        _LOCAL.track = prev
+
+
+def note(provider, model, ms, ok):
+    rows = getattr(_LOCAL, "track", None)
+    if rows is not None:
+        rows.append([f"{provider.kind}/{model}", int(ms), bool(ok)])
+
+
 def time_left():
     """Umumiy muddatdan qolgan soniya yoki None (muddat yo'q)."""
     until = getattr(_LOCAL, "until", None)

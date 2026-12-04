@@ -1434,6 +1434,7 @@ class Handler:
         media, image, deferred_ocr = None, None, False
         tick = t_start = time.monotonic()
         self._t_reply = None
+        self._ocr_future, self._ocr_media = None, None
         pg = self.progress = Progress(self.tg, q, mode == MODE_LIVE and settings.progress_messages and not self.history,
                                       existing=(q.timing or {}).get("ph"))
         if pg.enabled:
@@ -1448,6 +1449,11 @@ class Handler:
         if q.photo_file_id:
             pg.phase("photo")
             media = self._fetch_media(q)
+            if (media and media.kind == Media.PHOTO and settings.ocr_enabled and not q.ocr_text and not media.ocr_text
+                    and not self.history and self._bg_ocr()):
+                # AN10 (2): to'liq matn rasm yuklangan zahoti fonda — tanish, qizil yozuv va AI bilan parallel
+                # (izoh kutilsa (defer) ham davom etadi, qayta ishlashda o'sha natija olinadi)
+                self._ocr_future, self._ocr_media = self._start_ocr(q, media), media.pk
         images, photos = [], []
         if media and settings.image_match:
             # albomdagi HAR BIR rasm alohida tanib olinadi (turli mavzudagi ekranlar bo'lishi mumkin)
@@ -1474,10 +1480,10 @@ class Handler:
         if mode == MODE_LIVE:
             self.tg.typing(q.chat_id)
         d = None
-        self._ocr_future = None
-        if (media and media.kind == Media.PHOTO and settings.ocr_enabled and not q.ocr_text and not media.ocr_text
-                and not self.history and self.executor is not None):
-            self._ocr_future = self._start_ocr(q, media)  # to'liq matn fonda — qizil yozuv bilan parallel
+        if (self._ocr_future is None and media and media.kind == Media.PHOTO and settings.ocr_enabled and not q.ocr_text
+                and not media.ocr_text and not self.history and self._bg_ocr()):
+            # albomda tanilgan boshqa rasm tanlangan bo'lsa — o'sha rasmning matni fonda
+            self._ocr_future, self._ocr_media = self._start_ocr(q, media), media.pk
         if media and media.kind == Media.PHOTO and settings.ocr_enabled and not q.alert_text and not self.history:
             self._alert(q, media)  # qizil xato yozuvi: bor bo'lsa — javob shu bo'yicha, tez yo'l emas
             mark("alert")
@@ -1494,9 +1500,17 @@ class Handler:
                 deferred_ocr = d is not None and mode == MODE_LIVE
                 mark("decide")
             if settings.ocr_enabled and not deferred_ocr:
-                pg.phase("photo")
-                self._ocr(q, media)
-                mark("ocr")
+                if mode == MODE_LIVE and not self.history and engine.substantive(q.text):
+                    # AN10 (2): matnli savolda to'liq OCR ko'pi bilan OCR_TEXT_WAIT kutiladi (29344: 10,9 s) — u rasm yuklangan
+                    # zahoti fonda boshlangan; ulgurmasa javob matn (va qizil yozuv) bo'yicha, OCR javobdan keyin (tahlil uchun).
+                    # Umuman kutmaslik bo'lmaydi: «Кушиб беринг Навоий СР3» + moderatsiya ekrani — javob faqat ekran matnidan
+                    pg.phase("photo")
+                    deferred_ocr = not self._ocr_wait(q, media, OCR_TEXT_WAIT)
+                    mark("ocr")
+                else:
+                    pg.phase("photo")
+                    self._ocr(q, media)
+                    mark("ocr")
         if d is None and media is not None and not images and mode == MODE_LIVE and not self.history:
             root = self._family_root(q)
             if root is not None:  # AN30: o'sha toifa oilasidagi skrinshot — ochiq savolga qo'shimcha, yangi savol / vazifa emas
@@ -1519,14 +1533,19 @@ class Handler:
                 d = engine.Decision("", None, 0, "", True, [])
             if d is None:
                 pg.phase("write")  # AI kutilayotganda matn almashib turadi
-                from zona.ai.providers import deadline as _ai_deadline
+                from zona.ai.providers import deadline as _ai_deadline, track as _ai_track
+                # bitta savolga AI jami: jonli — live_ai_seconds (AN10 (2): butun zanjir 8 s, 29344 da 25,4 s edi), boshqa
+                # rejimda AI_QUESTION_SECONDS (ichki chaqiruvlar ham shu muddat ichida; AN10: 28677 — 62 s)
+                limit = engine.live_ai_seconds() if mode == MODE_LIVE else engine.AI_QUESTION_SECONDS
+                tried = []
                 try:
-                    # bitta savolga AI jami AI_QUESTION_SECONDS (ichki chaqiruvlar ham shu muddat ichida; AN10: 28677 — 62 s)
-                    with _ai_deadline(engine.AI_QUESTION_SECONDS):
+                    with _ai_deadline(limit), _ai_track() as tried:
                         d = engine.decide(raw, q.lang, allow_unapproved=unapproved, text=q.text, ocr=q.ocr_text, images=images,
                                           asker=_asker(q), alert=q.alert_text, leader=leader, live=not self.history)
                 finally:
                     pg.stop()
+                    if tried:
+                        marks["d_ai_models"] = tried[:10]  # [model, ms, javob berdimi] — har urinish (AN10 (2) o'lchovi)
             mark("decide")
         if len(photos) <= 1:
             self._autolabel(media, d)
@@ -2466,6 +2485,11 @@ class Handler:
         return slim.best_bytes(media, self.tg, self.bot.pk, remote=not self.history)
 
     def _start_ocr(self, q, media):
+        """To'liq OCR fonda. Shu rasm uchun ishlayotgani bo'lsa (izoh kutilib qayta ishlanmoqda) — o'sha qaytariladi."""
+        now = time.monotonic()
+        hit = _OCR_RUNNING.get(media.pk)
+        if hit is not None:
+            return hit[0]
         data = self._media_bytes(q, media)
         if not data:
             return None
@@ -2474,9 +2498,35 @@ class Handler:
             with _OCR_SLOTS:
                 return ocr.read_text(data)
         try:
-            return _OCR_POOL.submit(run)
+            fut = _OCR_POOL.submit(run)
         except RuntimeError:
             return None
+        for k in [k for k, (_f, at) in list(_OCR_RUNNING.items()) if now - at > 300]:
+            _OCR_RUNNING.pop(k, None)  # olinmay qolganlari (savol e'tiborsiz qoldi) — 5 daqiqadan keyin unutiladi
+        _OCR_RUNNING[media.pk] = (fut, now)
+        return fut
+
+    def _bg_ocr(self):
+        """To'liq OCR fonda boshlansinmi: worker rejimi (executor bor); testda `bg_ocr` bilan yoqiladi."""
+        return getattr(self, "bg_ocr", self.executor is not None)
+
+    def _ocr_wait(self, q, media, seconds):
+        """AN10 (2): fondagi to'liq OCR ko'pi bilan `seconds` kutiladi. -> matn olindimi (False — hali o'qilmoqda, keyin olinadi).
+        Fonda boshlanmagan bo'lsa (masalan, pool yo'q) — avvalgidek shu yerda o'qiladi."""
+        if not media or media.kind != Media.PHOTO:
+            return True
+        if media.ocr_text:
+            q.ocr_text = media.ocr_text
+            return True
+        fut = getattr(self, "_ocr_future", None) if getattr(self, "_ocr_media", None) == media.pk else None
+        if fut is not None and not fut.done():
+            try:
+                fut.result(timeout=seconds)
+            except Exception:  # noqa: BLE001 — ulgurmadi (yoki xato): javob OCR'siz, OCR keyin
+                if not fut.done():
+                    return False
+        self._ocr(q, media)
+        return True
 
     def _ocr(self, q, media):
         if not media or media.kind != Media.PHOTO:
@@ -2485,8 +2535,11 @@ class Handler:
             q.ocr_text = media.ocr_text
             return
         fut = getattr(self, "_ocr_future", None)
+        if fut is not None and getattr(self, "_ocr_media", media.pk) != media.pk:
+            fut = None  # fondagi OCR albomning boshqa rasmi uchun
         if fut is not None:
             self._ocr_future = None
+            _OCR_RUNNING.pop(media.pk, None)
             try:
                 q.ocr_text = fut.result(timeout=40) or ""
                 Media.objects.filter(pk=media.pk).update(ocr_text=q.ocr_text)
@@ -3201,7 +3254,9 @@ class Progress:
 
 _OCR_SLOTS = threading.BoundedSemaphore(max(2, (os.cpu_count() or 4) - 2))
 ALERT_SECONDS = 5  # qizil xato yozuvini o'qish chegarasi (AN10)
+OCR_TEXT_WAIT = 3  # AN10 (2): matnli savolda to'liq OCR'ni ko'pi bilan shuncha kutish (fonda rasm yuklangan zahoti boshlanadi)
 _OCR_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="support-ocr")
+_OCR_RUNNING = {}  # Media pk -> (future, boshlangan vaqt): izoh kutilib qayta ishlanganda o'sha OCR davom etadi (AN10 (2))
 
 
 def _asker(q):

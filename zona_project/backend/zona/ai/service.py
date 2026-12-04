@@ -280,6 +280,7 @@ def run(task, user, label, system, message, schema):
             data = providers.parse_json(res.text) if schema else {"text": res.text}
         except AIError as e:
             last = e
+            providers.note(provider, model, (time.monotonic() - t0) * 1000, False)
             if getattr(e, "deadline", False):
                 break  # umumiy muddat — model aybdor emas: yozilmaydi, sovutilmaydi
             tried.append(f"{provider.name}/{model}")
@@ -302,6 +303,7 @@ def run(task, user, label, system, message, schema):
             _log(task, provider, model, user, label, t0, error=str(e))
             continue
         ms = _log(task, provider, model, user, label, t0, res=res)
+        providers.note(provider, model, (time.monotonic() - t0) * 1000, True)
         _fast(provider, model)
         _save(task, provider, model, user, label, message, data, res)
         return data, {"provider": provider.name, "kind": provider.kind, "model": model,

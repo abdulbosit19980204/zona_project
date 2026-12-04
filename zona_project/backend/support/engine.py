@@ -1026,8 +1026,15 @@ def people_text():
     return _PEOPLE["text"]
 
 
-AI_LIVE_SECONDS = 25
-AI_QUESTION_SECONDS = 30  # bitta savolga barcha AI chaqiruvlari jami (runner; AN10)
+AI_LIVE_SECONDS = 25  # bitta ai_answer zanjiri (soya / tekshiruv rejimi); jonli savolda runner tashqi muddati qisqaroq (live_ai_seconds)
+AI_QUESTION_SECONDS = 30  # bitta savolga barcha AI chaqiruvlari jami (runner, jonli bo'lmagan rejim; AN10)
+
+
+def live_ai_seconds():
+    """AN10 (2), PM 03.12 18:50: jonli savolda butun AI zanjiri jami (standart 8 s; ZONA_AI_LIVE_TOTAL). Ichma-ich muddatlarda
+    qisqasi amal qiladi — ai_answer ning 25 s i va zaxira modellar shu ichida; vaqt tugasa AI natijasi kutilmaydi (mas'ulga)."""
+    from zona import conf as zconf
+    return float(zconf.get("AI_LIVE_TOTAL"))
 _SKILL = {"text": None}
 
 

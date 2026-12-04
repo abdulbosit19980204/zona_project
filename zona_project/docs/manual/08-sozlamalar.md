@@ -345,9 +345,14 @@ suriladi: band (503) — 2 daqiqa, limit yoki balans tugagan — 30 daqiqa, prov
 24 soat. Shunda har savolda ishlamaydigan modelni kutib javob kechikmaydi. AI holati va xatolar — bosh sahifa va har
 kungi 📊 AI hisoboti.
 
-**Jonli javob muddati (AN10).** Guruhdagi savolga AI jami **25 soniya** (bitta savolga barcha AI chaqiruvlari jami 30 s),
-**har bir modelga ko'pi bilan 8 soniya** — bitta osilgan model butun muddatni yemaydi, zanjirdagi keyingi modellar ham
-sinaladi (o'zgartirish: server muhitida `ZONA_AI_LIVE_PER_CALL`). Vaqti tugagan modeldan keyin **boshqa model** sinaladi (bir model
+**Jonli javob muddati (AN10, 04.12 dan).** Guruhdagi savolga **butun AI zanjiri jami 8 soniya** — zaxira modellar va ichki
+chaqiruvlar (masalan, supervayzer savolidagi ikkinchi AI) shu 8 s ichida; vaqt tugasa AI natijasi kutilmaydi, savol qoida /
+standart bo'yicha **mas'ulga uzatiladi** (o'zgartirish: server muhitida `ZONA_AI_LIVE_TOTAL`, standart 8). Soya / tekshiruv
+rejimida — avvalgidek 25 s (savolga jami 30 s). **Har bir modelga ko'pi bilan 8 soniya** (`ZONA_AI_LIVE_PER_CALL`) — birinchi
+model tez xato bersa, qolgan vaqtda keyingi model sinaladi. Har savolning «Tezlik» ma'lumotida `d_ai_models` — har model urinishi
+(model, ms, javob berdimi). **Matnli savol + rasm:** to'liq OCR rasm yuklangan zahoti fonda boshlanadi va ko'pi bilan **3 soniya** kutiladi; ulgurmasa
+javob savol matni (va qizil xato yozuvi) bo'yicha, OCR javobdan keyin saqlanadi. Umuman kutmaslik bo'lmaydi: «Кушиб беринг
+Навоий СР3» + moderatsiya ekrani kabi savolda javob faqat ekran matnidan. Faqat rasm (izohsiz) — avvalgidek OCR kutiladi. Vaqti tugagan modeldan keyin **boshqa model** sinaladi (bir model
 bir nechta kalitda bo'lsa ham). Model (kalitdan qat'i nazar) **ketma-ket 2 marta** vaqtida javob bermasa — u
 **20 daqiqa** barcha jarayonlarda (bot, panel, worker) zanjir oxirida. Umumiy muddat tugagach sinalmagan modellar AI
 xatolari statistikasiga yozilmaydi (oldin soxta «Javob muddati tugadi» xatolari ko'payardi). 8 soniya — **haqiqiy devor soati**
