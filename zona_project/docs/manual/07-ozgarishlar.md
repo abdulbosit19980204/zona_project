@@ -4,6 +4,8 @@
 
 ## 2026-12-04
 
+- **Foydalanuvchi — PRBC kadri (HR2).** Sozlamalar → Foydalanuvchilar: har login PRBC kadriga bog'lanadi (qidiruv), lavozim / telefon
+  kadrdan va sinxron bilan yangilanadi (qo'lda o'zgartirilgani saqlanadi); bo'shagan kadrga bog'langan faol login — ogohlantirish.
 - **Kadrlar to'liq PRBC HR'dan (HR1).** Barcha kadrlar (983 ta) har 6 soatda PRBC HR'dan olinadi — lavozim, bo'lim, korxona, telefon,
   tabel, sanalar, holat; PRBC → Xodimlar sahifasida «Kadrlarni yangilash» tugmasi. Qo'lda bog'langanlarga tegilmaydi, dublikat yo'q.
 - **Modullarga kirish — har modulda alohida daraja.** Sozlamalar → Foydalanuvchilar: har modul (endi Mas'uliyat platformasi ham)

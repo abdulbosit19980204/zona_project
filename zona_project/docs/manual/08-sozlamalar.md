@@ -304,6 +304,11 @@ Sozlamalar → **Foydalanuvchilar** (`?s=users`), **AI va limitlar** (`?s=ai`), 
 **Foydalanuvchilar** — panelga kim kiradi va qaysi rol bilan (administrator / muharrir / kuzatuvchi / faqat
 inventarizatsiya / faqat NSI / faqat AI sarfi).
 
+**PRBC kadri (HR2, 04.12).** Foydalanuvchi oynasida «PRBC kadri» — ism, tabel, telefon yoki bo'lim bo'yicha qidirib PRBC HR'dagi kadrni
+tanlang. Bog'langanda lavozim va telefon kadrdan olinadi va har kadrlar sinxronida (6 soatda) yangilanadi; lavozim yoki telefonni
+qo'lda o'zgartirsangiz — o'sha maydon sinxron bilan ustidan yozilmaydi. Ro'yxatda har foydalanuvchining kadri yoki «bog'lanmagan»;
+kadr bo'shagan, login esa faol bo'lsa — qizil **«Bo'shagan kadr — login faol»** belgisi (loginni o'chirish yoki tekshirish kerak).
+
 **Modullar va kirish darajasi** (foydalanuvchi oynasining pastida). Har modulga **alohida** daraja beriladi:
 Mas'uliyat platformasi, Support bot, PRBC integratsiya, IT inventarizatsiya, NSI tozalash, QR Drive, AI sarfi.
 

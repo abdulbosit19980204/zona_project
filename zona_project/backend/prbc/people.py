@@ -243,6 +243,21 @@ def _date(v):
         return None
 
 
+def refresh_profiles():
+    """HR2: PRBC kadriga bog'langan panel foydalanuvchilari — lavozim / telefon kadrdan (qo'lda o'zgartirilgani — tegilmaydi)."""
+    from django.apps import apps
+    if not apps.is_installed("zona"):
+        return 0
+    from zona.models import Profile
+    from zona.serializers import fill_from_person
+    n = 0
+    for pr in Profile.objects.exclude(person=None).select_related("person"):
+        if fill_from_person(pr):
+            pr.save(update_fields=["position", "phone"])
+            n += 1
+    return n
+
+
 def hr_due(conn):
     return bool(conn.hr_sync_requested or conn.hr_sync_at is None
                 or (timezone.now() - conn.hr_sync_at).total_seconds() >= HR_EVERY)
@@ -327,6 +342,7 @@ def sync_hr_persons(client, stats, conn=None):
             _log(p, Change.LEFT, f"Bo'shagan: {p.full_name} (PRBC HR)")
         elif changed:
             st["updated"] += 1
+    st["profiles"] = refresh_profiles()
     st["seconds"] = round(_t.monotonic() - t0, 1)
     stats["sources"]["hr_persons"] = st
     if conn is not None:

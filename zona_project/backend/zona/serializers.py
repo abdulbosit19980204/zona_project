@@ -393,6 +393,8 @@ def user_payload(user):
         "id": user.id, "username": user.username, "first_name": user.first_name, "last_name": user.last_name,
         "full_name": user.get_full_name() or user.username, "email": user.email, "is_active": user.is_active,
         "is_superuser": user.is_superuser, "role": role, "member": profile.member_id,
+        "person": profile.person_id, "person_card": _person_card(profile.person) if profile.person_id else None,
+        "manual_fields": profile.manual_fields or [],
         **{f: getattr(profile, f) for f in PROFILE_FIELDS},
         "last_login": user.last_login, "date_joined": user.date_joined,
         # can — Mas'uliyat platformasi uchun; boshqa modullar — access (har modul alohida: view / edit / full)
@@ -402,6 +404,29 @@ def user_payload(user):
         "modules": zmod.user_states(user),
         "allowed_modules": zmod.normalize(profile.modules, profile.role) if profile.modules else dict(zmod.ROLE_DEFAULTS.get(profile.role, {})),
     }
+
+
+def _person_card(p):
+    """HR2: PRBC kadri — ism, lavozim, bo'lim, telefon, tabel, holat (bo'shagan — ogohlantirish uchun)."""
+    return {"id": p.pk, "full_name": p.full_name, "position": p.position, "department": p.department, "company": p.company,
+            "phone": p.phone, "tab_number": p.tab_number, "status": p.status, "left_on": p.left_on, "hr": bool(p.prbc_hr_id)}
+
+
+PERSON_FIELDS = {"position": "position", "phone": "phone"}  # Profile maydoni <- Person maydoni
+
+
+def fill_from_person(profile, force=False):
+    """HR2: bog'langan PRBC kadridan lavozim va telefon (qo'lda o'zgartirilgan maydon — ustidan yozilmaydi). -> o'zgarganmi."""
+    p = profile.person
+    if p is None:
+        return False
+    changed = False
+    for f, src in PERSON_FIELDS.items():
+        v = (getattr(p, src) or "")[:120 if f == "position" else 40]
+        if v and (force or f not in (profile.manual_fields or [])) and getattr(profile, f) != v:
+            setattr(profile, f, v)
+            changed = True
+    return changed
 
 
 def _lr(level):
@@ -435,6 +460,7 @@ class UserAdminSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(required=False)
     role = serializers.ChoiceField(choices=Profile.ROLES, required=False)
     member = serializers.PrimaryKeyRelatedField(queryset=Member.objects.all(), allow_null=True, required=False)
+    person = serializers.IntegerField(allow_null=True, required=False)  # HR2: prbc.Person id
     password = serializers.CharField(write_only=True, required=False, allow_blank=True, style={"input_type": "password"})
     position = serializers.CharField(max_length=120, required=False, allow_blank=True)
     phone = serializers.CharField(max_length=40, required=False, allow_blank=True)
@@ -490,9 +516,20 @@ class UserAdminSerializer(serializers.Serializer):
         user.save()
         from zona.modules import explicit
         profile, _ = Profile.objects.get_or_create(user=user, defaults={"modules": explicit({})})  # yangi foydalanuvchi — modulsiz
+        manual = set(profile.manual_fields or [])
         for f in PROFILE_FIELDS + ["role", "member"]:
             if f in data:
+                if f in PERSON_FIELDS and data[f] != getattr(profile, f) and profile.person_id and "person" not in data:
+                    manual.add(f)  # PRBC kadridan kelgan qiymat qo'lda o'zgartirildi — sinxron ustidan yozmaydi
                 setattr(profile, f, data[f])
+        if "person" in data:
+            from prbc.models import Person
+            pid = data["person"]
+            profile.person = Person.objects.filter(pk=pid).first() if pid else None
+            if profile.person is not None:
+                manual -= set(PERSON_FIELDS)  # yangi bog'lanish — PRBC qiymatlari olinadi
+        profile.manual_fields = sorted(manual)
+        fill_from_person(profile)
         if "modules" in data:
             from zona.modules import explicit
             profile.modules = explicit(data["modules"])
@@ -509,7 +546,7 @@ class MeSerializer(UserAdminSerializer):
     """O'z profilini tahrirlash: rol, faollik va xodim bog'lanishini o'zgartirib bo'lmaydi."""
 
     def validate(self, attrs):
-        for f in ("role", "is_active", "member", "password", "username", "modules"):
+        for f in ("role", "is_active", "member", "person", "password", "username", "modules"):
             attrs.pop(f, None)
         return attrs
 

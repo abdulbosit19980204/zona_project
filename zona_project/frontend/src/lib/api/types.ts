@@ -185,6 +185,9 @@ export interface Me {
   is_superuser: boolean;
   role: AppRole;
   member: number | null;
+  person?: number | null; // HR2: PRBC kadri (prbc.Person)
+  person_card?: PersonCard | null;
+  manual_fields?: string[];
   position: string;
   phone: string;
   telegram: string;
@@ -435,8 +438,23 @@ export interface Synonym {
   words: string;
 }
 
+/** HR2: PRBC kadri kartochkasi (prbc.Person). */
+export interface PersonCard {
+  id: number;
+  full_name: string;
+  position: string;
+  department: string;
+  company?: string;
+  phone: string;
+  tab_number: string;
+  status: "active" | "leaving" | "left";
+  left_on?: string | null;
+  hr?: boolean;
+}
+
 export interface AdminUserInput {
   modules?: Record<string, string | null>;
+  person?: number | null;
   username: string;
   password?: string;
   first_name: string;

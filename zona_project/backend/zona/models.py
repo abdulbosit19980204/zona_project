@@ -358,6 +358,10 @@ class Profile(models.Model):
     role = models.CharField("Rol", max_length=10, choices=ROLES, default=VIEWER)
     member = models.ForeignKey(Member, verbose_name="Xodim kartasi", null=True, blank=True,
                                on_delete=models.SET_NULL, related_name="accounts")
+    # HR2 (egasi 04.12): foydalanuvchining PRBC kadri — lavozim / telefon shundan (qo'lda o'zgartirilgani `manual_fields` da)
+    person = models.ForeignKey("prbc.Person", verbose_name="PRBC kadri", null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="profiles")
+    manual_fields = models.JSONField("Qo'lda o'zgartirilgan maydonlar (PRBC sinxroni ustidan yozmaydi)", default=list, blank=True)
     position = models.CharField("Lavozim", max_length=120, blank=True)
     phone = models.CharField("Telefon", max_length=40, blank=True)
     telegram = models.CharField("Telegram", max_length=64, blank=True)

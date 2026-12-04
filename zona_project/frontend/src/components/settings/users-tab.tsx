@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { DATE_LOCALES } from "@/components/common/activity";
 import { CheckboxField, FormDialog, fromId, Row, SelectField, TextareaField, TextField, toId } from "@/components/forms/form-kit";
+import { PersonPicker } from "@/components/settings/person-picker";
 import { memberOptions } from "@/components/forms/options";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useModel, useOrgMutation } from "@/hooks/use-org";
 import { ACCESS_MODULES, LEVELS, type Level } from "@/lib/access";
 import { adminApi } from "@/lib/api/endpoints";
-import type { AdminUserInput, Me } from "@/lib/api/types";
+import type { AdminUserInput, Me, PersonCard } from "@/lib/api/types";
 
 const schema = z.object({
   username: z.string().min(2).max(150).regex(/^[\w.@+-]+$/),
@@ -36,6 +37,7 @@ const schema = z.object({
   note: z.string().max(2000),
   is_active: z.boolean(),
   modules: z.record(z.string(), z.enum(["", "view", "edit", "full"])),
+  person: z.number().nullable(),
 });
 
 /** Foydalanuvchiga beriladigan modullar (backend zona.modules.MODULES) — har biriga alohida daraja. */
@@ -64,6 +66,7 @@ export function UsersTab() {
               <TableHead>{t("settings.user")}</TableHead>
               <TableHead>{t("settings.role")} · {t("settings.modules")}</TableHead>
               <TableHead>{t("settings.linkedMember")}</TableHead>
+              <TableHead>{t("settings.hrPerson")}</TableHead>
               <TableHead>{t("settings.contacts")}</TableHead>
               <TableHead>{t("settings.lastLogin")}</TableHead>
               <TableHead className="w-12" />
@@ -83,6 +86,12 @@ export function UsersTab() {
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{u.member ? model.member.get(u.member)?.name ?? "—" : "—"}</TableCell>
+                <TableCell className="text-xs">
+                  {u.person_card ? <>
+                    <div className={u.person_card.status === "left" ? "text-destructive" : ""}>{u.person_card.full_name}</div>
+                    {u.person_card.status === "left" && u.is_active && <Badge variant="destructive">{t("settings.hrLeftActive")}</Badge>}
+                  </> : <span className="text-muted-foreground">{t("settings.hrNone")}</span>}
+                </TableCell>
                 <TableCell className="text-xs text-muted-foreground">{[u.email, u.phone, u.telegram].filter(Boolean).join(" · ") || "—"}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">
                   {u.last_login ? formatDistanceToNow(new Date(u.last_login), { addSuffix: true, locale: DATE_LOCALES[locale] }) : t("settings.never")}
@@ -93,7 +102,7 @@ export function UsersTab() {
           </TableBody>
         </Table>
       </Card>
-      <UserDialog open={edit !== undefined} onOpenChange={(o) => !o && setEdit(undefined)} user={edit ?? undefined} />
+      <UserDialog key={edit === undefined ? "closed" : edit?.id ?? "new"} open={edit !== undefined} onOpenChange={(o) => !o && setEdit(undefined)} user={edit ?? undefined} />
     </>
   );
 }
@@ -104,6 +113,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
   const qc = useQueryClient();
   const form = useForm<Values>({ resolver: zodResolver(schema) });
   const role = useWatch({ control: form.control, name: "role" });
+  const [card, setCard] = useState<PersonCard | null>(user?.person_card ?? null);  // dialog foydalanuvchi bo'yicha qayta yaratiladi (key)
 
   useEffect(() => {
     if (!open) return;
@@ -111,7 +121,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       username: user?.username ?? "", password: "", first_name: user?.first_name ?? "", last_name: user?.last_name ?? "",
       email: user?.email ?? "", role: user?.role ?? "viewer", member: fromId(user?.member), position: user?.position ?? "",
       phone: user?.phone ?? "", telegram: user?.telegram ?? "", address: user?.address ?? "", note: user?.note ?? "",
-      is_active: user?.is_active ?? true,
+      is_active: user?.is_active ?? true, person: user?.person ?? null,
       modules: { ...emptyModules(), ...Object.fromEntries(Object.entries(user?.allowed_modules ?? {}).filter(([, v]) => v).map(([k, v]) => [k, v as Level])) },
     });
   }, [open, user, form]);
@@ -157,6 +167,11 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
         />
         <SelectField control={form.control} name="member" label={t("settings.linkedMember")} options={memberOptions(model, "—")} />
       </Row>
+      <Controller control={form.control} name="person" render={({ field }) => (
+        <PersonPicker value={field.value ?? null} card={card} onChange={(id, c) => {
+          field.onChange(id); setCard(c);
+          if (c) { if (c.position) form.setValue("position", c.position); if (c.phone) form.setValue("phone", c.phone); }
+        }} />)} />
       <Row>
         <TextField control={form.control} name="position" label={t("settings.position")} />
         <TextField control={form.control} name="email" label={t("forms.member.email")} type="email" />
