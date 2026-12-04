@@ -76,8 +76,10 @@ class InventoryTests(InvBase):
 
     def test_collector_is_isolated_from_rest_of_platform(self):
         self.assertEqual(self.collector.zona_profile.role, Profile.INVENTORY)
-        for url in ("/api/state/", "/api/support/stats/", "/api/admin/users/"):
+        for url in ("/api/support/stats/", "/api/admin/users/", "/api/members/", "/api/aiusage/me/devices/"):
             self.assertIn(self.col.get(url).status_code, (401, 403), url)
+        st = self.col.get("/api/state/").json()  # Mas'uliyat moduliga ruxsat yo'q — bo'sh tuzilma
+        self.assertEqual((st["members"], st["meta"]["zona"], st["me"]["access"]["inventory"], st["me"]["access"]["zona"]), ([], False, "edit", None))
         me = self.col.get("/api/auth/me/").json()
         self.assertEqual(me["role"], "inventory")
         self.assertEqual(me["inventory"], "collector")

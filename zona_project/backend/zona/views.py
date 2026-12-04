@@ -42,8 +42,15 @@ def index(request):
 
 @zona_api(["GET"], [CanView])
 def state(request):
-    """Frontend bir so'rov bilan butun tuzilmani oladi."""
+    """Frontend bir so'rov bilan butun tuzilmani oladi. Mas'uliyat moduliga ruxsati yo'q foydalanuvchiga — bo'sh tuzilma
+    (ilova qobig'i ishlaydi, boshqa ruxsat etilgan modullar ochiladi)."""
+    from . import modules
     user = request.user if request.user.is_authenticated else None
+    if user and not modules.allowed(user, "zona"):
+        return Response({"meta": {"company": conf.get("COMPANY_NAME"), "title": conf.get("TITLE"), "ai": ai_service.status(),
+                                  "pending_approvals": 0, "zona": False},
+                         "me": user_payload(user), **{k: [] for k in ("departments", "teams", "members", "authorities", "zones", "systems",
+                                                                      "processes", "roles", "tasks", "edge_cases")}})
     return Response({
         "meta": {
             "company": conf.get("COMPANY_NAME"),

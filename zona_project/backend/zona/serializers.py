@@ -384,19 +384,29 @@ PROFILE_FIELDS = ["position", "phone", "telegram", "address", "note"]
 
 
 def user_payload(user):
-    profile = getattr(user, "zona_profile", None) or Profile.objects.get_or_create(user=user)[0]
+    from zona.modules import explicit
+    profile = getattr(user, "zona_profile", None) or Profile.objects.get_or_create(user=user, defaults={"modules": explicit({})})[0]
     role = role_of(user)
+    from zona import modules as zmod
+    access = zmod.user_access(user)
     return {
         "id": user.id, "username": user.username, "first_name": user.first_name, "last_name": user.last_name,
         "full_name": user.get_full_name() or user.username, "email": user.email, "is_active": user.is_active,
         "is_superuser": user.is_superuser, "role": role, "member": profile.member_id,
         **{f: getattr(profile, f) for f in PROFILE_FIELDS},
         "last_login": user.last_login, "date_joined": user.date_joined,
-        "can": {"edit": role in (Profile.ADMIN, Profile.EDITOR), "admin": role == Profile.ADMIN},
+        # can — Mas'uliyat platformasi uchun; boshqa modullar — access (har modul alohida: view / edit / full)
+        "can": {"edit": _lr(access.get("zona")) >= 2, "admin": _lr(access.get("zona")) >= 3},
+        "is_admin": zmod.is_admin(user), "access": access,
         "inventory": _inventory_level(user), "nsi": _nsi_level(user),
-        "modules": __import__("zona.modules", fromlist=["user_states"]).user_states(user),
-        "allowed_modules": list(profile.modules or []),
+        "modules": zmod.user_states(user),
+        "allowed_modules": zmod.normalize(profile.modules, profile.role) if profile.modules else dict(zmod.ROLE_DEFAULTS.get(profile.role, {})),
     }
+
+
+def _lr(level):
+    from zona.modules import LEVEL_RANK
+    return LEVEL_RANK.get(level, 0)
 
 
 def _nsi_level(user):
@@ -431,8 +441,25 @@ class UserAdminSerializer(serializers.Serializer):
     telegram = serializers.CharField(max_length=64, required=False, allow_blank=True)
     address = serializers.CharField(max_length=255, required=False, allow_blank=True)
     note = serializers.CharField(max_length=255, required=False, allow_blank=True)
-    modules = serializers.ListField(child=serializers.ChoiceField(choices=list(__import__("zona.modules", fromlist=["MODULES"]).MODULES)),
-                                    required=False, max_length=20)
+    # {modul: "view" | "edit" | "full" | null} — har modulga alohida kirish. Belgilanmagan / null — ruxsat yo'q.
+    modules = serializers.JSONField(required=False)
+
+    def validate_modules(self, value):
+        from zona import modules as zmod
+        if isinstance(value, list):  # eski ko'rinish: ro'yxat — tahrirlash darajasi
+            value = {k: zmod.EDIT for k in value}
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Modullar: {kalit: daraja}.")
+        out = {}
+        for k, v in value.items():
+            if k not in zmod.MODULES:
+                raise serializers.ValidationError(f"Noma'lum modul: {k}")
+            if v in (None, "", "none"):
+                continue
+            if v not in zmod.LEVELS:
+                raise serializers.ValidationError(f"Noma'lum daraja: {v} (view / edit / full)")
+            out[k] = v
+        return out
 
     def validate_username(self, value):
         value = value.strip()
@@ -461,12 +488,14 @@ class UserAdminSerializer(serializers.Serializer):
         if data.get("password"):
             user.set_password(data["password"])
         user.save()
-        profile, _ = Profile.objects.get_or_create(user=user)
+        from zona.modules import explicit
+        profile, _ = Profile.objects.get_or_create(user=user, defaults={"modules": explicit({})})  # yangi foydalanuvchi — modulsiz
         for f in PROFILE_FIELDS + ["role", "member"]:
             if f in data:
                 setattr(profile, f, data[f])
         if "modules" in data:
-            profile.modules = sorted(set(data["modules"]))
+            from zona.modules import explicit
+            profile.modules = explicit(data["modules"])
         profile.save()
         user.zona_profile = profile
         self.instance = user

@@ -363,7 +363,7 @@ class Profile(models.Model):
     telegram = models.CharField("Telegram", max_length=64, blank=True)
     address = models.CharField("Manzil", max_length=255, blank=True)
     note = models.CharField("Izoh", max_length=255, blank=True)
-    # Ruxsat berilgan modullar (zona.modules.MODULES kalitlari). Bo'sh — rol bo'yicha hammasi. Administratorga taalluqli emas.
+    # Har modulga kirish: {modul: "view" | "edit" | "full"} (zona.modules). Belgilanmagan — yopiq. Administratorga taalluqli emas.
     modules = models.JSONField("Modullar", default=list, blank=True)
 
     class Meta:

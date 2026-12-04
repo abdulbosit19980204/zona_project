@@ -1,6 +1,6 @@
-"""Rollar: admin (hammasi) > editor (tuzilmani tahrirlash) > viewer (ko'rish, savol berish) > inventory.
+"""Huquqlar: administrator (hammasi) yoki har modulda alohida daraja — ko'rish / tahrirlash / to'liq (zona.modules).
 
-inventory — faqat IT inventarizatsiya moduli uchun login (0-daraja): Zona va Support API'lari unga yopiq."""
+Viewer / editor / admin tekshiruvlari so'rov tegishli modulning darajasiga qarab hisoblanadi; ruxsat berilmagan modul — yopiq."""
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from . import conf
@@ -16,15 +16,30 @@ def role_of(user):
         return Profile.ADMIN
     profile = getattr(user, "zona_profile", None)
     if profile is None:
-        profile, _ = Profile.objects.get_or_create(user=user, defaults={"role": Profile.VIEWER})
+        from .modules import explicit
+        # profilsiz login (masalan Django admin orqali) — hech qaysi modulga ruxsat yo'q, administrator beradi
+        profile, _ = Profile.objects.get_or_create(user=user, defaults={"role": Profile.VIEWER, "modules": explicit({})})
     return profile.role
 
 
 def has_role(request, role):
-    current = role_of(getattr(request, "user", None))
+    """Huquq modul bo'yicha: so'rov qaysi modulga tegishli bo'lsa — foydalanuvchining shu moduldagi darajasi
+    (ko'rish = viewer, tahrirlash = editor, to'liq = admin). Moduldan tashqari yo'l: admin — faqat butun tizim administratori,
+    ko'rish/tahrirlash — kamida bitta modulda shu daraja. Administrator — hamma joyda."""
+    from . import modules
+    user = getattr(request, "user", None)
+    current = role_of(user)
     if current is None:
         return role == Profile.VIEWER and conf.get("PUBLIC_READ") and request.method in SAFE_METHODS
-    return RANK.get(current, 0) >= RANK[role]
+    if current == Profile.ADMIN:
+        return True
+    need = RANK[role]
+    key = modules.module_of(getattr(request, "path", "") or "")
+    if key:
+        return modules.LEVEL_RANK[modules.level(user, key)] >= need
+    if role == Profile.ADMIN:
+        return False
+    return any(modules.LEVEL_RANK[v] >= need for v in modules.levels(user).values())
 
 
 class CanView(BasePermission):

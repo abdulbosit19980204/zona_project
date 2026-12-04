@@ -10,7 +10,8 @@ from decimal import Decimal
 from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpResponse
-from django.db.models import Q
+from django.contrib.auth import get_user_model
+from django.db.models import Q, Sum
 from django.utils import timezone
 from rest_framework.decorators import api_view, authentication_classes, parser_classes, permission_classes, renderer_classes
 from rest_framework.parsers import JSONParser
@@ -276,9 +277,18 @@ def limits_of(a):
     return w | {"five_pct": five, "five_resets_at": a.five_resets_at if five is not None else None}
 
 
+def used_by(a):
+    """Akkauntni oxirgi 30 kunda haqiqatan ishlatganlar: qurilma egalari (sarf bo'yicha)."""
+    since = timezone.now() - timedelta(days=30)
+    rows = (UsageHour.objects.filter(account=a, hour__gte=since).exclude(device__owner=None)
+            .values("device__owner").annotate(usd=Sum("cost_usd")).order_by("-usd")[:10])
+    users = {u.pk: u for u in get_user_model().objects.filter(pk__in=[r["device__owner"] for r in rows]).select_related("zona_profile")}
+    return [{**user_of(users[r["device__owner"]]), "cost_usd": round(float(r["usd"] or 0), 2)} for r in rows if r["device__owner"] in users]
+
+
 def account_payload(a):
     net, gross = services.sub_cost(a)
-    return {"sub_net": net, "sub_gross": gross, "holder": user_of(a.holder), "stage": a.stage, "manual": a.manual, "org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
+    return {"sub_net": net, "sub_gross": gross, "holder": user_of(a.holder), "backups": [user_of(u) for u in a.backups.all()], "used_by": used_by(a), "stage": a.stage, "manual": a.manual, "org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
             "monthly_cost_usd": a.monthly_cost_usd, "billing": a.billing, "renew_on": a.renew_on, "person": name_of(a.person),
             "weekly_new_token_limit": a.weekly_new_token_limit, "is_active": a.is_active, "note": a.note, "last_used_at": a.last_used_at}
 
@@ -381,7 +391,7 @@ def accounts(request):
             return bad("Bu akkaunt allaqachon ro'yxatda.")
         a = ClaudeAccount.objects.create(email=email, manual=True, stage="test" if d.get("stage") == "test" else "active")
         return account_detail_apply(request, a, status=201)
-    return Response([account_payload(a) for a in ClaudeAccount.objects.select_related("person", "holder__zona_profile")])
+    return Response([account_payload(a) for a in ClaudeAccount.objects.select_related("person", "holder__zona_profile").prefetch_related("backups__zona_profile")])
 
 
 @panel_api(["PATCH", "DELETE"])
@@ -422,6 +432,11 @@ def account_detail_apply(request, a, status=200):
     if "holder" in d:
         from django.contrib.auth import get_user_model
         a.holder = get_user_model().objects.filter(pk=d.get("holder")).first() if d.get("holder") else None
+    if "backups" in d and isinstance(d["backups"], list):
+        from django.contrib.auth import get_user_model
+        ids = [int(x) for x in d["backups"] if str(x).isdigit()][:20]
+        a.save()
+        a.backups.set(get_user_model().objects.filter(pk__in=ids).exclude(pk=a.holder_id))
     if "person" in d:
         from prbc.models import Person
         a.person = Person.objects.filter(pk=d.get("person")).first()
@@ -447,7 +462,8 @@ def account_detail_apply(request, a, status=200):
                 return bad("Mahsulotlar ulushi yig'indisi 100% bo'lishi kerak (claude.ai dagi kabi).")
         services.set_manual_limit(a, pct, resets, shares)
         a.refresh_from_db()
-    Audit.objects.create(user=request.user, action="account_edit", target=a.email, data={"person": a.person_id, "plan": a.plan, "holder": a.holder_id, "stage": a.stage})
+    Audit.objects.create(user=request.user, action="account_edit", target=a.email, data={"person": a.person_id, "plan": a.plan, "holder": a.holder_id, "stage": a.stage,
+                                                                                         "backups": sorted(a.backups.values_list("pk", flat=True))})
     return Response(account_payload(a), status=status)
 
 
@@ -610,6 +626,7 @@ def me_accounts(request):
     ids = set(UsageHour.objects.filter(device__owner=request.user).values_list("account_id", flat=True).distinct())
     ids |= set(mine(request).exclude(account=None).values_list("account_id", flat=True))
     ids |= set(ClaudeAccount.objects.filter(holder=request.user).values_list("pk", flat=True))  # unga berilgan akkauntlar
+    ids |= set(ClaudeAccount.objects.filter(backups=request.user).values_list("pk", flat=True))  # zaxira sifatida
     return Response([{"stage": a.stage, "id": a.pk, "email": a.email, "organization_name": a.organization_name, "last_used_at": a.last_used_at, "plan": a.plan,
                       "limits": limits_of(a), "mine_week": totals(by.get(a.pk, []))} for a in ClaudeAccount.objects.filter(pk__in=ids - {None})])
 

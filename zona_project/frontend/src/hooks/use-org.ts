@@ -1,9 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { toast } from "sonner";
 
+import { canOn } from "@/lib/access";
 import { errorMessage } from "@/lib/api/client";
 import { approvalsApi, orgApi } from "@/lib/api/endpoints";
 import type { ChangeStatus, Member, Me } from "@/lib/api/types";
@@ -39,8 +41,11 @@ export function useMe(): Me | null {
   return me.anonymous ? null : me;
 }
 
+/** Joriy sahifa moduli bo'yicha huquq (har modulda alohida: ko'rish / tahrirlash / to'liq). */
 export function useCan() {
-  return useModel().state.me.can;
+  const me = useModel().state.me;
+  const pathname = usePathname();
+  return canOn(me.anonymous ? null : (me as Me), pathname ?? "/");
 }
 
 /** Tanlangan bo'lim doirasi (yuqori paneldagi kompaniya tanlagich). */

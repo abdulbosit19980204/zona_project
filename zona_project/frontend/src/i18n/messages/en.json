@@ -642,14 +642,25 @@
       "dictionary": "Dictionary"
     },
     "modules": "Modules",
-    "modulesHint": "Nothing checked — everything allowed by the role. Checked — only these modules (menu and API). Does not apply to administrators.",
+    "modulesHint": "Per module: No access — hidden from the menu, pages and API closed; View — read only; Edit — can change; Full — module settings and management.",
     "moduleNames": {
+      "zona": "Responsibility platform",
       "support": "Support bot",
       "prbc": "PRBC integration",
       "inventory": "IT inventory",
       "nsi": "NSI cleanup",
       "qrdrive": "QR Drive",
       "aiusage": "AI usage"
+    },
+    "levelsHint": "A module that is not set is closed. System-wide settings (users, AI providers) — Administrator role only.",
+    "adminAllModules": "Administrator — full access to every module.",
+    "adminAllModulesShort": "all modules — full",
+    "noModules": "no modules granted",
+    "levels": {
+      "none": "No access",
+      "view": "View",
+      "edit": "Edit",
+      "full": "Full"
     }
   },
   "ai": {

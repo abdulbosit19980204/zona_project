@@ -35,10 +35,16 @@ def access_of(user):
 def level_of(user):
     if not user or not user.is_authenticated or not user.is_active:
         return None
-    if _zona_admin(user):
+    from zona import modules
+    mod = modules.level(user, "inventory")  # modul darajasi — yuqori chegara
+    if mod is None:
+        return None
+    if mod == modules.FULL:
         return MANAGER
     acc = access_of(user)
-    return acc.level if acc else None
+    if mod == modules.VIEW:  # faqat ko'rish: rahbar (filial biriktirilgan bo'lsa — o'sha filial)
+        return DIRECTOR
+    return acc.level if acc and acc.level != MANAGER else (COLLECTOR if acc else None)
 
 
 def branch_scope(user):

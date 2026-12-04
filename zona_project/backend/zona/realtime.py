@@ -23,8 +23,8 @@ GROUP = "zona"
 
 @database_sync_to_async
 def _inventory_only(user):
-    from .permissions import role_of
-    return role_of(user) in ("inventory", "nsi", "aiusage")
+    from . import modules
+    return not modules.allowed(user, "zona")  # Mas'uliyat moduliga ruxsati yo'q — jonli hodisalar ham yo'q
 
 
 @database_sync_to_async

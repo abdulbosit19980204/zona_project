@@ -304,11 +304,23 @@ Sozlamalar → **Foydalanuvchilar** (`?s=users`), **AI va limitlar** (`?s=ai`), 
 **Foydalanuvchilar** — panelga kim kiradi va qaysi rol bilan (administrator / muharrir / kuzatuvchi / faqat
 inventarizatsiya / faqat NSI / faqat AI sarfi).
 
-**Modullar** (foydalanuvchi oynasining pastida): Support bot, PRBC integratsiya, IT inventarizatsiya, NSI tozalash, QR Drive,
-AI sarfi. Hech biri belgilanmasa — rol bo'yicha hamma modul. Belgilansa — foydalanuvchi **faqat shu modullarni** ko'radi:
-qolganlari menyuda yashiriladi va ularning API'si «moduliga ruxsatingiz yo'q» (403) qaytaradi. Administratorga taalluqli emas.
-Modul ichidagi daraja (masalan inventarizatsiyada menejer / filial) o'sha modulning o'z sozlamasida qoladi. Boshqaruv markazida
-butunlay o'chirilgan modul hech kimga ochilmaydi.
+**Modullar va kirish darajasi** (foydalanuvchi oynasining pastida). Har modulga **alohida** daraja beriladi:
+Mas'uliyat platformasi, Support bot, PRBC integratsiya, IT inventarizatsiya, NSI tozalash, QR Drive, AI sarfi.
+
+| Daraja | Nima beradi |
+|---|---|
+| Ruxsat yo'q | Modul menyuda yo'q, sahifasi ochilmaydi, API «moduliga ruxsatingiz yo'q» (403) |
+| Ko'rish | Faqat o'qiydi (savol berish, taklif yuborish kabi o'z amallari mumkin) |
+| Tahrirlash | Ma'lumotni o'zgartiradi (tuzilma, javoblar, vazifalar va h.k.) |
+| To'liq | Modul sozlamalari va boshqaruvi (masalan AI sarfida — hamma qurilma va akkauntlar, PRBC'da — boshqaruv amallari) |
+
+**Belgilanmagan modul — yopiq.** Yangi foydalanuvchi hech qaysi modulsiz yaratiladi — kerakli modullarni belgilang. Ro'yxat jadvalida
+har foydalanuvchining modullari va darajasi ko'rinadi («modul berilmagan» — qizil). **Administrator** roli — hamma modulda to'liq;
+butun tizim sozlamalari (foydalanuvchilar, AI provayderlar, botlar) faqat administratorga ochiq — moduldagi «To'liq» buni bermaydi.
+Inventarizatsiya va NSI ichida dostup berilganda (menejer / rahbar / filial xodimi; boshqaruvchi / tozalovchi / kuzatuvchi) shu modul
+darajasi avtomatik yoziladi (boshqaruvchi — To'liq, rahbar / kuzatuvchi — Ko'rish). Modul darajasi — yuqori chegara: ichki dostup
+undan oshmaydi. Boshqaruv markazida butunlay o'chirilgan modul hech kimga ochilmaydi. Hech qaysi modul berilmagan foydalanuvchi
+kirganda «Sizga hali hech qaysi modul berilmagan» ko'radi.
 
 ![AI provayderlar](img/zona-ai.jpg)
 

@@ -136,9 +136,10 @@ class AiUsageTests(TestCase):
         theirs = Device.objects.exclude(owner=me).get()
         self.assertEqual(c.delete(f"/api/aiusage/me/devices/{theirs.pk}/").status_code, 404)
         # boshqa modullar yopiq
-        for url in ("/api/aiusage/devices/", "/api/aiusage/summary/", "/api/aiusage/users/", "/api/state/", "/api/home/", "/api/inventory/items/", "/api/inventory/bootstrap/", "/api/prbc/tasks/", "/api/nsi/bootstrap/",
+        for url in ("/api/aiusage/devices/", "/api/aiusage/summary/", "/api/aiusage/users/", "/api/members/", "/api/home/", "/api/inventory/items/", "/api/inventory/bootstrap/", "/api/prbc/tasks/", "/api/nsi/bootstrap/",
                     "/api/support/stats/"):
             self.assertEqual(c.get(url).status_code, 403, url)
+        self.assertEqual(c.get("/api/state/").json()["members"], [])  # Mas'uliyat tuzilmasi berilmaydi
         self.assertEqual(c.delete(f"/api/aiusage/me/devices/{Device.objects.get(owner=me).pk}/").status_code, 200)
 
     def test_account_switch_not_double_counted(self):
@@ -432,6 +433,24 @@ class AiUsageTests(TestCase):
         acc.save()
         UsageHour.objects.create(device=dev, account=acc, hour=hour(0), model="claude-opus-5-5", source="log", output=1, cost_usd=40)
         self.assertEqual(services.live_week(acc)["pct"], 100.0)
+
+    def test_account_backups_and_used_by(self):
+        """Bitta akkaunt: asosiy egasi + zaxiralar; zaxira ham o'z akkauntlarida ko'radi; ishlatganlar — qurilma egalari bo'yicha."""
+        from django.contrib.auth import get_user_model
+        U = get_user_model()
+        main, b1, b2 = (U.objects.create_user(n, f"{n}@x.uz", "x") for n in ("m1", "b1", "b2"))
+        acc = ClaudeAccount.objects.create(email="shared@x.uz", plan="max", holder=main)
+        r = self.admin.patch(f"/api/aiusage/accounts/{acc.pk}/", {"backups": [b1.pk, b2.pk, main.pk]}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(sorted(u["id"] for u in r.data["backups"]), sorted([b1.pk, b2.pk]))  # asosiy egasi zaxira bo'lmaydi
+        dev = Device.objects.create(hostname="MAC", machine_guid="G-MAC", account=acc, owner=b1)
+        UsageHour.objects.create(device=dev, account=acc, hour=hour(2), model="claude-opus-5-5", source="log", output=10, cost_usd=3)
+        r = self.admin.get("/api/aiusage/accounts/")
+        row = next(x for x in r.data if x["id"] == acc.pk)
+        self.assertEqual([(u["id"], u["cost_usd"]) for u in row["used_by"]], [(b1.pk, 3.0)])
+        c = APIClient()
+        c.force_authenticate(b2)
+        self.assertIn(acc.pk, [x["id"] for x in c.get("/api/aiusage/me/accounts/").data])
 
     def test_plan_prices_vat_and_project_owners(self):
         r = self.admin.get("/api/aiusage/plans/").data

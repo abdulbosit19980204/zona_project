@@ -74,22 +74,45 @@ class UserModulesTests(TestCase):
 
     def test_allowlist_blocks_other_modules(self):
         c = self.jwt(self.u)
-        self.assertNotEqual(c.get("/api/aiusage/me/devices/").status_code, 403)
-        r = self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": ["aiusage"]}, format="json")
+        self.assertNotEqual(c.get("/api/aiusage/me/devices/").status_code, 403)  # viewer andozasi: o'z AI sarfi
+        r = self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {"aiusage": "view"}}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
-        self.assertEqual(r.data["allowed_modules"], ["aiusage"])
+        self.assertEqual(r.data["allowed_modules"], {"aiusage": "view"})
+        self.assertEqual((r.data["access"]["aiusage"], r.data["access"]["zona"], r.data["access"]["support"]), ("view", None, None))
         self.assertFalse(r.data["modules"]["inventory"])
-        self.assertTrue(r.data["modules"]["aiusage"])
         self.assertEqual(c.get("/api/aiusage/me/devices/").status_code, 200)
+        self.assertEqual(c.get("/api/aiusage/devices/").status_code, 403)  # hamma qurilmalar — faqat «to'liq»
         self.assertEqual(c.get("/api/inventory/me/").json().get("module"), "inventory")
         self.assertEqual(c.get("/api/nsi/bootstrap/").json().get("module"), "nsi")
-        # noto'g'ri kalit qabul qilinmaydi; bo'sh ro'yxat — cheklov yo'q
-        self.assertEqual(self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": ["xyz"]}, format="json").status_code, 400)
-        self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": []}, format="json")
-        self.assertNotIn("module", c.get("/api/nsi/bootstrap/").json())  # modul cheklovi yo'q (rol bo'yicha javob)
+        self.assertEqual(c.get("/api/members/").json().get("module"), "zona")  # Mas'uliyat platformasi ham modul
+        self.assertEqual(c.get("/api/state/").json()["members"], [])
+        # noto'g'ri kalit / daraja qabul qilinmaydi
+        self.assertEqual(self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {"xyz": "view"}}, format="json").status_code, 400)
+        self.assertEqual(self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {"zona": "god"}}, format="json").status_code, 400)
+        # bo'sh — hech qaysi modul ochilmaydi (rol andozasi qaytmaydi)
+        self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {}}, format="json")
+        self.assertEqual(c.get("/api/aiusage/me/devices/").status_code, 403)
+        self.assertEqual(c.get("/api/support/stats/").status_code, 403)
+
+    def test_levels_view_edit_full(self):
+        """Ko'rish — o'qiydi, yozolmaydi; tahrirlash — yozadi, sozlamaga kira olmaydi; to'liq — modul administratori."""
+        c = self.jwt(self.u)
+        for lvl, read, write, full in (("view", 200, 403, 403), ("edit", 200, 201, 403), ("full", 200, 201, 200)):
+            self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {"zona": lvl, "aiusage": lvl}}, format="json")
+            self.assertEqual(c.get("/api/departments/").status_code, read, lvl)
+            self.assertEqual(c.post("/api/departments/", {"name": f"D-{lvl}"}, format="json").status_code, write, lvl)
+            self.assertEqual(c.get("/api/aiusage/devices/").status_code, full, lvl)
+        # moduldagi «to'liq» butun tizim sozlamalarini bermaydi
+        self.assertEqual(c.get("/api/admin/users/").status_code, 403)
+
+    def test_profile_without_modules_gets_nothing(self):
+        u = get_user_model().objects.create_user("bare", password="x")
+        c = self.jwt(u)
+        self.assertEqual(c.get("/api/members/").status_code, 403)
+        self.assertEqual(c.get("/api/support/stats/").status_code, 403)
 
     def test_admin_never_restricted(self):
         boss = get_user_model().objects.get(username="boss")
-        boss.zona_profile.modules = ["aiusage"]
+        boss.zona_profile.modules = {"aiusage": "view"}
         boss.zona_profile.save()
         self.assertNotIn("module", self.jwt(boss).get("/api/nsi/bootstrap/").json())

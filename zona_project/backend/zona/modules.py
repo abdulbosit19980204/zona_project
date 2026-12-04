@@ -11,8 +11,12 @@ from pathlib import Path
 from django.conf import settings
 from django.http import JsonResponse
 
-# kalit: (nomi, API yo'llari)
+# kalit: (nomi, API yo'llari). Har modulga kirish — foydalanuvchiga alohida beriladi (ko'rish / tahrirlash / to'liq).
+ZONA_PATHS = ("/api/events/", "/api/search/", "/api/ai/", "/api/staff/", "/api/export.xlsx", "/api/knowledge/", "/api/bot/ask/",
+              "/api/departments/", "/api/teams/", "/api/members/", "/api/team-contacts/", "/api/authorities/", "/api/systems/",
+              "/api/zones/", "/api/processes/", "/api/roles/", "/api/tasks/", "/api/edge-cases/", "/api/synonyms/", "/api/approvals/")
 MODULES = {
+    "zona": ("Mas'uliyat platformasi", ZONA_PATHS),  # /api/state/ — o'zi tekshiradi (ruxsatsizga bo'sh tuzilma)
     "support": ("Support bot", ("/api/support/", "/api/home/", "/api/onec/")),
     "prbc": ("PRBC integratsiya", ("/api/prbc/",)),
     "nsi": ("NSI tozalash", ("/api/nsi/",)),
@@ -47,22 +51,80 @@ def enabled(key):
     return states().get(key, True)
 
 
-def allowed(user, key):
-    """Foydalanuvchiga modul ruxsat etilganmi: administrator — hammasi; profil.modules bo'sh — hammasi (rol bo'yicha)."""
-    if not user or not getattr(user, "is_authenticated", False) or user.is_superuser:
-        return True
+VIEW, EDIT, FULL = "view", "edit", "full"
+LEVELS = (VIEW, EDIT, FULL)
+LEVEL_RANK = {None: 0, VIEW: 1, EDIT: 2, FULL: 3}
+# Rol — andoza: modullari umuman yozilmagan profilga shu kirish beriladi. Paneldan saqlangan foydalanuvchida har modul
+# aniq yoziladi ({modul: daraja yoki null}) — belgilanmagan modul yopiq.
+ROLE_DEFAULTS = {"inventory": {"inventory": EDIT}, "nsi": {"nsi": EDIT}, "aiusage": {"aiusage": VIEW},
+                 "viewer": {"zona": VIEW, "support": VIEW, "aiusage": VIEW}, "editor": {"zona": EDIT, "support": EDIT, "aiusage": VIEW}}
+
+
+def explicit(levels_):
+    """Saqlash uchun: har modul aniq (yo'q — null), shunda bo'sh ro'yxat «rol andozasi» deb o'qilmaydi."""
+    return {k: (levels_ or {}).get(k) for k in MODULES}
+
+
+def _profile(user):
     p = getattr(user, "zona_profile", None)
     if p is None:
         from .models import Profile
         p = Profile.objects.filter(user=user).first()
-    if p is None or p.role == "admin" or not p.modules:
+    return p
+
+
+def is_admin(user):
+    """Butun tizim administratori: superuser yoki «admin» roli — hamma modulda to'liq."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if user.is_superuser:
         return True
-    return key in p.modules
+    p = _profile(user)
+    return bool(p and p.role == "admin")
+
+
+def normalize(raw, role=None):
+    """Profile.modules → {kalit: daraja}. Eski ro'yxat ko'rinishi — rolga qarab daraja. Noma'lum kalit / daraja tashlanadi."""
+    if isinstance(raw, list):
+        lvl = EDIT if role == "editor" else VIEW if role == "viewer" else EDIT
+        raw = {k: (ROLE_DEFAULTS.get(role, {}).get(k) or lvl) for k in raw}
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if k in MODULES and v in LEVELS}
+
+
+def levels(user):
+    """{modul: daraja yoki None} — shu foydalanuvchining har modulga kirishi (modul o'chirilganini hisobga olmaydi)."""
+    if not user or not getattr(user, "is_authenticated", False) or not user.is_active:
+        return {k: None for k in MODULES}
+    if is_admin(user):
+        return {k: FULL for k in MODULES}
+    p = _profile(user)
+    got = normalize(p.modules, p.role) if p else {}
+    if p and not p.modules:
+        got = dict(ROLE_DEFAULTS.get(p.role, {}))
+    return {k: got.get(k) for k in MODULES}
+
+
+def level(user, key):
+    return levels(user).get(key)
+
+
+def allowed(user, key, need=VIEW):
+    """Foydalanuvchida shu modulda kamida `need` darajasi bormi (administrator — hammasi). Ruxsat berilmagan — yo'q."""
+    return LEVEL_RANK[level(user, key)] >= LEVEL_RANK[need]
 
 
 def user_states(user):
     """Menyu uchun: modul yoqilgan VA shu foydalanuvchiga ruxsat etilgan."""
-    return {k: v and allowed(user, k) for k, v in states().items()}
+    lv = levels(user)
+    return {k: v and lv.get(k) is not None for k, v in states().items()}
+
+
+def user_access(user):
+    """Frontend uchun: {modul: daraja yoki None} — o'chirilgan modul None."""
+    lv, st = levels(user), states()
+    return {k: (lv.get(k) if st.get(k, True) else None) for k in MODULES}
 
 
 def module_of(url):
@@ -92,13 +154,15 @@ class ModulesMiddleware:
 
 
 class UserModulesMiddleware:
-    """Foydalanuvchiga ruxsat etilmagan modul API'si — 403. Kirish: sessiya yoki JWT (qurilma / bot tokenlari bu yerda tekshirilmaydi)."""
+    """Foydalanuvchiga ruxsat etilmagan modul API'si — 403. Darajani (ko'rish / tahrirlash / to'liq) har API o'zi tekshiradi:
+    zona.permissions.has_role so'rov modulidagi darajaga qaraydi. Kirish: sessiya yoki JWT (qurilma / bot tokenlari bu yerda
+    tekshirilmaydi — ular o'z tekshiruvidan o'tadi)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        key = module_of(request.path)
+        key = None if request.path.startswith(PUBLIC_PATHS) else module_of(request.path)
         if key:
             user = getattr(request, "user", None)
             if not (user and user.is_authenticated) and request.headers.get("Authorization", "").startswith("Bearer "):
@@ -109,6 +173,32 @@ class UserModulesMiddleware:
                     user = res[0] if res else None
                 except Exception:  # noqa: BLE001 — JWT emas (masalan qurilma tokeni): DRF o'zi tekshiradi
                     user = None
-            if user and user.is_authenticated and not allowed(user, key):
-                return JsonResponse({"detail": f"«{MODULES[key][0]}» moduliga ruxsatingiz yo'q. Administratorga murojaat qiling.", "module": key}, status=403)
+            if user and user.is_authenticated:
+                lvl = level(user, key)
+                if lvl is None:
+                    return JsonResponse({"detail": f"«{MODULES[key][0]}» moduliga ruxsatingiz yo'q. Administratorga murojaat qiling.", "module": key}, status=403)
         return self.get_response(request)
+
+
+# Hammaga ochiq (token bilan) — modul ruxsati so'ralmaydi
+PUBLIC_PATHS = ("/api/inventory/public/",)
+
+
+def grant(user, key, lvl):
+    """Modul ichida (inventarizatsiya / NSI) dostup berilganda — foydalanuvchining shu modul darajasini yozadi
+    (boshqa modullariga tegmaydi). lvl=None — olib tashlaydi. Administrator — o'zgarmaydi."""
+    if not user or is_admin(user) or key not in MODULES:
+        return
+    p = _profile(user)
+    if p is None:
+        from .models import Profile
+        p, _ = Profile.objects.get_or_create(user=user, defaults={"modules": explicit({})})
+    cur = normalize(p.modules, p.role) if p.modules else dict(ROLE_DEFAULTS.get(p.role, {}))
+    if lvl is None:
+        cur.pop(key, None)
+    else:
+        cur[key] = lvl
+    cur = explicit(cur)
+    if cur != p.modules:
+        p.modules = cur
+        p.save(update_fields=["modules"])

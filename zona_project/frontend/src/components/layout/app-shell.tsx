@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useOrg } from "@/hooks/use-org";
 import { useRealtime } from "@/hooks/use-realtime";
 import { I18nProvider } from "@/i18n/provider";
+import { accessModuleOf, landingOf, needsShell, rankOf } from "@/lib/access";
 import { moduleOf } from "@/lib/nav";
 import { errorMessage } from "@/lib/api/client";
 import { useAuth } from "@/stores/auth";
@@ -29,6 +30,18 @@ export function ShellSkeleton() {
         <div className="grid grid-cols-2 gap-4 p-8 lg:grid-cols-4">
           {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-28" />)}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function NoAccess() {
+  return (
+    <div className="grid h-full place-items-center p-8">
+      <div className="max-w-md text-center">
+        <AlertTriangle className="mx-auto mb-3 size-8 text-warning" />
+        <div className="font-medium">Sizga hali hech qaysi modul berilmagan</div>
+        <p className="mt-1 text-sm text-muted-foreground">Administrator Sozlamalar → Foydalanuvchilar boʻlimida kerakli modullarga kirish beradi.</p>
       </div>
     </div>
   );
@@ -56,7 +69,17 @@ function Shell({ children }: { children: ReactNode }) {
   const live = useRealtime(me && !me.anonymous ? me.username : undefined);
   // QR Drive va AI sarfi tashkilot xaritasiga bog'liq emas: uning (katta) ma'lumotini kutmasdan darhol ochiladi
   const qrPage = ["qrdrive", "aiusage"].includes(moduleOf(pathname).key);
+  const router = useRouter();
+  const authMe = useAuth((s) => s.user);
+  const pageMod = accessModuleOf(pathname);
+  // ruxsat berilmagan modul sahifasi ochilmaydi — foydalanuvchining birinchi ochiq sahifasiga
+  const denied = !!authMe && pageMod !== null && rankOf(authMe, pageMod) === 0;
+  const target = denied ? landingOf(authMe) : null;
+  useEffect(() => {
+    if (denied && target && target !== pathname) router.replace(target);
+  }, [denied, target, pathname, router]);
 
+  if (denied) return target ? <ShellSkeleton /> : <NoAccess />;
   if (org.isPending && !qrPage) return <ShellSkeleton />;
   const zonaOk = !!org.model;
   return (
@@ -81,18 +104,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const access = useAuth((s) => s.access);
   const refresh = useAuth((s) => s.refresh);
-  const inventoryOnly = useAuth((s) => s.user?.role === "inventory");
-  const nsiOnly = useAuth((s) => s.user?.role === "nsi");
-  const aiOnly = useAuth((s) => s.user?.role === "aiusage");
+  const user = useAuth((s) => s.user);
+  // ilova qobig'idagi modullardan (Support, Mas'uliyat, PRBC, AI sarfi — to'liq, QR) hech biri berilmagan bo'lsa —
+  // mustaqil sahifasi bor modulga (inventarizatsiya, NSI, o'z AI sarfi)
+  const standalone = !!user && !needsShell(user) ? landingOf(user) : null;
 
   useEffect(() => {
     if (!access && !refresh) router.replace("/login");
-    else if (aiOnly) router.replace("/my-ai");  // faqat AI sarfi — o'z qurilmalari
-    else if (nsiOnly) router.replace("/nsi");  // faqat NSI logini — boshqa sahifalar yopiq
-    else if (inventoryOnly) router.replace("/inventory");  // faqat inventarizatsiya logini — boshqa sahifalar yopiq
-  }, [access, refresh, inventoryOnly, nsiOnly, aiOnly, router]);
+    else if (standalone) router.replace(standalone);
+  }, [access, refresh, standalone, router]);
 
-  if ((!access && !refresh) || inventoryOnly || nsiOnly || aiOnly) return <ShellSkeleton />;
+  if ((!access && !refresh) || standalone) return <ShellSkeleton />;
   return (
     <I18nProvider>
       <Shell>{children}</Shell>

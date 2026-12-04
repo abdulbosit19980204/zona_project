@@ -40,7 +40,7 @@ interface DeviceRow { id: number; uuid: string; hostname: string; os_user: strin
   status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string;
   usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
   owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
-interface AccountRow { sub_net?: number | null; sub_gross?: number | null; holder?: UserRef | null; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
+interface AccountRow { sub_net?: number | null; sub_gross?: number | null; holder?: UserRef | null; backups?: UserRef[]; used_by?: (UserRef & { cost_usd: number })[]; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
   id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
   last_used_at: string | null; tip?: string; mine_week?: Totals }
 interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
@@ -358,6 +358,13 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
             {admin ? <><span className="text-muted-foreground">{t("Kimga berilgan")}:</span><UserPick value={a.holder} onPick={(u) => void onPatch(a.id, { holder: u?.id ?? null })} label="biriktirish" /></>
               : a.holder && <span className="text-muted-foreground">{t("Kimga berilgan")}: {a.holder.full_name}</span>}
           </div>
+          {(admin || !!a.backups?.length) && <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground" title={t("Asosiy egasi bo'lmaganda shu akkauntni almashtirib ishlatadiganlar — bitta tarif, bitta haftalik limit")}>{t("Zaxira")}:</span>
+            {(a.backups ?? []).map((u) => <Badge key={u.id} variant="outline" className="gap-1 font-normal">{u.full_name}
+              {admin && <button type="button" aria-label={t("Olib tashlash")} onClick={() => void onPatch(a.id, { backups: (a.backups ?? []).filter((x) => x.id !== u.id).map((x) => x.id) })}><X className="size-3" /></button>}</Badge>)}
+            {admin && <UserPick value={null} onPick={(u) => { if (u) void onPatch(a.id, { backups: [...(a.backups ?? []).map((x) => x.id), u.id] }); }} label="+ qo'shish" />}
+          </div>}
+          {!!a.used_by?.length && <div className="mt-1 text-xs text-muted-foreground">{t("30 kunda ishlatganlar")}: {a.used_by.map((u) => `${u.full_name} (${USD(u.cost_usd)})`).join(", ")}</div>}
         </div>
         {admin && <div className="flex gap-1.5">
           <select aria-label={t("Tarif")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.plan ?? ""} onChange={(e) => void onPatch(a.id, { plan: e.target.value })}>

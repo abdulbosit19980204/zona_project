@@ -28,3 +28,27 @@ def on_translatable_saved(sender, instance, **kwargs):
 
 for _model in translation.FIELDS:
     post_save.connect(on_translatable_saved, sender=_model, dispatch_uid=f"zona-translate-{_model.__name__}")
+
+
+# ------------------------------------------------------------------ modul ichidagi dostup → modul darajasi
+INV_LEVEL = {"manager": "full", "director": "view", "collector": "edit"}
+NSI_LEVEL = {"manager": "full", "editor": "edit", "viewer": "view"}
+
+
+def _sync(key, table):
+    from django.db.models.signals import post_delete
+
+    from . import modules
+
+    def saved(sender, instance, **kwargs):
+        modules.grant(instance.user, key, table.get(instance.level, "view"))
+
+    def deleted(sender, instance, **kwargs):
+        modules.grant(instance.user, key, None)
+
+    post_save.connect(saved, sender=f"{key}.Access", weak=False, dispatch_uid=f"zona-{key}-access-save")
+    post_delete.connect(deleted, sender=f"{key}.Access", weak=False, dispatch_uid=f"zona-{key}-access-del")
+
+
+_sync("inventory", INV_LEVEL)
+_sync("nsi", NSI_LEVEL)

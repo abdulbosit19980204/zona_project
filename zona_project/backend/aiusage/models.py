@@ -25,6 +25,8 @@ class ClaudeAccount(models.Model):
     note = models.CharField(max_length=300, blank=True)
     # qo'lda ro'yxat: kimga berilgan va holati (sinovda — administrator o'zi tekshirmoqda; yopilgan — endi ishlatilmaydi)
     holder = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="claude_accounts")
+    # zaxira foydalanuvchilar: asosiy egasi bo'lmaganda shu akkauntni almashtirib ishlatadiganlar (bitta tarif, bitta limit)
+    backups = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="claude_backup_accounts")
     stage = models.CharField(max_length=8, default="active", choices=[("test", "Sinovda"), ("active", "Faol"), ("closed", "Yopilgan")])
     manual = models.BooleanField(default=False)  # administrator qo'lda qo'shgan (agent hali ko'rmagan bo'lishi mumkin)
     # claude.ai limiti (Claude Code status satri beradi): haftalik va 5 soatlik foiz, yangilanish vaqti

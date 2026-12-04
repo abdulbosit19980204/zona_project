@@ -91,6 +91,13 @@ qurilmadagi agent sarfni avtomatik shu yozuvga yozadi (email bo'yicha). Kartada 
 berilgan»ni istalgan vaqtda almashtirish mumkin; xodim o'ziga berilgan akkauntni «Mening AI sarfim» da ko'radi. Sarf tarixi yo'q
 qo'lda qo'shilgan akkauntni ro'yxatdan o'chirish mumkin; tarixi bor akkaunt o'chirilmaydi — «Yopilgan» bo'ladi.
 
+**Bir akkaunt — bir nechta qurilma va xodim.** Bitta akkaunt istalgancha qurilmada (Windows, Mac, noutbuk) ishlatilsa ham **bitta tarif va
+bitta haftalik limit**: hamma qurilmaning sarfi shu akkauntga qo'shiladi va foiz 100% dan oshmaydi. Har qurilmaga agent o'rnating —
+aks holda uning sarfi «Telefon, claude.ai chat, Cowork» qismiga tushadi. Kartada **Kimga berilgan** (asosiy egasi) va **Zaxira** —
+asosiy egasi bo'lmaganda shu akkauntni almashtirib ishlatadiganlar; zaxira xodim ham akkauntni «Mening AI sarfim» da ko'radi.
+**30 kunda ishlatganlar** — qurilma egalari bo'yicha haqiqiy sarf. Eslatma: shaxsiy Pro / Max / Ultra tarifi Anthropic shartlariga ko'ra
+bitta odam uchun; bir nechta xodimga rasmiy yo'l — Team / Enterprise o'rinlari.
+
 ## Telefon va claude.ai
 Telefon (Claude ilovasi), claude.ai sayti va Cowork sarfi qurilmalar jadvalida ko'rinmaydi (u yerda agent yo'q), lekin akkauntning
 **haqiqiy haftalik foiziga kiradi**. Claude Code foizni qismlarga bo'lib bersa, kartada alohida: «Claude Code (qurilmalar)» va

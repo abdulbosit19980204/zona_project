@@ -35,10 +35,18 @@ def access_of(user):
 def level_of(user):
     if not user or not user.is_authenticated or not user.is_active:
         return None
-    if is_admin(user):
+    from zona import modules
+    mod = modules.level(user, "nsi")  # modul darajasi — yuqori chegara
+    if mod is None:
+        return None
+    if mod == modules.FULL:
         return Access.MANAGER
     acc = access_of(user)
-    return acc.level if acc else None
+    if not acc:
+        return None  # bo'limlar NSI ichida beriladi
+    if mod == modules.VIEW:
+        return Access.VIEWER
+    return Access.EDITOR if acc.level == Access.MANAGER else acc.level
 
 
 def sections_of(user):

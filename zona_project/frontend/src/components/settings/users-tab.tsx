@@ -6,18 +6,18 @@ import { formatDistanceToNow } from "date-fns";
 import { Pencil, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { DATE_LOCALES } from "@/components/common/activity";
 import { CheckboxField, FormDialog, fromId, Row, SelectField, TextareaField, TextField, toId } from "@/components/forms/form-kit";
 import { memberOptions } from "@/components/forms/options";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useModel, useOrgMutation } from "@/hooks/use-org";
+import { ACCESS_MODULES, LEVELS, type Level } from "@/lib/access";
 import { adminApi } from "@/lib/api/endpoints";
 import type { AdminUserInput, Me } from "@/lib/api/types";
 
@@ -35,11 +35,12 @@ const schema = z.object({
   address: z.string().max(300),
   note: z.string().max(2000),
   is_active: z.boolean(),
-  modules: z.array(z.string()),
+  modules: z.record(z.string(), z.enum(["", "view", "edit", "full"])),
 });
 
-/** Foydalanuvchiga beriladigan modullar (backend zona.modules.MODULES). */
-const USER_MODULES = ["support", "prbc", "inventory", "nsi", "qrdrive", "aiusage"] as const;
+/** Foydalanuvchiga beriladigan modullar (backend zona.modules.MODULES) — har biriga alohida daraja. */
+const USER_MODULES = ACCESS_MODULES;
+const emptyModules = () => Object.fromEntries(USER_MODULES.map((k) => [k, ""])) as Record<string, "" | Level>;
 type Values = z.infer<typeof schema>;
 
 /** Foydalanuvchilar (faqat admin): rol, xodim bilan bog'lash, aloqa ma'lumotlari. */
@@ -61,7 +62,7 @@ export function UsersTab() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.user")}</TableHead>
-              <TableHead>{t("settings.role")}</TableHead>
+              <TableHead>{t("settings.role")} · {t("settings.modules")}</TableHead>
               <TableHead>{t("settings.linkedMember")}</TableHead>
               <TableHead>{t("settings.contacts")}</TableHead>
               <TableHead>{t("settings.lastLogin")}</TableHead>
@@ -72,7 +73,15 @@ export function UsersTab() {
             {users.data?.map((u) => (
               <TableRow key={u.id} className={u.is_active ? undefined : "opacity-50"}>
                 <TableCell><div className="font-medium">{u.full_name || u.username}</div><div className="text-xs text-muted-foreground">@{u.username}{u.position && ` · ${u.position}`}</div></TableCell>
-                <TableCell><Badge variant={u.role === "admin" ? "default" : "outline"}>{t(`appRoles.${u.role}`)}</Badge></TableCell>
+                <TableCell>
+                  <Badge variant={u.role === "admin" || u.is_superuser ? "default" : "outline"}>{t(`appRoles.${u.role}`)}</Badge>
+                  <div className="mt-1 flex max-w-72 flex-wrap gap-1">
+                    {u.is_admin ? <span className="text-[11px] text-muted-foreground">{t("settings.adminAllModulesShort")}</span>
+                      : ACCESS_MODULES.filter((k) => u.access?.[k]).map((k) => (
+                        <Badge key={k} variant="secondary" className="px-1.5 text-[10px] font-normal">{t(`settings.moduleNames.${k}`)} · {t(`settings.levels.${u.access?.[k]}`)}</Badge>))}
+                    {!u.is_admin && !ACCESS_MODULES.some((k) => u.access?.[k]) && <span className="text-[11px] text-destructive">{t("settings.noModules")}</span>}
+                  </div>
+                </TableCell>
                 <TableCell className="text-muted-foreground">{u.member ? model.member.get(u.member)?.name ?? "—" : "—"}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{[u.email, u.phone, u.telegram].filter(Boolean).join(" · ") || "—"}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">
@@ -94,6 +103,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
   const model = useModel();
   const qc = useQueryClient();
   const form = useForm<Values>({ resolver: zodResolver(schema) });
+  const role = useWatch({ control: form.control, name: "role" });
 
   useEffect(() => {
     if (!open) return;
@@ -101,13 +111,15 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       username: user?.username ?? "", password: "", first_name: user?.first_name ?? "", last_name: user?.last_name ?? "",
       email: user?.email ?? "", role: user?.role ?? "viewer", member: fromId(user?.member), position: user?.position ?? "",
       phone: user?.phone ?? "", telegram: user?.telegram ?? "", address: user?.address ?? "", note: user?.note ?? "",
-      is_active: user?.is_active ?? true, modules: user?.allowed_modules ?? [],
+      is_active: user?.is_active ?? true,
+      modules: { ...emptyModules(), ...Object.fromEntries(Object.entries(user?.allowed_modules ?? {}).filter(([, v]) => v).map(([k, v]) => [k, v as Level])) },
     });
   }, [open, user, form]);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin", "users"] });
   const save = useOrgMutation(async (v: Values) => {
-    const body: AdminUserInput = { ...v, member: toId(v.member), password: v.password || undefined };
+    const body: AdminUserInput = { ...v, member: toId(v.member), password: v.password || undefined,
+      modules: Object.fromEntries(Object.entries(v.modules).map(([k, l]) => [k, l || null])) };
     const r = user ? await adminApi.users.update(user.id, body) : await adminApi.users.create(body);
     await refresh();
     return r;
@@ -158,14 +170,21 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       <Controller control={form.control} name="modules" render={({ field }) => (
         <div className="grid gap-2 rounded-lg border p-3">
           <div className="text-sm font-medium">{t("settings.modules")}</div>
-          <p className="text-xs text-muted-foreground">{t("settings.modulesHint")}</p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {USER_MODULES.map((k) => (
-              <label key={k} className="flex items-center gap-2 text-sm">
-                <Checkbox checked={field.value?.includes(k)} onCheckedChange={(v) => field.onChange(v === true ? [...(field.value ?? []), k] : (field.value ?? []).filter((x) => x !== k))} />
-                {t(`settings.moduleNames.${k}`)}
-              </label>))}
-          </div>
+          {role === "admin" ? <p className="text-xs text-muted-foreground">{t("settings.adminAllModules")}</p> : <>
+            <p className="text-xs text-muted-foreground">{t("settings.modulesHint")}</p>
+            <div className="grid gap-1.5">
+              {USER_MODULES.map((k) => (
+                <div key={k} className="flex items-center justify-between gap-3 text-sm">
+                  <span>{t(`settings.moduleNames.${k}`)}</span>
+                  <select aria-label={t(`settings.moduleNames.${k}`)} className="h-8 w-44 rounded-lg border bg-background px-2 text-xs"
+                    value={field.value?.[k] ?? ""} onChange={(e) => field.onChange({ ...(field.value ?? {}), [k]: e.target.value })}>
+                    <option value="">{t("settings.levels.none")}</option>
+                    {LEVELS.map((l) => <option key={l} value={l}>{t(`settings.levels.${l}`)}</option>)}
+                  </select>
+                </div>))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">{t("settings.levelsHint")}</p>
+          </>}
         </div>)} />
       <CheckboxField control={form.control} name="is_active" label={t("settings.active")} />
     </FormDialog>

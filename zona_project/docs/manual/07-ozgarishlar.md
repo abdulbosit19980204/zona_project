@@ -4,6 +4,10 @@
 
 ## 2026-12-04
 
+- **Modullarga kirish — har modulda alohida daraja.** Sozlamalar → Foydalanuvchilar: har modul (endi Mas'uliyat platformasi ham)
+  uchun Ruxsat yo'q / Ko'rish / Tahrirlash / To'liq. Belgilanmagan modul yopiq (menyu, sahifa, API); amaldagi foydalanuvchilarga
+  hozirgi kirishlari aniq yozildi. Moduldagi «To'liq» butun tizim sozlamalarini bermaydi.
+- **AI sarfi — akkaunt zaxiralari.** Bir akkauntga asosiy egasi va zaxira xodimlar; kartada 30 kunda kim qancha ishlatgani.
 - **AI sarfi — aniq model va to'liq sarf.** «unknown» model yo'q (telemetriyaning faol vaqti shu soat modeliga yoziladi); qisman
   telemetriya bo'lgan soatda to'liq jurnal yo'qolmaydi (ko'proq sarfni ko'rgan manba olinadi); hisoblangan foiz 100% dan oshmaydi.
 - **AI sarfi — haftalik foiz aniqroq.** Hisoblangan foiz endi oxirgi haqiqiy foizdan davom etadi (faqat keyingi sarf qo'shiladi);

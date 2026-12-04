@@ -642,14 +642,25 @@
       "dictionary": "Lugʻat"
     },
     "modules": "Modullar",
-    "modulesHint": "Hech biri belgilanmasa — rol bo'yicha hammasi. Belgilansa — faqat shu modullar (menyu va API). Administratorga taalluqli emas.",
+    "modulesHint": "Har modulga alohida: Ruxsat yo'q — menyuda yo'q, sahifa va API yopiq; Ko'rish — faqat o'qiydi; Tahrirlash — o'zgartiradi; To'liq — modul sozlamalari va boshqaruvi.",
     "moduleNames": {
+      "zona": "Mas'uliyat platformasi",
       "support": "Support bot",
       "prbc": "PRBC integratsiya",
       "inventory": "IT inventarizatsiya",
       "nsi": "NSI tozalash",
       "qrdrive": "QR Drive",
       "aiusage": "AI sarfi"
+    },
+    "levelsHint": "Belgilanmagan modul yopiq. Butun tizim sozlamalari (foydalanuvchilar, AI provayderlar) — faqat Administrator roli.",
+    "adminAllModules": "Administrator — hamma modulda to'liq kirish.",
+    "adminAllModulesShort": "hamma modul — to'liq",
+    "noModules": "modul berilmagan",
+    "levels": {
+      "none": "Ruxsat yo'q",
+      "view": "Ko'rish",
+      "edit": "Tahrirlash",
+      "full": "To'liq"
     }
   },
   "ai": {

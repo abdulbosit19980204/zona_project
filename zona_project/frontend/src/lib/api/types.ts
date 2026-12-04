@@ -169,7 +169,12 @@ export interface Permissions {
 }
 
 export interface Me {
-  allowed_modules?: string[];
+  /** Profilda yozilgan modul darajalari (tahrirlash uchun): {modul: "view" | "edit" | "full" | null} */
+  allowed_modules?: Record<string, string | null>;
+  /** Amaldagi kirish (o'chirilgan modul — null): {modul: "view" | "edit" | "full" | null} */
+  access?: Record<string, "view" | "edit" | "full" | null>;
+  /** Butun tizim administratori */
+  is_admin?: boolean;
   id: number;
   username: string;
   first_name: string;
@@ -431,7 +436,7 @@ export interface Synonym {
 }
 
 export interface AdminUserInput {
-  modules?: string[];
+  modules?: Record<string, string | null>;
   username: string;
   password?: string;
   first_name: string;

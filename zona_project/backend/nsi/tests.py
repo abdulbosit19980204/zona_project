@@ -122,8 +122,9 @@ class NsiTests(TestCase):
 
     def test_nsi_role_closed_elsewhere(self):
         c = self.api(self.star)
-        for u in ("/api/state/", "/api/support/stats/", "/api/inventory/bootstrap/"):
+        for u in ("/api/members/", "/api/support/stats/", "/api/inventory/bootstrap/"):
             self.assertIn(c.get(u).status_code, (403, 404), u)
+        self.assertEqual(c.get("/api/state/").json()["members"], [])
 
     def test_plain_user_and_viewer(self):
         u = User.objects.create_user("plain", password="x")
