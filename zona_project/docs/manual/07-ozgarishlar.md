@@ -4,6 +4,10 @@
 
 ## 2026-12-04
 
+- **AI sarfi agenti 1.3.1 — o'z-o'zini tekshirish.** Agent loglarni o'qishdan oldin signal va holat yuboradi (Claude papkasi, akkaunt,
+  log fayllar soni, oxirgi xato); qurilma qatorida sarf nega kelmayotgani yoziladi. Bitta buzuq log fayl qolganlarini to'xtatmaydi, katta
+  loglar 10 daqiqalik bo'laklarda o'qiladi, o'zini yangilash endi loglardan oldin. `CLAUDE_CONFIG_DIR` hisobga olinadi.
+- Mas'uliyat kirishi yo'q foydalanuvchi brauzeri jonli yangilanishga bekorga ulanmaydi.
 - **Kadr ma'lumoti bir manbadan (HR3).** Xodim 360°: «PRBC kadri» bo'limi (lavozim, bo'lim, tabel, telefon, holat — PRBC'dan) va
   bo'shagan kadr uchun «mas'uliyatlarini o'tkazing» ro'yxati; Mas'uliyat Xodimlar, Support → Xodimlar va inventar ro'yxatida PRBC
   lavozimi va qizil «Bo'shagan (sana)» belgisi. Lavozim PRBC'da o'zgarsa — keyingi kadrlar sinxronidan keyin hamma sahifada yangi.

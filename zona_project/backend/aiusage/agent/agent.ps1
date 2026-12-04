@@ -8,9 +8,10 @@
   agent.ps1 -Uninstall    - vazifa, sozlama va fayllarni olib tashlash
 #>
 param([switch]$Backfill, [switch]$Status, [switch]$Uninstall, [switch]$DryRun,
-      [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "$env:USERPROFILE\.claude")
+      [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "")
+if (-not $ClaudeDir) { $ClaudeDir = $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$env:USERPROFILE\.claude" }) }
 $ErrorActionPreference = 'Stop'
-$Version = '1.3.0'
+$Version = '1.3.1'
 $TaskName = 'StarGroup AI sarfi'
 $KeepDays = 31
 
@@ -175,9 +176,44 @@ $cutoff = (Get-Date).ToUniversalTime().AddDays(-$KeepDays)
 $changed = @{}
 $chSess = @{}
 $files = @()
-if (Test-Path -LiteralPath "$ClaudeDir\projects") { $files = Get-ChildItem -LiteralPath "$ClaudeDir\projects" -Recurse -Filter *.jsonl -File -ErrorAction SilentlyContinue }
+if (Test-Path -LiteralPath "$ClaudeDir\projects") { $files = @(Get-ChildItem -LiteralPath "$ClaudeDir\projects" -Recurse -Filter *.jsonl -File -ErrorAction SilentlyContinue) }
+
+# ------------------------------------------------------------------ o'z-o'zini tekshirish: avval qisqa heartbeat (loglarni o'qishdan oldin)
+# Shu sabab akkaunt va holat darhol ko'rinadi, yangi versiya esa keyingi bosqichlarda xato bo'lsa ham o'rnatiladi.
+$diag = [ordered]@{ stage = 'start'; ps = "$($PSVersionTable.PSVersion)"; culture = "$([Globalization.CultureInfo]::CurrentCulture.Name)";
+  claude_dir = [bool](Test-Path -LiteralPath $ClaudeDir); claude_json = [bool](Test-Path -LiteralPath "$env:USERPROFILE\.claude.json"); oauth = [bool]$curUuid;
+  config_dir = [bool]$env:CLAUDE_CONFIG_DIR; jsonl = $files.Count; mb = [Math]::Round((($files | Measure-Object -Property Length -Sum).Sum) / 1MB, 1);
+  prev_sent = "$($state['last_sent'])"; prev_error = "$($state['last_error'])"; error = ''; scan_error = ''; partial = $false }
+$script:Updated = $false
+function Update-Self($hb) {
+  if ($script:Updated -or -not $hb -or -not $hb.agent -or -not ([version]$hb.agent -gt [version]$Version)) { return }
+  $script:Updated = $true
+  try {
+    $tmp = "$Dir\agent.new.ps1"
+    Invoke-WebRequest -Uri "$Base/api/aiusage/agent.ps1" -OutFile $tmp -UseBasicParsing -TimeoutSec 60
+    if ((Get-Content -LiteralPath $tmp -Raw) -match "Version = '$([regex]::Escape($hb.agent))'") { Move-Item -LiteralPath $tmp -Destination "$Dir\agent.ps1" -Force }
+    else { Remove-Item -LiteralPath $tmp -Force }
+  } catch {}
+}
+if (-not $DryRun) {
+  try { Update-Self (Post 'heartbeat/' @{ agent_version = $Version; account = $account; diag = $diag }) } catch { $diag.error = "net: $($_.Exception.Message)" }
+}
+# kutilmagan xato: sababi serverga yuboriladi va holat saqlanadi (keyingi safar shu joydan davom etadi)
+trap {
+  if (-not $diag) { $diag = [ordered]@{} }
+  $diag.stage = 'crash'
+  $diag.error = ("$($_.Exception.Message) @$($_.InvocationInfo.ScriptLineNumber)").Substring(0, [Math]::Min(300, ("$($_.Exception.Message) @$($_.InvocationInfo.ScriptLineNumber)").Length))
+  try { $state['last_error'] = $diag.error; Write-Json $statePath $state } catch {}
+  if (-not $DryRun) { try { $null = Post 'heartbeat/' @{ agent_version = $Version; account = $account; diag = $diag } } catch {} }
+  Write-Host "Xato: $($diag.error)"
+  exit 3
+}
+
 $nl = [byte]10
+$deadline = (Get-Date).AddMinutes(10)  # katta loglar: har safar 10 daqiqagacha o'qiladi, qolgani keyingi safar (o'qilgan joy saqlanadi)
 foreach ($f in $files) {
+  if ((Get-Date) -gt $deadline) { $diag.partial = $true; break }
+  try {
   $pos = [long](N $state['offsets'][$f.FullName])
   if ($Backfill -or $f.Length -lt $pos) { $pos = 0 }
   if ($f.Length -eq $pos) { continue }
@@ -223,6 +259,7 @@ foreach ($f in $files) {
     }
   } finally { $fs.Close() }
   $state['offsets'][$f.FullName] = $pos
+  } catch { $diag.scan_error = ("$($f.Name): $($_.Exception.Message) @$($_.InvocationInfo.ScriptLineNumber)").Substring(0, [Math]::Min(300, ("$($f.Name): $($_.Exception.Message) @$($_.InvocationInfo.ScriptLineNumber)").Length)) }
 }
 
 # eski xabarlar xotiradan chiqariladi
@@ -419,19 +456,12 @@ try {
   $limits = $null
   $lj = Read-Json "$Dir\limits.json"
   if ($lj -and $lj['rate_limits']) { $limits = @{ five_hour = $lj['rate_limits']['five_hour']; seven_day = $lj['rate_limits']['seven_day']; captured_at = $lj['captured_at'] } }
-  $hb = Post 'heartbeat/' @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account; limits = $limits;
+  $diag.stage = 'done'
+  $hb = Post 'heartbeat/' @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account; limits = $limits; diag = $diag;
                             usage_cache = (UsageCache); plan_info = (PlanInfo);
                             statusline = [bool]($s -and $s['statusLine'] -and "$($s['statusLine']['command'])" -like '*StarGroup*') }
   try { Send-Inventory } catch { $state['inv_error'] = "$($_.Exception.Message)" }
-  # o'zini yangilash: serverda yangi versiya bo'lsa, keyingi ishga tushishda yangisi ishlaydi
-  if ($hb -and $hb.agent -and [version]$hb.agent -gt [version]$Version) {
-    try {
-      $tmp = "$Dir\agent.new.ps1"
-      Invoke-WebRequest -Uri "$Base/api/aiusage/agent.ps1" -OutFile $tmp -UseBasicParsing -TimeoutSec 60
-      if ((Get-Content -LiteralPath $tmp -Raw) -match "Version = '$([regex]::Escape($hb.agent))'") { Move-Item -LiteralPath $tmp -Destination "$Dir\agent.ps1" -Force }
-      else { Remove-Item -LiteralPath $tmp -Force }
-    } catch {}
-  }
+  Update-Self $hb  # o'zini yangilash: keyingi ishga tushishda yangisi ishlaydi
   $state['last_sent'] = (Get-Date).ToString('s'); $state['last_error'] = ''
 } catch {
   $state['last_error'] = "$($_.Exception.Message)".Substring(0, [Math]::Min(200, "$($_.Exception.Message)".Length))

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { diagIssue, type Diag } from "./diag";
 import {
   Activity, Apple, Blocks, FileBarChart, Smartphone, ArrowDownRight, ArrowUpRight, BarChart3, CalendarRange, Check, Coins, Copy, Cpu, FolderKanban, Gauge, KeyRound, Laptop,
   LineChart as LineIcon, ListTree, MonitorSmartphone, PencilLine, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, UserRoundCog, Users, X, Zap,
@@ -37,7 +38,7 @@ interface Week { known: boolean; start?: string; resets_at?: string; used_usd?: 
   runs_out_at?: string | null; before_reset?: boolean; five_pct: number | null; five_resets_at: string | null }
 interface DeviceRow { id: number; uuid: string; hostname: string; os_user: string; os: string; platform: string; model: string;
   owner: UserRef | null; pending_owner: UserRef | null; account: { id: number; email: string; organization_name: string } | null; account_seen_at: string | null;
-  status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string;
+  status: string; agent_version: string; otel: boolean; last_seen_at: string | null; created_at: string; serial?: string; diag?: Diag | null;
   usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
   owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
 interface AccountRow { sub_net?: number | null; sub_gross?: number | null; holder?: UserRef | null; backups?: UserRef[]; used_by?: (UserRef & { cost_usd: number })[]; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
@@ -637,6 +638,7 @@ function DevicesTable({ devices, admin, onAnalyze, onRevoke, onDetails, onOwner 
                       {d.pending_owner && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning">{t("egasi almashmoqda")}</Badge>}
                       {d.status !== "revoked" && d.agent_version && d.agent_version < "1.2.0" && <Badge variant="outline" className="border-warning/50 text-[10px] text-warning" title={t("Eski agent o'zini yangilay olmaydi: shu kompyuterda «Qurilmani ulash» buyrug'ini bir marta qayta ishga tushiring (yozuv o'sha qoladi).")}>{t("agentni yangilang")}</Badge>}</div>
                     <div className="max-w-72 truncate text-xs text-muted-foreground">{[d.os.replace("Microsoft ", ""), d.model, d.agent_version && `v${d.agent_version}`, d.otel ? t("telemetriya") : t("faqat log")].filter(Boolean).join(" · ")}</div>
+                    {d.status !== "revoked" && (() => { const x = diagIssue(d.diag); return x && <div className="max-w-72 truncate text-xs text-warning" title={t(x.key, x.vars)}>{t(x.key, x.vars)}</div>; })()}
                   </div>
                 </div>
               </td>

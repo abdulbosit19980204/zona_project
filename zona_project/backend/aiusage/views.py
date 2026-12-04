@@ -70,7 +70,7 @@ def body_json(request):
 
 
 RATE = 30  # qurilma: daqiqasiga so'rov
-AGENT_VERSION = "1.3.0"  # agent bundan eski bo'lsa o'zini yangilaydi
+AGENT_VERSION = "1.3.1"  # agent bundan eski bo'lsa o'zini yangilaydi
 
 
 class Limited(Exception):
@@ -177,6 +177,8 @@ def heartbeat(request):
     upd = {"last_seen_at": timezone.now(), "agent_version": services.clean(d.get("agent_version"), 40) or dev.agent_version}
     if "otel" in d:
         upd["otel_enabled"] = bool(d.get("otel"))
+    if isinstance(d.get("diag"), dict):
+        upd["diag"], upd["diag_at"] = services.clean_diag(d["diag"]), timezone.now()
     Device.objects.filter(pk=dev.pk).update(**upd)
     a = d.get("account") if isinstance(d.get("account"), dict) else {}
     if a.get("email") or a.get("account_uuid"):
@@ -260,7 +262,7 @@ def device_payload(d, admin=True):
     out = {"id": d.pk, "uuid": str(d.uuid), "hostname": d.hostname, "os_user": d.os_user, "os": d.os, "platform": d.platform,
            "model": d.model_name, "owner": user_of(d.owner), "pending_owner": user_of(d.pending_owner), "account": {"id": d.account_id, "email": d.account.email,
            "organization_name": d.account.organization_name} if d.account_id else None, "account_seen_at": d.account_seen_at,
-           "status": d.status, "agent_version": d.agent_version, "otel": d.otel_enabled, "last_seen_at": d.last_seen_at, "created_at": d.created_at}
+           "status": d.status, "agent_version": d.agent_version, "otel": d.otel_enabled, "diag": d.diag or None, "diag_at": d.diag_at, "last_seen_at": d.last_seen_at, "created_at": d.created_at}
     if admin:
         out |= {"serial": d.serial, "last_ip": d.last_ip, "note": d.note}
     return out

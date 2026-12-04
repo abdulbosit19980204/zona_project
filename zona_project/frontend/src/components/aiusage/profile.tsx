@@ -9,6 +9,7 @@ import { CHART, SERIES, axisProps, tooltipStyle } from "@/components/charts/char
 
 import { EmptyState } from "@/components/common/page";
 import { Badge } from "@/components/ui/badge";
+import { diagIssue, type Diag } from "./diag";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -23,7 +24,7 @@ import { useT } from "./i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any -- inventar bo'limlari agentdan erkin JSON bo'lib keladi */
 type Inv = Record<string, any>;
 type MiniU = { new_tokens: number; cache_read: number; requests: number; cost_usd: number };
-interface PDevice { status: string; usage: { d1?: MiniU; d7?: MiniU; d30?: MiniU } | null; spark: number[]; last_use: string | null; id: number; hostname: string; os_user: string; os: string; platform: string; model: string; agent_version: string; last_seen_at: string | null;
+interface PDevice { status: string; usage: { d1?: MiniU; d7?: MiniU; d30?: MiniU } | null; spark: number[]; last_use: string | null; id: number; hostname: string; os_user: string; os: string; platform: string; model: string; agent_version: string; last_seen_at: string | null; diag?: Diag | null;
   owner: { full_name: string; email: string; telegram: string } | null; account: { email: string } | null; inventory: Inv; inventory_changed: Record<string, string>; inventory_at: string | null }
 interface PSession { id: string; device: number; account: string | null; project: string; entrypoint: string; first_at: string; last_at: string; requests: number;
   new_tokens: number; cache_read: number; cost_usd: number; models: Record<string, number>; tools: Record<string, number> }
@@ -254,6 +255,7 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
                       <div className="grid gap-x-6 sm:grid-cols-2">
                         <div>
                           <Kv k="Claude Code versiyasi" v={c.version} /><Kv k="Agent" v={d.agent_version && <span className={cn(d.agent_version < "1.3.0" && "text-warning")}>v{d.agent_version}{d.agent_version < "1.3.0" ? ` · ${t("o'rnatishni qayta ishga tushiring")}` : ""}</span>} />
+                          {(() => { const x = diagIssue(d.diag); return x && <Kv k="Holat" v={<span className="text-warning">{t(x.key, x.vars)}</span>} />; })()}
                           <Kv k="Hozirgi akkaunt" v={c.email || d.account?.email} /><Kv k="Tashkilot" v={c.organization} />
                           <Kv k="Tarif turi / daraja" v={[c.organization_type, c.user_tier || c.rate_tier].filter(Boolean).join(" · ")} />
                           <Kv k="Rol / to'lov" v={[c.role, c.billing].filter(Boolean).join(" · ")} />

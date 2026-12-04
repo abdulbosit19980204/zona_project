@@ -72,6 +72,8 @@ class Device(models.Model):
     agent_version = models.CharField(max_length=40, blank=True)
     otel_enabled = models.BooleanField(default=False)
     log_until = models.DateTimeField(null=True, blank=True)  # agent shu vaqtgacha loglarni o'qib bo'lgan
+    diag = models.JSONField(default=dict, blank=True)  # agent o'z-o'zini tekshiruvi (1.3.1+): Claude papkasi, akkaunt, loglar soni, oxirgi xato
+    diag_at = models.DateTimeField(null=True, blank=True)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     last_ip = models.GenericIPAddressField(null=True, blank=True)
     note = models.CharField(max_length=300, blank=True)

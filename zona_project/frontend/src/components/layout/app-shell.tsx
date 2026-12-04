@@ -66,7 +66,8 @@ function Shell({ children }: { children: ReactNode }) {
   const org = useOrg();
   const pathname = usePathname();
   const me = org.data?.me;
-  const live = useRealtime(me && !me.anonymous ? me.username : undefined);
+  // jonli yangilanishlar faqat Mas'uliyat (zona) kirishi borlarga — boshqalarga server ulanishni rad etadi, bekorga qayta urinilmaydi
+  const live = useRealtime(me && !me.anonymous && rankOf(me, "zona") > 0 ? me.username : undefined);
   // QR Drive va AI sarfi tashkilot xaritasiga bog'liq emas: uning (katta) ma'lumotini kutmasdan darhol ochiladi
   const qrPage = ["qrdrive", "aiusage"].includes(moduleOf(pathname).key);
   const router = useRouter();

@@ -7,7 +7,7 @@
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -304,8 +304,35 @@ function run(argv) {
     if (state.tl.length > 500) state.tl = state.tl.slice(-500);
   }
   const accAt = (iso) => { let u = state.tl.length ? state.tl[0][1] : cur; for (const e of state.tl) { if (e[0] <= iso) u = e[1]; else break; } return u; };
+  // o'z-o'zini tekshirish: avval qisqa heartbeat (loglarni o'qishdan oldin) — akkaunt darhol ko'rinadi, yangilanish keyingi bosqich xatosiga bog'liq emas
+  let jsonl = 0, mb = 0;
+  try { jsonl = Number(sh("find " + q(CLAUDE + "/projects") + " -name '*.jsonl' -type f 2>/dev/null | wc -l").trim()) || 0; } catch (e) { jsonl = -1; }
+  try { mb = Math.round((Number(sh("du -sk " + q(CLAUDE + "/projects") + " 2>/dev/null | cut -f1").trim()) || 0) / 102.4) / 10; } catch (e) { mb = 0; }
+  const diag = { stage: "start", os: "mac", claude_dir: !!exists(CLAUDE), claude_json: !!exists(HOME + "/.claude.json"), oauth: !!cur,
+    config_dir: (() => { try { return !!ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey("CLAUDE_CONFIG_DIR")); } catch (e) { return false; } })(), jsonl: jsonl, mb: mb,
+    prev_sent: state.last_sent || "", prev_error: state.last_error || "", error: "", scan_error: "", partial: false };
+  let updated = false;
+  const updateSelf = (hb) => {
+    if (updated || !hb || !hb.agent || !newer(hb.agent, VERSION)) return;
+    updated = true;
+    try {
+      const tmp = DIR + "/agent.new.js";
+      sh("curl -fsSL -m 60 -o " + q(tmp) + " " + q(cfg.base + "/api/aiusage/agent.js"));
+      if ((readText(tmp) || "").indexOf('const VERSION = "' + hb.agent + '"') >= 0) sh("mv -f " + q(tmp) + " " + q(DIR + "/agent.js"));
+      else sh("rm -f " + q(tmp));
+    } catch (e) { /* keyingi safar */ }
+  };
+  try { updateSelf(post(cfg, "heartbeat/", { agent_version: VERSION, account: acc, diag: diag })); } catch (e) { diag.error = ("net: " + e).slice(0, 300); }
+  try { return main(); } catch (e) {  // kutilmagan xato: sababi serverga yuboriladi, holat saqlanadi
+    diag.stage = "crash"; diag.error = String(e && e.stack ? e + " | " + String(e.stack).slice(0, 200) : e).slice(0, 300);
+    state.last_error = diag.error;
+    try { writeText(statePath, JSON.stringify(state)); } catch (e2) { /* */ }
+    try { post(cfg, "heartbeat/", { agent_version: VERSION, account: acc, diag: diag }); } catch (e2) { /* */ }
+    return "Xato: " + diag.error;
+  }
+  function main() {
   const chSess = {};
-  scan(state, backfill, accAt, chSess);
+  try { scan(state, backfill, accAt, chSess); } catch (e) { diag.scan_error = String(e).slice(0, 300); }
   const agg = {}, sl = {};
   const add = (a, v) => { a.input += v[2]; a.output += v[3]; a.cache_write += v[4]; a.cache_write_1h += v[5]; a.cache_read += v[6]; a.requests += 1; };
   Object.keys(state.msgs).forEach((k) => {
@@ -357,21 +384,16 @@ function run(argv) {
     const s = readJson(CLAUDE + "/settings.json");
     const lj = readJson(DIR + "/limits.json");
     const limits = lj && lj.rate_limits ? { five_hour: lj.rate_limits.five_hour, seven_day: lj.rate_limits.seven_day, captured_at: lj.captured_at } : null;
-    const hb = post(cfg, "heartbeat/", { agent_version: VERSION, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
+    diag.stage = "done";
+    const hb = post(cfg, "heartbeat/", { agent_version: VERSION, diag: diag, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
       limits: limits, usage_cache: usageCache(cj), plan_info: planInfo(cj), statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) });
     try { sendInventory(cfg, cj, state); } catch (e) { state.inv_error = String(e).slice(0, 200); }
-    if (hb && hb.agent && newer(hb.agent, VERSION)) {  // o'zini yangilash
-      try {
-        const tmp = DIR + "/agent.new.js";
-        sh("curl -fsSL -m 60 -o " + q(tmp) + " " + q(cfg.base + "/api/aiusage/agent.js"));
-        if ((readText(tmp) || "").indexOf('const VERSION = "' + hb.agent + '"') >= 0) sh("mv -f " + q(tmp) + " " + q(DIR + "/agent.js"));
-        else sh("rm -f " + q(tmp));
-      } catch (e) { /* keyingi safar */ }
-    }
+    updateSelf(hb);  // o'zini yangilash
     state.last_sent = new Date().toISOString(); state.last_error = "";
   } catch (e) {
     state.last_error = String(e).slice(0, 200);
   }
   writeText(statePath, JSON.stringify(state));
   return state.last_error ? "Xato: " + state.last_error + " — keyingi safar qayta yuboriladi" : "Yuborildi: " + rows.length + " qator";
+  }
 }

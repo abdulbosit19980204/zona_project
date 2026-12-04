@@ -18,7 +18,7 @@ try { $o = Get-CimInstance Win32_OperatingSystem; $os = "$($o.Caption) $($o.Vers
 $guid = ''
 try { $guid = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid).MachineGuid } catch {}
 $body = @{ code = $Code; hostname = $env:COMPUTERNAME; os_user = $env:USERNAME; os = $os; platform = 'windows'; machine_guid = $guid;
-           serial = $serial; model = $model; agent_version = '1.3.0' } | ConvertTo-Json -Compress
+           serial = $serial; model = $model; agent_version = '1.3.1' } | ConvertTo-Json -Compress
 try {
   $r = Invoke-RestMethod -Uri "$Base/api/aiusage/enroll/" -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/json; charset=utf-8' -UseBasicParsing
 } catch {

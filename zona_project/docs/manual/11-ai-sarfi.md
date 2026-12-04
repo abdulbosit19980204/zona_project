@@ -84,6 +84,21 @@ Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egas
 token va $, 14 kunlik mini grafik, oxirgi signal va oxirgi ishlatilgan vaqt. Qidiruv va «Faol / Onlayn / Oflayn / Bekor qilingan» filtri;
 «Analitika» tugmasi grafiklarni shu qurilmaga filtrlaydi.
 
+### Qurilmadan sarf kelmasa — sababi qatorning o'zida
+Agent (1.3.1 dan) har ishga tushishda loglarni o'qishdan **oldin** qisqa signal yuboradi: Claude Code papkasi bormi, akkauntga kirilganmi,
+nechta log fayl bor, oxirgi xato qaysi. Muammo bo'lsa qurilma qatori ostida sariq yozuv chiqadi:
+
+| Yozuv | Ma'nosi | Nima qilish kerak |
+|---|---|---|
+| Bu foydalanuvchida Claude Code ishlatilmagan | shu Windows/Mac foydalanuvchisida `.claude` papkasi yo'q | Claude Code'ni shu foydalanuvchida o'rnatib, bir marta ishga tushiring |
+| Claude Code'ga akkaunt bilan kirilmagan | `.claude.json` da akkaunt yo'q | Claude Code'da `/login` |
+| Claude Code loglari hali yo'q | akkaunt bor, lekin hali so'rov yuborilmagan | Claude Code'da ishlang — 5 daqiqada keladi |
+| Agent xatosi: … | agent qaysi qatorda to'xtagani | matnni administratorga yuboring |
+| Loglar katta — bir necha safarda o'qilmoqda | har safar 10 daqiqagacha o'qiydi, o'qilgan joy saqlanadi | kuting — har 5 daqiqada davom etadi |
+
+Faqat Claude desktop ilovasi (Chat/Cowork) yoki claude.ai ishlatilsa, kompyuterda Claude Code logi bo'lmaydi — bunday sarf faqat akkaunt
+foizida (claude.ai → Usage) ko'rinadi.
+
 ## Akkauntni qo'lda ro'yxatga olish
 «Akkauntlar va haftalik limit» → **Akkaunt qo'shish**: email, tarif, $/oy, holati (**Sinovda** / Faol) va kimga berilgani.
 Akkauntni xodimga berishdan oldin o'zingiz sinab ko'rishingiz uchun: shu akkaunt bilan Claude Code ishlatilgan har qanday ulangan
@@ -194,7 +209,9 @@ nechta xodimda bo'lsa aralashmaydi.
 
 ## Yangilanish va tezlik
 Panel har 30 soniyada o'zi yangilanadi; agent har 5 daqiqada, telemetriya har daqiqada yuboradi. Agent serverda yangi versiya bo'lsa o'zini
-yangilaydi (1.2.0 dan boshlab; hozirgi 1.3.0). Eski agent (1.0–1.1) o'rnatilgan kompyuterda bir marta qayta o'rnating: yangi kod oling va buyruqni qayta
+yangilaydi (1.2.0 dan boshlab; hozirgi 1.3.1). 1.3.0 agent loglarni o'qishda to'xtab qolsa o'zini yangilay olmaydi — bunday
+kompyuterda (qatorda signal yo'q, faqat telemetriya keladi) «Qurilmani ulash» buyrug'ini bir marta qayta ishga tushiring; 1.3.1 dan boshlab
+yangilanish loglarni o'qishdan oldin bo'ladi. Eski agent (1.0–1.1) o'rnatilgan kompyuterda bir marta qayta o'rnating: yangi kod oling va buyruqni qayta
 ishga tushiring — eski yozuv o'zi bekor bo'ladi, sarf tarixi yangisiga ko'chadi (ikki marta sanalmaydi).
 
 ## Ro'yxatdan o'tish (API)

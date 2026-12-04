@@ -154,6 +154,24 @@ def set_account(device, acc):
         Device.objects.filter(pk=device.pk).update(account=acc, account_seen_at=timezone.now())
 
 
+DIAG_KEYS = {"stage": str, "ps": str, "os": str, "culture": str, "claude_dir": bool, "claude_json": bool, "oauth": bool, "config_dir": bool,
+             "jsonl": int, "mb": float, "prev_sent": str, "prev_error": str, "error": str, "scan_error": str, "partial": bool}
+
+
+def clean_diag(d):
+    """Agent o'z-o'zini tekshiruvi — faqat ma'lum kalitlar, qisqa qiymatlar (yo'l, matn, token yo'q)."""
+    out = {}
+    for k, typ in DIAG_KEYS.items():
+        v = d.get(k)
+        if v is None:
+            continue
+        try:
+            out[k] = clean(v, 300) if typ is str else typ(v)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
 def touch(device, accounts):
     now = timezone.now()
     Device.objects.filter(pk=device.pk).update(last_seen_at=now)

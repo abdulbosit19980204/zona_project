@@ -211,6 +211,11 @@ class AiUsageTests(TestCase):
         self.assertEqual(sum(UsageHour.objects.values_list("output", flat=True)), 500)
         self.assertEqual(self.post("/api/aiusage/heartbeat/", token, {}).status_code, 401)
         self.assertEqual(self.post("/api/aiusage/heartbeat/", token2, {}).data["agent"], views.AGENT_VERSION)
+        # agent o'z-o'zini tekshiruvi: faqat ma'lum kalitlar saqlanadi
+        self.post("/api/aiusage/heartbeat/", token2, {"diag": {"stage": "crash", "oauth": False, "jsonl": "12", "error": "x @5", "path": "C:/Users/secret"}})
+        dg = Device.objects.get().diag
+        self.assertEqual((dg["stage"], dg["oauth"], dg["jsonl"], dg["error"]), ("crash", False, 12, "x @5"))
+        self.assertNotIn("path", dg)
 
     def test_one_machine_one_record_owner_change_dedupe_and_analytics(self):
         U = get_user_model()
