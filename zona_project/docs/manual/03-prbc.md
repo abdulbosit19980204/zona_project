@@ -201,6 +201,12 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
 - **Jonli kartada 1C tomoni kamchiligi** («Нет кода в СоответствиеТиповТРТ_Протаргет», «(сторона 1С)») — ish Pro-target'niki
   emas: javobdagi «Проверит Pro-target» o'rniga 1C tomoni mas'uli (Sozlamalar → toifa egalari, «onec_side»; standart —
   «Narx» toifasi egasi, Saidabror); agent «chiqmadi / не появилось» desa — unga vazifa.
+  Belgi faqat **bot kartasidagi 1C izohi** (qavs ichida «(1C tomoni)» / «(сторона 1С)» yoki 1C ichki matni); standart javobning
+  shartli jumlasi («…1C tomonini Saidabror tekshiradi») 1C tomoni belgisi emas (AN49, 04.12).
+- **Pro-target standarti — vazifa yo'q (AN49, 04.12).** Yetkazish / zakaz savoliga mos kelgan standartning mas'uli Pro-target (EXT)
+  bo'lsa va agent matnida 1C tomoni dalili bo'lmasa (zakaz raqami + 1C holati, masalan «Заказ №393942 в 1С отменен»; yoki kartada
+  1C izohi) — mas'ul Pro-target, PRBC vazifasi ochilmaydi (bot javobi bilan yopiladi; «hal bo'lmadi» — avvalgi qoida). Dalil bo'lsa —
+  toifa egasi (Saidabror), avvalgidek. Misol: 29347 «доставленые заказы отображаются собран но не доставлен» — endi vazifasiz.
 - Ertalabki hisobotda **«Vazifasiz ichki ish: N»** — odamga uzatilgan / «hal bo'lmadi», vazifa yo'q, mas'uli ichki xodim (havola bilan);
   shuningdek **xodim javob berib yopgan, lekin vazifasi yo'q** savollar (mas'ul — javob bergan xodim, IT support — operatori; agent @ bilan
   chaqirgan ichki xodim). Boshqa vazifaga takror bo'lib qo'shilgan savol (o'sha agentning ochiq vazifasi) — ro'yxatda yo'q, ishi o'sha

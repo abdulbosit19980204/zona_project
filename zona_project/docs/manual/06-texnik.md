@@ -120,6 +120,9 @@ Support-bot har bir Telegram so'rovi 2 soniyadan uzoq davom etsa yoki uzilsa, ju
 `tg getUpdates: The read operation timed out — 13004 ms (urinish 1 / 1)`. Tekshirish: `journalctl -u foydali-support-bot | grep "tg "`.
 Uzatish xabari 5 s timeout bilan 2 marta urinadi. getUpdates uzilishi (long-poll) — bot keyingi so'rovda davom etadi; davriy bo'lsa
 (har ~9–10 daqiqa) — server tarmog'i / Telegram tomoni, jurnaldagi vaqtlar bilan tahlil qilinadi.
+**04.12 dan (AN40):** getUpdates HTTP chegarasi long-poll (8 s) **+ 20 s** (oldin + 5 s — uzilishlar aynan 13 s da edi). Telegram javobi
+long-poll'dan 2 s dan kech kelsa — `tg getUpdates kech: 15230 ms (long-poll 8 s)`: javob kechikkan (Telegram / tarmoq sekin);
+`tg getUpdates: The read operation timed out — 28… ms` — ulanish osilgan. Ikkalasining soni — tarmoq tahlili uchun.
 
 ### «database is locked» (baza band)
 Bazaga bir vaqtda faqat bitta yozuv bo'ladi (SQLite, WAL; kutish 20 s). Kimdir uzoq yozuv qilsa (masalan, deploydan keyin katta

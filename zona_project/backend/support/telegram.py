@@ -51,11 +51,18 @@ def replied_to(chat_id, message_id):
 
 
 SLOW_MS = 2000  # AN10 (1): Telegram chaqiruvi shundan uzoq bo'lsa — jurnalga (davomiylik, usul, urinish)
+# AN40 (3), PM 04.12: getUpdates HTTP chegarasi long-poll + 20 s (oldin + 5 s: har 9–13 daqiqada aynan 13,0–13,1 s da uzilardi) —
+# Telegram javobi kechikadimi yoki ulanish osiladimi, farqlash uchun (bir kunlik o'lchov). Long-poll'dan 2 s dan ortiq kech javob — jurnalga
+GETUPDATES_SLACK = 20
+GETUPDATES_LATE_MS = 2000
 
 
-def _slow(method, t0, attempt):
+def _slow(method, t0, attempt, poll=0):
     ms = int((time.monotonic() - t0) * 1000)
-    if ms >= SLOW_MS and method != "getUpdates":  # getUpdates — uzun so'rov (long-poll), o'zi kutadi
+    if method == "getUpdates":  # uzun so'rov (long-poll) — o'zi `poll` s kutadi; undan kech kelgan javob — o'lchov uchun
+        if ms >= poll * 1000 + GETUPDATES_LATE_MS:
+            log.warning("tg getUpdates kech: %d ms (long-poll %d s)", ms, poll)
+    elif ms >= SLOW_MS:
         log.warning("tg %s sekin: %d ms (urinish %d)", method, ms, attempt + 1)
 
 
@@ -81,7 +88,7 @@ class Client:
             try:
                 with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
                     body = json.loads(r.read().decode("utf-8"))
-                _slow(method, t0, attempt)
+                _slow(method, t0, attempt, (params or {}).get("timeout") or 0)
             except urllib.error.HTTPError as e:
                 try:
                     body = json.loads(e.read().decode("utf-8"))
@@ -118,11 +125,11 @@ class Client:
         return self.call("getMe", timeout=15)
 
     def get_updates(self, offset, timeout=8):
-        # qisqa long-poll: ulanish osilib qolsa 13 s da sezamiz (oldin 35 s + 5..120 s kutish — xabarlar kechikardi)
+        # qisqa long-poll (8 s); HTTP chegarasi + GETUPDATES_SLACK (AN40 (3): + 5 s da har 9–13 daqiqada 13 s uzilish)
         return self.call("getUpdates", {"offset": offset, "timeout": timeout,
                                         "allowed_updates": ["message", "edited_message", "callback_query", "message_reaction", "chat_member",
                                                             "my_chat_member"]},
-                         timeout=timeout + 5, retries=0)
+                         timeout=timeout + GETUPDATES_SLACK, retries=0)
 
     def send(self, chat_id, text, reply_to=None, buttons=None, html=True, timeout=None, retries=2, markup=None):
         """timeout/retries — oraliq xabar uchun qisqa (tarmoq sekin bo'lsa javobni kutib qolmaydi).

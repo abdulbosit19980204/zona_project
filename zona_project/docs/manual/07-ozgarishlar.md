@@ -4,6 +4,11 @@
 
 ## 2026-12-04
 
+- **Telegram getUpdates — 8 + 20 s (AN40).** Davriy 13 s uzilishlar sababi (kech javob yoki osilgan ulanish) farqlanishi uchun HTTP chegarasi
+  kengaytirildi; kech javob jurnalga `tg getUpdates kech`.
+- **Pro-target standartli yetkazish / zakaz savoli — ichki xodimga vazifa yo'q (AN49).** Mos kelgan standart mas'uli Pro-target
+  va agentda 1C tomoni dalili (zakaz raqami + 1C holati / kartada 1C izohi) bo'lmasa — mas'ul Pro-target, vazifa ochilmaydi
+  (29347). «1C tomoni» belgisi endi faqat bot kartasidagi izohdan, standart javob matnidan emas.
 - **Jonli AI — butun zanjir jami 8 s (AN10 (2)).** Oldin har modelga 8 s, zanjir 25 s gacha cho'zilardi (29344: AI 25,4 s, javob
   63 s). Endi zaxira modellar bilan birga jami 8 s, vaqt tugasa — mas'ulga uzatiladi. Matnli savoldagi rasmning to'liq OCR'i rasm yuklangan
   zahoti fonda boshlanadi va ko'pi bilan 3 s kutiladi (29344 da 10,9 s edi). `timing.d_ai_models` — har model urinishi.

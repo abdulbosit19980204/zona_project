@@ -1274,7 +1274,19 @@ ADDED_RX = re.compile(r"(добав|созда|подключ|qo.?sh|кўш|ку
 # Jonli kartada 1C tomonidagi kamchilik («Нет кода в СоответствиеТиповТРТ_Протаргет», «(сторона 1С)», «(1C tomoni)») —
 # ish Pro-target'niki emas (Guzel: «вопрос не к нам», 28697); ijrochi — Settings.category_owners["onec_side"], standart —
 # «price» toifasi egasi (Saidabror)
-ONEC_SIDE_RX = re.compile(r"СоответствиеТипов|сторона\s+1С|1C\s+tomoni|Нет\s+кода\s+в\s+Соответствие", re.I)
+# AN49 (PM 04.12): faqat bot kartasidagi 1C izohi — qavs ichidagi belgi «(1C tomoni)» / «(сторона 1С)» (prbc.outlets) va 1C ichki
+# matni. Standart javobning shartli jumlasi («…1C tomonini Saidabror tekshiradi», «сторону 1С проверит Saidabror») — emas (29347)
+ONEC_SIDE_RX = re.compile(r"СоответствиеТипов|Нет\s+кода\s+в\s+Соответствие|\(\s*(?:сторона\s+1[СC]|1[CС]\s+tomoni)\s*\)", re.I)
+# AN49: agent matnida 1C tomoni dalili — zakaz raqami va 1C holati («Заказ №393942 в 1С отменен»)
+ORDER_NO_RX = re.compile(r"(?i)(?:заказ|zakaz|buyurtma|order)\w*\s*(?:№|#|no\.?)?\s*:?\s*№?\s*\d{4,}|№\s*\d{5,}")
+ONEC_STATE_RX = re.compile(r"(?i)(?<!\w)1\s?[СC](?!\w)|отмен|bekor|qaytar|возврат")
+EXT_STANDARD_CATS = ("delivery", "order")  # toifa egasi «1C tomoni» uchun ichki xodim, standart mas'uli esa Pro-target bo'lishi mumkin
+
+
+def onec_evidence(text, ocr=""):
+    """AN49: agent matni / skrini 1C tomonidagi muammoni ko'rsatadimi (zakaz raqami + 1C holati)."""
+    blob = (text or "") + " " + (ocr or "")
+    return bool(ORDER_NO_RX.search(blob) and ONEC_STATE_RX.search(blob))
 PT_DUTY_RX = re.compile(r"(?i)(Проверит|Посмотрит|Подскажет)\s+\**(?:pro[-\s]?target|про[-\s]?таргет)\**"
                         r"|\**(?:pro[-\s]?target|про[-\s]?таргет)\**(\s+(?:jamoasi\s+)?)(tushuntiradi|tekshiradi|ko.?radi|проверит|посмотрит)")
 
@@ -1605,6 +1617,14 @@ def apply_owner(d, text, ocr=""):
     from .systems import detect
     cat = detect(text or "", ocr or "", d.entry.title if d.entry is not None else "")["category"]
     m = category_owner(cat, s)
+    e = d.entry
+    if (m is not None and getattr(m, "level", "") != "EXT" and cat in EXT_STANDARD_CATS and e is not None and e.responsible_id
+            and e.responsible.level == "EXT" and not onec_evidence(text, ocr)):
+        # AN49 (29347 → TASK-3565 Said, ishni Eldar qilgan): mos kelgan standartning mas'uli Pro-target, agentda 1C tomoni dalili
+        # yo'q — toifa egasi (1C tomoni, ichki xodim) ustun emas: mas'ul Pro-target, vazifa yo'q (bot javobi; «hal bo'lmadi» — avvalgidek)
+        d.responsible, d.owner = [_person(e.responsible)], True
+        d.note = (f"standart mas'uli {e.responsible.name} (1C tomoni dalili yo'q). " + (d.note or ""))[:300]
+        return d
     if m is not None and getattr(m, "level", "") == "EXT":
         inner = inner_owner(d)
         if inner is not None:
