@@ -4,6 +4,8 @@
 
 ## 2026-12-09
 
+- **Telegram va PRBC — IPv4 (AN40).** Server IPv6 ulanishi har 9–13 daqiqada uzilib, bot xabarlari 13–36 s kechikardi; endi bu ikki
+  xizmat faqat IPv4 orqali. Qurilmalar jadvalida desktop ilovada kirilgan akkaunt ham ko'rinadi («Desktop: …»).
 - **AI sarfi — faqat desktop ishlatadigan kompyuter va «Nimaga sarflanyapti» izohi (agent 1.4.1).** Claude Code'ga kirilmagan kompyuterda
   akkaunt desktop ilovasidan olinadi; email'i noma'lum («uuid:…») akkauntni kartada ro'yxatdagi yozuvga birlashtirish. «Nimaga sarflanyapti»
   kartasida har tur (oddiy suhbat, subagent, skill, MCP, plugin) nimani o'z ichiga olishi yozildi.

@@ -684,7 +684,8 @@ function DevicesTable({ devices, admin, onAnalyze, onRevoke, onDetails, onOwner 
                 </div>
               </td>
               {admin && <td className="max-w-64 px-4 py-3"><OwnerCell d={d} onProfile={onOwner} /></td>}
-              <td className="px-4 py-3">{d.account ? <><div className="max-w-56 truncate text-xs">{d.account.email}</div><div className="text-[11px] text-muted-foreground">{ago(d.account_seen_at)}</div></> : <span className="text-muted-foreground">—</span>}</td>
+              <td className="px-4 py-3">{d.account ? <><div className="max-w-56 truncate text-xs">{d.account.email}</div><div className="text-[11px] text-muted-foreground">{ago(d.account_seen_at)}</div></> : <span className="text-muted-foreground">—</span>}
+                {d.diag?.desktop_account && d.diag.desktop_account !== d.account?.email && <div className="max-w-56 truncate text-[11px] text-muted-foreground" title={t("Claude desktop ilovasida kirilgan akkaunt")}>{t("Desktop")}: {d.diag.desktop_account}</div>}</td>
               {(["d1", "d7", "d30"] as const).map((k) => (
                 <td key={k} className="px-4 py-3 font-mono text-xs">{u?.[k] ? <><div>{M(u[k]!.new_tokens)}</div><div className="text-muted-foreground">{USD(u[k]!.cost_usd)}</div></> : <span className="text-muted-foreground">—</span>}</td>
               ))}

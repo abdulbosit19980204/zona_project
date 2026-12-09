@@ -123,6 +123,11 @@ Uzatish xabari 5 s timeout bilan 2 marta urinadi. getUpdates uzilishi (long-poll
 **04.12 dan (AN40):** getUpdates HTTP chegarasi long-poll (8 s) **+ 20 s** (oldin + 5 s — uzilishlar aynan 13 s da edi). Telegram javobi
 long-poll'dan 2 s dan kech kelsa — `tg getUpdates kech: 15230 ms (long-poll 8 s)`: javob kechikkan (Telegram / tarmoq sekin);
 `tg getUpdates: The read operation timed out — 28… ms` — ulanish osilgan. Ikkalasining soni — tarmoq tahlili uchun.
+**09.12 dan (AN40 (2)) — Telegram va PRBC faqat IPv4 orqali.** O'lchov (09.12, 1 soat, har 15 s): server IPv6 ulanishi har 9–13 daqiqada
+api.telegram.org va prbc.uz ga bir vaqtda uziladi, IPv4 — xato 0; bot jurnalidagi har «getUpdates timed out / kech» shu uzilishlardan
+10–20 s keyin edi. Shuning uchun backend, support-bot va PRBC worker shu ikki host uchun faqat IPv4 manzilini ishlatadi (tizimning
+`/etc/gai.conf` i o'zgartirilmaydi — server umumiy). Sozlama: serverdagi `ZONA_IPV4_HOSTS` (vergul bilan; standart
+`api.telegram.org,prbc.uz`; bo'sh — o'chiq, avvalgidek).
 
 ### «database is locked» (baza band)
 Bazaga bir vaqtda faqat bitta yozuv bo'ladi (SQLite, WAL; kutish 20 s). Kimdir uzoq yozuv qilsa (masalan, deploydan keyin katta

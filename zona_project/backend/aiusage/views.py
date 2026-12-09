@@ -186,6 +186,11 @@ def heartbeat(request):
         dev.refresh_from_db(fields=["last_seen_at"])
         out["timeline"] = services.ingest_timeline(dev, d.get("timeline"), d.get("accts"))
     da = d.get("desktop_account") if isinstance(d.get("desktop_account"), dict) else {}
+    if da.get("account_uuid") and isinstance(upd.get("diag"), dict):
+        # desktop ilovada kirilgan akkaunt (Claude Code'dagidan farq qilishi mumkin) — qurilma qatorida «Desktop: …»
+        dacc = services.account_for("", da.get("account_uuid", ""), da.get("organization_uuid", ""))
+        if dacc:
+            Device.objects.filter(pk=dev.pk).update(diag={**upd["diag"], "desktop_account": dacc.email})
     if not (a.get("email") or a.get("account_uuid")) and da.get("account_uuid"):
         a = da  # 1.4.1: Claude Code'ga kirilmagan, faqat desktop ilova — qurilma akkaunti desktop'dagi akkaunt (faqat uuid)
     if a.get("email") or a.get("account_uuid"):

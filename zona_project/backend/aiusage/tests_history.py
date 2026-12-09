@@ -114,3 +114,19 @@ class DesktopAccountTests(TestCase):
         self.assertEqual((UsageHour.objects.get().account_id, Device.objects.get().account_id, AccountSpan.objects.get().account_id), (corp.pk, corp.pk, corp.pk))
         self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": {}, "desktop_account": desk})   # keyingi signal
         self.assertEqual(ClaudeAccount.objects.filter(account_uuid="uuid-desk").count(), 1)                          # yangi «uuid:» yo'q
+
+
+class DesktopBesideCliTests(TestCase):
+    """Ulug'bek (09.12): Claude Code'da shaxsiy akkaunt, desktop ilovada boshqa (korporativ) — ikkalasi ko'rinsin."""
+    setUp, enroll, post = base.AiUsageTests.setUp, base.AiUsageTests.enroll, base.AiUsageTests.post
+
+    def test_desktop_account_recorded_in_diag(self):
+        _, token = self.enroll()
+        self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": A, "diag": {"stage": "done"},
+                                                     "desktop_account": {"account_uuid": "uuid-corp", "organization_uuid": "org-team"}})
+        d = Device.objects.get()
+        self.assertEqual((d.account.email, d.diag.get("desktop_account")), ("a@star.uz", "uuid:uuid-corp"))
+        ClaudeAccount.objects.filter(account_uuid="uuid-corp").update(email="pro2.claude@stargroup.uz")
+        self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": A, "diag": {"stage": "done"},
+                                                     "desktop_account": {"account_uuid": "uuid-corp", "organization_uuid": "org-team"}})
+        self.assertEqual(Device.objects.get().diag.get("desktop_account"), "pro2.claude@stargroup.uz")
