@@ -49,6 +49,10 @@ oxirgi 30 kunni qayta o'qiydi — ilgari o'qilmay qolgan sarf ham keladi.
   — agent shu orqali har desktop sessiyasining sarfini **aniq o'z akkauntiga** yozadi (vaqt bo'yicha taxmin emas). Faqat id'lar o'qiladi.
 - **Haqiqiy limit foizi o'zi keladi.** Desktop ilova akkauntning haftalik va 5 soatlik foizini o'zi yozib boradi (`plan-usage-history.json`);
   agent bu foizlarni yuboradi — kartada manba «desktop». Status satri yoki qo'lda kiritilgan yangiroq foiz bo'lsa — o'sha ustun.
+- **Faqat desktop ilova ishlatiladigan kompyuter** (Claude Code'ga kirilmagan): 1.4.1 dan qurilmaning akkaunti desktop'da hozir kirilgan
+  akkauntdan olinadi. Desktop ilova emailni faylda saqlamaydi — akkaunt kartada **«uuid:…»** bo'lib chiqadi va tepasida sariq
+  «Email noma'lum … Qaysi akkaunt ekanini tanlang» bo'ladi: ro'yxatdagi (masalan qo'lda qo'shilgan `claude@stargroup.uz`) yozuvni tanlab
+  **«Birlashtirish»** — sarf, almashish tarixi, foiz va qurilma o'sha yozuvga o'tadi, keyingi signallar ham o'sha yozuvga keladi.
 - Mac'da ham xuddi shunday (`~/Library/Application Support/Claude`).
 
 ## Akkaunt almashish tarixi va statistika (09.12)
@@ -102,6 +106,16 @@ Sahifadagi filtr paneli:
 - **Ko'rsatkich**: yangi token, barcha token, input, output, kesh yozish, kesh o'qish, so'rovlar, API narxi; qurilma va akkaunt filtri.
 Ko'rsatkich kartalarida oldingi shuncha davrga nisbatan o'zgarish (%), grafik ostida o'rtacha / eng yuqori qadam, taqsimot jadvali,
 hafta kuni × soat issiqlik xaritasi, loyihalar va «nimaga sarflanyapti» (suhbat / subagent / skill / MCP) top-10.
+
+## «Nimaga sarflanyapti» — har tur nima
+Claude Code sarfi ish turi bo'yicha (agent har log yozuvidan aniqlaydi; kartadagi «Bu nima?» va qatorga sichqonchani olib borganda ham chiqadi):
+- **Oddiy suhbat** — Claude Code'ning asosiy oynasidagi ish: so'rovingiz va Claude javobi, shu jumladan u o'zi ishlatadigan ichki vositalar
+  (fayl o'qish / yozish, terminal buyrug'i, kod qidirish, veb qidiruv). Terminal, VS Code va Claude desktop ilovasidagi «Code» — hammasi shu.
+  claude.ai saytidagi chat bu yerga kirmaydi (qurilmada logi yo'q — u faqat akkaunt foizida).
+- **Subagentlar** — Claude ishni bo'lib, alohida yordamchi agentlarga bergan qismi (katta qidiruv, parallel tekshiruv, uzun tahlil).
+- **Skill · nom** — tayyor yo'riqnoma paketi (hujjat, Excel, PDF va h.k.) ishlagan javoblar.
+- **MCP · nom** — tashqi xizmat ulanishi (PRBC, Google Drive, Slack …) vositalari chaqirilgan javoblar.
+- **Plugin · nom** — Claude Code'ga o'rnatilgan qo'shimcha ishlagan javoblar.
 
 ## Qurilmalar jadvali
 Har qurilma: holati (onlayn / kutish / oflayn), OS, model, agent versiyasi, egasi, Claude akkaunti, **24 soat / 7 kun / 30 kun** yangi

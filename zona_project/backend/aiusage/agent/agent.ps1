@@ -11,7 +11,7 @@ param([switch]$Backfill, [switch]$Status, [switch]$Uninstall, [switch]$DryRun,
       [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "")
 if (-not $ClaudeDir) { $ClaudeDir = $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$env:USERPROFILE\.claude" }) }
 $ErrorActionPreference = 'Stop'
-$Version = '1.4.0'
+$Version = '1.4.1'
 $TaskName = 'StarGroup AI sarfi'
 $KeepDays = 31
 
@@ -215,6 +215,18 @@ foreach ($r in $deskRoots) {
         if ($sid) { $dsess[$sid] = $a.Name }
       }
     }
+  }
+}
+# desktop ilovada hozir kirilgan akkaunt (config.json: lastKnownAccountUuid / lastActiveOrgUuid — faqat id'lar; email va token yo'q):
+# Claude Code'ga kirilmagan, faqat desktop ishlatiladigan kompyuterda ham qurilmaning akkaunti ma'lum bo'ladi
+$deskAcc = @{}
+foreach ($r in $deskRoots) {
+  $dc = Read-Json "$r\config.json"
+  if ($dc -and $dc['lastKnownAccountUuid']) {
+    $deskAcc = @{ account_uuid = "$($dc['lastKnownAccountUuid'])"; organization_uuid = "$($dc['lastActiveOrgUuid'])" }
+    if (-not $state['accts'][$deskAcc.account_uuid]) { $state['accts'][$deskAcc.account_uuid] = @{ email = ''; account_uuid = $deskAcc.account_uuid; organization_uuid = $deskAcc.organization_uuid; organization_name = '' } }
+    if ($deskAcc.organization_uuid -and -not $orgAcct.ContainsKey($deskAcc.organization_uuid)) { $orgAcct[$deskAcc.organization_uuid] = $deskAcc.account_uuid }
+    break
   }
 }
 $script:PlanMax = @{}
@@ -526,7 +538,7 @@ try {
   if ($lj -and $lj['rate_limits']) { $limits = @{ five_hour = $lj['rate_limits']['five_hour']; seven_day = $lj['rate_limits']['seven_day']; captured_at = $lj['captured_at'] } }
   $diag.stage = 'done'
   $hbBody = @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account; limits = $limits; diag = $diag;
-               usage_cache = (UsageCache); plan_info = (PlanInfo);
+               usage_cache = (UsageCache); plan_info = (PlanInfo); desktop_account = $deskAcc;
                statusline = [bool]($s -and $s['statusLine'] -and "$($s['statusLine']['command'])" -like '*StarGroup*') }
   # 1.4.0: akkaunt almashish tarixi (o'zgarganda) va desktop ilovasining haqiqiy limit foizlari
   $tlKey = "$($tl.Count)|$(if ($tl.Count) { $tl[-1][0] })|$($state['accts'].Count)"

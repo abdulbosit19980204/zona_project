@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from . import services
 from .models import AccountSpan, ClaudeAccount, Device, LimitSample, UsageHour
-from . import tests as base
+from . import tests as base, views
 
 A = {"email": "a@star.uz", "account_uuid": "uuid-a", "organization_uuid": "org-a", "organization_name": "Star"}
 B = {"email": "b@star.uz", "account_uuid": "uuid-b", "organization_uuid": "org-b", "organization_name": "Star B"}
@@ -31,7 +31,7 @@ class AccountHistoryTests(TestCase):
                 "timeline": [[iso(t1), "uuid-a"], [iso(t2), "uuid-b"], [iso(t3), "uuid-a"]],
                 "accts": {"uuid-a": A, "uuid-b": B}}
         r = self.post("/api/aiusage/heartbeat/", token, body)
-        self.assertEqual((r.status_code, r.data["timeline"], r.data["agent"]), (200, 3, "1.4.0"))
+        self.assertEqual((r.status_code, r.data["timeline"], r.data["agent"]), (200, 3, views.AGENT_VERSION))
         spans = list(AccountSpan.objects.order_by("start"))
         self.assertEqual([s.account.email for s in spans], ["a@star.uz", "b@star.uz", "a@star.uz"])
         self.assertEqual((spans[0].end, spans[1].end), (spans[1].start, spans[2].start))        # davr keyingisigacha
@@ -87,3 +87,30 @@ class AccountHistoryTests(TestCase):
         self.assertEqual((s["total"]["new_tokens"], s["total"]["accounts"], s["total"]["devices"]), (1610, 2, 1))
         viewer = self.c
         self.assertIn(viewer.get("/api/aiusage/account-stats/").status_code, (401, 403))
+
+
+class DesktopAccountTests(TestCase):
+    """Jahongir (09.12): Claude Code'ga kirilmagan, faqat desktop ilova — qurilma akkaunti desktop'dagi uuid'dan; administrator uni
+    qo'lda qo'shilgan korporativ yozuvga (claude@ / pro2.claude@) birlashtiradi — sarf, tarix, foiz o'sha yozuvga o'tadi."""
+    setUp, enroll, post = base.AiUsageTests.setUp, base.AiUsageTests.enroll, base.AiUsageTests.post
+
+    def test_desktop_only_device_gets_account_and_merge(self):
+        _, token = self.enroll()
+        desk = {"account_uuid": "uuid-desk", "organization_uuid": "org-team"}
+        r = self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": {}, "desktop_account": desk,
+                                                         "plan_samples": [{"t": int(timezone.now().timestamp() * 1000) - 60000, "acct": "uuid-desk",
+                                                                           "org": "org-team", "sd": 33}]})
+        self.assertEqual(r.status_code, 200, r.content)
+        ph = ClaudeAccount.objects.get(account_uuid="uuid-desk")
+        self.assertEqual((ph.email, Device.objects.get().account_id, ph.week_pct), ("uuid:uuid-desk", ph.pk, 33))
+        h = timezone.now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+        UsageHour.objects.create(device=Device.objects.get(), account=ph, hour=h, model="claude-sonnet-5-5", source="log", output=100)
+        corp = ClaudeAccount.objects.create(email="claude@stargroup.uz", manual=True, plan="team_standard")
+        r = self.admin.post(f"/api/aiusage/accounts/{ph.pk}/merge/", {"into": corp.pk}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        corp.refresh_from_db()
+        self.assertEqual((corp.account_uuid, corp.organization_uuid, corp.week_pct), ("uuid-desk", "org-team", 33))
+        self.assertFalse(ClaudeAccount.objects.filter(email="uuid:uuid-desk").exists())
+        self.assertEqual((UsageHour.objects.get().account_id, Device.objects.get().account_id, AccountSpan.objects.get().account_id), (corp.pk, corp.pk, corp.pk))
+        self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": {}, "desktop_account": desk})   # keyingi signal
+        self.assertEqual(ClaudeAccount.objects.filter(account_uuid="uuid-desk").count(), 1)                          # yangi «uuid:» yo'q

@@ -24,6 +24,7 @@ urlpatterns = [
     path("devices/<int:pk>/", views.device_detail),
     path("accounts/", views.accounts),
     path("accounts/<int:pk>/", views.account_detail),
+    path("accounts/<int:pk>/merge/", views.account_merge),
     path("account-history/", views.account_history),
     path("account-stats/", views.account_stats),
     path("summary/", views.summary),

@@ -862,3 +862,40 @@ def ingest_plan_samples(device, samples):
             setattr(acc, k, v)
         calibrate(acc)
     return saved
+
+
+@transaction.atomic
+def merge_account(src, dst):
+    """Faqat uuid bilan kelgan (email'i noma'lum — desktop ilova) akkauntni administrator tanlagan yozuvga birlashtirish
+    (masalan qo'lda qo'shilgan «claude@stargroup.uz»): sarf, sessiyalar, almashish tarixi, limit tarixi va qurilmalar ko'chadi,
+    uuid / tashkilot yozuvga o'tadi. Bir xil qurilma-soat-model qatori ikkalasida bo'lsa — qo'shiladi (ikki marta sanalmaydi)."""
+    if src.pk == dst.pk:
+        raise Bad("Bir xil akkaunt.")
+    if dst.account_uuid and src.account_uuid and dst.account_uuid != src.account_uuid:
+        raise Bad("Bu yozuvda boshqa akkaunt id bor — boshqa akkaunt.")
+    for u in UsageHour.objects.select_for_update().filter(account=src):
+        same = UsageHour.objects.filter(device_id=u.device_id, account=dst, hour=u.hour, model=u.model, source=u.source).first()
+        if same:
+            for f in (*FIELDS, "requests", "active_seconds"):
+                setattr(same, f, getattr(same, f) + getattr(u, f))
+            same.cost_usd += u.cost_usd
+            same.save()
+            u.delete()
+        else:
+            UsageHour.objects.filter(pk=u.pk).update(account=dst)
+    ClaudeSession.objects.filter(account=src).update(account=dst)
+    AccountSpan.objects.filter(account=src).update(account=dst)
+    LimitSample.objects.filter(account=src).update(account=dst)
+    Device.objects.filter(account=src).update(account=dst)
+    upd = {}
+    for f in ("account_uuid", "organization_uuid", "organization_name", "org_type", "rate_tier"):
+        if getattr(src, f) and not getattr(dst, f):
+            upd[f] = getattr(src, f)
+    if src.limits_at and (not dst.limits_at or src.limits_at > dst.limits_at):
+        upd.update({f: getattr(src, f) for f in ("week_pct", "week_resets_at", "five_pct", "five_resets_at", "limits_at", "limits_source")})
+    if src.last_used_at and (not dst.last_used_at or src.last_used_at > dst.last_used_at):
+        upd["last_used_at"] = src.last_used_at
+    src.delete()  # uuid bo'shasin (dst ga yoziladi)
+    if upd:
+        ClaudeAccount.objects.filter(pk=dst.pk).update(**upd)
+    return dst

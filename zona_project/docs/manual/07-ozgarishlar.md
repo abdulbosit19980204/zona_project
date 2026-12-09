@@ -4,6 +4,9 @@
 
 ## 2026-12-09
 
+- **AI sarfi — faqat desktop ishlatadigan kompyuter va «Nimaga sarflanyapti» izohi (agent 1.4.1).** Claude Code'ga kirilmagan kompyuterda
+  akkaunt desktop ilovasidan olinadi; email'i noma'lum («uuid:…») akkauntni kartada ro'yxatdagi yozuvga birlashtirish. «Nimaga sarflanyapti»
+  kartasida har tur (oddiy suhbat, subagent, skill, MCP, plugin) nimani o'z ichiga olishi yozildi.
 - **AI sarfi — xodim ishtirokisiz to'liq yig'ish (agent 1.4.0).** Claude desktop ilovasidagi sessiyalar (uzun yo'lli loglar — Windows'da
   o'qilmay qolardi) endi o'qiladi va aniq o'z akkauntiga yoziladi; desktop'ning haqiqiy haftalik / 5 soatlik foizi o'zi keladi; agent o'zini
   yangilaydi va oxirgi 30 kunni qayta o'qiydi.

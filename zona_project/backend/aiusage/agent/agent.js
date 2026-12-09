@@ -7,7 +7,7 @@
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.4.0";
+const VERSION = "1.4.1";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -146,6 +146,19 @@ function deskSessions(state, roots, acc) {
     });
   });
   return { map: map, orgAcct: orgAcct };
+}
+// desktop ilovada hozir kirilgan akkaunt (config.json: lastKnownAccountUuid / lastActiveOrgUuid — faqat id'lar)
+function deskAccount(state, roots, orgAcct) {
+  for (const r of roots) {
+    const c = readJson(r + "/config.json");
+    if (c && c.lastKnownAccountUuid) {
+      const a = { account_uuid: String(c.lastKnownAccountUuid), organization_uuid: String(c.lastActiveOrgUuid || "") };
+      if (!state.accts[a.account_uuid]) state.accts[a.account_uuid] = { email: "", account_uuid: a.account_uuid, organization_uuid: a.organization_uuid, organization_name: "" };
+      if (a.organization_uuid && !(a.organization_uuid in orgAcct)) orgAcct[a.organization_uuid] = a.account_uuid;
+      return a;
+    }
+  }
+  return {};
 }
 function planSamples(state, roots, orgAcct, acc) {
   state.plan_t = state.plan_t || {};
@@ -358,6 +371,7 @@ function run(argv) {
   }
   const roots = deskRoots();
   const desk = deskSessions(state, roots, acc);
+  const deskAcc = deskAccount(state, roots, desk.orgAcct);
   const accAt = (iso) => { let u = state.tl.length ? state.tl[0][1] : cur; for (const e of state.tl) { if (e[0] <= iso) u = e[1]; else break; } return u; };
   // o'z-o'zini tekshirish: avval qisqa heartbeat (loglarni o'qishdan oldin) — akkaunt darhol ko'rinadi, yangilanish keyingi bosqich xatosiga bog'liq emas
   let jsonl = 0, mb = 0;
@@ -442,7 +456,7 @@ function run(argv) {
     const limits = lj && lj.rate_limits ? { five_hour: lj.rate_limits.five_hour, seven_day: lj.rate_limits.seven_day, captured_at: lj.captured_at } : null;
     diag.stage = "done";
     const body = { agent_version: VERSION, diag: diag, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
-      limits: limits, usage_cache: usageCache(cj), plan_info: planInfo(cj), statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) };
+      limits: limits, usage_cache: usageCache(cj), plan_info: planInfo(cj), desktop_account: deskAcc, statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) };
     // 1.4.0: akkaunt almashish tarixi (o'zgarganda) va desktop ilovasining haqiqiy limit foizlari
     const tlKey = state.tl.length + "|" + (state.tl.length ? state.tl[state.tl.length - 1][0] : "") + "|" + Object.keys(state.accts).length;
     if (state.tl.length && state.tl_sent !== tlKey) { body.timeline = state.tl; body.accts = state.accts; }

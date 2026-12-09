@@ -7,7 +7,7 @@ import {
   LineChart as LineIcon, ListTree, MonitorSmartphone, PencilLine, Plus, RefreshCw, Search, ShieldAlert, Sparkles, Trash2, UserRoundCog, Users, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
@@ -43,7 +43,7 @@ interface DeviceRow { id: number; uuid: string; hostname: string; os_user: strin
   usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
   owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
 interface AccountRow { sub_net?: number | null; sub_gross?: number | null; holder?: UserRef | null; backups?: UserRef[]; used_by?: (UserRef & { cost_usd: number })[]; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
-  id: number; email: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
+  id: number; email: string; account_uuid?: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
   last_used_at: string | null; tip?: string; mine_week?: Totals }
 interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
   series: (Totals & { key: string | number | null; label: string | number | null; owners?: string[] })[]; data: Record<string, number[]>; total: Totals; prev: Totals;
@@ -100,6 +100,20 @@ function useFmt() {
   };
   const val = (metric: Metric, v: number) => (metric === "cost_usd" ? USD(v) : metric === "requests" ? fmtNum(v) : M(v));
   return { t, M, when, ago, val, lang };
+}
+
+/** «Nimaga sarflanyapti» — har tur nima ekani (egasi 09.12: «Oddiy suhbat — o'zi nimalar kiradi?»). Agent log yozuvidan aniqlaydi. */
+const TOOL_HINTS: [string, string, string][] = [
+  ["chat", "Oddiy suhbat", "Claude Code'ning asosiy oynasidagi ish: sizning so'rovingiz va Claude javobi, shu jumladan u o'zi ishlatadigan ichki vositalar — fayl o'qish / yozish, buyruq (terminal) ishga tushirish, kod qidirish, veb qidiruv. Terminal, VS Code va Claude desktop ilovasidagi «Code» — hammasi shu. claude.ai saytidagi chat bu yerga kirmaydi (qurilmada logi yo'q)."],
+  ["subagent", "Subagentlar", "Claude ishni bo'lib, alohida yordamchi agentlarga bergan qismi (Agent / Task vositasi): masalan katta kod bazasini qidirish, parallel tekshiruv, uzun tahlil. Asosiy suhbatdan alohida hisoblanadi."],
+  ["skill", "Skill", "Skill — tayyor yo'riqnoma paketi (masalan hujjat, Excel, PDF bilan ishlash): shu skill ishga tushgan javoblar sarfi."],
+  ["mcp", "MCP", "MCP — tashqi xizmatga ulanish (masalan PRBC, Google Drive, Slack): shu ulanish vositalari chaqirilgan javoblar sarfi."],
+  ["plugin", "Plugin", "Plugin — Claude Code'ga o'rnatilgan qo'shimcha (o'z skill / agent / buyruqlari bilan): shu plugin ishlatgan javoblar sarfi."],
+];
+function toolHint(key: string | number | null, t: T) {
+  const k = String(key ?? "");
+  const h = TOOL_HINTS.find(([id]) => k === id || k.startsWith(`${id}:`));
+  return h ? t(h[2]) : "";
 }
 
 function seriesLabel(group: Group, key: string | number | null, label: string | number | null, t: T) {
@@ -339,7 +353,32 @@ function AddAccount({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
   );
 }
 
-function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onPatch: (id: number, body: object) => Promise<void> }) {
+/** Desktop ilovadan faqat uuid bilan kelgan akkaunt (email noma'lum) — administrator ro'yxatdagi yozuvni tanlaydi va birlashtiradi. */
+function MergeUnknown({ a, all }: { a: AccountRow; all: AccountRow[] }) {
+  const { t } = useFmt();
+  const qc = useQueryClient();
+  const [into, setInto] = useState("");
+  const options = all.filter((x) => x.id !== a.id && !x.email.startsWith("uuid:") && !x.account_uuid);
+  const run = async () => {
+    const target = options.find((x) => String(x.id) === into);
+    if (!target || !window.confirm(t("Bu akkaunt {e} deb belgilansinmi? Sarf, tarix va foiz o'sha yozuvga o'tadi.", { e: target.email }))) return;
+    try { await api.post(`${B}accounts/${a.id}/merge/`, { into: target.id }); void qc.invalidateQueries({ queryKey: ["aiu"] }); toast.success(t("Saqlandi")); } catch (e) { toast.error(errorMessage(e)); }
+  };
+  return (
+    <div className="rounded-lg border border-warning/40 bg-warning/5 p-2.5 text-xs">
+      <p className="mb-1.5">{t("Email noma'lum — akkaunt Claude desktop ilovasidan faqat id bilan keldi. Qaysi akkaunt ekanini tanlang:")}</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <select value={into} onChange={(e) => setInto(e.target.value)} className="h-8 min-w-48 rounded-md border bg-background px-2" aria-label={t("Akkaunt")}>
+          <option value="">{t("tanlang…")}</option>
+          {options.map((x) => <option key={x.id} value={x.id}>{x.email}{x.plan ? ` · ${PLANS[x.plan] ?? x.plan}` : ""}</option>)}
+        </select>
+        <Button size="sm" variant="outline" disabled={!into} onClick={() => void run()}>{t("Birlashtirish")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function AccountCard({ a, admin, onPatch, all }: { a: AccountRow; admin: boolean; onPatch: (id: number, body: object) => Promise<void>; all?: AccountRow[] }) {
   const { t, M, when, ago } = useFmt();
   const qc = useQueryClient();
   const onDelete = async (x: AccountRow) => {
@@ -350,6 +389,7 @@ function AccountCard({ a, admin, onPatch }: { a: AccountRow; admin: boolean; onP
   const src = w.pct_source === "real" ? t("haqiqiy · {t}", { t: ago(w.real_at) }) : w.pct_source === "calibrated" ? t("hisoblangan · haqiqiy {p}% ({t}) dan", { p: fmtNum(w.real_pct ?? 0), t: ago(w.real_at) }) : "";
   return (
     <Card className="gap-4 p-5">
+      {admin && a.email.startsWith("uuid:") && <MergeUnknown a={a} all={all ?? []} />}
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gauge className="size-5" /></div>
         <div className="min-w-0 flex-1 basis-48">
@@ -763,7 +803,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
   const accList = accounts.data ?? [];
   const noData = A && A.total.requests === 0 && A.total.new_tokens === 0;
 
-  const top = (x: Analytics | undefined, g: Group, title: string, hint: string, Icon: typeof FolderKanban) => {
+  const top = (x: Analytics | undefined, g: Group, title: string, hint: string, Icon: typeof FolderKanban, legend?: ReactNode) => {
     const items = (x?.series ?? []).slice(0, 10);
     const mx = Math.max(1, ...items.map((i) => i[metric]));
     const total = (x?.series ?? []).reduce((s, i) => s + i[metric], 0) || 1;
@@ -771,13 +811,14 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
       <ChartCard title={title} description={hint}>
         {!x ? <Skeleton className="h-64" /> : !items.length ? <EmptyState icon={Icon} title={t("Hali ma'lumot yo'q")} hint={t("Loyiha ma'lumoti agent 1.2.0 dan keladi")} /> : (
           <div className="grid gap-2.5">{items.map((i, n) => (
-            <div key={String(i.key)} className="grid gap-1">
+            <div key={String(i.key)} className="grid gap-1" title={g === "tool" ? toolHint(i.key, t) : undefined}>
               <div className="flex items-baseline gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{seriesLabel(g, i.key, i.label, t)}
                 {i.owners?.length ? <span className="ml-1.5 text-[11px] text-muted-foreground">· {i.owners.join(", ")}</span> : null}</span>
                 <span className="font-mono text-xs">{fmt(i[metric])}</span><span className="w-10 text-right text-[11px] text-muted-foreground">{fmtNum((i[metric] / total) * 100)}%</span></div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${(i[metric] / mx) * 100}%`, background: SERIES[n % SERIES.length] }} /></div>
             </div>))}
           </div>)}
+        {legend}
       </ChartCard>
     );
   };
@@ -808,7 +849,7 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
               </PopoverContent></Popover>}
             {admin && <Button size="sm" variant="outline" onClick={() => setAddAcc(true)}><Plus />{t("Akkaunt qo'shish")}</Button>}
           </div>
-          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{accList.map((a) => <AccountCard key={a.id} a={a} admin={admin} onPatch={patchAccount} />)}</div>
+          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{accList.map((a) => <AccountCard key={a.id} a={a} admin={admin} onPatch={patchAccount} all={accList} />)}</div>
         </section>
       )}
 
@@ -898,7 +939,11 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         {top(proj.data, "project", t("Loyihalar bo'yicha"), t("Claude Code ishlagan papka nomi bo'yicha (backend/frontend kabi oxirlar birlashtiriladi)"), FolderKanban)}
-        {top(tool.data, "tool", t("Nimaga sarflanyapti"), t("Oddiy suhbat, subagentlar, skill va MCP vositalari"), ListTree)}
+        {top(tool.data, "tool", t("Nimaga sarflanyapti"), t("Claude Code sarfi ish turi bo'yicha: oddiy suhbat, subagentlar, skill, MCP va plaginlar"), ListTree,
+          <details className="mt-3 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+            <summary className="cursor-pointer font-medium">{t("Bu nima? — har tur nimani o'z ichiga oladi")}</summary>
+            <dl className="mt-2 grid gap-1.5">{TOOL_HINTS.map(([id, name, hint]) => <div key={id}><dt className="font-medium">{t(name)}</dt><dd className="text-muted-foreground">{t(hint)}</dd></div>)}</dl>
+          </details>)}
       </div>
 
       {admin && <div className="mt-6"><PeoplePanel onOpen={setProf} /></div>}

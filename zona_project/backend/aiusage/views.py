@@ -70,7 +70,7 @@ def body_json(request):
 
 
 RATE = 30  # qurilma: daqiqasiga so'rov
-AGENT_VERSION = "1.4.0"  # agent bundan eski bo'lsa o'zini yangilaydi (xodim ishtirokisiz)
+AGENT_VERSION = "1.4.1"  # agent bundan eski bo'lsa o'zini yangilaydi (xodim ishtirokisiz)
 
 
 class Limited(Exception):
@@ -185,6 +185,9 @@ def heartbeat(request):
     if d.get("timeline"):  # 1.4.0+: qurilmadagi akkaunt almashish tarixi (o'rnatilgandan beri)
         dev.refresh_from_db(fields=["last_seen_at"])
         out["timeline"] = services.ingest_timeline(dev, d.get("timeline"), d.get("accts"))
+    da = d.get("desktop_account") if isinstance(d.get("desktop_account"), dict) else {}
+    if not (a.get("email") or a.get("account_uuid")) and da.get("account_uuid"):
+        a = da  # 1.4.1: Claude Code'ga kirilmagan, faqat desktop ilova — qurilma akkaunti desktop'dagi akkaunt (faqat uuid)
     if a.get("email") or a.get("account_uuid"):
         acc = services.account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
         services.set_account(dev, acc)
@@ -1148,3 +1151,19 @@ def account_stats(request):
     from . import history
     start, end = _period(request)
     return Response({"start": start, "end": end, **history.account_stats(start, end, user_of)})
+
+
+@panel_api(["POST"])
+def account_merge(request, pk):
+    """Email'i noma'lum (faqat uuid — desktop ilova) akkauntni ro'yxatdagi yozuvga birlashtirish: {into: id}."""
+    src = ClaudeAccount.objects.filter(pk=pk).first()
+    dst = ClaudeAccount.objects.filter(pk=request.data.get("into") or 0).first()
+    if not src or not dst:
+        return bad("Topilmadi.", 404)
+    try:
+        services.merge_account(src, dst)
+    except services.Bad as e:
+        return bad(str(e))
+    Audit.objects.create(user=request.user, action="account_merge", target=dst.email, data={"from": src.email, "uuid": src.account_uuid})
+    dst.refresh_from_db()
+    return Response(account_payload(dst))
