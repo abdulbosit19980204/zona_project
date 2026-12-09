@@ -38,6 +38,30 @@ huquqi va Python kerak emas. Token: Windows — DPAPI bilan shifrlangan fayl, Ma
 orqali oladi. Holat: Windows `agent.ps1 -Status`, Mac `osascript -l JavaScript agent.js status`. Olib tashlash: Windows `agent.ps1 -Uninstall`,
 Mac `curl -fsSL https://<domen>/api/aiusage/install.sh | bash -s -- uninstall`. Qurilma inventarga bog'lanmaydi.
 
+## Agent 1.4.0 — xodim ishtirokisiz to'liq yig'ish (09.12)
+Agent server yangi versiyani e'lon qilganda **o'zini o'zi yangilaydi** (5 daqiqa ichida, xodim hech narsa qilmaydi) va yangilanishda
+oxirgi 30 kunni qayta o'qiydi — ilgari o'qilmay qolgan sarf ham keladi.
+- **Claude desktop ilovasidagi ish (Code / Cowork sessiyalari).** Desktop ilova Claude Code'ni o'zi ishga tushiradi; uning loglari
+  `.claude\projects\C--Users-…-Claude-Data-…-scratch-workspaces-…` kabi juda uzun papkalarda. Windows PowerShell 5.1 260 belgidan uzun
+  yo'lni ocholmasdi («Не удалось найти часть пути …» — qurilma qatorida sariq xato) va bu sessiyalar umuman o'qilmasdi. 1.4.0 uzun yo'llarni
+  ochadi (`\\?\` prefiksi) — Windows sozlamasini (LongPathsEnabled) o'zgartirish shart emas.
+- **Desktop sessiyasi qaysi akkauntda.** Desktop ilova har sessiyani akkaunt bo'yicha saqlaydi (`Claude-Data\…\claude-code-sessions\<akkaunt>\<tashkilot>`)
+  — agent shu orqali har desktop sessiyasining sarfini **aniq o'z akkauntiga** yozadi (vaqt bo'yicha taxmin emas). Faqat id'lar o'qiladi.
+- **Haqiqiy limit foizi o'zi keladi.** Desktop ilova akkauntning haftalik va 5 soatlik foizini o'zi yozib boradi (`plan-usage-history.json`);
+  agent bu foizlarni yuboradi — kartada manba «desktop». Status satri yoki qo'lda kiritilgan yangiroq foiz bo'lsa — o'sha ustun.
+- Mac'da ham xuddi shunday (`~/Library/Application Support/Claude`).
+
+## Akkaunt almashish tarixi va statistika (09.12)
+«AI sarfi» sahifasida (administrator) **«Akkauntlar statistikasi va almashish tarixi»** bo'limi. Davr: 7 / 30 / 90 kun yoki 1 yil.
+- **Umumiy:** ishlatilgan akkauntlar, qurilmalar, almashishlar soni, yangi token, API narxi, faol soatlar.
+- **Har akkaunt:** kimga berilgan va yana kimlar ishlatgan (qurilma egalari), nechta qurilmada, faol soat / kun, qurilmalarda shu akkauntda
+  o'tgan vaqt, almashishlar, sessiyalar, yangi token, API narxi, haqiqiy haftalik foiz va oxirgi ishlatilgan vaqt. Akkaunt nomini bosing —
+  pastdagi tarix shu akkauntga filtrlanadi.
+- **Almashish tarixi:** har qatorda — qachondan qachongacha, qaysi kompyuter va xodim, qaysi akkaunt (← qaysi akkauntdan o'tilgan),
+  davomiyligi va shu oraliqdagi sarf. Qurilma bo'yicha filtr bor.
+Manba: agent har 5 daqiqada qaysi akkaunt kirilganini aytadi; 1.4.0 o'rnatilganda qurilmaning **o'rnatilgandan beri** saqlangan almashish
+tarixi ham yuboriladi. Qurilma o'chiq bo'lgan vaqt davrning ichida qoladi (keyingi akkauntga o'tilguncha).
+
 ## Qaysi Claude akkaunti
 Agent har yuborishda Claude Code'da hozir kirilgan akkauntni (email, tashkilot) aytadi (`~/.claude.json` → `oauthAccount`; parol va token
 o'qilmaydi). Qurilmalar jadvalida «Claude akkaunti» va qachon ko'ringani. Akkaunt almashtirilsa, keyingi sarf yangi akkauntga yoziladi; o'sha
@@ -95,6 +119,7 @@ nechta log fayl bor, oxirgi xato qaysi. Muammo bo'lsa qurilma qatori ostida sari
 | Claude Code loglari hali yo'q | akkaunt bor, lekin hali so'rov yuborilmagan | Claude Code'da ishlang — 5 daqiqada keladi |
 | Agent xatosi: … | agent qaysi qatorda to'xtagani | matnni administratorga yuboring |
 | Loglar katta — bir necha safarda o'qilmoqda | har safar 10 daqiqagacha o'qiydi, o'qilgan joy saqlanadi | kuting — har 5 daqiqada davom etadi |
+| Не удалось найти часть пути / Could not find a part of the path | uzun yo'lli log (desktop ilova sessiyasi), agent 1.3 | 1.4.0 o'zi yangilanadi va o'qiydi — kuting |
 
 Faqat Claude desktop ilovasi (Chat/Cowork) yoki claude.ai ishlatilsa, kompyuterda Claude Code logi bo'lmaydi — bunday sarf faqat akkaunt
 foizida (claude.ai → Usage) ko'rinadi.

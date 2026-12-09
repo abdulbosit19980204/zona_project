@@ -244,3 +244,19 @@ class AiConfig(models.Model):
     @classmethod
     def get(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class AccountSpan(models.Model):
+    """Qurilmada qaysi Claude akkaunti qachondan qachongacha ishlatilgani (egasi 09.12: «akkauntlarni almashtirib ishlatgan to'liq tarix»).
+    Manba: agentning akkaunt tarixi (har ishga tushishda hozirgi akkaunt, almashganda yangi yozuv) va heartbeat. `end` — shu akkaunt
+    oxirgi marta ko'rilgan vaqt (keyingi akkauntga o'tilgan bo'lsa — o'sha vaqt)."""
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="spans")
+    account = models.ForeignKey(ClaudeAccount, null=True, blank=True, on_delete=models.SET_NULL, related_name="spans")
+    start = models.DateTimeField(db_index=True)
+    end = models.DateTimeField()
+    source = models.CharField(max_length=8, default="agent")  # agent (qurilma tarixi) / beat (heartbeat)
+
+    class Meta:
+        ordering = ["-start"]
+        indexes = [models.Index(fields=["device", "start"], name="aiusage_span_dev_start"),
+                   models.Index(fields=["account", "start"], name="aiusage_span_acc_start")]

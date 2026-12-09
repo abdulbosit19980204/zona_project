@@ -25,6 +25,7 @@ import { fmtNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/stores/auth";
 
+import { AccountHistory } from "./history";
 import { LOCALE, useLang, useT, type T } from "./i18n";
 import { PeoplePanel, ProfileSheet, type ProfileTarget } from "./profile";
 
@@ -810,6 +811,8 @@ export function AiUsageApp({ scope = "admin" }: { scope?: Scope }) {
           <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">{accList.map((a) => <AccountCard key={a.id} a={a} admin={admin} onPatch={patchAccount} />)}</div>
         </section>
       )}
+
+      {admin && <AccountHistory />}
 
       {/* filtrlar */}
       <div ref={chartRef} className="z-10 xl:sticky xl:top-0 -mx-1 mb-4 scroll-mt-4 rounded-xl border bg-background/85 p-3 shadow-sm backdrop-blur">

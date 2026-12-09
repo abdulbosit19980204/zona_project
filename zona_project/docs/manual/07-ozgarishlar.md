@@ -2,6 +2,15 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-09
+
+- **AI sarfi — xodim ishtirokisiz to'liq yig'ish (agent 1.4.0).** Claude desktop ilovasidagi sessiyalar (uzun yo'lli loglar — Windows'da
+  o'qilmay qolardi) endi o'qiladi va aniq o'z akkauntiga yoziladi; desktop'ning haqiqiy haftalik / 5 soatlik foizi o'zi keladi; agent o'zini
+  yangilaydi va oxirgi 30 kunni qayta o'qiydi.
+- **AI sarfi — akkaunt almashish tarixi va statistika.** Qaysi qurilmada qachondan qachongacha qaysi akkaunt ishlatilgani (qaysi akkauntdan
+  o'tilgani, shu davrdagi sarf), har akkaunt bo'yicha (ishlatganlar, qurilmalar, faol soatlar, almashishlar, sessiyalar, token, $, foiz) va
+  umumiy statistika.
+
 ## 2026-12-04
 
 - **Dublikat kadrlarni birlashtirish (HR4).** PRBC → Xodimlar: administrator dublikatni tanlaydi, nima ko'chishini oldindan ko'radi

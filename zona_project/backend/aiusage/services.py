@@ -11,7 +11,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from .models import AiConfig, Audit, ClaudeAccount, PlanPrice, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
+from .models import AccountSpan, AiConfig, Audit, ClaudeAccount, PlanPrice, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
 
 # 1M token uchun USD: input, output, kesh yozish 5 daqiqa, kesh yozish 1 soat, kesh o'qish (admin «Narxlar» da o'zgartiradi)
 DEFAULT_PRICES = {
@@ -155,7 +155,8 @@ def set_account(device, acc):
 
 
 DIAG_KEYS = {"stage": str, "ps": str, "os": str, "culture": str, "claude_dir": bool, "claude_json": bool, "oauth": bool, "config_dir": bool,
-             "jsonl": int, "mb": float, "prev_sent": str, "prev_error": str, "error": str, "scan_error": str, "partial": bool}
+             "jsonl": int, "mb": float, "prev_sent": str, "prev_error": str, "error": str, "scan_error": str, "partial": bool,
+             "long": int, "desk": int, "desk_roots": int}  # 1.4.0: uzun yo'lli loglar, desktop sessiyalari, desktop papkalari
 
 
 def clean_diag(d):
@@ -745,3 +746,119 @@ def sub_cost(acc, catalog=None):
         net = float(acc.monthly_cost_usd)
         return net, round(net * (1 + vat() / 100), 2)
     return price_of(acc.plan, catalog)
+
+
+# ------------------------------------------------------------------ akkaunt almashish tarixi (egasi 09.12)
+def _iso(v):
+    """«2026-12-09T10:00:00Z» -> aware datetime yoki None."""
+    try:
+        t = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=dt_tz.utc)
+
+
+def track_span(device, acc, at=None):
+    """Heartbeat: qurilmada hozir shu akkaunt — oxirgi davr o'sha akkauntniki bo'lsa davom etadi, aks holda yangi davr (almashish)."""
+    at = at or timezone.now()
+    last = AccountSpan.objects.filter(device=device).order_by("-start").first()
+    if last and last.account_id == (acc.pk if acc else None):
+        if at > last.end:
+            AccountSpan.objects.filter(pk=last.pk).update(end=at)
+        return last
+    if last and last.end > at:
+        return last  # soat orqada qolgan agent — tarixni buzmaydi
+    return AccountSpan.objects.create(device=device, account=acc, start=at, end=at, source="beat")
+
+
+def ingest_timeline(device, timeline, accts=None):
+    """Agentning akkaunt tarixi: [[iso, account_uuid], ...] — har yozuv shu vaqtdan boshlab shu akkaunt (almashish nuqtalari).
+    accts: {uuid: {email, account_uuid, organization_uuid, organization_name}}. Mavjud davrlar bilan birlashtiriladi (takror yo'q),
+    keyin har davr oxiri keyingisining boshigacha qisqartiriladi. -> yangi davrlar soni."""
+    if not isinstance(timeline, list):
+        return 0
+    if len(timeline) == 2 and all(isinstance(x, str) for x in timeline):
+        timeline = [timeline]  # PowerShell bitta yozuvli ichma-ich massivni yoyib yuborishi mumkin
+    accts = accts if isinstance(accts, dict) else {}
+    now = timezone.now()
+    points = []
+    for e in timeline[-500:]:
+        if not isinstance(e, (list, tuple)) or len(e) < 2:
+            continue
+        t, uuid = _iso(e[0]), clean(e[1], 64)
+        if t is None or not uuid or t > now + timedelta(minutes=5) or t < now - timedelta(days=400):
+            continue
+        points.append((t, uuid))
+    points.sort()
+    cache, made = {}, 0
+    with transaction.atomic():
+        spans = list(AccountSpan.objects.select_for_update().filter(device=device).order_by("start"))
+        for i, (t, uuid) in enumerate(points):
+            if uuid not in cache:
+                a = accts.get(uuid) if isinstance(accts.get(uuid), dict) else {}
+                cache[uuid] = account_for(a.get("email", ""), uuid, a.get("organization_uuid", ""), a.get("organization_name", ""))
+            acc = cache[uuid]
+            if any(abs((s.start - t).total_seconds()) <= 90 and s.account_id == (acc.pk if acc else None) for s in spans):
+                continue
+            nxt = points[i + 1][0] if i + 1 < len(points) else max(t, device.last_seen_at or t)
+            spans.append(AccountSpan.objects.create(device=device, account=acc, start=t, end=nxt, source="agent"))
+            made += 1
+        # tartib: har davr keyingisi boshlanguncha; bir xil akkauntning ketma-ket davrlari bitta
+        spans.sort(key=lambda s: s.start)
+        prev = None
+        for s in spans:
+            if prev is not None and prev.account_id == s.account_id:
+                if s.end > prev.end:
+                    prev.end = s.end
+                    AccountSpan.objects.filter(pk=prev.pk).update(end=prev.end)
+                s.delete()
+                continue
+            if prev is not None and prev.end > s.start:
+                prev.end = s.start
+                AccountSpan.objects.filter(pk=prev.pk).update(end=prev.end)
+            prev = s
+    return made
+
+
+def ingest_plan_samples(device, samples):
+    """Claude desktop ilovasining limit tarixi (plan-usage-history.json): [{t, acct, org, sd, fh}] — sd = haftalik %, fh = 5 soatlik %.
+    Xodim hech narsa qilmasdan haqiqiy foiz keladi (claude.ai «Usage» dagi kabi). Akkaunt — desktop sessiyalari papkasidan (acct)
+    yoki shu tashkilotning yagona akkaunti. -> saqlangan namunalar soni."""
+    if not isinstance(samples, list):
+        return 0
+    now, saved, touched = timezone.now(), 0, {}
+    for x in samples[-200:]:
+        if not isinstance(x, dict):
+            continue
+        at = _epoch(x.get("t"))
+        if at is None or at > now + timedelta(minutes=5) or at < now - timedelta(days=60):
+            continue
+        sd, fh = _pct(x.get("sd")), _pct(x.get("fh"))
+        if sd is None and fh is None:
+            continue
+        acct, org = clean(x.get("acct"), 64), clean(x.get("org"), 64)
+        acc = account_for("", acct, org) if acct else None
+        if acc is None and org:
+            same = list(ClaudeAccount.objects.filter(organization_uuid=org)[:2])
+            acc = same[0] if len(same) == 1 else None
+        if acc is None:
+            continue
+        if LimitSample.objects.filter(account=acc, at__gte=at - timedelta(minutes=2), at__lte=at + timedelta(minutes=2)).exists():
+            continue
+        LimitSample.objects.create(account=acc, at=at, week_pct=sd, five_pct=fh, week_resets_at=acc.week_resets_at)
+        saved += 1
+        if not touched.get(acc.pk) or touched[acc.pk][0] < at:
+            touched[acc.pk] = (at, sd, fh, acc)
+    for at, sd, fh, acc in touched.values():
+        if acc.limits_at and acc.limits_at >= at:
+            continue  # status satri / qo'lda kiritilgan yangiroq
+        upd = {"limits_at": at, "limits_source": "desktop"}
+        if sd is not None:
+            upd["week_pct"] = sd
+        if fh is not None:
+            upd["five_pct"] = fh
+        ClaudeAccount.objects.filter(pk=acc.pk).update(**upd)
+        for k, v in upd.items():
+            setattr(acc, k, v)
+        calibrate(acc)
+    return saved

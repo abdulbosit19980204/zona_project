@@ -7,7 +7,7 @@
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.3.1";
+const VERSION = "1.4.0";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -115,9 +115,61 @@ function tool(j) {
   return "chat";
 }
 
+// Claude desktop ilovasi (1.4.0): claude-code-sessions/<akkaunt uuid>/<tashkilot uuid>/local_*.json — desktop sessiyasining aniq akkaunti
+// (cliSessionId = log fayli nomi); plan-usage-history.json — desktop yozadigan haqiqiy haftalik (sd) / 5 soatlik (fh) foiz. Faqat id va foiz.
+function deskRoots() {
+  const out = [];
+  [HOME + "/Library/Application Support/Claude", HOME + "/Library/Application Support/Claude-Data"].forEach((r) => {
+    if (!exists(r)) return;
+    if (exists(r + "/claude-code-sessions") || exists(r + "/plan-usage-history.json")) out.push(r);
+    ls(r).forEach((c) => { const p = r + "/" + c; if (isDir(p) && (exists(p + "/claude-code-sessions") || exists(p + "/plan-usage-history.json"))) out.push(p); });
+  });
+  return out;
+}
+function deskSessions(state, roots, acc) {
+  if (!state.ds || Object.keys(state.ds).length > 5000) state.ds = {};
+  const map = {}, orgAcct = {};
+  roots.forEach((r) => {
+    const sb = r + "/claude-code-sessions";
+    if (!exists(sb)) return;
+    ls(sb).filter((a) => isDir(sb + "/" + a)).forEach((a) => {
+      ls(sb + "/" + a).filter((o) => isDir(sb + "/" + a + "/" + o)).forEach((o) => {
+        orgAcct[o] = o in orgAcct && orgAcct[o] !== a ? "" : a;
+        if (!state.accts[a]) state.accts[a] = { email: "", account_uuid: a, organization_uuid: o, organization_name: "" };
+        ls(sb + "/" + a + "/" + o).filter((f) => f.indexOf("local_") === 0 && f.slice(-5) === ".json").forEach((f) => {
+          const fp = sb + "/" + a + "/" + o + "/" + f;
+          let sid = state.ds[fp] || "";
+          if (!sid) { const j = readJson(fp); sid = j && j.cliSessionId ? String(j.cliSessionId) : ""; if (sid) state.ds[fp] = sid; }
+          if (sid) map[sid] = a;
+        });
+      });
+    });
+  });
+  return { map: map, orgAcct: orgAcct };
+}
+function planSamples(state, roots, orgAcct, acc) {
+  state.plan_t = state.plan_t || {};
+  const out = [], max = {};
+  roots.forEach((r) => {
+    const pf = r + "/plan-usage-history.json", pj = readJson(pf);
+    if (!pj || !pj.samples) return;
+    const last = Number(state.plan_t[pf] || 0);
+    let m = last;
+    pj.samples.forEach((x) => {
+      const t = Number(x.t || 0);
+      if (t <= last || !x.u) return;
+      const org = String(x.org || "");
+      out.push({ t: t, org: org, acct: orgAcct[org] || (org && org === acc.organization_uuid ? acc.account_uuid : ""), sd: x.u.sd, fh: x.u.fh });
+      if (t > m) m = t;
+    });
+    max[pf] = m;
+  });
+  return { samples: out, max: max };
+}
+
 function hourOf(ts) { const d = new Date(ts); d.setUTCMinutes(0, 0, 0); return d.toISOString().slice(0, 19) + "Z"; }
 
-function scan(state, backfill, accAt, chSess) {
+function scan(state, backfill, accAt, chSess, dsess) {
   const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5);
   const changed = {};
   let list = "";
@@ -155,8 +207,9 @@ function scan(state, backfill, accAt, chSess) {
         if (t < cutoff) return;
         const u = m.usage, h = hourOf(j.timestamp);
         const key = m.id + "|" + j.requestId, prev = state.msgs[key];
-        const au = prev && prev.length >= 10 && prev[9] ? prev[9] : accAt(t.toISOString().slice(0, 19) + "Z");
         const sid = String(j.sessionId || "");
+        // desktop sessiyasi — aniq akkaunti; aks holda shu vaqtda Claude Code'da kirilgan akkaunt (tarix bo'yicha)
+        const au = sid && dsess && dsess[sid] ? dsess[sid] : prev && prev.length >= 10 && prev[9] ? prev[9] : accAt(t.toISOString().slice(0, 19) + "Z");
         state.msgs[key] = [h, String(m.model || ""), u.input_tokens || 0, u.output_tokens || 0,
           u.cache_creation_input_tokens || 0, (u.cache_creation || {}).ephemeral_1h_input_tokens || 0, u.cache_read_input_tokens || 0, proj(j.cwd), tool(j),
           au, sid, String(j.entrypoint || "")];
@@ -303,6 +356,8 @@ function run(argv) {
     if (!state.tl.length || state.tl[state.tl.length - 1][1] !== cur) state.tl.push([new Date().toISOString().slice(0, 19) + "Z", cur]);
     if (state.tl.length > 500) state.tl = state.tl.slice(-500);
   }
+  const roots = deskRoots();
+  const desk = deskSessions(state, roots, acc);
   const accAt = (iso) => { let u = state.tl.length ? state.tl[0][1] : cur; for (const e of state.tl) { if (e[0] <= iso) u = e[1]; else break; } return u; };
   // o'z-o'zini tekshirish: avval qisqa heartbeat (loglarni o'qishdan oldin) — akkaunt darhol ko'rinadi, yangilanish keyingi bosqich xatosiga bog'liq emas
   let jsonl = 0, mb = 0;
@@ -310,7 +365,8 @@ function run(argv) {
   try { mb = Math.round((Number(sh("du -sk " + q(CLAUDE + "/projects") + " 2>/dev/null | cut -f1").trim()) || 0) / 102.4) / 10; } catch (e) { mb = 0; }
   const diag = { stage: "start", os: "mac", claude_dir: !!exists(CLAUDE), claude_json: !!exists(HOME + "/.claude.json"), oauth: !!cur,
     config_dir: (() => { try { return !!ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey("CLAUDE_CONFIG_DIR")); } catch (e) { return false; } })(), jsonl: jsonl, mb: mb,
-    prev_sent: state.last_sent || "", prev_error: state.last_error || "", error: "", scan_error: "", partial: false };
+    prev_sent: state.last_sent || "", prev_error: state.last_error || "", error: "", scan_error: "", partial: false,
+    desk: Object.keys(desk.map).length, desk_roots: roots.length };
   let updated = false;
   const updateSelf = (hb) => {
     if (updated || !hb || !hb.agent || !newer(hb.agent, VERSION)) return;
@@ -332,7 +388,7 @@ function run(argv) {
   }
   function main() {
   const chSess = {};
-  try { scan(state, backfill, accAt, chSess); } catch (e) { diag.scan_error = String(e).slice(0, 300); }
+  try { scan(state, backfill, accAt, chSess, desk.map); } catch (e) { diag.scan_error = String(e).slice(0, 300); }
   const agg = {}, sl = {};
   const add = (a, v) => { a.input += v[2]; a.output += v[3]; a.cache_write += v[4]; a.cache_write_1h += v[5]; a.cache_read += v[6]; a.requests += 1; };
   Object.keys(state.msgs).forEach((k) => {
@@ -385,8 +441,16 @@ function run(argv) {
     const lj = readJson(DIR + "/limits.json");
     const limits = lj && lj.rate_limits ? { five_hour: lj.rate_limits.five_hour, seven_day: lj.rate_limits.seven_day, captured_at: lj.captured_at } : null;
     diag.stage = "done";
-    const hb = post(cfg, "heartbeat/", { agent_version: VERSION, diag: diag, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
-      limits: limits, usage_cache: usageCache(cj), plan_info: planInfo(cj), statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) });
+    const body = { agent_version: VERSION, diag: diag, otel: !!(s && s.env && s.env.CLAUDE_CODE_ENABLE_TELEMETRY === "1"), rows: rows.length, account: acc,
+      limits: limits, usage_cache: usageCache(cj), plan_info: planInfo(cj), statusline: !!(s && s.statusLine && String(s.statusLine.command || "").indexOf("StarGroup") >= 0) };
+    // 1.4.0: akkaunt almashish tarixi (o'zgarganda) va desktop ilovasining haqiqiy limit foizlari
+    const tlKey = state.tl.length + "|" + (state.tl.length ? state.tl[state.tl.length - 1][0] : "") + "|" + Object.keys(state.accts).length;
+    if (state.tl.length && state.tl_sent !== tlKey) { body.timeline = state.tl; body.accts = state.accts; }
+    const ps = planSamples(state, roots, desk.orgAcct, acc);
+    if (ps.samples.length) body.plan_samples = ps.samples;
+    const hb = post(cfg, "heartbeat/", body);
+    if (body.timeline) state.tl_sent = tlKey;
+    Object.keys(ps.max).forEach((k) => { state.plan_t[k] = ps.max[k]; });
     try { sendInventory(cfg, cj, state); } catch (e) { state.inv_error = String(e).slice(0, 200); }
     updateSelf(hb);  // o'zini yangilash
     state.last_sent = new Date().toISOString(); state.last_error = "";

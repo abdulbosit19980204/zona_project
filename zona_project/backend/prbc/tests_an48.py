@@ -3,6 +3,8 @@ holat va tashrif kuni bo'yicha keyingi qadam: (a) marshrutda, kun ≠ bugun — 
 «Добавить в мой маршрут». Matn Pro-target / egasi tasdig'idan keyin — sozlama bilan yoqiladi (standart o'chiq)."""
 from datetime import datetime, timedelta, timezone as dt_tz
 
+from unittest import mock
+
 from django.test import TestCase
 
 from support.models import Settings
@@ -38,5 +40,7 @@ class NextStepTests(TestCase):
 
     def test_card_puts_step_first(self):
         Settings.objects.update(card_next_step=True)
-        lines, todo = outlets.describe_request(ROW, "uz")
+        # describe_request bugungi kunni oladi — chorshanba (ROW tashrif kuni) yiqilmasin: payshanbaga qotiriladi
+        with mock.patch("django.utils.timezone.localtime", return_value=THU):
+            lines, todo = outlets.describe_request(ROW, "uz")
         self.assertTrue(todo and todo[0].startswith("Nuqta marshrutingizda bor") or not todo)

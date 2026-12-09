@@ -70,7 +70,7 @@ def body_json(request):
 
 
 RATE = 30  # qurilma: daqiqasiga so'rov
-AGENT_VERSION = "1.3.1"  # agent bundan eski bo'lsa o'zini yangilaydi
+AGENT_VERSION = "1.4.0"  # agent bundan eski bo'lsa o'zini yangilaydi (xodim ishtirokisiz)
 
 
 class Limited(Exception):
@@ -181,13 +181,20 @@ def heartbeat(request):
         upd["diag"], upd["diag_at"] = services.clean_diag(d["diag"]), timezone.now()
     Device.objects.filter(pk=dev.pk).update(**upd)
     a = d.get("account") if isinstance(d.get("account"), dict) else {}
+    out = {"ok": True, "interval_minutes": 5, "agent": AGENT_VERSION}
+    if d.get("timeline"):  # 1.4.0+: qurilmadagi akkaunt almashish tarixi (o'rnatilgandan beri)
+        dev.refresh_from_db(fields=["last_seen_at"])
+        out["timeline"] = services.ingest_timeline(dev, d.get("timeline"), d.get("accts"))
     if a.get("email") or a.get("account_uuid"):
         acc = services.account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
         services.set_account(dev, acc)
+        services.track_span(dev, acc)
         services.set_limits(dev, acc, d.get("limits"))
         services.set_plan_info(acc, d.get("plan_info"))
+    if d.get("plan_samples"):  # 1.4.0+: Claude desktop ilovasining haqiqiy limit foizlari (xodim ishtirokisiz)
+        out["plan_samples"] = services.ingest_plan_samples(dev, d.get("plan_samples"))
     services.set_usage_cache(None, d.get("usage_cache"))
-    return Response({"ok": True, "interval_minutes": 5, "agent": AGENT_VERSION})
+    return Response(out)
 
 
 @device_api(["POST"])
@@ -1104,3 +1111,40 @@ def register(request):
     u.last_login = timezone.now()
     u.save(update_fields=["last_login"])
     return Response({**issue_tokens(u), "user": user_payload(u)}, status=201)
+
+
+# ------------------------------------------------------------------ akkaunt almashish tarixi va statistika (egasi 09.12)
+def _period(request):
+    """?days=N (1..400, standart 30) yoki ?from=YYYY-MM-DD&to=YYYY-MM-DD -> (start, end)."""
+    from datetime import datetime, time
+    p, now = request.query_params, timezone.now()
+    try:
+        if p.get("from"):
+            tz = timezone.get_current_timezone()
+            start = timezone.make_aware(datetime.combine(datetime.strptime(p["from"], "%Y-%m-%d").date(), time.min), tz)
+            end = timezone.make_aware(datetime.combine(datetime.strptime(p.get("to") or p["from"], "%Y-%m-%d").date(), time.max), tz)
+            return max(start, end - timedelta(days=400)), min(end, now)
+        days = min(max(int(p.get("days") or 30), 1), 400)
+    except (TypeError, ValueError):
+        days = 30
+    return now - timedelta(days=days), now
+
+
+@panel_api(["GET"])
+def account_history(request):
+    """Akkaunt almashish tarixi: ?days / ?from&to, ?account=id, ?device=id — har davr: qurilma, egasi, akkaunt, qachondan qachongacha,
+    qaysi akkauntdan o'tilgan, shu davrdagi sarf."""
+    from . import history
+    start, end = _period(request)
+    p = request.query_params
+    acc = int(p["account"]) if str(p.get("account") or "").isdigit() else None
+    dev = int(p["device"]) if str(p.get("device") or "").isdigit() else None
+    return Response({"start": start, "end": end, "items": history.spans(start, end, user_of, account=acc, device=dev)})
+
+
+@panel_api(["GET"])
+def account_stats(request):
+    """Akkauntlar bo'yicha va umumiy statistika: ?days / ?from&to."""
+    from . import history
+    start, end = _period(request)
+    return Response({"start": start, "end": end, **history.account_stats(start, end, user_of)})

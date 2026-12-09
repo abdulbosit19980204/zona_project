@@ -11,7 +11,7 @@ param([switch]$Backfill, [switch]$Status, [switch]$Uninstall, [switch]$DryRun,
       [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "")
 if (-not $ClaudeDir) { $ClaudeDir = $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$env:USERPROFILE\.claude" }) }
 $ErrorActionPreference = 'Stop'
-$Version = '1.3.1'
+$Version = '1.4.0'
 $TaskName = 'StarGroup AI sarfi'
 $KeepDays = 31
 
@@ -38,6 +38,10 @@ function Parse-Line($line) {
   } catch { return $null }
 }
 function N($v) { if ($null -eq $v) { return [long]0 } return [long]$v }
+# 1.4.0: uzun yo'llar (> 260 belgi — Claude desktop ilovasi sessiyalari: projects\C--Users-…-Claude-Data-…-scratch-workspaces-…) —
+# Windows PowerShell 5.1 ularni oddiy yo'l bilan ocholmaydi («Не удалось найти часть пути»); \\?\ prefiksi bilan ochiladi.
+function Get-LongPath($p) { $p = "$p"; if ($p.StartsWith('\\?\')) { return $p }; if ($p.StartsWith('\\')) { return '\\?\UNC\' + $p.Substring(2) }; return '\\?\' + $p }
+function Get-PlainPath($p) { $p = "$p"; if ($p.StartsWith('\\?\UNC\')) { return '\\' + $p.Substring(8) }; if ($p.StartsWith('\\?\')) { return $p.Substring(4) }; return $p }
 
 $cfg = Read-Json "$Dir\config.json"
 if (-not $cfg) { Write-Host "Agent o'rnatilmagan: $Dir\config.json yo'q"; exit 1 }
@@ -176,12 +180,71 @@ $cutoff = (Get-Date).ToUniversalTime().AddDays(-$KeepDays)
 $changed = @{}
 $chSess = @{}
 $files = @()
-if (Test-Path -LiteralPath "$ClaudeDir\projects") { $files = @(Get-ChildItem -LiteralPath "$ClaudeDir\projects" -Recurse -Filter *.jsonl -File -ErrorAction SilentlyContinue) }
+if (Test-Path -LiteralPath "$ClaudeDir\projects") {
+  try { $files = @([IO.Directory]::EnumerateFiles((Get-LongPath "$ClaudeDir\projects"), '*.jsonl', [IO.SearchOption]::AllDirectories) | ForEach-Object { New-Object IO.FileInfo($_) }) }
+  catch { $files = @(Get-ChildItem -LiteralPath "$ClaudeDir\projects" -Recurse -Filter *.jsonl -File -ErrorAction SilentlyContinue) }
+}
+$longN = @($files | Where-Object { (Get-PlainPath $_.FullName).Length -ge 260 }).Count
+
+# ------------------------------------------------------------------ Claude desktop ilovasi (1.4.0): sessiya -> akkaunt, haqiqiy limit tarixi
+# claude-code-sessions\<akkaunt uuid>\<tashkilot uuid>\local_*.json (cliSessionId = log fayli nomi) — desktop'dagi har sessiya qaysi
+# akkauntda ishlatilgani aniq; plan-usage-history.json — desktop o'zi yozadigan haftalik (sd) / 5 soatlik (fh) foiz. Faqat id va foiz o'qiladi.
+$deskRoots = @()
+foreach ($r in @("$env:LOCALAPPDATA\Claude-Data", "$env:APPDATA\Claude")) {
+  if (-not (Test-Path -LiteralPath $r)) { continue }
+  if ((Test-Path -LiteralPath "$r\claude-code-sessions") -or (Test-Path -LiteralPath "$r\plan-usage-history.json")) { $deskRoots += $r }
+  foreach ($c in @(Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue)) {
+    if ((Test-Path -LiteralPath "$($c.FullName)\claude-code-sessions") -or (Test-Path -LiteralPath "$($c.FullName)\plan-usage-history.json")) { $deskRoots += $c.FullName }
+  }
+}
+if (-not $state['ds'] -or $state['ds'].Count -gt 5000) { $state['ds'] = @{} }
+$dsess = @{}; $orgAcct = @{}
+foreach ($r in $deskRoots) {
+  $sb = "$r\claude-code-sessions"
+  if (-not (Test-Path -LiteralPath $sb)) { continue }
+  foreach ($a in @(Get-ChildItem -LiteralPath $sb -Directory -ErrorAction SilentlyContinue)) {
+    foreach ($o in @(Get-ChildItem -LiteralPath $a.FullName -Directory -ErrorAction SilentlyContinue)) {
+      if ($orgAcct.ContainsKey($o.Name) -and $orgAcct[$o.Name] -ne $a.Name) { $orgAcct[$o.Name] = '' } else { $orgAcct[$o.Name] = $a.Name }
+      if (-not $state['accts'][$a.Name]) { $state['accts'][$a.Name] = @{ email = ''; account_uuid = $a.Name; organization_uuid = $o.Name; organization_name = '' } }
+      foreach ($sf in @(Get-ChildItem -LiteralPath $o.FullName -Filter 'local_*.json' -File -ErrorAction SilentlyContinue)) {
+        $sid = "$($state['ds'][$sf.FullName])"
+        if (-not $sid) {
+          try { $sj = Read-Json $sf.FullName; $sid = "$($sj['cliSessionId'])" } catch { $sid = '' }
+          if ($sid) { $state['ds'][$sf.FullName] = $sid }
+        }
+        if ($sid) { $dsess[$sid] = $a.Name }
+      }
+    }
+  }
+}
+$script:PlanMax = @{}
+function PlanSamples {
+  $out = New-Object Collections.ArrayList
+  if (-not $state['plan_t']) { $state['plan_t'] = @{} }
+  foreach ($r in $deskRoots) {
+    $pf = "$r\plan-usage-history.json"
+    if (-not (Test-Path -LiteralPath $pf)) { continue }
+    $pj = Read-Json $pf
+    if (-not $pj -or -not $pj['samples']) { continue }
+    $last = [long](N $state['plan_t'][$pf]); $max = $last
+    foreach ($x in @($pj['samples'])) {
+      $t = [long](N $x['t'])
+      if ($t -le $last -or -not $x['u']) { continue }
+      $org = "$($x['org'])"
+      $acct = if ($orgAcct[$org]) { $orgAcct[$org] } elseif ($org -and $org -eq "$($account['organization_uuid'])") { $curUuid } else { '' }
+      $null = $out.Add(@{ t = $t; org = $org; acct = $acct; sd = $x['u']['sd']; fh = $x['u']['fh'] })
+      if ($t -gt $max) { $max = $t }
+    }
+    $script:PlanMax[$pf] = $max
+  }
+  return @($out)
+}
 
 # ------------------------------------------------------------------ o'z-o'zini tekshirish: avval qisqa heartbeat (loglarni o'qishdan oldin)
 # Shu sabab akkaunt va holat darhol ko'rinadi, yangi versiya esa keyingi bosqichlarda xato bo'lsa ham o'rnatiladi.
 $diag = [ordered]@{ stage = 'start'; ps = "$($PSVersionTable.PSVersion)"; culture = "$([Globalization.CultureInfo]::CurrentCulture.Name)";
   claude_dir = [bool](Test-Path -LiteralPath $ClaudeDir); claude_json = [bool](Test-Path -LiteralPath "$env:USERPROFILE\.claude.json"); oauth = [bool]$curUuid;
+  long = $longN; desk = $dsess.Count; desk_roots = $deskRoots.Count;
   config_dir = [bool]$env:CLAUDE_CONFIG_DIR; jsonl = $files.Count; mb = [Math]::Round((($files | Measure-Object -Property Length -Sum).Sum) / 1MB, 1);
   prev_sent = "$($state['last_sent'])"; prev_error = "$($state['last_error'])"; error = ''; scan_error = ''; partial = $false }
 $script:Updated = $false
@@ -214,11 +277,12 @@ $deadline = (Get-Date).AddMinutes(10)  # katta loglar: har safar 10 daqiqagacha 
 foreach ($f in $files) {
   if ((Get-Date) -gt $deadline) { $diag.partial = $true; break }
   try {
-  $pos = [long](N $state['offsets'][$f.FullName])
+  $fk = Get-PlainPath $f.FullName
+  $pos = [long](N $state['offsets'][$fk])
   if ($Backfill -or $f.Length -lt $pos) { $pos = 0 }
   if ($f.Length -eq $pos) { continue }
-  if ($f.LastWriteTimeUtc -lt $cutoff) { $state['offsets'][$f.FullName] = $f.Length; continue }
-  $fs = [IO.File]::Open($f.FullName, 'Open', 'Read', 'ReadWrite')
+  if ($f.LastWriteTimeUtc -lt $cutoff) { $state['offsets'][$fk] = $f.Length; continue }
+  $fs = [IO.File]::Open((Get-LongPath $f.FullName), 'Open', 'Read', 'ReadWrite')
   try {
     $null = $fs.Seek($pos, 'Begin')
     $size = 8MB
@@ -250,15 +314,16 @@ foreach ($f in $files) {
         $key = "$($m['id'])|$($j['requestId'])"
         # takror qatorlar: oxirgi nusxa to'liq - ustidan yoziladi
         $prev = $state['msgs'][$key]
-        $au = if ($prev -and $prev.Count -ge 10 -and $prev[9]) { "$($prev[9])" } else { AccAt ($t.ToString('yyyy-MM-ddTHH:mm:ssZ')) }
         $sid = "$($j['sessionId'])"
+        # desktop sessiyasi — aniq akkaunti (papka nomi); aks holda shu vaqtda Claude Code'da kirilgan akkaunt (tarix bo'yicha)
+        $au = if ($sid -and $dsess[$sid]) { "$($dsess[$sid])" } elseif ($prev -and $prev.Count -ge 10 -and $prev[9]) { "$($prev[9])" } else { AccAt ($t.ToString('yyyy-MM-ddTHH:mm:ssZ')) }
         $state['msgs'][$key] = @($h, "$($m['model'])", (N $u['input_tokens']), (N $u['output_tokens']), (N $u['cache_creation_input_tokens']), $w1, (N $u['cache_read_input_tokens']), (Proj $j['cwd']), (Tool $j), $au, $sid, "$($j['entrypoint'])")
         $changed[$h] = 1
         if ($sid) { $chSess[$sid] = 1 }
       }
     }
   } finally { $fs.Close() }
-  $state['offsets'][$f.FullName] = $pos
+  $state['offsets'][$fk] = $pos
   } catch { $diag.scan_error = ("$($f.Name): $($_.Exception.Message) @$($_.InvocationInfo.ScriptLineNumber)").Substring(0, [Math]::Min(300, ("$($f.Name): $($_.Exception.Message) @$($_.InvocationInfo.ScriptLineNumber)").Length)) }
 }
 
@@ -429,7 +494,10 @@ if ($chSess.Count) {
   }
 }
 $sessions = @($ss.Values)
-if ($DryRun) { Write-Host "Yuboriladi: $($rows.Count) qator"; $rows | Select-Object -First 5 | Format-Table hour, model, output, cache_read, requests; exit 0 }
+if ($DryRun) {
+  Write-Host "Yuboriladi: $($rows.Count) qator, sessiya $($sessions.Count); loglar $($diag.jsonl) (uzun yo'l $($diag.long)), desktop sessiya $($diag.desk), desktop papka $($diag.desk_roots), limit namunasi $(@(PlanSamples).Count), xato: $($diag.scan_error)"
+  $rows | Select-Object -First 5 | Format-Table hour, model, output, cache_read, requests; exit 0
+}
 try {
   # bo'laklar soat chegarasida (soat to'liq yuboriladi — server shu soatning eskirgan akkaunt qatorlarini o'chiradi)
   $chunk = New-Object Collections.ArrayList
@@ -457,9 +525,17 @@ try {
   $lj = Read-Json "$Dir\limits.json"
   if ($lj -and $lj['rate_limits']) { $limits = @{ five_hour = $lj['rate_limits']['five_hour']; seven_day = $lj['rate_limits']['seven_day']; captured_at = $lj['captured_at'] } }
   $diag.stage = 'done'
-  $hb = Post 'heartbeat/' @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account; limits = $limits; diag = $diag;
-                            usage_cache = (UsageCache); plan_info = (PlanInfo);
-                            statusline = [bool]($s -and $s['statusLine'] -and "$($s['statusLine']['command'])" -like '*StarGroup*') }
+  $hbBody = @{ agent_version = $Version; otel = $otel; rows = $rows.Count; account = $account; limits = $limits; diag = $diag;
+               usage_cache = (UsageCache); plan_info = (PlanInfo);
+               statusline = [bool]($s -and $s['statusLine'] -and "$($s['statusLine']['command'])" -like '*StarGroup*') }
+  # 1.4.0: akkaunt almashish tarixi (o'zgarganda) va desktop ilovasining haqiqiy limit foizlari
+  $tlKey = "$($tl.Count)|$(if ($tl.Count) { $tl[-1][0] })|$($state['accts'].Count)"
+  if ($tl.Count -and "$($state['tl_sent'])" -ne $tlKey) { $hbBody.timeline = $tl; $hbBody.accts = $state['accts'] }
+  $ps = @(PlanSamples)
+  if ($ps.Count) { $hbBody.plan_samples = $ps }
+  $hb = Post 'heartbeat/' $hbBody
+  if ($hbBody.timeline) { $state['tl_sent'] = $tlKey }
+  foreach ($k in @($script:PlanMax.Keys)) { $state['plan_t'][$k] = $script:PlanMax[$k] }
   try { Send-Inventory } catch { $state['inv_error'] = "$($_.Exception.Message)" }
   Update-Self $hb  # o'zini yangilash: keyingi ishga tushishda yangisi ishlaydi
   $state['last_sent'] = (Get-Date).ToString('s'); $state['last_error'] = ''
