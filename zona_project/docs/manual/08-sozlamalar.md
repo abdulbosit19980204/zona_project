@@ -106,7 +106,8 @@ Sahifa yuqoridan pastga (standart qiymatlar — [Support bot bobi](/docs/support
    «Butun jamoa: Pro-target (Guzel, Eldar)»): butun jamoa tanlansa, javobda va vazifada uning barcha a'zolari
    belgilanadi. Jamoaga qo'shilgan yakka xodimlar (masalan, Dasturchilar — Kamoliddin, Timur) ham shu ro'yxatda.
    Har toifada ikkinchi ustun — **zaxira mas'ul** (aralash ishlar uchun, masalan aksiya): javobda asosiy bilan birga
-   belgilanadi («Javob beradi: @asosiy · zaxira: @zaxira»), PRBC vazifasida kuzatuvchi bo'ladi. Standart — zaxirasiz;
+   belgilanadi («Javob beradi: @asosiy · zaxira: @zaxira»). PRBC vazifasida kuzatuvchi bo'lishi — PRBC sozlamasidagi
+   «zaxira mas'ulini ham kuzatuvchi qilish» kaliti bilan (standart o'chiq). Standart — zaxirasiz;
    asosiy tanlanmagan toifada zaxira tanlab bo'lmaydi.
 5. **O'rganish** (o'ng ustun) — o'z-o'zini o'qitish, javoblarni har safar boshqacha yozish, oraliq xabar, xodim
    tuzatishi darhol qo'llanadigan daraja, xodim javoblaridan o'rganish, admin chatiga nomzodlar va soya javoblari.
@@ -195,11 +196,15 @@ Sozlamalar → Qoidalar → **Ish vaqti** (shu yerda bot ish vaqti ham).
 1. **PRBC telefon raqami va parol** — administratorning PRBC akkaunti (parol shifrlangan; o'zgartirmaslik uchun bo'sh
    qoldiring).
 2. **Biz yaratadigan vazifalar loyihasi** — guruhga bog'lanmagan savollar uchun (hozir «STAR GROUP | IT Поддержка»).
-3. **Standart ijrochilar** — boshqa hech kim topilmasa (PRBC user id; pastida ismi chiqadi).
-4. **Kuzatuvchilar** — har vazifaga (Kamoliddin aka = 2).
+3. **Standart ijrochilar (mas'ul)** — vazifa egasi aniqlanmasa shu odamlar mas'ul bo'ladi. «Ism bo'yicha qo'shish…»
+   maydoniga ismning 2 ta harfini yozing va ro'yxatdan tanlang; ✕ — olib tashlash. «Saqlash»ni bosing.
+4. **Kuzatuvchilar** — bot ochadigan har vazifaga. Standart — **faqat siz** (ulangan akkaunt, «siz» belgisi bilan).
+   Boshqa odamni xuddi shunday ism bo'yicha qo'shasiz, ✕ bilan olib tashlaysiz; o'zingizni ✕ qilsangiz — «Meni ham
+   kuzatuvchi qilish» o'chadi.
 5. **Telegram → PRBC moslash** — `username=PRBC id`, vergul bilan (masalan, `stargroupsaid=51`). Umumiy
    `it_stargroup` akkaunti ijrochi bo'lmaydi.
 6. **Kalitlar:** ulanish yoqilgan, bo'shaganni avtomatik belgilash, qurilmalar ro'yxati, meni kuzatuvchi qilish,
+   toifaning zaxira mas'ulini ham kuzatuvchi qilish (standart o'chiq),
    bajarilganda savolni yopish, fayllarni yuklash, guruhga "ochildi" / "bajarildi" xabari, **mijoz holatini
    PRBC'dan tekshirish**.
 7. **Saqlash**, keyin **Ulanishni tekshirish** — qaysi PRBC manbalari ochiqligi ko'rsatiladi.

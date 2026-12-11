@@ -2,6 +2,15 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-11
+
+- **PRBC: bot vazifasida kuzatuvchi — faqat administrator.** Kamoliddin aka bot ochadigan vazifalarga endi kuzatuvchi
+  qilinmaydi (mavjud sozlamadan olib tashlandi, o'zgarish PRBC jurnalida). Toifaning zaxira mas'uli ham standartda
+  kuzatuvchi emas — PRBC → Sozlamalar'da alohida kalit bilan yoqiladi.
+- **PRBC sozlamalari: mas'ul va kuzatuvchilarni ism bo'yicha boshqarish.** «Standart ijrochilar» va «Kuzatuvchilar»
+  maydonlarida ID yozish o'rniga — odamlar ro'yxati: ism bo'yicha qidirib qo'shish, ✕ bilan olib tashlash; ulangan
+  akkaunt egasi «siz» belgisi bilan ko'rinadi.
+
 ## 2026-12-09
 
 - **Telegram va PRBC — IPv4 (AN40).** Server IPv6 ulanishi har 9–13 daqiqada uzilib, bot xabarlari 13–36 s kechikardi; endi bu ikki

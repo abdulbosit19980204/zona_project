@@ -102,8 +102,8 @@ def self_id(conn, client=None):
 
 def create(*, title, description="", assignee_ids=(), watcher_ids=None, project=None, priority=None, due_at=None,
            actor="", support_task=None, conn=None, client=None, start_at=None, estimated_minutes=None):
-    """Mas'ul — ijrochi (assignee_ids, bo'lmasa standart ijrochilar); kuzatuvchi — sozlamadagi (Kamoliddin aka) va
-    ulangan akkaunt egasi (watch_self)."""
+    """Mas'ul — ijrochi (assignee_ids, bo'lmasa standart ijrochilar); kuzatuvchi — ulangan akkaunt egasi (watch_self) va
+    sozlamadagi qo'shimcha kuzatuvchilar (task_watchers, standart bo'sh)."""
     conn = conn or Connection.get()
     client = client or Client(conn)
     assignees = [int(x) for x in (list(assignee_ids) or list(conn.task_default_assignees or []))]
@@ -476,7 +476,8 @@ def process_support_queue(conn=None, client=None, limit=10):
             body += (f"\n\n⏱ Muddat: {timezone.localtime(due):%d.%m %H:%M} gacha (me'yor — {conn.sla_minutes} daqiqa). "
                      "Savol guruhda hal bo'lsa, vazifa avtomatik yopiladi.")
         from .control import backup_ids
-        extra = [x for x in backup_ids(conn, q) if x not in ids]  # toifa zaxira mas'uli — kuzatuvchi
+        # toifa zaxira mas'uli — kuzatuvchi (faqat sozlamada yoqilgan bo'lsa)
+        extra = [x for x in backup_ids(conn, q) if x not in ids] if conn.watch_backup else []
         if extra:
             body += "\n👥 Zaxira mas'ul kuzatuvchi sifatida qo'shildi."
         kw = dict(title=title, description=body, assignee_ids=ids, actor="support-bot", support_task=st, conn=conn,

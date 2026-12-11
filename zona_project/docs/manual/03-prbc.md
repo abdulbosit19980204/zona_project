@@ -51,7 +51,8 @@ asl nom — masalan «In Progress» — belgi ustida sichqoncha turganda ko'rina
 - **Tavsif:** savol matni, kimdan va qaysi guruhdan, agent ma'lumotlari (kod, loyiha, hudud, supervayzer), guruhdagi
   xabar havolasi, bot javobi, savol egasining qo'shimchalari, **qaysi sababga ko'ra shu ijrochi tanlangani** va muddat.
 - **Fayllar:** savoldagi rasm va fayllar vazifaga biriktiriladi; keyin yuborilganlari ham qo'shib boriladi.
-- **Odamlar:** ijrochi + kuzatuvchilar (Kamoliddin aka va ulangan akkaunt egasi).
+- **Odamlar:** ijrochi (mas'ul) + kuzatuvchi — **faqat ulangan akkaunt egasi** (administrator). Sozlamada boshqa
+  kuzatuvchi qo'shish mumkin; toifaning zaxira mas'uli kuzatuvchi bo'lishi alohida kalit bilan yoqiladi (standart o'chiq).
 - **Takror vazifa bo'lmaydi.** PRBC vazifani yaratib, javobi bizga yetmasa (tarmoq uzildi, kutish vaqti tugadi) — bot
   keyingi urinishdan oldin PRBC'da shu sarlavhali, so'nggi 3 soatda yaratilgan va tavsifida shu savol havolasi bor
   vazifani qidiradi; topilsa — o'sha vazifa olinadi, yangisi ochilmaydi (avval 28.11 da TASK-3281 va TASK-3284 — bitta
@@ -597,8 +598,9 @@ PRBC sozlamalari sahifasi:
 | Telefon, parol, manzil | administrator akkaunti | Parol shifrlangan; "Ulanishni tekshirish" — qaysi manbalar ochiq |
 | Sinxronlash (daqiqa) | 30 | 1C xodimlari |
 | Standart loyiha | 36 «STAR GROUP \| IT Поддержка» | Guruhga bog'lanmagan savollar |
-| Standart ijrochilar | 167 (Xusniddin) | Oxirgi zaxira |
-| Kuzatuvchilar | 2 (Kamoliddin aka) | + "Meni kuzatuvchi qilish" |
+| Standart ijrochilar | Xusniddin | Oxirgi zaxira; ism bo'yicha qo'shiladi, ✕ — olib tashlash |
+| Kuzatuvchilar | faqat siz (ulangan akkaunt) | Qo'shimcha odam — ism bo'yicha; Kamoliddin aka 11.12 dan olib tashlangan |
+| Zaxira mas'ulni kuzatuvchi qilish | o'chiq | Yoqilsa — Support'dagi toifa zaxira mas'uli ham kuzatuvchi |
 | Telegram → PRBC moslash | `it_stargroup=167, stargroupsaid=51, jo6777=48, timurdoskabilov=49, ganiyevxusniddin=167` | |
 | Bo'shaganni avtomatik belgilash, qurilmalar ro'yxati | yoqiq | |
 | PRBC'da bajarildi — savol hal bo'ldi | yoqiq | |

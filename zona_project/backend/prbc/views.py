@@ -17,7 +17,7 @@ from .models import Change, Connection, Person, SyncRun, Task
 ADMIN = [IsZonaAdmin]
 EDITABLE = ["enabled", "base_url", "phone", "lifecycle_project", "task_project", "task_default_assignees", "sync_minutes",
             "auto_left", "comment_devices", "task_watchers", "close_on_done", "notify_done", "notify_created",
-            "attach_files", "assignee_map", "watch_self", "outlet_lookup", "sla_minutes", "task_priority", "work_start",
+            "attach_files", "assignee_map", "watch_self", "watch_backup", "outlet_lookup", "sla_minutes", "task_priority", "work_start",
             "work_end", "work_days", "sync_status", "overdue_alert"]
 
 
@@ -32,8 +32,18 @@ def connection_payload(c):
             "sync_requested": c.sync_requested, "worker_alive": alive, "worker_beat": c.worker_beat,
             "hr_sync_requested": c.hr_sync_requested, "hr_sync_at": c.hr_sync_at,
             "ready": not not_ready(c), "not_ready": not_ready(c), "task_all_escalated": _support_flag(),
+            "self_watcher": _self_watcher(c),
             "named": _named([*(c.task_default_assignees or []), *(c.task_watchers or []),
                              *(c.assignee_map or {}).values()])}
+
+
+def _self_watcher(c):
+    """Ulangan akkaunt egasi — vazifalarda kuzatuvchi bo'ladigan odam (tarmoqsiz: saqlangan profil va xodimlar ro'yxati)."""
+    uid = tasks.self_id(c)
+    if not uid:
+        return None
+    name = Person.objects.filter(prbc_user=uid).values_list("full_name", flat=True).first() or (c.me or {}).get("full_name", "")
+    return {"id": uid, "name": name}
 
 
 def _support_flag():
@@ -83,7 +93,7 @@ def connection(request):
                 elif f in ("task_default_assignees", "task_watchers"):
                     v = [int(x) for x in (v or []) if str(x).isdigit()][:20]
                 elif f in ("enabled", "auto_left", "comment_devices", "close_on_done", "notify_done", "notify_created",
-                           "attach_files", "watch_self", "outlet_lookup", "sync_status", "overdue_alert"):
+                           "attach_files", "watch_self", "watch_backup", "outlet_lookup", "sync_status", "overdue_alert"):
                     v = bool(v)
                 elif f == "assignee_map":
                     v = parse_map(v)
@@ -368,7 +378,7 @@ def task_list(request):
         if not title:
             return Response({"detail": "Sarlavha kiriting."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            watchers = d.get("watcher_ids")  # yuborilmasa — sozlamadagi kuzatuvchilar (Kamoliddin aka)
+            watchers = d.get("watcher_ids")  # yuborilmasa — sozlamadagi kuzatuvchilar (ulangan akkaunt egasi va ro'yxat)
             t = tasks.create(title=title, description=str(d.get("description") or ""),
                              assignee_ids=[int(x) for x in d.get("assignee_ids") or [] if str(x).isdigit()],
                              watcher_ids=None if watchers is None else [int(x) for x in watchers if str(x).isdigit()],

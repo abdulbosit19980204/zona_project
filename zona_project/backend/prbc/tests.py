@@ -356,8 +356,10 @@ class ControlTests(TestCase):
         return Message.objects.create(bot=self.bot, chat_id=-100, message_id=5, user=self.user, kind="question",
                                       text="Planshetda zakaz o'tmayapti", status=Message.ESCALATED)
 
-    def test_default_watcher_is_kamoliddin(self):
-        self.assertEqual(Connection.get().task_watchers, [2])
+    def test_no_extra_watcher_by_default(self):
+        # 11.12: bot vazifasida kuzatuvchi — faqat ulangan akkaunt egasi; Kamoliddin aka standartda yo'q
+        c = Connection.get()
+        self.assertEqual((c.task_watchers, c.watch_self, c.watch_backup), ([], True, False))
 
     def test_agent_card_in_task_text_and_dm(self):
         from support import agent
@@ -396,6 +398,8 @@ class ControlTests(TestCase):
         dup = Message.objects.create(bot=self.bot, chat_id=-100, message_id=6, user=self.user, kind="question", text="yana")
         st = SupportTask.objects.create(message=q, assignee="StargroupSaid", title="Zakaz", text="Savol: zakaz",
                                         duplicates=[dup.pk], status=SupportTask.QUEUED)
+        self.conn.task_watchers = [2]  # sozlamada qo'lda qo'shilgan kuzatuvchi
+        self.conn.save()
         fake = FakePrbc()
         fake.ignore_watchers = True  # PRBC watcher_ids'ni qabul qilmasa — alohida qo'shiladi
         fake.checklists = [{"title": "Tekshiruv", "items": [{"text": "Planshet", "is_done": True}, {"text": "1C", "is_done": False}]}]
@@ -548,7 +552,7 @@ class SupportFlowTests(TestCase):
         self.assertEqual(tasks.process_support_queue(self.conn, fake), 1)
         kw = fake.created[0]["kw"]
         self.assertEqual(kw["assignee_ids"], [60])  # Xusniddin — zona xodimi ismi PRBC'da yagona
-        self.assertEqual(kw["watcher_ids"], [2])  # kuzatuvchi — Kamoliddin aka
+        self.assertEqual(kw["watcher_ids"], [])  # sozlamada qo'shimcha kuzatuvchi yo'q (ulangan akkaunt noma'lum)
         self.assertIn("ProTarget ochilmayapti", kw["title"])
         self.assertIn("login: k1_tash", kw["description"])
         self.assertEqual(sorted(f[2] for f in fake.files), [b"disk-bytes", b"tg-bytes-FILE9"])
@@ -678,14 +682,14 @@ class SelfWatcherAndSyncTests(TestCase):
         fake = FakePrbc()
         fake.me = {"id": 7, "full_name": "TO‘YCHIYEV ABDULBOSIT ORIBJON O‘G‘LI"}  # profil id'si boshqa — ism bo'yicha
         tasks.create(title="x", conn=conn, client=fake)
-        self.assertEqual(fake.created[0]["kw"]["watcher_ids"], [2, 495])
+        self.assertEqual(fake.created[0]["kw"]["watcher_ids"], [495])  # faqat egasi — Kamoliddin aka yo'q
         self.assertEqual(Connection.get().me["full_name"], "TO‘YCHIYEV ABDULBOSIT ORIBJON O‘G‘LI")
         tasks.create(title="y", assignee_ids=[495], conn=conn, client=fake)  # o'zi ijrochi — kuzatuvchi emas
-        self.assertEqual(fake.created[1]["kw"]["watcher_ids"], [2])
+        self.assertEqual(fake.created[1]["kw"]["watcher_ids"], [])
         conn.watch_self = False
         conn.save()
         tasks.create(title="z", conn=conn, client=fake)
-        self.assertEqual(fake.created[2]["kw"]["watcher_ids"], [2])
+        self.assertEqual(fake.created[2]["kw"]["watcher_ids"], [])
 
     def test_sync_says_exactly_what_is_missing(self):
         api = APIClient()
@@ -761,3 +765,77 @@ class GroupProjectTests(TestCase):
         projects = [{"id": 1, "name": "ROP Toshkent"}, {"id": 2, "name": "ROP Samarqand"}]
         self.assertEqual(tasks.suggest_project("ROP Toshkent agentlar", projects), 1)
         self.assertIsNone(tasks.suggest_project("ROP", projects))  # ikkalasida bir xil — taxmin qilinmaydi
+
+
+class WatcherSettingsTests(TestCase):
+    """11.12: kuzatuvchi — faqat egasi; sozlamada odam qo'shish/olib tashlash; zaxira mas'ul faqat yoqilsa."""
+
+    def setUp(self):
+        from support.models import Bot, Group, Settings, TgUser
+        self.conn = Connection.get()
+        self.conn.task_project, self.conn.task_default_assignees = 36, [167]
+        self.conn.me = {"id": 7, "full_name": "TO‘YCHIYEV ABDULBOSIT ORIBJON O‘G‘LI"}
+        self.conn.save()
+        Person.objects.create(prbc_user=495, full_name="TO‘YCHIYEV ABDULBOSIT ORIBJON O‘G‘LI",
+                              name_key=people.name_key("TO‘YCHIYEV ABDULBOSIT ORIBJON O‘G‘LI"), in_roster=True)
+        Person.objects.create(prbc_user=2, full_name="ATAQULOV KAMOLIDDIN", name_key="ataqulov kamoliddin", in_roster=True)
+        Person.objects.create(prbc_user=167, full_name="GANIYEV XUSNIDDIN", name_key="ganiyev xusniddin", in_roster=True)
+        s = Settings.load()
+        s.task_mode = "api"
+        s.save()
+        self.bot = Bot.objects.create(name="S", token_enc=encrypt("1:x"))
+        self.group = Group.objects.create(bot=self.bot, chat_id=-500, title="ROP")
+        self.user = TgUser.objects.create(tg_id=5001, name="Agent")
+        self.api = APIClient()
+        self.api.force_authenticate(User.objects.create_superuser("a", password="x"))
+
+    def _queue(self, mid):
+        from support.models import Message, SupportTask
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-500, message_id=mid, user=self.user,
+                                   kind="question", text="Zakaz o'tmayapti", category="promo")
+        return SupportTask.objects.create(message=q, title="Zakaz", status=SupportTask.QUEUED)
+
+    def test_bot_task_observer_is_only_the_owner_and_backup_only_when_enabled(self):
+        from unittest import mock
+        self._queue(1)
+        fake = FakePrbc()
+        with mock.patch("prbc.control.backup_ids", return_value=[2]):  # toifa zaxira mas'uli — Kamoliddin aka
+            tasks.process_support_queue(Connection.get(), fake)
+            kw = fake.created[0]["kw"]
+            self.assertEqual(kw["watcher_ids"], [495])  # faqat egasi
+            self.assertNotIn("Zaxira mas'ul", kw["description"])
+            c = Connection.get()
+            c.watch_backup = True
+            c.save()
+            self._queue(2)
+            tasks.process_support_queue(Connection.get(), fake)
+        self.assertEqual(sorted(fake.created[1]["kw"]["watcher_ids"]), [2, 495])  # sozlamada yoqilsa — zaxira ham
+
+    def test_settings_add_and_remove_people(self):
+        d = self.api.get("/api/prbc/connection/").json()
+        self.assertEqual(d["self_watcher"], {"id": 495, "name": "TO‘YCHIYEV ABDULBOSIT ORIBJON O‘G‘LI"})
+        self.assertEqual((d["task_watchers"], d["watch_backup"]), ([], False))
+        d = self.api.patch("/api/prbc/connection/", {"task_watchers": [2], "task_default_assignees": [167, 495]},
+                           format="json").json()
+        self.assertEqual((d["task_watchers"], d["task_default_assignees"]), ([2], [167, 495]))
+        self.assertEqual((d["named"]["2"], d["named"]["167"]), ("ATAQULOV KAMOLIDDIN", "GANIYEV XUSNIDDIN"))
+        d = self.api.patch("/api/prbc/connection/", {"task_watchers": [], "task_default_assignees": [167],
+                                                     "watch_self": False, "watch_backup": True}, format="json").json()
+        self.assertEqual((d["task_watchers"], d["task_default_assignees"], d["watch_self"], d["watch_backup"]),
+                         ([], [167], False, True))
+        people_ = self.api.get("/api/prbc/assignable/", {"q": "kamol"}).json()
+        self.assertEqual([p["id"] for p in people_], [2])
+
+    def test_migration_drops_kamoliddin_only(self):
+        import importlib
+
+        from django.apps import apps as global_apps
+        m = importlib.import_module("prbc.migrations.0014_watchers_only_owner")
+        Connection.objects.filter(pk=1).update(task_watchers=[2, 51], watch_self=False)
+        m.drop_default_watcher(global_apps, None)
+        c = Connection.get()
+        self.assertEqual((c.task_watchers, c.watch_self), ([51], True))
+        log = Change.objects.get(actor="migration 0014")
+        self.assertEqual(log.data["task_watchers"], {"before": [2, 51], "after": [51]})
+        m.drop_default_watcher(global_apps, None)  # ikkinchi marta — o'zgarish yo'q
+        self.assertEqual(Change.objects.filter(actor="migration 0014").count(), 1)

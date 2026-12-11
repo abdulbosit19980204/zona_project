@@ -1,11 +1,13 @@
 """PRBC integratsiyasi jadvallari (alohida: prbc_*). Boshqa ilovalarning jadvallariga faqat bog'lanadi (SET_NULL)."""
 from django.db import models
 
-KAMOLIDDIN = 2  # PRBC: ATAQULOV KAMOLIDDIN — IT bo'limi rahbari, vazifalarda kuzatuvchi (1C vazifalarida ham shunday)
+KAMOLIDDIN = 2  # PRBC: ATAQULOV KAMOLIDDIN — IT bo'limi rahbari (1C vazifalarida PRBC o'zi kuzatuvchi qiladi)
 
 
 def default_watchers():
-    return [KAMOLIDDIN]
+    """Bot vazifalarida qo'shimcha kuzatuvchi yo'q: kuzatuvchi — ulangan akkaunt egasi (watch_self). 11.12: Kamoliddin aka
+    olib tashlandi (egasining so'rovi) — kerak bo'lsa sozlamada qo'shiladi."""
+    return []
 
 
 class Connection(models.Model):
@@ -28,6 +30,7 @@ class Connection(models.Model):
     group_projects = models.JSONField(default=dict, blank=True)  # Telegram guruh (support Group id) -> PRBC loyiha id
     projects = models.JSONField(default=list, blank=True)  # PRBC loyihalar ro'yxati (kesh): [{id, name}]
     watch_self = models.BooleanField(default=True)  # ulangan akkaunt egasi ham har vazifaga kuzatuvchi
+    watch_backup = models.BooleanField(default=False)  # toifaning zaxira mas'uli ham kuzatuvchi (11.12 dan standart: yo'q)
     notify_done = models.BooleanField(default=True)  # bajarilganda guruhdagi savolga izohlari bilan javob
     notify_created = models.BooleanField(default=False)  # vazifa ochilganda guruhdagi savolga qisqa xabar
     attach_files = models.BooleanField(default=True)  # savoldagi rasm/fayllar PRBC vazifasiga yuklanadi

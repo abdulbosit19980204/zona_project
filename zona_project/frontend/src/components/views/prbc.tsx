@@ -39,7 +39,8 @@ interface Conn {
   hr_sync_requested?: boolean; hr_sync_at?: string | null;
   worker_alive: boolean; task_watchers: number[]; close_on_done: boolean; named: Record<string, string>;
   notify_done: boolean; notify_created: boolean; attach_files: boolean; assignee_map: Record<string, number>;
-  watch_self: boolean; outlet_lookup: boolean; ready: boolean; not_ready: string;
+  watch_self: boolean; watch_backup: boolean; self_watcher: { id: number; name: string } | null;
+  outlet_lookup: boolean; ready: boolean; not_ready: string;
   sla_minutes: number; task_priority: number; work_start: number; work_end: number; work_days: number[];
   sync_status: boolean; overdue_alert: boolean; task_all_escalated: boolean;
 }
@@ -529,7 +530,10 @@ function TasksTab({ conn }: { conn?: Conn }) {
   const clear = () => { setWho(""); setGroup(""); };
   const counts = list.data?.counts;
   const items = list.data?.items ?? [];
-  const watcherNames = (conn?.task_watchers ?? []).map((id) => conn?.named?.[String(id)] ?? `#${id}`).join(", ");
+  const watcherNames = [
+    ...(conn?.watch_self && conn.self_watcher ? [conn.self_watcher.name] : []),
+    ...(conn?.task_watchers ?? []).filter((id) => id !== conn?.self_watcher?.id).map((id) => conn?.named?.[String(id)] ?? `#${id}`),
+  ].join(", ");
   const [form, setForm] = useState({ title: "", description: "", assignees: [] as number[], priority: "2", due: "", project: "" });
   const [aq, setAq] = useState("");
   const people = useQuery({ queryKey: ["prbc", "assignable", aq], queryFn: () => get<{ id: number; name: string; position: string }[]>("prbc/assignable/", { q: aq }) });
@@ -736,19 +740,17 @@ function LogTab({ runs }: { runs: Overview["runs"] }) {
 
 function ConnTab({ conn }: { conn: Conn }) {
   const t = useTranslations("prbc");
-  const [f, setF] = useState({ ...conn, password: "", assignees: conn.task_default_assignees.join(", "), watchers: (conn.task_watchers ?? []).join(", "),
+  const [f, setF] = useState({ ...conn, password: "", assignees: conn.task_default_assignees ?? [], watchers: conn.task_watchers ?? [],
     amap: Object.entries(conn.assignee_map ?? {}).map(([k, v]) => `${k}=${v}`).join(", ") });
-  const ids = (s: string) => s.split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  const names = (s: string) => ids(s).map((id) => conn.named?.[String(id)] ?? `#${id}`).join(", ");
   const [test, setTest] = useState<TestResult | null>(null);
   const projects = useQuery({ queryKey: ["prbc", "projects"], queryFn: () => get<Project[]>("prbc/projects/"), enabled: conn.password_set, retry: false });
   const plist: Project[] = test?.projects ?? projects.data ?? [];
   const save = useAction(() => api.patch("prbc/connection/", {
     enabled: f.enabled, base_url: f.base_url, phone: f.phone, sync_minutes: f.sync_minutes, auto_left: f.auto_left,
     comment_devices: f.comment_devices, task_project: f.task_project, lifecycle_project: f.lifecycle_project,
-    task_default_assignees: ids(f.assignees), task_watchers: ids(f.watchers), close_on_done: f.close_on_done,
+    task_default_assignees: f.assignees, task_watchers: f.watchers, close_on_done: f.close_on_done,
     notify_done: f.notify_done, notify_created: f.notify_created, attach_files: f.attach_files, assignee_map: f.amap,
-    watch_self: f.watch_self, outlet_lookup: f.outlet_lookup, sla_minutes: f.sla_minutes, task_priority: f.task_priority,
+    watch_self: f.watch_self, watch_backup: f.watch_backup, outlet_lookup: f.outlet_lookup, sla_minutes: f.sla_minutes, task_priority: f.task_priority,
     work_start: f.work_start, work_end: f.work_end, work_days: f.work_days, sync_status: f.sync_status,
     overdue_alert: f.overdue_alert, task_all_escalated: f.task_all_escalated,
     ...(f.password ? { password: f.password } : {}),
@@ -776,16 +778,17 @@ function ConnTab({ conn }: { conn: Conn }) {
                 {f.task_project && !plist.some((p) => p.id === f.task_project) && <SelectItem value={String(f.task_project)}>#{f.task_project}</SelectItem>}</SelectContent>
             </Select>
             <span className="text-xs text-muted-foreground">{plist.length ? t("cProjectHint") : t("cProjectEmpty")}</span></div>
-          <div className="grid gap-1.5"><Label>{t("cAssignees")}</Label><Input value={f.assignees} onChange={(e) => setF({ ...f, assignees: e.target.value })} placeholder="48, 167" />
-            {f.assignees && <span className="text-xs text-muted-foreground">{names(f.assignees)}</span>}</div>
-          <div className="grid gap-1.5"><Label>{t("cWatchers")}</Label><Input value={f.watchers} onChange={(e) => setF({ ...f, watchers: e.target.value })} placeholder="2" />
-            <span className="text-xs text-muted-foreground">{f.watchers ? names(f.watchers) : t("cWatchersHint")}</span></div>
+          <PeoplePicker label={t("cAssignees")} hint={t("cAssigneesHint")} value={f.assignees} named={conn.named}
+            onChange={(v) => setF({ ...f, assignees: v })} />
+          <PeoplePicker label={t("cWatchers")} hint={t("cWatchersHint")} value={f.watchers} named={conn.named}
+            onChange={(v) => setF({ ...f, watchers: v })}
+            fixed={f.watch_self && conn.self_watcher ? { name: conn.self_watcher.name, note: t("cWatchSelfChip"), onRemove: () => setF({ ...f, watch_self: false }) } : undefined} />
           <div className="grid gap-1.5 sm:col-span-2"><Label>{t("cMap")}</Label>
             <Input value={f.amap} onChange={(e) => setF({ ...f, amap: e.target.value })} placeholder="xusniddin_it=60, StargroupSaid=51" />
             <span className="text-xs text-muted-foreground">{t("cMapHint")}</span></div>
         </div>
         {[["enabled", "cEnabled", ""], ["auto_left", "cAutoLeft", "cAutoLeftHint"], ["comment_devices", "cDevices", "cDevicesHint"],
-          ["watch_self", "cWatchSelf", "cWatchSelfHint"],
+          ["watch_self", "cWatchSelf", "cWatchSelfHint"], ["watch_backup", "cWatchBackup", "cWatchBackupHint"],
           ["close_on_done", "cCloseDone", "cCloseDoneHint"], ["attach_files", "cAttach", "cAttachHint"],
           ["notify_created", "cNotifyCreated", "cNotifyCreatedHint"], ["notify_done", "cNotifyDone", "cNotifyDoneHint"],
           ["outlet_lookup", "cOutletLookup", "cOutletLookupHint"]].map(([k, l, h]) => (
@@ -964,5 +967,59 @@ function GroupProjects({ projects, className }: { projects: Project[]; className
         </Table>
       )}
     </Card>
+  );
+}
+
+/** Odam ro'yxati: chip (✕ — olib tashlash) + ism bo'yicha qidirib qo'shish (PRBC xodimlari). */
+function PeoplePicker({ label, hint, value, named, onChange, fixed }: {
+  label: string; hint: string; value: number[]; named: Record<string, string>; onChange: (v: number[]) => void;
+  fixed?: { name: string; note: string; onRemove: () => void };
+}) {
+  const t = useTranslations("prbc");
+  const [q, setQ] = useState("");
+  const [known, setKnown] = useState<Record<string, string>>({});
+  const found = useQuery({ queryKey: ["prbc", "assignable", q], enabled: q.trim().length >= 2,
+    queryFn: () => get<{ id: number; name: string; position: string }[]>("prbc/assignable/", { q: q.trim() }) });
+  const nameOf = (id: number) => known[String(id)] ?? named?.[String(id)] ?? `#${id}`;
+  const add = (p: { id: number; name: string }) => {
+    setKnown({ ...known, [String(p.id)]: p.name });
+    if (!value.includes(p.id)) onChange([...value, p.id]);
+    setQ("");
+  };
+  return (
+    <div className="grid content-start gap-1.5">
+      <Label>{label}</Label>
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border p-1.5">
+        {fixed && (
+          <Badge variant="secondary" className="gap-1 py-1" title={fixed.note}>
+            {fixed.name} <span className="text-muted-foreground">· {fixed.note}</span>
+            <button type="button" aria-label={t("remove")} className="ml-0.5 rounded hover:text-destructive" onClick={fixed.onRemove}>✕</button>
+          </Badge>
+        )}
+        {value.map((id) => (
+          <Badge key={id} variant="outline" className="gap-1 py-1">
+            {nameOf(id)}
+            <button type="button" aria-label={t("remove")} className="ml-0.5 rounded hover:text-destructive" onClick={() => onChange(value.filter((x) => x !== id))}>✕</button>
+          </Badge>
+        ))}
+        {!fixed && !value.length && <span className="px-1 text-xs text-muted-foreground">{t("nobody")}</span>}
+      </div>
+      <div className="relative">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("addPerson")} />
+        {q.trim().length >= 2 && (
+          <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border bg-popover text-sm shadow-md">
+            {(found.data ?? []).filter((p) => !value.includes(p.id)).map((p) => (
+              <button type="button" key={p.id} className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-muted" onClick={() => add(p)}>
+                <span className="truncate">{p.name}</span><span className="ml-auto truncate text-xs text-muted-foreground">{p.position}</span>
+              </button>
+            ))}
+            {found.isFetched && !(found.data ?? []).filter((p) => !value.includes(p.id)).length && (
+              <div className="px-2 py-1.5 text-xs text-muted-foreground">{t("notFound")}</div>
+            )}
+          </div>
+        )}
+      </div>
+      <span className="text-xs text-muted-foreground">{hint}</span>
+    </div>
   );
 }
