@@ -61,6 +61,16 @@ def account_for(email="", account_uuid="", organization_uuid="", organization_na
     acc = None
     if account_uuid:
         acc = ClaudeAccount.objects.filter(account_uuid=account_uuid).first()
+    if acc is not None and email and acc.email != email:
+        other = ClaudeAccount.objects.filter(email=email).exclude(pk=acc.pk).first()
+        if other is not None:
+            if acc.email.startswith("uuid:") and other.account_uuid in ("", account_uuid):
+                # 13.12 (Ulug'bek): desktop'dan faqat uuid bilan kelgan akkaunt Claude Code'da email bilan ham keldi, email esa
+                # qo'lda qo'shilgan yozuvda (pro2.claude@…) — avval UNIQUE xatosi (500) edi, sarf yozilmasdi. Endi bitta yozuvga.
+                acc = merge_account(acc, other)
+                acc.refresh_from_db()
+            else:
+                email = ""  # boshqa akkaunt id'si bilan band email — uuid bo'yicha yozuv qoladi, email o'zgartirilmaydi
     if acc is None and email:
         acc = ClaudeAccount.objects.filter(email=email).first()
     if acc is None:

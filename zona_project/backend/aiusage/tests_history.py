@@ -130,3 +130,33 @@ class DesktopBesideCliTests(TestCase):
         self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": A, "diag": {"stage": "done"},
                                                      "desktop_account": {"account_uuid": "uuid-corp", "organization_uuid": "org-team"}})
         self.assertEqual(Device.objects.get().diag.get("desktop_account"), "pro2.claude@stargroup.uz")
+
+
+class EmailCollisionTests(TestCase):
+    """13.12 10:30 dan 488 ta 500 (UNIQUE aiusage_claudeaccount.email): Ulug'bekning desktop akkaunti uuid:c361f9bb… bo'lib qolgan,
+    keyin Claude Code'da o'sha akkaunt email bilan keldi — email esa qo'lda qo'shilgan pro2.claude@ yozuvida. Endi birlashadi."""
+    setUp, enroll, post = base.AiUsageTests.setUp, base.AiUsageTests.enroll, base.AiUsageTests.post
+
+    def test_placeholder_merges_into_manual_email_account(self):
+        _, token = self.enroll()
+        self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": {}, "diag": {"stage": "done"},
+                                                     "desktop_account": {"account_uuid": "uuid-c361", "organization_uuid": "org-team"}})
+        corp = ClaudeAccount.objects.create(email="pro2.claude@stargroup.uz", manual=True, plan="team_premium")
+        acc = {"email": "PRO2.claude@stargroup.uz", "account_uuid": "uuid-c361", "organization_uuid": "org-team", "organization_name": "Stargroup"}
+        r = self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": acc, "timeline": [[iso(timezone.now()), "uuid-c361"]],
+                                                         "accts": {"uuid-c361": acc}})
+        self.assertEqual(r.status_code, 200, r.content)
+        h = (timezone.now() - timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
+        r = self.post("/api/aiusage/ingest/", token, {"rows": [{"hour": h.isoformat(), "model": "claude-sonnet-5-5", "account": acc, "output": 50}],
+                                                      "complete": True})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(ClaudeAccount.objects.filter(email__startswith="uuid:").exists())
+        corp.refresh_from_db()
+        self.assertEqual((corp.account_uuid, Device.objects.get().account_id, UsageHour.objects.get().account_id), ("uuid-c361", corp.pk, corp.pk))
+
+    def test_email_taken_by_other_real_account_no_crash(self):
+        """uuid bo'yicha boshqa (haqiqiy) akkaunt, email esa boshqa yozuvda — xato yo'q, uuid bo'yicha yozuv qoladi, email o'zgarmaydi."""
+        ClaudeAccount.objects.create(email="x@star.uz", account_uuid="uuid-1")
+        ClaudeAccount.objects.create(email="y@star.uz", account_uuid="uuid-2")
+        b = services.account_for("x@star.uz", "uuid-2")
+        self.assertEqual((b.email, ClaudeAccount.objects.count()), ("y@star.uz", 2))
