@@ -260,3 +260,20 @@ class AccountSpan(models.Model):
         ordering = ["-start"]
         indexes = [models.Index(fields=["device", "start"], name="aiusage_span_dev_start"),
                    models.Index(fields=["account", "start"], name="aiusage_span_acc_start")]
+
+
+class AccountSeen(models.Model):
+    """Akkaunt qayerda ko'ringan (egasi 14.12: «qaysi qurilma, IP manzillari — hammasini yozib ketsin, shunga qarab aniqlab olish»):
+    qurilma × manba × IP — birinchi / oxirgi marta va necha marta. Manba: cli (Claude Code'da kirilgan), desktop (desktop ilovada kirilgan),
+    plan (desktop limit foizi), history (qurilmadagi almashish tarixi), log (sarf qatori)."""
+    account = models.ForeignKey(ClaudeAccount, on_delete=models.CASCADE, related_name="seen")
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="+")
+    source = models.CharField(max_length=8)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    first_at = models.DateTimeField()
+    last_at = models.DateTimeField()
+    count = models.IntegerField(default=1)
+
+    class Meta:
+        ordering = ["-last_at"]
+        constraints = [models.UniqueConstraint(fields=["account", "device", "source", "ip"], name="aiusage_seen_key")]

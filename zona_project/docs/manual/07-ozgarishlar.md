@@ -11,6 +11,13 @@
   maydonlarida ID yozish o'rniga — odamlar ro'yxati: ism bo'yicha qidirib qo'shish, ✕ bilan olib tashlash; ulangan
   akkaunt egasi «siz» belgisi bilan ko'rinadi.
 
+## 2026-12-14
+
+- **AI sarfi — 500 xatosi tuzatildi.** Desktop'dan faqat id bilan kelgan akkaunt keyin Claude Code'da korporativ email bilan kelganda server
+  yiqilib, o'sha kompyuterning sarfi 13.12 dan rad etilardi (Ulug'bek); endi yozuvlar o'zi birlashadi, agent qolgan soatlarni qayta yuboradi.
+- **AI sarfi — akkaunt qayerda ko'ringan.** Har akkauntda: qaysi kompyuter, egasi, manba (Claude Code / desktop / foiz / tarix / log), IP,
+  birinchi va oxirgi marta; email'i noma'lum akkauntga emailni to'g'ridan-to'g'ri yozish mumkin.
+
 ## 2026-12-09
 
 - **Telegram va PRBC — IPv4 (AN40).** Server IPv6 ulanishi har 9–13 daqiqada uzilib, bot xabarlari 13–36 s kechikardi; endi bu ikki

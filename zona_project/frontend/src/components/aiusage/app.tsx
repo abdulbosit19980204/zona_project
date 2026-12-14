@@ -43,7 +43,7 @@ interface DeviceRow { id: number; uuid: string; hostname: string; os_user: strin
   usage: { d1?: Mini; d7?: Mini; d30?: Mini } | null; spark: number[]; last_use: string | null;
   owner_suggest?: UserRef & { why: "account" | "os_user" | "hostname"; via: string } }
 interface AccountRow { sub_net?: number | null; sub_gross?: number | null; holder?: UserRef | null; backups?: UserRef[]; used_by?: (UserRef & { cost_usd: number })[]; stage?: "test" | "active" | "closed"; manual?: boolean; usage_breakdown?: { key: string; percent: number | null; of_limit: number | null }[] | null;
-  id: number; email: string; account_uuid?: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week;
+  id: number; email: string; account_uuid?: string; organization_name: string; plan?: string; monthly_cost_usd?: string | null; limits: Week; seen?: SeenRow[];
   last_used_at: string | null; tip?: string; mine_week?: Totals }
 interface Analytics { from: string; to: string; step: Step; group: Group; metric: Metric; buckets: string[];
   series: (Totals & { key: string | number | null; label: string | number | null; owners?: string[] })[]; data: Record<string, number[]>; total: Totals; prev: Totals;
@@ -353,26 +353,55 @@ function AddAccount({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
   );
 }
 
-/** Desktop ilovadan faqat uuid bilan kelgan akkaunt (email noma'lum) — administrator ro'yxatdagi yozuvni tanlaydi va birlashtiradi. */
+/** Akkaunt qayerda ko'ringan (egasi 14.12): qaysi qurilma, Windows / Mac foydalanuvchisi, egasi, manba, IP — qachondan qachongacha. */
+interface SeenRow {
+  device: { id: number; hostname: string; os_user: string; platform: string }; owner: string | null; source: string; ip: string | null;
+  first_at: string; last_at: string; count: number;
+}
+const SEEN_SRC: Record<string, string> = { cli: "Claude Code", desktop: "Desktop ilova", plan: "Desktop foizi", history: "Almashish tarixi", log: "Claude Code logi" };
+
+function SeenList({ rows }: { rows: SeenRow[] }) {
+  const { t, ago } = useFmt();
+  if (!rows.length) return <p className="text-muted-foreground">{t("Hali hech bir qurilmada ko'rinmagan")}</p>;
+  return (
+    <div className="grid gap-1">{rows.map((r, i) => (
+      <div key={i} className="flex flex-wrap items-baseline gap-x-2 rounded-md bg-background/60 px-2 py-1">
+        <span className="font-medium">{r.device.hostname} / {r.device.os_user}</span>
+        <span className="text-muted-foreground">{r.owner ?? t("egasi yo'q")}</span>
+        <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal">{t(SEEN_SRC[r.source] ?? r.source)}</Badge>
+        {r.ip && <span className="font-mono text-[11px] text-muted-foreground">IP {r.ip}</span>}
+        <span className="ml-auto text-[11px] text-muted-foreground">{t("birinchi {a} · oxirgi {b}", { a: ago(r.first_at), b: ago(r.last_at) })}</span>
+      </div>))}
+    </div>
+  );
+}
+
+/** Desktop ilovadan faqat uuid bilan kelgan akkaunt (email noma'lum) — qayerda ko'ringani ko'rsatiladi; administrator ro'yxatdagi yozuvni
+ *  tanlaydi yoki emailni o'zi yozadi. */
 function MergeUnknown({ a, all }: { a: AccountRow; all: AccountRow[] }) {
   const { t } = useFmt();
   const qc = useQueryClient();
   const [into, setInto] = useState("");
+  const [email, setEmail] = useState("");
   const options = all.filter((x) => x.id !== a.id && !x.email.startsWith("uuid:") && !x.account_uuid);
   const run = async () => {
     const target = options.find((x) => String(x.id) === into);
-    if (!target || !window.confirm(t("Bu akkaunt {e} deb belgilansinmi? Sarf, tarix va foiz o'sha yozuvga o'tadi.", { e: target.email }))) return;
-    try { await api.post(`${B}accounts/${a.id}/merge/`, { into: target.id }); void qc.invalidateQueries({ queryKey: ["aiu"] }); toast.success(t("Saqlandi")); } catch (e) { toast.error(errorMessage(e)); }
+    const name = target?.email ?? email.trim().toLowerCase();
+    if (!name || !window.confirm(t("Bu akkaunt {e} deb belgilansinmi? Sarf, tarix va foiz o'sha yozuvga o'tadi.", { e: name }))) return;
+    try { await api.post(`${B}accounts/${a.id}/merge/`, target ? { into: target.id } : { email: name }); void qc.invalidateQueries({ queryKey: ["aiu"] }); toast.success(t("Saqlandi")); } catch (e) { toast.error(errorMessage(e)); }
   };
   return (
     <div className="rounded-lg border border-warning/40 bg-warning/5 p-2.5 text-xs">
-      <p className="mb-1.5">{t("Email noma'lum — akkaunt Claude desktop ilovasidan faqat id bilan keldi. Qaysi akkaunt ekanini tanlang:")}</p>
+      <p className="mb-1.5">{t("Email noma'lum — akkaunt Claude desktop ilovasidan faqat id bilan keldi. Qayerda ko'ringanga qarab, qaysi akkaunt ekanini tanlang yoki emailini yozing:")}</p>
+      <div className="mb-2"><SeenList rows={a.seen ?? []} /></div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <select value={into} onChange={(e) => setInto(e.target.value)} className="h-8 min-w-48 rounded-md border bg-background px-2" aria-label={t("Akkaunt")}>
+        <select value={into} onChange={(e) => { setInto(e.target.value); setEmail(""); }} className="h-8 min-w-48 rounded-md border bg-background px-2" aria-label={t("Akkaunt")}>
           <option value="">{t("tanlang…")}</option>
           {options.map((x) => <option key={x.id} value={x.id}>{x.email}{x.plan ? ` · ${PLANS[x.plan] ?? x.plan}` : ""}</option>)}
         </select>
-        <Button size="sm" variant="outline" disabled={!into} onClick={() => void run()}>{t("Birlashtirish")}</Button>
+        <span className="text-muted-foreground">{t("yoki")}</span>
+        <Input value={email} onChange={(e) => { setEmail(e.target.value); setInto(""); }} placeholder="ism@stargroup.uz" className="h-8 w-52 text-xs" aria-label="Email" />
+        <Button size="sm" variant="outline" disabled={!into && !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={() => void run()}>{t("Birlashtirish")}</Button>
       </div>
     </div>
   );
@@ -407,6 +436,10 @@ function AccountCard({ a, admin, onPatch, all }: { a: AccountRow; admin: boolean
             {admin && <UserPick value={null} onPick={(u) => { if (u) void onPatch(a.id, { backups: [...(a.backups ?? []).map((x) => x.id), u.id] }); }} label="+ qo'shish" />}
           </div>}
           {!!a.used_by?.length && <div className="mt-1 text-xs text-muted-foreground">{t("30 kunda ishlatganlar")}: {a.used_by.map((u) => `${u.full_name} (${USD(u.cost_usd)})`).join(", ")}</div>}
+          {admin && !a.email.startsWith("uuid:") && !!a.seen?.length && <details className="mt-1 text-xs">
+            <summary className="cursor-pointer text-muted-foreground">{t("Qayerda ishlatilgan ({n})", { n: a.seen.length })}</summary>
+            <div className="mt-1"><SeenList rows={a.seen} /></div>
+          </details>}
         </div>
         {admin && <div className="flex gap-1.5">
           <select aria-label={t("Tarif")} className="h-8 rounded-lg border bg-background px-2 text-xs" value={a.plan ?? ""} onChange={(e) => void onPatch(a.id, { plan: e.target.value })}>

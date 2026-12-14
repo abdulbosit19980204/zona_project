@@ -184,11 +184,12 @@ def heartbeat(request):
     out = {"ok": True, "interval_minutes": 5, "agent": AGENT_VERSION}
     if d.get("timeline"):  # 1.4.0+: qurilmadagi akkaunt almashish tarixi (o'rnatilgandan beri)
         dev.refresh_from_db(fields=["last_seen_at"])
-        out["timeline"] = services.ingest_timeline(dev, d.get("timeline"), d.get("accts"))
+        out["timeline"] = services.ingest_timeline(dev, d.get("timeline"), d.get("accts"), ip=ip_of(request))
     da = d.get("desktop_account") if isinstance(d.get("desktop_account"), dict) else {}
     if da.get("account_uuid") and isinstance(upd.get("diag"), dict):
         # desktop ilovada kirilgan akkaunt (Claude Code'dagidan farq qilishi mumkin) — qurilma qatorida «Desktop: …»
         dacc = services.account_for("", da.get("account_uuid", ""), da.get("organization_uuid", ""))
+        services.mark_seen(dacc, dev, "desktop", ip_of(request))
         if dacc:
             Device.objects.filter(pk=dev.pk).update(diag={**upd["diag"], "desktop_account": dacc.email})
     if not (a.get("email") or a.get("account_uuid")) and da.get("account_uuid"):
@@ -197,10 +198,11 @@ def heartbeat(request):
         acc = services.account_for(a.get("email", ""), a.get("account_uuid", ""), a.get("organization_uuid", ""), a.get("organization_name", ""))
         services.set_account(dev, acc)
         services.track_span(dev, acc)
+        services.mark_seen(acc, dev, "cli" if a is not da else "desktop", ip_of(request))
         services.set_limits(dev, acc, d.get("limits"))
         services.set_plan_info(acc, d.get("plan_info"))
     if d.get("plan_samples"):  # 1.4.0+: Claude desktop ilovasining haqiqiy limit foizlari (xodim ishtirokisiz)
-        out["plan_samples"] = services.ingest_plan_samples(dev, d.get("plan_samples"))
+        out["plan_samples"] = services.ingest_plan_samples(dev, d.get("plan_samples"), ip=ip_of(request))
     services.set_usage_cache(None, d.get("usage_cache"))
     return Response(out)
 
@@ -217,7 +219,7 @@ def ingest(request):
         d = body_json(request)
         bf = bool(d.get("backfill"))
         rows_only = d.get("rows") or not (d.get("slices") or d.get("sessions"))
-        res = services.ingest_log(dev, d.get("rows") or [], backfill=bf, complete=bool(d.get("complete"))) if rows_only else {"saved": 0, "skipped": 0}
+        res = services.ingest_log(dev, d.get("rows") or [], backfill=bf, complete=bool(d.get("complete")), ip=ip_of(request)) if rows_only else {"saved": 0, "skipped": 0}
         if d.get("sessions"):
             res["sessions"] = services.ingest_sessions(dev, d.get("sessions"))
         if d.get("slices"):
@@ -307,7 +309,8 @@ def account_payload(a):
     net, gross = services.sub_cost(a)
     return {"sub_net": net, "sub_gross": gross, "holder": user_of(a.holder), "backups": [user_of(u) for u in a.backups.all()], "used_by": used_by(a), "stage": a.stage, "manual": a.manual, "org_type": a.org_type, "rate_tier": a.rate_tier, "usage_breakdown": a.usage_breakdown, "id": a.pk, "email": a.email, "account_uuid": a.account_uuid, "organization_name": a.organization_name, "plan": a.plan, "limits": limits_of(a),
             "monthly_cost_usd": a.monthly_cost_usd, "billing": a.billing, "renew_on": a.renew_on, "person": name_of(a.person),
-            "weekly_new_token_limit": a.weekly_new_token_limit, "is_active": a.is_active, "note": a.note, "last_used_at": a.last_used_at}
+            "weekly_new_token_limit": a.weekly_new_token_limit, "is_active": a.is_active, "note": a.note, "last_used_at": a.last_used_at,
+            "seen": services.seen_payload(a)}
 
 
 @panel_api(["GET", "POST"])
@@ -1162,8 +1165,23 @@ def account_stats(request):
 def account_merge(request, pk):
     """Email'i noma'lum (faqat uuid — desktop ilova) akkauntni ro'yxatdagi yozuvga birlashtirish: {into: id}."""
     src = ClaudeAccount.objects.filter(pk=pk).first()
-    dst = ClaudeAccount.objects.filter(pk=request.data.get("into") or 0).first()
-    if not src or not dst:
+    if not src:
+        return bad("Topilmadi.", 404)
+    email = str(request.data.get("email") or "").strip().lower()[:200]
+    if email and not request.data.get("into"):  # administrator emailni o'zi yozdi (egasi 14.12)
+        if "@" not in email or "." not in email.split("@")[-1]:
+            return bad("Email noto'g'ri.")
+        dst = ClaudeAccount.objects.filter(email=email).first()
+        if dst is None:
+            if not src.email.startswith("uuid:"):
+                return bad("Bu akkauntning emaili allaqachon ma'lum.")
+            ClaudeAccount.objects.filter(pk=src.pk).update(email=email)
+            Audit.objects.create(user=request.user, action="account_email", target=email, data={"from": src.email, "uuid": src.account_uuid})
+            src.refresh_from_db()
+            return Response(account_payload(src))
+    else:
+        dst = ClaudeAccount.objects.filter(pk=request.data.get("into") or 0).first()
+    if not dst:
         return bad("Topilmadi.", 404)
     try:
         services.merge_account(src, dst)

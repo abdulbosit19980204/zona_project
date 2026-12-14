@@ -8,10 +8,11 @@ from datetime import datetime, timedelta, timezone as dt_tz
 from decimal import Decimal
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import F
 from django.utils import timezone
 
-from .models import AccountSpan, AiConfig, Audit, ClaudeAccount, PlanPrice, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
+from .models import AccountSeen, AccountSpan, AiConfig, Audit, ClaudeAccount, PlanPrice, ClaudeSession, Device, DeviceInventory, EnrollCode, LimitSample, ModelPrice, OtelSeries, UsageHour, UsageSlice
 
 # 1M token uchun USD: input, output, kesh yozish 5 daqiqa, kesh yozish 1 soat, kesh o'qish (admin «Narxlar» da o'zgartiradi)
 DEFAULT_PRICES = {
@@ -112,7 +113,7 @@ def check_hour(h, backfill):
         raise Bad("Juda eski vaqt.")
 
 
-def ingest_log(device, rows, backfill=False, complete=False):
+def ingest_log(device, rows, backfill=False, complete=False, ip=None):
     """Log agenti: har qator — o'sha soatning to'liq jami (qayta yuborilsa ustidan yoziladi, ikki marta qo'shilmaydi).
     Matn maydonlari (content, prompt…) qabul qilinmaydi — faqat sonlar va identifikatorlar."""
     if not isinstance(rows, list) or len(rows) > MAX_ROWS:
@@ -153,6 +154,8 @@ def ingest_log(device, rows, backfill=False, complete=False):
                     if (u.model, u.account_id) not in keep:
                         u.delete()
         touch(device, accounts.values())
+        for acc in accounts.values():
+            mark_seen(acc, device, "log", ip)
         if len(accounts) == 1:  # agent bitta — hozir kirilgan — akkauntni yuboradi
             set_account(device, next(iter(accounts.values())))
     return {"saved": saved, "skipped": skipped}
@@ -781,7 +784,7 @@ def track_span(device, acc, at=None):
     return AccountSpan.objects.create(device=device, account=acc, start=at, end=at, source="beat")
 
 
-def ingest_timeline(device, timeline, accts=None):
+def ingest_timeline(device, timeline, accts=None, ip=None):
     """Agentning akkaunt tarixi: [[iso, account_uuid], ...] — har yozuv shu vaqtdan boshlab shu akkaunt (almashish nuqtalari).
     accts: {uuid: {email, account_uuid, organization_uuid, organization_name}}. Mavjud davrlar bilan birlashtiriladi (takror yo'q),
     keyin har davr oxiri keyingisining boshigacha qisqartiriladi. -> yangi davrlar soni."""
@@ -807,6 +810,7 @@ def ingest_timeline(device, timeline, accts=None):
             if uuid not in cache:
                 a = accts.get(uuid) if isinstance(accts.get(uuid), dict) else {}
                 cache[uuid] = account_for(a.get("email", ""), uuid, a.get("organization_uuid", ""), a.get("organization_name", ""))
+                mark_seen(cache[uuid], device, "history", ip, at=t)
             acc = cache[uuid]
             if any(abs((s.start - t).total_seconds()) <= 90 and s.account_id == (acc.pk if acc else None) for s in spans):
                 continue
@@ -830,7 +834,7 @@ def ingest_timeline(device, timeline, accts=None):
     return made
 
 
-def ingest_plan_samples(device, samples):
+def ingest_plan_samples(device, samples, ip=None):
     """Claude desktop ilovasining limit tarixi (plan-usage-history.json): [{t, acct, org, sd, fh}] — sd = haftalik %, fh = 5 soatlik %.
     Xodim hech narsa qilmasdan haqiqiy foiz keladi (claude.ai «Usage» dagi kabi). Akkaunt — desktop sessiyalari papkasidan (acct)
     yoki shu tashkilotning yagona akkaunti. -> saqlangan namunalar soni."""
@@ -853,6 +857,7 @@ def ingest_plan_samples(device, samples):
             acc = same[0] if len(same) == 1 else None
         if acc is None:
             continue
+        mark_seen(acc, device, "plan", ip, at=at)
         if LimitSample.objects.filter(account=acc, at__gte=at - timedelta(minutes=2), at__lte=at + timedelta(minutes=2)).exists():
             continue
         LimitSample.objects.create(account=acc, at=at, week_pct=sd, five_pct=fh, week_resets_at=acc.week_resets_at)
@@ -895,6 +900,14 @@ def merge_account(src, dst):
             UsageHour.objects.filter(pk=u.pk).update(account=dst)
     ClaudeSession.objects.filter(account=src).update(account=dst)
     AccountSpan.objects.filter(account=src).update(account=dst)
+    for r in AccountSeen.objects.filter(account=src):
+        same = AccountSeen.objects.filter(account=dst, device_id=r.device_id, source=r.source, ip=r.ip).first()
+        if same:
+            AccountSeen.objects.filter(pk=same.pk).update(first_at=min(same.first_at, r.first_at), last_at=max(same.last_at, r.last_at),
+                                                          count=same.count + r.count)
+            r.delete()
+        else:
+            AccountSeen.objects.filter(pk=r.pk).update(account=dst)
     LimitSample.objects.filter(account=src).update(account=dst)
     Device.objects.filter(account=src).update(account=dst)
     upd = {}
@@ -909,3 +922,29 @@ def merge_account(src, dst):
     if upd:
         ClaudeAccount.objects.filter(pk=dst.pk).update(**upd)
     return dst
+
+
+def mark_seen(acc, device, source, ip=None, at=None):
+    """Akkaunt shu qurilmada (shu manbadan, shu IP dan) ko'rindi — birinchi / oxirgi vaqt va soni (egasi 14.12)."""
+    if acc is None or device is None:
+        return
+    at = at or timezone.now()
+    ip = ip or None
+    flt = {"account": acc, "device": device, "source": source, "ip": ip}
+    if AccountSeen.objects.filter(**flt).update(last_at=at, count=F("count") + 1):
+        return
+    try:
+        with transaction.atomic():
+            AccountSeen.objects.create(**flt, first_at=at, last_at=at)
+    except IntegrityError:
+        AccountSeen.objects.filter(**flt).update(last_at=at, count=F("count") + 1)
+
+
+def seen_payload(acc, limit=20):
+    out = []
+    for r in AccountSeen.objects.filter(account=acc).select_related("device__owner").order_by("-last_at")[:limit]:
+        o = r.device.owner
+        out.append({"device": {"id": r.device_id, "hostname": r.device.hostname, "os_user": r.device.os_user, "platform": r.device.platform},
+                    "owner": (o.get_full_name() or o.username) if o else None, "source": r.source, "ip": r.ip,
+                    "first_at": r.first_at, "last_at": r.last_at, "count": r.count})
+    return out

@@ -53,6 +53,17 @@ oxirgi 30 kunni qayta o'qiydi — ilgari o'qilmay qolgan sarf ham keladi.
   akkauntdan olinadi. Desktop ilova emailni faylda saqlamaydi — akkaunt kartada **«uuid:…»** bo'lib chiqadi va tepasida sariq
   «Email noma'lum … Qaysi akkaunt ekanini tanlang» bo'ladi: ro'yxatdagi (masalan qo'lda qo'shilgan `claude@stargroup.uz`) yozuvni tanlab
   **«Birlashtirish»** — sarf, almashish tarixi, foiz va qurilma o'sha yozuvga o'tadi, keyingi signallar ham o'sha yozuvga keladi.
+- **Akkaunt qayerda ko'ringan (14.12).** Har akkaunt uchun yoziladi: qaysi kompyuter (nomi / Windows yoki Mac foydalanuvchisi), egasi,
+  qayerdan bilindi (Claude Code'da kirilgan, desktop ilovada kirilgan, desktop foizi, almashish tarixi, sarf logi), IP manzil, birinchi va
+  oxirgi marta. Email'i noma'lum akkaunt kartasida shu ro'yxat ochiq turadi — kimning kompyuterida ishlatilayotganiga qarab ro'yxatdagi
+  yozuvni tanlang **yoki emailni o'zingiz yozing** → «Birlashtirish». Boshqa akkauntlarda — «Qayerda ishlatilgan (N)». Ofisdagi barcha
+  kompyuterlar bitta tashqi IP dan chiqadi — aniqlash uchun asosan kompyuter nomi va egasi.
+- **Bir akkaunt desktop'da faqat id bilan, keyin Claude Code'da email bilan kelsa** (13.12 Ulug'bek holati) — yozuvlar o'zi birlashadi.
+  Oldin bu holatda server 500 xato berib, shu kompyuterning hamma sarfi rad etilardi (13.12–14.12); agent kutib turgan soatlarni keyingi
+  ulanishda o'zi yuboradi.
+- **Faqat desktop chat ishlatilsa** (Claude Code / desktop «Code» emas) — chatning token soni kompyuterda umuman yozilmaydi (claude.ai
+  serverda), shuning uchun bunday xodimning sarfi qurilma jadvalida bo'sh bo'ladi; ko'rinadigani — akkauntning **haqiqiy haftalik / 5 soatlik
+  foizi** (desktop'dan o'zi keladi) va akkaunt / qurilma bog'lanishi. Telefon va claude.ai sayti — xuddi shunday, faqat foizda.
 - Mac'da ham xuddi shunday (`~/Library/Application Support/Claude`).
 
 ## Akkaunt almashish tarixi va statistika (09.12)

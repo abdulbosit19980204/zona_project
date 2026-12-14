@@ -160,3 +160,37 @@ class EmailCollisionTests(TestCase):
         ClaudeAccount.objects.create(email="y@star.uz", account_uuid="uuid-2")
         b = services.account_for("x@star.uz", "uuid-2")
         self.assertEqual((b.email, ClaudeAccount.objects.count()), ("y@star.uz", 2))
+
+
+class AccountSeenTests(TestCase):
+    """Egasi 14.12: noma'lum akkaunt qayerda ko'ringani — qurilma, egasi, manba, IP; emailni administrator o'zi yozishi mumkin."""
+    setUp, enroll, post = base.AiUsageTests.setUp, base.AiUsageTests.enroll, base.AiUsageTests.post
+
+    def test_seen_recorded_and_email_set_directly(self):
+        _, token = self.enroll()
+        desk = {"account_uuid": "uuid-j", "organization_uuid": "org-team"}
+        for _ in range(2):
+            self.c.post("/api/aiusage/heartbeat/", json.dumps({"agent_version": "1.4.1", "account": A, "diag": {"stage": "done"},
+                                                                "desktop_account": desk}),
+                        content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token}", REMOTE_ADDR="194.93.24.90")
+        from .models import AccountSeen
+        ph = ClaudeAccount.objects.get(account_uuid="uuid-j")
+        row = AccountSeen.objects.get(account=ph)
+        self.assertEqual((row.source, row.ip, row.count, row.device.hostname), ("desktop", "194.93.24.90", 2, "PC-1"))
+        self.assertTrue(AccountSeen.objects.filter(account__email="a@star.uz", source="cli").exists())
+        lim = self.admin.get("/api/aiusage/limits/").data
+        item = next(x for x in lim if x["id"] == ph.pk)
+        self.assertEqual((item["seen"][0]["source"], item["seen"][0]["ip"]), ("desktop", "194.93.24.90"))
+        r = self.admin.post(f"/api/aiusage/accounts/{ph.pk}/merge/", {"email": "Jahongir.Claude@stargroup.uz"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(ClaudeAccount.objects.get(pk=ph.pk).email, "jahongir.claude@stargroup.uz")
+        self.assertEqual(self.admin.post(f"/api/aiusage/accounts/{ph.pk}/merge/", {"email": "boshqa@stargroup.uz"}, format="json").status_code, 400)
+
+    def test_merge_moves_seen_rows(self):
+        _, token = self.enroll()
+        self.post("/api/aiusage/heartbeat/", token, {"agent_version": "1.4.1", "account": {}, "desktop_account": {"account_uuid": "uuid-u"}, "diag": {}})
+        ph = ClaudeAccount.objects.get(account_uuid="uuid-u")
+        corp = ClaudeAccount.objects.create(email="pro2.claude@stargroup.uz", manual=True)
+        self.admin.post(f"/api/aiusage/accounts/{ph.pk}/merge/", {"into": corp.pk}, format="json")
+        from .models import AccountSeen
+        self.assertEqual(set(AccountSeen.objects.values_list("account__email", flat=True)), {"pro2.claude@stargroup.uz"})
