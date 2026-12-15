@@ -394,6 +394,14 @@ ko'rsatiladi; asl nusxa faqat rasm bosilganda olinadi; ro'yxat yangilanganda ras
 | Bitta suhbat oynasi | 15 daqiqa |
 | Bir vaqtda qayta ishlanadigan savollar | 10 |
 
+**Boshqa odamning rasmi (AN71, 15.12).** Agent botning **boshqa odam savoliga** yozgan javobiga (yoki uning qo'shimchasiga) reply qilib rasm
+yuborsa — u o'sha savolga qo'shilmaydi, alohida savol bo'ladi (masalan, moderatsiya skrinshoti — o'z xabarnomasi). PRBC vazifasiga
+«📎 Savol egasidan qo'shimcha» faqat savol muallifining xabarlaridan tushadi. Savol matni aniq boshqa mavzuni aytsa (masalan «не выходит
+акция …»), keyin kelgan moderatsiya ekrani uni «ma'lumot xabari» deb yopmaydi.
+**Aksiya / to'lov yozuvi faqat rasm bo'yicha tanlanmaydi (AN68).** Rasm o'xshashligi «Klientga aksiya qo'shish» kabi aksiya / to'lov yozuviga
+olib borsa-yu, savol matnida ham, ekran matnida ham bu mavzu yo'q bo'lsa (masalan, «Визиты» ro'yxati, matnsiz) — bu yozuv olinmaydi,
+bot «nima kerak?» deb so'raydi, vazifa ochilmaydi.
+
 **Bitta savol = bitta holat.** Holat — bitta agent + bitta obyekt (klient/nuqta kodi UZ-…, zakaz raqami, STIR) + bitta
 muammo. Ochiq suhbat davomida yangi xabar: mazmunsiz («rasm», lokatsiya, «нету его») yoki «hali ham / до сих пор» —
 davom (salom bilan boshlansa ham); shu obyekt kodi — davom, boshqa kod — yangi savol; «yana bir savol» — yangi savol.
@@ -441,6 +449,10 @@ suhbat_toplam.json`) bo'yicha botning hozirgi qoidalari (AI'siz) va prod bazadag
 | PRBC vazifalari yoqilgan, rejim | Rejim **api** — vazifani tizim o'zi PRBC API orqali ochadi |
 | Odamga uzatilgan har bir savolga vazifa | Yoqiq — bot javob bera olmagan har savol vazifa bo'ladi ; shuningdek toifa mas'uli bajaradigan so'rov (bot uzatgan yoki ko'rsatma bergan, savol qayta ochilgan) ham vazifa — bot to'liq hal qilgan standart javobdan tashqari. Pro-target'ga vazifa ochilmaydi. Guruh jadvalidagi «Vazifa ochiladi» o'chiq guruhdan vazifa yo'q |
 | Vazifa yaratiladigan bo'limlar / xodimlar | Eski usul (mas'ul shu bo'limda bo'lsa) — hozir "har savolga" yoqiq |
+
+**PRBC jonli tekshiruvi odamga uzatsa (AN54, 15.12).** Karta «raqam boshqa akkauntga bog'langan … avtomatik bog'lab bo'lmaydi … IT
+mutaxassisi ko'rib chiqadi» bilan tugasa — savol toifasi **login**, mas'ul — kirish toifasi egasi (Sozlamalar → toifa egalari; hozir
+Xusniddin), u javobda belgilanadi va unga **darhol vazifa** ochiladi (sabab `prbc-check:…`, kartadagi topilgan akkaunt ma'lumoti matnda).
 
 Qolgan vazifa sozlamalari — [PRBC sozlamalari](/docs/prbc#sozlamalar).
 

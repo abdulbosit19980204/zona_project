@@ -216,9 +216,13 @@ def _bot_client(q):
 
 
 def _info(q):
-    """Savol egasining keyingi qo'shimchalari (aniqlashtirish javobi, "mana skrin")."""
+    """Savol egasining keyingi qo'shimchalari (aniqlashtirish javobi, "mana skrin"). AN71 (d): faqat savol muallifining xabarlari —
+    boshqa odamning rasmi (30461 ← «М» ning moderatsiya skrini) «Savol egasidan qo'shimcha» bo'lib vazifaga tushmasin."""
     from support.models import Message
-    return list(Message.objects.filter(question=q, kind=Message.INFO).order_by("id"))
+    qs = Message.objects.filter(question=q, kind=Message.INFO)
+    if q.user_id:
+        qs = qs.filter(user_id=q.user_id)
+    return list(qs.order_by("id"))
 
 
 def _file_bytes(m, q, cache):

@@ -1643,6 +1643,14 @@ SPLASH_QUERY = "программа не грузит"
 TOPIC_SURE = 90
 
 
+def _image_only_topic(e, text, ocr):
+    """AN68 (c): yozuv aksiya / to'lov mavzusida, savol matni ham, ekran matni (OCR) ham bu mavzuni aytmaydi — rasm o'xshashligi yetarli emas."""
+    from . import systems
+    head = " ".join([e.title or "", *(e.triggers or [])])
+    blob = f"{text or ''} {ocr or ''}"
+    return any(rx.search(head) and not rx.search(blob) for k, rx in systems.CAT_RX if k in ("promo", "payment"))
+
+
 def off_topic(text, e):
     """Savol aksiya/skidka yoki to'lov haqida, yozuvda esa bu mavzu umuman yo'q — o'xshashlik umumiy so'zlardan."""
     from . import systems
@@ -1692,6 +1700,10 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         if te and all(te.pk != x[0].pk for x in distinct):
             return Decision("template", te, tconf, render_answer(te, tfields, lang), False, own(te), tfields,
                             te.status != Entry.APPROVED, note="ekrandagi matn (OCR) rasm o'xshashligidan ustun")
+    if distinct:
+        # AN68 (c): 30332 / 30440 / 30309 — «Визиты» ro'yxati ekrani (matnsiz) rasm o'xshashligi bo'yicha 121 «Klientga aksiya qo'shish» ga
+        # tushib, Saidabrorga 3 ta noto'g'ri vazifa. Aksiya / to'lov yozuvi faqat rasm bilan tanlanmaydi — matn yoki ekranda shu so'z bo'lsin
+        distinct = [x for x in distinct if not _image_only_topic(x[0], text, ocr)]
     if distinct and ocr:
         # siyrak ekran (o'rtada bitta belgi va 1-2 qator matn) rasm xeshi bo'yicha boshqa siyrak ekranga o'xshab ketadi:
         # "Tasdiq kutilmoqda" ≠ "Request was throttled". Ekrandagi matn shablonga umuman aloqasi yo'q bo'lsa — rasmga ishonilmaydi
@@ -1717,6 +1729,8 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
             ie, iconf, how = info
             fe, fscore = match_faq(text, faqs)
             if not fe or fe.pk == ie.pk or fscore < settings.faq_threshold:
+                info = None if _text_other_topic(text, ie) else info  # AN71 (b): «не выходит акция …» + moderatsiya skrini — aksiya
+            if info and (not fe or fe.pk == ie.pk or fscore < settings.faq_threshold):
                 fields = extract_fields(ie, raw)
                 return Decision(how, ie, iconf, render_answer(ie, fields, lang), False, own(ie), fields,
                                 ie.status != Entry.APPROVED, note="ma'lumot ekrani: imzodagi iltimos ekran holatini so'raydi")
@@ -2174,6 +2188,16 @@ def ocr_contradicts(e, ocr):
         return False
     topic = set(toks(" ".join([e.title, *(e.triggers or []), *(e.questions or []), e.answer or "", e.answer_ru or ""])))
     return not (set(toks(" ".join(words))) & topic)
+
+
+def _text_other_topic(text, entry):
+    """AN71 (b): savol matni aniq boshqa toifani aytadi (aksiya, to'lov, zakaz …) — ma'lumot ekrani (moderatsiya) uni yopmasin."""
+    from . import conversation, systems
+    if not substantive(text):
+        return False
+    tcat = systems.detect(text or "", "")["category"]
+    icat = systems.detect("", "", entry.title)["category"]
+    return bool(tcat and tcat != "other" and tcat != icat and conversation.photo_family(tcat) != conversation.photo_family(icat))
 
 
 def info_screen(ocr, distinct, templates):

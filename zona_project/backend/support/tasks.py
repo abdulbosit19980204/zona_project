@@ -154,6 +154,11 @@ def decide_task(q, d, s=None):
         return False, "", "ext"
     if mentions_ext(q.text):
         return False, "", "ext"  # agent so'rovni tashqi jamoa xodimiga yozgan (AN36 (1))
+    if d.stage == "prbc" and d.needs_human and getattr(d, "owner", False) and d.responsible:
+        # AN54 (a): PRBC jonli tekshiruvi «avtomatik bog'lab bo'lmaydi» — kirish toifasi egasiga darhol vazifa (karta ma'lumoti matnda)
+        pm = Member.objects.filter(pk=d.responsible[0].get("id")).prefetch_related("contacts").first()
+        if pm is not None and pm.level != "EXT":
+            return True, _tg_of(pm, s), f"prbc-check:{pm.name}"[:200]
     if e is not None and e.creates_task:
         m = e.responsible if e.responsible_id else None
         if getattr(d, "owner", False) and d.responsible:  # toifa mas'uli (masalan, aksiya — operator) ustun

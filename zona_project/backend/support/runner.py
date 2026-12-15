@@ -73,6 +73,7 @@ NUDGE_RX = re.compile(
     r"(?i)(ответьте|отвечайте|ответа\s+нет|до\s+сих\s+пор|(?<!\w)жду(?!\w)|ждём|ждем|сколько\s+ждать|когда\s+ответ|"
     r"стою|kutyapman|kutib\s+turibman|kutvoman|javob\s+(bering|yo.?q)|turibman|qachon\s+javob|кутяпман|жавоб\s+беринг)")
 NUDGE_EVERY_MIN = 30
+FOREIGN = "foreign"  # AN71: boshqa muallifning reply rasmi — on_info → _info_to_question
 NUDGE_TEXT = {"uz": "⏰ {who} — agent javob kutyapti: savol {ago} oldin yozilgan ({at}).",
               "ru": "⏰ {who} — агент ждёт ответа: вопрос задан {ago} назад ({at})."}
 
@@ -483,6 +484,9 @@ class Handler:
                     return self.on_info(msg, group, user, text, photo, parent.question, mode)
                 reply_other = True  # boshqa agentning savoliga xodim aniqlashtirishi — bu odamning o'z savoli (28467)
             elif parent and parent.kind in (Message.CLARIFY, Message.INFO) and parent.question_id:
+                if photo and parent.question.user_id != user.pk:
+                    # AN71 (a): boshqa odamning savoliga (uning qo'shimchasiga) reply qilingan rasm — alohida savol (AN17 a yo'li)
+                    return self.on_info(msg, group, user, text, photo, parent.question, mode, asked=FOREIGN)
                 q = parent.question
             elif parent and parent.kind == Message.STAFF and parent.question_id and parent.question.user_id == user.pk:
                 # AN2 (b): xodim javobiga reply. Muammo / so'rov belgisi yo'q («Уже заказ пробит, накладные вышли») — o'sha
@@ -503,6 +507,11 @@ class Handler:
             elif not parent:
                 q = Message.objects.filter(bot=self.bot, chat_id=chat["id"], bot_reply_id=reply_to,
                                            kind=Message.QUESTION).first()
+                if q is not None and photo and q.user_id != user.pk:
+                    # AN71 (a): 30445 / 30461 — «М» (boshqa agent) bot javobiga reply qilib moderatsiya skrinini yubordi, u aksiya
+                    # savoliga qo'shilib, uni «ma'lumot xabari» bilan yopdi va PRBC vazifasiga tushdi. Begona rasm — alohida savol
+                    # (_info_to_question: shu odamning keyingi rasmlari ham o'sha yangi savolga — AN17 a)
+                    return self.on_info(msg, group, user, text, photo, q, mode, asked=FOREIGN)
             via_clarify = bool(parent and parent.kind == Message.CLARIFY)
             if (q and not parent and q.user_id == user.pk and self._reply_is_new_issue(q, text, photo)
                     and self._case_continues(q, None, text, photo, mode, staff=False)):
@@ -1119,6 +1128,8 @@ class Handler:
             if m and m.kind == Media.PHOTO and self.settings.ocr_enabled:
                 self._ocr(info, m)
             info.save(update_fields=["photo_path", "ocr_text", "error"])
+        if asked == FOREIGN:  # AN71 (a): begona muallifning rasmi — o'z savoli
+            return self._info_to_question(info, q, mode) if mode == MODE_LIVE and not self.history else None
         if asked and photo and mode == MODE_LIVE and not self.history:
             return self._asked_photo(info, q, asked, mode)
         if photo and mode == MODE_LIVE and not self.history and self._reply_other_screen(info, q):
@@ -1632,7 +1643,16 @@ class Handler:
             q.save()
             return "asked"
         if r.kind == "escalate":
-            return engine.Decision("prbc", None, 100, r.text, True, list(d.responsible), note=r.note, live=r.text)
+            # AN54 (a) / (f): 29857, 30064, 30091 — karta «avtomatik bog'lab bo'lmaydi … IT mutaxassisi ko'rib chiqadi» bilan tugagan, savol
+            # toifasiz va mas'ulsiz qolgan, vazifa ochilmagan. Endi toifa login, mas'ul — kirish toifasi egasi (Xusniddin), vazifa darhol
+            m = engine.category_owner("login", group=q.group if q.group_id else None)
+            resp = [engine._person(m)] if m is not None and getattr(m, "level", "") != "EXT" else list(d.responsible)
+            if not q.category:
+                Message.objects.filter(pk=q.pk).update(category="login")
+                q.category = "login"
+            out = engine.Decision("prbc", None, 100, r.text, True, resp, note=r.note, live=r.text)
+            out.owner = bool(resp) and m is not None
+            return out
         return engine.Decision("prbc", None, 100, r.text, False, [], note=r.note)
 
     @staticmethod

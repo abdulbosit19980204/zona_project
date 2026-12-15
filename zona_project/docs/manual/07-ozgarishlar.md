@@ -11,6 +11,13 @@
   maydonlarida ID yozish o'rniga — odamlar ro'yxati: ism bo'yicha qidirib qo'shish, ✕ bilan olib tashlash; ulangan
   akkaunt egasi «siz» belgisi bilan ko'rinadi.
 
+## 2026-12-15
+
+- **Support bot — begona rasm savolga yopishmaydi (AN71).** Boshqa agentning reply rasmi alohida savol; vazifaga faqat savol egasining
+  qo'shimchasi; aksiya matnli savol moderatsiya ekrani bilan yopilmaydi.
+- **Aksiya yozuvi faqat rasm o'xshashligi bilan tanlanmaydi (AN68).** «Визиты» ekrani matnsiz — aniqlovchi savol, Saidabrorga vazifa yo'q.
+- **PRBC jonli tekshiruvi uzatgan savol — login, Xusniddin, darhol vazifa (AN54).**
+
 ## 2026-12-14
 
 - **AI sarfi — 500 xatosi tuzatildi.** Desktop'dan faqat id bilan kelgan akkaunt keyin Claude Code'da korporativ email bilan kelganda server
