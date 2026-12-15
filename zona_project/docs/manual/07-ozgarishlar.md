@@ -4,6 +4,9 @@
 
 ## 2026-12-15
 
+- **«AI sarfi» hammaga ochiq.** Har bir foydalanuvchi, shu jumladan PRBC orqali kirgan yangi akkaunt, «Mening AI sarfim»ni
+  (o'z qurilmalari va sarfi) ko'radi. ««AI sarfi» moduliga ruxsatingiz yo'q» xatosi endi chiqmaydi. Hamma qurilmalar va
+  akkauntlar faqat administratorda qoladi. Bu ochiqlik boshqa modullarga yoki umumiy API'larga ruxsat bermaydi.
 - **Aksiya bo'yicha ommaviy holat (AN76 a).** Bir guruhda bir aksiya («200+43» / «14,95%» + brend) bo'yicha xodim javob bergan bo'lsa
   (MDLZ: Saidabror 12:18 «Limit tugagan»), keyingi savollarga bot o'sha javobni beradi, yangi vazifa ochilmaydi (birinchisiga takror),
   bajarilgan vazifa qayta ochilmaydi. Yangi sozlama: «Ommaviy holat: aksiya javobi (soat)», standart 24, 0 — o'chiq.

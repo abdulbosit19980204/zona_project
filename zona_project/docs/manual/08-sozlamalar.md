@@ -335,7 +335,7 @@ Mas'uliyat platformasi, Support bot, PRBC integratsiya, IT inventarizatsiya, NSI
 
 | Daraja | Nima beradi |
 |---|---|
-| Ruxsat yo'q | Modul menyuda yo'q, sahifasi ochilmaydi, API «moduliga ruxsatingiz yo'q» (403) |
+| Ruxsat yo'q | Modul menyuda yo'q, sahifasi ochilmaydi, API «moduliga ruxsatingiz yo'q» (403). **AI sarfi bundan mustasno** — hammaga kamida «ko'rish» (faqat o'z qurilmalari) |
 | Ko'rish | Faqat o'qiydi (savol berish, taklif yuborish kabi o'z amallari mumkin) |
 | Tahrirlash | Ma'lumotni o'zgartiradi (tuzilma, javoblar, vazifalar va h.k.) |
 | To'liq | Modul sozlamalari va boshqaruvi (masalan AI sarfida — hamma qurilma va akkauntlar, PRBC'da — boshqaruv amallari) |

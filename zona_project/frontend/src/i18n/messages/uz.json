@@ -710,7 +710,8 @@
       "none": "Ruxsat yo'q",
       "view": "Ko'rish",
       "edit": "Tahrirlash",
-      "full": "To'liq"
+      "full": "To'liq",
+      "openToAll": "Ko'rish — hammaga ochiq"
     }
   },
   "ai": {

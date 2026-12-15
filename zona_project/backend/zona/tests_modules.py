@@ -89,9 +89,10 @@ class UserModulesTests(TestCase):
         # noto'g'ri kalit / daraja qabul qilinmaydi
         self.assertEqual(self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {"xyz": "view"}}, format="json").status_code, 400)
         self.assertEqual(self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {"zona": "god"}}, format="json").status_code, 400)
-        # bo'sh — hech qaysi modul ochilmaydi (rol andozasi qaytmaydi)
+        # bo'sh — hech qaysi modul ochilmaydi (rol andozasi qaytmaydi); AI sarfi esa hammaga ochiq (faqat o'zi)
         self.admin.patch(f"/api/admin/users/{self.u.pk}/", {"username": "ali", "modules": {}}, format="json")
-        self.assertEqual(c.get("/api/aiusage/me/devices/").status_code, 403)
+        self.assertEqual(c.get("/api/aiusage/me/devices/").status_code, 200)
+        self.assertEqual(c.get("/api/aiusage/devices/").status_code, 403)
         self.assertEqual(c.get("/api/support/stats/").status_code, 403)
 
     def test_levels_view_edit_full(self):
@@ -110,6 +111,34 @@ class UserModulesTests(TestCase):
         c = self.jwt(u)
         self.assertEqual(c.get("/api/members/").status_code, 403)
         self.assertEqual(c.get("/api/support/stats/").status_code, 403)
+
+    def test_aiusage_open_to_all_only_own(self):
+        """Egasi 15.12: AI sarfi hammaga ochiq — yopiq akkaunt (PRBC orqali kirgan, modullari null) ham o'z sarfini ko'radi,
+        lekin hamma qurilmalar / akkauntlar yopiq; menyuda bor; nofaol foydalanuvchiga yo'q."""
+        from zona.modules import explicit, levels, user_states
+        u = get_user_model().objects.create_user("closed", password="x")
+        Profile.objects.update_or_create(user=u, defaults={"role": Profile.VIEWER, "modules": explicit({})})
+        c = self.jwt(u)
+        self.assertEqual(c.get("/api/aiusage/me/devices/").status_code, 200)
+        self.assertEqual(c.get("/api/aiusage/me/summary/").status_code, 200)
+        self.assertEqual(c.get("/api/aiusage/devices/").status_code, 403)
+        self.assertEqual(c.get("/api/aiusage/accounts/").status_code, 403)
+        self.assertEqual(levels(u)["aiusage"], "view")
+        self.assertTrue(user_states(u)["aiusage"])
+        self.assertIsNone(levels(u)["support"])
+        # moduldan tashqari umumiy API'lar ochilib qolmaydi (AI sarfi ochiqligi «biror modulda ko'rish» hisobiga kirmaydi)
+        from rest_framework.test import APIRequestFactory
+        from zona.permissions import has_role
+        req = APIRequestFactory().get("/api/not-a-module/")
+        req.user = u
+        self.assertFalse(has_role(req, Profile.VIEWER))
+        u.is_active = False
+        self.assertIsNone(levels(u)["aiusage"])
+        # yuqori daraja pasaytirilmaydi
+        Profile.objects.filter(user=u).update(modules=explicit({"aiusage": "full"}))
+        u.is_active = True
+        u.zona_profile.refresh_from_db()
+        self.assertEqual(levels(u)["aiusage"], "full")
 
     def test_admin_never_restricted(self):
         boss = get_user_model().objects.get(username="boss")

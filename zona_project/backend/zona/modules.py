@@ -60,6 +60,11 @@ ROLE_DEFAULTS = {"inventory": {"inventory": EDIT}, "nsi": {"nsi": EDIT}, "aiusag
                  "viewer": {"zona": VIEW, "support": VIEW, "aiusage": VIEW}, "editor": {"zona": EDIT, "support": EDIT, "aiusage": VIEW}}
 
 
+# Hammaga ochiq (egasi 15.12): har faol foydalanuvchiga kamida shu daraja — profilda yopilgan bo'lsa ham. AI sarfi «ko'rish» —
+# faqat o'z qurilmalari va sarfi (/my-ai); hamma qurilma va akkauntlar baribir «to'liq» darajada.
+OPEN_TO_ALL = {"aiusage": VIEW}
+
+
 def explicit(levels_):
     """Saqlash uchun: har modul aniq (yo'q — null), shunda bo'sh ro'yxat «rol andozasi» deb o'qilmaydi."""
     return {k: (levels_ or {}).get(k) for k in MODULES}
@@ -93,8 +98,10 @@ def normalize(raw, role=None):
     return {k: v for k, v in raw.items() if k in MODULES and v in LEVELS}
 
 
-def levels(user):
-    """{modul: daraja yoki None} — shu foydalanuvchining har modulga kirishi (modul o'chirilganini hisobga olmaydi)."""
+def levels(user, floor=True):
+    """{modul: daraja yoki None} — shu foydalanuvchining har modulga kirishi (modul o'chirilganini hisobga olmaydi).
+    floor=False — hammaga ochiq daraja (OPEN_TO_ALL) qo'shilmaydi: moduldan tashqari yo'llar huquqi shu bilan hisoblanadi,
+    aks holda AI sarfi ochiqligi yopiq akkauntga umumiy API'larni ham ochib yuborardi."""
     if not user or not getattr(user, "is_authenticated", False) or not user.is_active:
         return {k: None for k in MODULES}
     if is_admin(user):
@@ -103,7 +110,11 @@ def levels(user):
     got = normalize(p.modules, p.role) if p else {}
     if p and not p.modules:
         got = dict(ROLE_DEFAULTS.get(p.role, {}))
-    return {k: got.get(k) for k in MODULES}
+    out = {k: got.get(k) for k in MODULES}
+    for k, lvl in (OPEN_TO_ALL.items() if floor else ()):
+        if LEVEL_RANK[out.get(k)] < LEVEL_RANK[lvl]:
+            out[k] = lvl
+    return out
 
 
 def level(user, key):

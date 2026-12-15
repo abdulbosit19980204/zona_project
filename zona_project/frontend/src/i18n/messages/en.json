@@ -710,7 +710,8 @@
       "none": "No access",
       "view": "View",
       "edit": "Edit",
-      "full": "Full"
+      "full": "Full",
+      "openToAll": "View — open to everyone"
     }
   },
   "ai": {

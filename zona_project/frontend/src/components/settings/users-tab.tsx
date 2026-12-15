@@ -42,6 +42,8 @@ const schema = z.object({
 
 /** Foydalanuvchiga beriladigan modullar (backend zona.modules.MODULES) — har biriga alohida daraja. */
 const USER_MODULES = ACCESS_MODULES;
+/** Hammaga ochiq modullar (backend zona/modules.py OPEN_TO_ALL): «Ruxsat yo'q» tanlansa ham — kamida «ko'rish». */
+const OPEN_TO_ALL: readonly string[] = ["aiusage"];
 const emptyModules = () => Object.fromEntries(USER_MODULES.map((k) => [k, ""])) as Record<string, "" | Level>;
 type Values = z.infer<typeof schema>;
 
@@ -193,7 +195,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
                   <span>{t(`settings.moduleNames.${k}`)}</span>
                   <select aria-label={t(`settings.moduleNames.${k}`)} className="h-8 w-44 rounded-lg border bg-background px-2 text-xs"
                     value={field.value?.[k] ?? ""} onChange={(e) => field.onChange({ ...(field.value ?? {}), [k]: e.target.value })}>
-                    <option value="">{t("settings.levels.none")}</option>
+                    <option value="">{t(OPEN_TO_ALL.includes(k) ? "settings.levels.openToAll" : "settings.levels.none")}</option>
                     {LEVELS.map((l) => <option key={l} value={l}>{t(`settings.levels.${l}`)}</option>)}
                   </select>
                 </div>))}

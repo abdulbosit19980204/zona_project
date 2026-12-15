@@ -3,6 +3,12 @@
 
 Panel: chap menyu → **AI sarfi** (faqat administrator). Telegram xabarlari va tashqi API — keyingi bosqichda.
 
+**Hammaga ochiq (15.12 dan).** «AI sarfi» moduli har bir panel foydalanuvchisiga kamida «ko'rish» darajasida ochiq. Shu jumladan
+PRBC orqali kirgan yangi yopiq akkauntlarga ham. «Ko'rish» — faqat o'zi: **Mening AI sarfim** (`/my-ai`), ya'ni o'z qurilmalari,
+sarfi va qurilmani ulash. Hamma qurilmalar, akkauntlar, limitlar va rahbariyat hisoboti avvalgidek faqat «to'liq» darajada
+(administrator). Foydalanuvchilar oynasida AI sarfi uchun «Ruxsat yo'q» o'rniga «Ko'rish — hammaga ochiq» turadi. Undan
+pastga tushirib bo'lmaydi, yuqori darajani (to'liq) esa berish mumkin.
+
 ## Ma'lumot qayerdan keladi
 - **Claude Code telemetriyasi (OpenTelemetry)** — qurilmadagi Claude Code o'zi yuboradi: `POST /api/aiusage/otlp/v1/metrics`
   (`OTEL_EXPORTER_OTLP_PROTOCOL=http/json`). Metrikalar: `claude_code.token.usage`, `claude_code.cost.usage`, `claude_code.active_time.total`.

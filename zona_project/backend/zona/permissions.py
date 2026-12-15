@@ -39,7 +39,7 @@ def has_role(request, role):
         return modules.LEVEL_RANK[modules.level(user, key)] >= need
     if role == Profile.ADMIN:
         return False
-    return any(modules.LEVEL_RANK[v] >= need for v in modules.levels(user).values())
+    return any(modules.LEVEL_RANK[v] >= need for v in modules.levels(user, floor=False).values())
 
 
 class CanView(BasePermission):
