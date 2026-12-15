@@ -2535,10 +2535,14 @@ class Handler:
         refix = q.review == review.FIXED and bool((q.fixed_text or "").strip())
         shown = q.fixed_text if refix else q.answer_text
         who = user.staff_name() if user.is_staff else f"{user.name or user.username or 'foydalanuvchi'} (agent)"
-        review.mark(q, review.WRONG, who, note="tuzatilgan javob ham xato" if refix else "")
+        # AN55: bot javobi yo'q savolda ⚠️ «qabul qilindi / javob beradi: @X» ostida bosilgan — uzatish / mas'ul noto'g'ri,
+        # «xato javob» emas (panel «Xato» ko'rsatkichiga kirmaydi — levels.misroute_q)
+        misroute = not refix and not (q.answer_text or "").strip()
+        review.mark(q, review.WRONG, who, note="tuzatilgan javob ham xato" if refix else
+                    "uzatish / eslatma noto'g'ri (bot javobi yo'q)" if misroute else "")
         if first and self.bot.admin_chat_id:
             from . import adminmsg
-            title = "⚠️ Tuzatilgan javob ham xato" if refix else "⚠️ Xato javob"
+            title = ("⚠️ Tuzatilgan javob ham xato" if refix else "⚠️ Uzatish / mas'ul noto'g'ri" if misroute else "⚠️ Xato javob")
             body = adminmsg.card(q, title, extra=[f"🚩 Belgiladi: {engine.html.escape(who)}"], answer=shown or "",
                                  answer_label="💬 Bot javobi")
             url = panel_url(f"/support/review?view=answers&q={q.id}")
@@ -2553,6 +2557,8 @@ class Handler:
                              timeout=8, retries=0)
             except Exception as e:  # noqa: BLE001 — xodim botga /start yozmagan bo'lishi mumkin
                 log.info("wrong-answer DM failed: %s", e)
+        if misroute:
+            return self.tg.answer_callback(cb["id"], "Belgilandi — uzatish / mas'ul noto'g'ri deb panelga yuborildi. Rahmat!")
         return self.tg.answer_callback(cb["id"], "Belgilandi — javob guruhda yashirildi va tuzatish ro'yxatiga qo'shildi. Rahmat!")
 
     # ---------------------------------------------------------------- tugmalar

@@ -255,7 +255,7 @@ export interface SupportStats {
   bots: { id: number; name: string; username: string; enabled: boolean; mode: Mode; last_ok_at: string | null; last_error: string; admin_chat: boolean }[];
   /** Holat paneli: bot hal qilgan, o'tgan davr, kimga uzatilgan, xato javoblar. */
   panel?: {
-    bot: number; prev_total: number; prev_bot: number; escalated_by_owner: { name: string; count: number }[]; wrong: number;
+    bot: number; prev_total: number; prev_bot: number; escalated_by_owner: { name: string; count: number }[]; wrong: number; misroute?: number;
     /** 👍 bosilgan, admin hali tekshirmagan javoblar — xato emas (AN23) */
     liked?: number;
     /** mustaqil holatlar (bir agentning bitta muammosi; davom va 30 daqiqadagi bir oila xabarlari bitta) — ertalabki hisobot bilan bir xil */

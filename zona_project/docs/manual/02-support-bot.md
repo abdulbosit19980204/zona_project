@@ -271,6 +271,12 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
   (asosiy iboralar) o'rganish bilan o'chmaydi, 60 tadan oshsa eng eski o'rganilgani chiqadi.
 - Javob ostidagi **"⚠️ Xato javob"** tugmasi (xodimlar uchun) — noto'g'ri javob guruhda yashiriladi va tasdiqlash
   navbatiga tushadi.
+- **«Qabul qilindi / javob beradi: @X» ostidagi ⚠️ — «uzatish / mas'ul noto'g'ri» (AN55).** Bot javob bermagan savolda
+  (mutaxassisga uzatilgan, eslatma) ⚠️ bosilsa — bu bot javobi xatosi emas, noto'g'ri mas'ul yoki yo'naltirish: «qabul qilindi»
+  xabari yashirilmaydi, admin chatiga «⚠️ Uzatish / mas'ul noto'g'ri» kartasi boradi, savolda izoh «uzatish / eslatma noto'g'ri».
+  Panelning **«Xato / 👎 javoblar»** soniga faqat bot javobi bor savollar kiradi; javobsiz savoldagi belgilar shu kartada alohida —
+  «uzatish / eslatma noto'g'ri: N (foizga kirmaydi)». Panel «Bot hal qildi» soni bosh sahifa bilan bir formula: yuborilmagan
+  qoralama va «xato» belgilangan javob kirmaydi.
 - Rasm turlari xodim javobi va ishonchli moslikdan avtomatik o'rgatiladi. **Avtomatik o'rgatilmaydi**, agar ekrandagi
   matn yozuvga zid bo'lsa (masalan, ekranda «отклонена», yozuv esa rad etish haqida emas) yoki rasm shu yozuvga qo'lda
   qo'yilgan namunalardan juda uzoq (masofa 14 dan katta) va ekran matni yozuvga mos kelmasa (vizitlar kalendari,
@@ -634,7 +640,7 @@ Har kartadagi **«?»** belgisi shu formulani ko'rsatadi.
 | Tezlik | bot mediani — Telegram'da yuborilgandan javob ketguncha (soniya); xodim mediani — daqiqa; «N marta tezroq» = xodim ÷ bot |
 | Ochiq savollar | xodimga uzatilgan va «hal bo'ldi» deb belgilanmagan (oxirgi 30 kun); PRBC — muddati o'tgan ochiq vazifalar |
 | L1 avtomatik | L1 savollardan bot o'zi hal qilganlari ulushi (L1 / L2 — pastdagi bo'lim) |
-| Xato javoblar | bot javobiga 👎 bosilgan yoki «hal bo'lmadi» deb javob berilgan savollar |
+| Xato javoblar | bot javobiga 👎 / ⚠️ bosilgan yoki «hal bo'lmadi» deb javob berilgan savollar; bot javobi yo'q savoldagi ⚠️ («qabul qilindi» ostida) — kirmaydi, «uzatish / eslatma noto'g'ri» (AN55) |
 | AI sarfi | provayder narxi (Sozlamalar → AI → limitlar: $ / 1M token) × davrdagi muvaffaqiyatli so'rovlar tokeni; 1 savol narxi = sarf ÷ bot hal qilgan savollar. Narx kiritilmagan provayder (bepul Gemini) — $0 |
 | Jonli tekshiruvlar | PRBC (mijoz holati) va 1C (zakaz holati, qoldiq) tekshiruvi bilan yopilgan savollar |
 | Inventarizatsiya | inventar jurnalidagi o'zgarishlar (qo'shish, tahrir, o'chirish, import, holat; kirishlarsiz) |

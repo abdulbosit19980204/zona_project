@@ -193,6 +193,19 @@ def bot_q():
     return Q(stage__in=BOT_STAGES) & ~Q(status__in=NOT_SENT) & ~Q(review="wrong")
 
 
+def wrong_q():
+    """AN55: «xato javob» — ⚠️ / 👎 belgisi bot javobi bor savolda (`answer_text` bo'sh emas). Bot javob bermagan savoldagi
+    belgi («qabul qilindi / javob beradi: @X» ostidagi ⚠️ — 29906, 29932, 30006) — `misroute_q`, «Xato» foiziga kirmaydi."""
+    from django.db.models import Q
+    return Q(review="wrong") & ~Q(answer_text="")
+
+
+def misroute_q():
+    """AN55: bot javobi yo'q savoldagi ⚠️ — uzatish / mas'ul yoki eslatma noto'g'ri (alohida ko'rsatkich)."""
+    from django.db.models import Q
+    return Q(review="wrong", answer_text="")
+
+
 def not_counted(qs):
     """AN61: bot javob bosqichida, lekin ulushga kirmagan — (yuborilmagan qoralama, «xato» belgilangan)."""
     drafted = qs.filter(stage__in=BOT_STAGES, status=Message.DRAFTED).count()

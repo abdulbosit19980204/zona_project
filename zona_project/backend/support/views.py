@@ -926,7 +926,6 @@ def stats(request):
              "last_ok_at": b.last_ok_at, "last_error": b.last_error, "admin_chat": bool(b.admin_chat_id)}
             for b in Bot.objects.all()]
     # holat paneli (bosh sahifa): bot hal qilgan ulush va o'tgan davr bilan solishtirish, kimga uzatilgan, xato javoblar
-    bot_stages = ("template", "faq", "rule", "ai", "image", "prbc")
     prev_qs = questions(since - (end - since), since)
     from collections import Counter
 
@@ -938,11 +937,15 @@ def stats(request):
             cat_owner[cat, prof] = getattr(o, "name", "") if o is not None else ""
         owners[cat_owner[cat, prof] or resp_name or "—"] += 1
     # «bot hal qildi» = levels.bot_solved: bot javob bergan bosqich VA xodimga uzatilmagan (bosh sahifa, Tahlil bilan bir xil — H-q)
-    panel = {"bot": qs.filter(stage__in=bot_stages).exclude(status=Message.ESCALATED).count(),
+    # AN61 / AN55: bosh sahifa bilan bir formula (levels.bot_q — yuborilmagan qoralama va «xato» belgilangan javob kirmaydi)
+    from . import levels as _lv
+    panel = {"bot": qs.filter(_lv.bot_q()).count(),
              "prev_total": prev_qs.count(),
-             "prev_bot": prev_qs.filter(stage__in=bot_stages).exclude(status=Message.ESCALATED).count(),
+             "prev_bot": prev_qs.filter(_lv.bot_q()).count(),
              "escalated_by_owner": [{"name": n, "count": c} for n, c in owners.most_common(4)],
-             "wrong": qs.filter(review="wrong").count(),       # ⚠️ / 👎; 👍 — xato emas, alohida (AN23)
+             # ⚠️ / 👎 faqat bot javobi bor savolda (AN55); 👍 — xato emas, alohida (AN23)
+             "wrong": qs.filter(_lv.wrong_q()).count(),
+             "misroute": qs.filter(_lv.misroute_q()).count(),  # javobsiz savoldagi ⚠️ — uzatish / eslatma noto'g'ri
              "liked": qs.filter(review="check").count()}
     from . import evaluate
     panel["eval"] = evaluate.latest()  # oxirgi support_eval: «hammasi» va «mustaqil savollar» (T6)

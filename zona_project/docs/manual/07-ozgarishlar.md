@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **«Xato» faqat bot javobida (AN55).** «Qabul qilindi / javob beradi» ostidagi ⚠️ — «uzatish / mas'ul noto'g'ri», panel «Xato»
+  soniga kirmaydi, kartada alohida ko'rinadi. Panel «Bot hal qildi» soni bosh sahifa bilan bir xil hisoblanadi.
 - **Nuqtani o'chirish so'rovi rasm bilan — rasm bo'yicha javob emas (AN58).** Standart tasdiqlanguncha savol odamga, vazifasiz; takror
   savolga xodim belgisi yangi vazifa emas, mavjud vazifaga izoh.
 - **Rasm yuklash va OCR muddatli (AN59, AN53).** Rasm 8 s (matnli savol) / 20 s ichida yuklanadi, izohsiz rasmda OCR ko'pi bilan 10 s —

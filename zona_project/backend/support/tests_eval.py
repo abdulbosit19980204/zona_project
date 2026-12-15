@@ -92,14 +92,14 @@ class StatusPanelTests(ControlsBase):
         mk = lambda i, **kw: Message.objects.create(bot=self.bot, chat_id=-1, message_id=i, kind=Message.QUESTION,  # noqa: E731
                                                      text="savol", **kw)
         mk(1, stage="faq", status=Message.ANSWERED)
-        mk(2, stage="template", status=Message.ANSWERED, review="wrong")
+        mk(2, stage="template", status=Message.ANSWERED, review="wrong", answer_text="Javob")  # AN61: ulushga kirmaydi
         mk(3, status=Message.ESCALATED, category="promo")
         mk(4, status=Message.ESCALATED, category="promo")
         old = mk(5, stage="ai", status=Message.ANSWERED)
         Message.objects.filter(pk=old.pk).update(created_at=timezone.now() - timezone.timedelta(days=10))
         self.login("viewer")
         p = self.call("get", "support/stats/?days=7").json()["panel"]
-        self.assertEqual((p["bot"], p["prev_total"], p["prev_bot"], p["wrong"]), (2, 1, 1, 1))
+        self.assertEqual((p["bot"], p["prev_total"], p["prev_bot"], p["wrong"], p["misroute"]), (1, 1, 1, 1, 0))
         self.assertEqual(p["escalated_by_owner"], [{"name": "Saidabror", "count": 2}])
 
     def test_category_stats(self):
