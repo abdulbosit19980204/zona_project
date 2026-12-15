@@ -215,10 +215,26 @@ systemctl enable --now foydali-backup.timer >/dev/null 2>&1
 systemctl enable --now foydali-close-review.timer >/dev/null 2>&1
 
 step "Frontend: pm2 (foydali-frontend, 3020) — boshqa pm2 jarayonlariga tegilmaydi"
+fe_fresh() {  # pm2 yozuvi buzilgan bo'lsa (15.12: «Process with pid … already exists» — panel 15 daqiqa 502): faqat shu jarayon qayta
+  pm2 delete foydali-frontend >/dev/null 2>&1 || true
+  pm2 start "$ETC/foydali.ecosystem.config.cjs" --only foydali-frontend >/dev/null
+}
+fe_up() {  # 3020 javob beradimi (30 s gacha)
+  for _ in $(seq 1 15); do
+    curl -s -o /dev/null --max-time 3 http://127.0.0.1:3020/ && return 0
+    sleep 2
+  done
+  return 1
+}
 if pm2 describe foydali-frontend >/dev/null 2>&1; then
-  pm2 restart foydali-frontend --update-env >/dev/null
+  pm2 restart foydali-frontend --update-env >/dev/null || { echo "  ❗ pm2 restart o'tmadi — qayta yaratiladi"; fe_fresh; }
 else
   pm2 start "$ETC/foydali.ecosystem.config.cjs" --only foydali-frontend >/dev/null
+fi
+if ! fe_up; then
+  echo "  ❗ 3020 javob bermadi — foydali-frontend qayta yaratiladi"
+  fe_fresh
+  fe_up || echo "  ❗❗ foydali-frontend 3020 da javob bermayapti — pm2 logs foydali-frontend"
 fi
 pm2 save >/dev/null
 echo "  pm2: foydali-frontend ishga tushirildi"

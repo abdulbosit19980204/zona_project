@@ -102,6 +102,9 @@ Panel ikkita manzilda ochiladi — bitta tizim, bitta baza, login va parollar bi
 3. Serverda **bazaning zaxirasi** (`sqlite3 .backup`) + `integrity_check` = ok.
 4. `foydali-setup.sh` (git pull, paketlar, migratsiya, frontend yig'ish, servislarni qayta ishga tushirish).
 5. Tekshiruv: sahifalar 200, servislar active, xatolar yo'q, **bio-lab.uz** ishlayapti.
+   Panel (pm2 `foydali-frontend`) `pm2 restart` bilan ko'tarilmasa yoki 30 s ichida 3020-portda javob bermasa — setup
+   faqat shu jarayonni o'chirib, qayta yaratadi (boshqa pm2 jarayonlariga tegilmaydi). Sayt 502 bersa, API esa ishlasa —
+   `pm2 ls` da `foydali-frontend` holatini va `pm2 logs foydali-frontend` ni ko'ring; qo'lda: `pm2 restart foydali-frontend`.
 6. **Semantik qidiruv modeli** (bir marta): `manage.py support_semantic --download` (~120 MB,
    `/var/lib/foydali/models/`), keyin `--build` (indeks), `--query "matn"` (sinov), `--tune` (chegara × farq:
    qamrov, aniqlik va «standarti yo'q savol»ga xato javob ulushi; oxirida tavsiya), `--eval 94` (AI'siz qamrov semantik

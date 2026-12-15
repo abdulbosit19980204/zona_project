@@ -13,6 +13,9 @@
 
 ## 2026-12-15
 
+- **Deploy: panel ko'tarilmasa — o'zi qayta yaratiladi.** 15.12 16:28–16:42 da panel 502 berdi (pm2 eski jarayonni
+  to'xtata olmadi, yangisi ishga tushmadi; API va bot ishlab turdi). Endi setup `foydali-frontend` ni qayta ishga tushirgach
+  3020-portni tekshiradi; javob bo'lmasa faqat shu jarayonni o'chirib, qayta yaratadi.
 - **Guruhdan agent ochgan PRBC vazifasiga ijrochini bot qo'yadi (AN39 d–g).** Matnda @ichki xodim bo'lsa — o'sha xodim, bo'lmasa
   toifa mas'uli (aksiya → Saidabror); bir muallifning 10 daqiqa ichidagi o'xshash vazifasi bekor qilinib, asosiysiga izoh
   yoziladi; Pro-target ishi (lokatsiya, vizit) — ijrochisiz, ertalabki hisobotda alohida «Pro-target uchun» ro'yxati. Guruhga
