@@ -694,6 +694,56 @@ def owner_task(q, member, reason, tg=None):
     return maybe_create(q, Decision("", q.entry, 0, "", True, []), tg, force=(True, _tg_of(member, s), reason[:200]))
 
 
+# AN50 (PM 09.12 10:00): 29639 — Xusniddin aniqlashtirdi, agent javob berdi, savol 2 kun `escalated`, vazifa yo'q edi
+CLARIFIED_MIN = 30          # ichki xodim aniqlashtirgandan keyin savol shuncha daqiqa ochiq va vazifasiz — vazifa unga
+CLARIFIED_WINDOW_MIN = 180  # daqiqalik tekshiruv oynasi: (hozir − 180, hozir − 30] daqiqa
+# orqaga vazifa ochilmaydi (PM): shu vaqtdan oldingi aniqlashtirishlar hisobga olinmaydi (deploy 15.12)
+CLARIFIED_SINCE = timezone.datetime(2026, 12, 15, 8, 15, tzinfo=timezone.timezone.utc)  # 13:15 Toshkent
+
+
+def _clarifies(m):
+    """Xodim xabari aniqlashtirishmi: CLARIFY yoki «?» siz so'roq («Nima muammo»); yo'naltirish — yo'q."""
+    if m.kind == Message.CLARIFY:
+        return not REDIRECT_RX.search(m.text or "")
+    return asks_back(m.text) and not REDIRECT_RX.search(m.text or "")
+
+
+def clarified_due(tg=None, now=None, bot_id=None):
+    """AN50: ichki xodim (EXT emas, PRBC'da bog'langan) aniqlashtirgan, savol CLARIFIED_MIN daqiqadan keyin ham uzatilgan holatda,
+    yopilmagan va vazifasiz — vazifa oxirgi aniqlashtirgan xodimga (sabab `clarified:<ism>`). Vazifasi bor savolga xodim xabari PRBC
+    izohi bo'lib o'zi tushadi (prbc.control). EXT aniqlashtirgan, agent «rahmat» / 👍 bilan yopgan, test guruh — vazifa yo'q.
+    -> ochilgan vazifalar ro'yxati."""
+    now = now or timezone.now()
+    lo, hi = max(now - timezone.timedelta(minutes=CLARIFIED_WINDOW_MIN), CLARIFIED_SINCE), now - timezone.timedelta(minutes=CLARIFIED_MIN)
+    if lo >= hi:
+        return []
+    qs = (Message.objects.filter(kind__in=[Message.CLARIFY, Message.STAFF], source="live", created_at__gt=lo, created_at__lte=hi,
+                                 question__kind=Message.QUESTION, question__status=Message.ESCALATED, question__task__isnull=True)
+          .exclude(question__resolution=Message.YES))
+    if bot_id:
+        qs = qs.filter(bot_id=bot_id)
+    out = []
+    for qid in list(qs.order_by().values_list("question_id", flat=True).distinct()[:30]):
+        q = Message.objects.select_related("group").get(pk=qid)
+        who = None
+        for m in (Message.objects.filter(question=q, kind__in=[Message.CLARIFY, Message.STAFF], created_at__lte=hi)
+                  .select_related("user__member", "user__contact__operator", "user__contact__member").order_by("-created_at")[:10]):
+            if m.user_id and _clarifies(m) and not unbound_staff(m.user) and staff_doer(m.user) is not None:
+                who = staff_doer(m.user)
+                break
+        if who is None:
+            continue
+        try:
+            t = owner_task(q, who, f"clarified:{who.name}", tg)
+        except Exception:  # noqa: BLE001 — bitta savol xatosi qolganlarini to'xtatmasin
+            log.exception("clarified task failed: %s", q.pk)
+            continue
+        if t is not None:
+            log.info("AN50: savol %s — aniqlashtirgan %s ga vazifa", q.pk, who.name)
+            out.append(t)
+    return out
+
+
 def maybe_create(q, d, tg=None, force=None):
     """Javobdan keyin chaqiriladi (jonli rejim). remind — darhol eslatadi (tg — bot klienti); account — navbatga qo'yadi.
     force — (kerak, ijrochi, sabab): qaror allaqachon aniq (owner_task)."""

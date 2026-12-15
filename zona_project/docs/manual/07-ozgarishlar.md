@@ -13,6 +13,7 @@
 
 ## 2026-12-15
 
+- **Aniqlashtirilgan savol vazifasiz qolmaydi (AN50).** Ichki xodim aniqlashtirgan savol 30 daqiqadan keyin ham ochiq va vazifasiz bo'lsa — o'sha xodimga vazifa (`clarified:`). Tashqi jamoa aniqlashtirgan yoki agent yopgan bo'lsa — yo'q.
 - **Ochiq vazifa bor muammo — qisqa javob, vazifa bitta (AN57).** Agentning 24 soat ichidagi xuddi shu muammosi vazifasi ochiq bo'lsa, bot ko'rsatmani qayta yozmaydi; faqat «Код: UZ-…» xabari so'ralgan kodga javob; PRBC'da ochiq vazifaning bot yozuvi «yuborildi»ga qaytadi.
 - **Ommaviy holat (AN57).** Bir guruhda bir standart bo'yicha 60 daqiqada 3+ savol — bitta vazifa, qisqa «ommaviy holat» javobi. Sozlamalar → Bot va guruhlar: oyna va son (0 — o'chiq).
 - **Support bot — begona rasm savolga yopishmaydi (AN71).** Boshqa agentning reply rasmi alohida savol; vazifaga faqat savol egasining

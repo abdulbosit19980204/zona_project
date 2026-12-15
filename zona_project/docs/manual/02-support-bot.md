@@ -488,6 +488,7 @@ qilgan hisoblanadi («vazifasiz ichki ish» hisobotida va hisob vazifasida u).
 xodim (masalan Saidabror) «агент код?», «qaysi tochka?» kabi aniqlovchi javob yozsa — u savolni **qabul qilgan** hisoblanadi: savolda
 mas'ul bo'lib belgilanadi va unga **vazifa** ochiladi (sabab `picked:…`). Tashqi jamoa xodimining aniqlovchi savoli, savol allaqachon
 vazifali, «hal bo'ldi» yoki bot o'zi javob bergan bo'lsa — vazifa ochilmaydi (u holda vazifa xodimning yakuniy javobida); ichki toifa egasi bor yoki toifasiz savolda — avvalgidek (toifa egasiga / xodimning yakuniy javobida).
+**Aniqlashtirilgan, lekin 30 daqiqada hal bo'lmagan savol (AN50, 15.12).** Ichki xodim (tashqi jamoa emas) savolga aniqlovchi savol yozgan («qaysi baza?», «Код тт?», «Nima muammo») va **30 daqiqadan keyin** ham savol uzatilgan holatda, yopilmagan va vazifasiz bo'lsa — bot daqiqalik tekshiruvda oxirgi aniqlashtirgan xodimga vazifa ochadi (sabab `clarified:<ism>`; umumiy IT support akkauntida — uning operatori). Savolning vazifasi allaqachon bo'lsa — yangi vazifa yo'q, xodim xabari PRBC vazifasiga izoh bo'lib tushadi. Tashqi jamoa (Pro-target) aniqlashtirgan, agent «rahmat» / 👍 bilan yopgan, xodim faqat yo'naltirgan («супервайзерга мурожаат қилинг») yoki test guruh bo'lsa — vazifa ochilmaydi. 15.12 13:15 dan oldingi aniqlashtirishlarga orqaga vazifa ochilmaydi.
 
 Qolgan vazifa sozlamalari — [PRBC sozlamalari](/docs/prbc#sozlamalar).
 

@@ -3487,6 +3487,11 @@ class BotWorker(threading.Thread):
                 resolution.followups(client, bot_id=self.bot_id)
             except Exception:  # noqa: BLE001
                 log.exception("resolution followups failed")
+            try:  # AN50: ichki xodim aniqlashtirgan savol 30 daqiqadan keyin ham ochiq va vazifasiz — unga vazifa
+                from . import tasks as _t
+                _t.clarified_due(client, bot_id=self.bot_id)
+            except Exception:  # noqa: BLE001
+                log.exception("clarified tasks failed")
             try:  # aniqlovchi savolga 15 daqiqa javob yo'q — xodimga (L1-2)
                 from . import clarify
                 clarify.timeouts(Handler(Bot.objects.get(pk=self.bot_id), client, executor=getattr(self, "pool", None)))
