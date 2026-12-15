@@ -13,6 +13,10 @@
 
 ## 2026-12-15
 
+- **«PRBC yuklanmadi» — bitta hodisa vazifasi (AN74).** «Не удалось загрузить PRBC / ERR_CONNECTION_RESET» 30 daqiqa ichida bir nechta agentda — bitta vazifa, keyingilari unga takror.
+- **Moderatsiyani kutayotgan nuqtaga vazifa yo'q (AN72 (a)).** «Moderatsiyaga yuborildi» javobidan keyin 60 daqiqa ichida «hali ko'rinmadi» — kartada «(1C tomoni)» qisman belgisi bo'lsa ham Saidabrorga vazifa ochilmaydi.
+- **Hisob vazifasi ijrochisi — javob bergan xodimning o'zi (AN73).** Toifasiz savolga Saidabror javob bersa, vazifa endi Xusniddinga emas, Saidabrorga; umumiy IT support akkaunti javobida — avvalgidek.
+- **Hisob vazifasi yopilishi — «hal bo'ldi» emas (AN75).** Xodim guruhda javob bergani uchun yopilgan `answered:` vazifa savolni yopmaydi: savol egasidan «hal bo'ldimi?» so'raladi, «hal bo'lmadi» — vazifa qayta ochiladi.
 - **Aniqlashtirilgan savol vazifasiz qolmaydi (AN50).** Ichki xodim aniqlashtirgan savol 30 daqiqadan keyin ham ochiq va vazifasiz bo'lsa — o'sha xodimga vazifa (`clarified:`). Tashqi jamoa aniqlashtirgan yoki agent yopgan bo'lsa — yo'q.
 - **Ochiq vazifa bor muammo — qisqa javob, vazifa bitta (AN57).** Agentning 24 soat ichidagi xuddi shu muammosi vazifasi ochiq bo'lsa, bot ko'rsatmani qayta yozmaydi; faqat «Код: UZ-…» xabari so'ralgan kodga javob; PRBC'da ochiq vazifaning bot yozuvi «yuborildi»ga qaytadi.
 - **Ommaviy holat (AN57).** Bir guruhda bir standart bo'yicha 60 daqiqada 3+ savol — bitta vazifa, qisqa «ommaviy holat» javobi. Sozlamalar → Bot va guruhlar: oyna va son (0 — o'chiq).

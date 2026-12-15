@@ -127,6 +127,15 @@ ADMIN_ERR_RX = re.compile(r"ошибка\s*\d+\s*[:.]?\s*обратитесь\s+
 _ERR_CODE_RX = re.compile(r"ошибка\s*(\d+)\s*[:.]?\s*обратитесь", re.I)
 
 
+# AN74 (PM 14.12 17:00): PRBC mini-ilova ochilmadi — «Не удалось загрузить PRBC … net::ERR_CONNECTION_RESET» (30355 HEINZ, 30367 J&J)
+PRBC_LOAD_RX = re.compile(r"(?i)не\s*удалось\s+загрузить\s+prbc|err_connection_reset")
+
+
+def outage_key(ocr, text=""):
+    """Bir vaqtda ko'p agentda chiqadigan servis uzilishi ekrani kaliti («prbc_load») yoki "" (AN74)."""
+    return "prbc_load" if PRBC_LOAD_RX.search(f"{ocr or ''}\n{text or ''}") else ""
+
+
 def admin_error_key(ocr):
     """Ekrandagi «Ошибка NN … обратитесь к администратору» xatosi kaliti («err95» / «cover») yoki "" — ommaviy xato (AN62 (c))."""
     if not ADMIN_ERR_RX.search(ocr or ""):

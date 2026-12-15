@@ -649,6 +649,12 @@ def _close_support(conn, t):
     sync = dict(t.sync or {})
     if sync.get("redirected"):
         return  # AN62 (d1): tashqi jamoaga yo'naltirilgani uchun yopildi — savol ochiq, guruhga «bajarildi» yozilmaydi
+    from support.tasks import ANSWERED_REASON
+    if (st.reason or "").startswith(ANSWERED_REASON) and not sync.get("reopened_for"):
+        # AN75 (30465 / TASK-3931): hisob vazifasi xodim guruhda javob bergani uchun yopiladi — bu yechim emas («chiqib qayta kirib
+        # tekshirib koring»). Savol «hal bo'ldi» qilinmaydi: odatdagi tasdiq yo'li (confirm_after → savol egasidan «hal bo'ldimi?»);
+        # «hal bo'lmadi» desa — vazifa qayta ochiladi (control.push_status), shundan keyingi Done — odatdagi vazifa kabi
+        return
     already = sync.get("pushed") == "done"  # savol guruhda hal bo'lgani uchun biz yopdik — guruhga qayta yozilmaydi
     if conn.notify_done and q0 is not None and not already and "done" not in (sync.get("notified") or []):
         if notify_group(st, done_text(t, q0.lang)):  # guruhdagi savolga: bajarildi + izohlar

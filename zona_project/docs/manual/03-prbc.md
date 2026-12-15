@@ -200,9 +200,11 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   operatori) yoki toifa egasiga vazifa (toifa egasi tashqi jamoa bo'lsa — yo'q).
 - **Xodim javob berib yopgan savol (AN35)** — bot javob bergan yoki Pro-target toifali bo'lsa ham, ichki xodimning ish javobidan keyin
   hisob vazifasi (Done) ochiladi, ijrochi — ishni qilgan xodim (batafsil — «Support bot» bobida).
+  Hisob vazifasining Done holati savolni «hal bo'ldi» qilmaydi — savol egasidan «hal bo'ldimi?» so'raladi; «hal bo'lmadi» — vazifa qayta ochiladi (AN75).
 - **Jonli kartada 1C tomoni kamchiligi** («Нет кода в СоответствиеТиповТРТ_Протаргет», «(сторона 1С)») — ish Pro-target'niki
   emas: javobdagi «Проверит Pro-target» o'rniga 1C tomoni mas'uli (Sozlamalar → toifa egalari, «onec_side»; standart —
   «Narx» toifasi egasi, Saidabror); agent «chiqmadi / не появилось» desa — unga vazifa.
+  **Istisno — moderatsiyani kutish (AN72 (a), 15.12):** javob moderatsiya kabi tashqi jamoa ishi bo'lgan, vazifa ochmaydigan yozuvdan bo'lsa (masalan, «Yangi nuqta moderatsiyaga yuborildi», mas'ul Pro-target) va agent javobdan keyin **60 daqiqa ichida** «hali ko'rinmadi» deb yozsa («Хали куринмади», «ещё не появилась», «не видно») — kartada «ProTarget: Qisman … (1C tomoni)» bo'lsa ham vazifa ochilmaydi (moderatsiya 1 soatgacha davom etadi). 60 daqiqadan keyin yoki boshqa mazmundagi davom xabarida (masalan, hudud nomi) — yuqoridagidek.
   Belgi faqat **bot kartasidagi 1C izohi** (qavs ichida «(1C tomoni)» / «(сторона 1С)» yoki 1C ichki matni); standart javobning
   shartli jumlasi («…1C tomonini Saidabror tekshiradi») 1C tomoni belgisi emas (AN49, 04.12).
 - **Pro-target standarti — vazifa yo'q (AN49, 04.12).** Yetkazish / zakaz savoliga mos kelgan standartning mas'uli Pro-target (EXT)

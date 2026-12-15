@@ -328,6 +328,31 @@ def _mass_error(q):
     return None
 
 
+OUTAGE_MIN = 30
+
+
+def _outage(q):
+    """AN74: 30355 (11:12, HEINZ) va 30367 (11:35, J&J) — bir xil «Не удалось загрузить PRBC — ERR_CONNECTION_RESET», ikki guruh, ikki vazifa
+    (TASK-3888, TASK-3894). OUTAGE_MIN ichida xuddi shu uzilish ekrani bilan ochilgan ochiq vazifa (istalgan guruh, boshqa agent ham) —
+    bitta hodisa: keyingilari unga takror (PRBC izohi «🔁 … endi N agentda»)."""
+    from . import systems
+    key = systems.outage_key(q.ocr_text or "", q.text or "")
+    if not key or q.kind != Message.QUESTION:
+        return None
+    since = (q.created_at or timezone.now()) - timezone.timedelta(minutes=OUTAGE_MIN)
+    qs = (SupportTask.objects.filter(message__created_at__gte=since, message__bot_id=q.bot_id)
+          .exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED]).exclude(message_id=q.pk)
+          .select_related("message").order_by("created_at"))
+    if q.group_id and q.group.is_test:
+        return None
+    for t in qs[:30]:
+        m = t.message
+        if m.resolution != Message.YES and not (m.group_id and m.group.is_test) \
+                and systems.outage_key(m.ocr_text or "", m.text or "") == key:
+            return t
+    return None
+
+
 def _same_topic(q, d):
     """Shu odamning 24 soat ichidagi SHU HOLATI bo'yicha vazifasi (mavjud vazifaga izoh) yoki None (yangi vazifa).
 
@@ -757,7 +782,7 @@ def maybe_create(q, d, tg=None, force=None):
                 return prev
         need, assignee, reason = force or decide_task(q, d)
         if not need:
-            prev = _second_screen(q) or _mass_error(q) or _mass_task(d)
+            prev = _second_screen(q) or _mass_error(q) or _mass_task(d) or _outage(q)
             if prev:
                 # vazifa kerak emas (mas'ul topilmadi / EXT), lekin shu odamning shu muammosi bo'yicha vazifa hozirgina ochilgan —
                 # ikkinchi skrinshot o'sha vazifaga izoh va fayl (28824 → TASK-3434, AN24)
@@ -770,7 +795,8 @@ def maybe_create(q, d, tg=None, force=None):
             return None
         if hasattr(q, "task"):
             return q.task
-        prev = _same_topic(q, d) or _mass_error(q) or _mass_task(d)  # AN62 (c) / AN57: boshqa agentda xuddi shu holat — bitta vazifa
+        # AN62 (c) / AN57 / AN74: boshqa agentda xuddi shu holat — bitta vazifa
+        prev = _same_topic(q, d) or _mass_error(q) or _mass_task(d) or _outage(q)
         if prev:
             SupportTask.objects.filter(pk=prev.pk).update(duplicates=list(dict.fromkeys([*(prev.duplicates or []), q.pk]))[-50:])
             return prev

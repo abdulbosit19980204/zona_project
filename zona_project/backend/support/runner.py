@@ -78,6 +78,27 @@ NUDGE_TEXT = {"uz": "⏰ {who} — agent javob kutyapti: savol {ago} oldin yozil
               "ru": "⏰ {who} — агент ждёт ответа: вопрос задан {ago} назад ({at})."}
 
 
+MODERATION_WAIT_MIN = 60  # AN72 (a): moderatsiya kartasi «qo'lda tasdiqlansa 1 soatgacha» deydi
+NOT_SEEN_RX = re.compile(r"(?i)(к[уў]рин\w*ма|ko.?rin\w*ma|не\s+(видн|вид[иеа]т|появ|отобра)|не\s+вижу|ещ[её]\s+нет|"
+                         r"пока\s+нет|hali\s+(yo.?q|chiqma)|хали\s+(й[ўу]қ|йук|чиқма|чикма))")
+
+
+def ext_wait(root, now=None):
+    """AN72 (a): 30432 — tashqi jamoa ishi bo'lgan, vazifa ochmaydigan yozuv (moderatsiyaga yuborildi, mas'ul Pro-target) javobidan keyin
+    MODERATION_WAIT_MIN ichida «Хали куринмади» — kutish: kartadagi «ProTarget: Qisman … (1C tomoni)» belgisi bo'lsa ham 1C tomoni
+    egasiga vazifa ochilmaydi (3 daqiqada TASK-3910 Saidabrorga ketgan edi). Muddatdan keyin — avvalgidek."""
+    e = root.entry if root.entry_id else None
+    if e is None or e.creates_task or not e.responsible_id or e.responsible.level != "EXT":
+        return False
+    at = root.answered_at or root.created_at
+    if at is None or (now or timezone.now()) - at >= timezone.timedelta(minutes=MODERATION_WAIT_MIN):
+        return False
+    # faqat «hali ko'rinmadi» shikoyati (AN36: 28877 «Навоий sr3» — ma'lumot, kartadagi 1C tomoni egasiga vazifa avvalgidek)
+    last = (Message.objects.filter(question=root, kind=Message.INFO, user_id=root.user_id).order_by("-created_at")
+            .values_list("text", flat=True).first())
+    return bool(last and NOT_SEEN_RX.search(last))
+
+
 def not_solved_task(q, tg=None):
     """AN9 (b): agent «hal bo'lmadi» dedi, vazifa yo'q — handler (ichki xodim) yoki toifa egasiga vazifa; EXT bo'lsa yo'q."""
     try:
@@ -89,8 +110,8 @@ def not_solved_task(q, tg=None):
         if h is not None and h.is_staff:
             # umumiy akkaunt (@IT_StarGroup) — operatori (AN35 (3), 29017); keyin xodimning o'zi / kontakt jamoasi
             member = (h.contact.operator if h.contact_id and h.contact.operator_id else None) or                 (h.member if h.member_id else (h.contact.member if h.contact_id else None))
-        if member is None and engine.ONEC_SIDE_RX.search(q.answer_text or ""):
-            member = engine.onec_side_owner()  # kartada 1C tomoni kamchiligi — toifadan oldin (AN16)
+        if member is None and engine.ONEC_SIDE_RX.search(q.answer_text or "") and not ext_wait(q):
+            member = engine.onec_side_owner()  # kartada 1C tomoni kamchiligi — toifadan oldin (AN16); moderatsiya kutishida — yo'q (AN72 a)
         if member is None and q.category:
             member = engine.category_owner(q.category, group=q.group if q.group_id else None)
         if member is None or getattr(member, "level", "") == "EXT" or getattr(member, "is_team", False) and not member.telegram:
@@ -924,7 +945,9 @@ class Handler:
                 p = m or (user.contact.member if user.contact_id else None)
                 if not it and (p is None or p.level == "EXT"):
                     return None
-                owner = self._bare_owner(q)
+                # AN73 (30390 «☑️», 30439 «Buni qayta tekwiring»): javobni o'zi yozgan ichki xodim (umumiy akkaunt emas) — ijrochi o'zi;
+                # toifasiz savolda «egasi» (aniqlashtirgan / IT support operatori) faqat umumiy akkaunt javobida
+                owner = (None if it else tasks.staff_doer(user)) or self._bare_owner(q)
                 return tasks.owner_task(q, owner, f"{tasks.ANSWERED_REASON}{owner.name}", self.tg) if owner is not None else None
             # AN35 (PM 02.12 17:30): bot javob bergan / EXT toifali savolni ham ichki xodim yopsa — ijrochi ishni qilgan xodim
             # (toifa egasi emas; umumiy akkauntda — operator). «Проверьте», «☑️» — yakun; va'da («Hozir tekshiraman») — vazifa ochiq
@@ -1469,7 +1492,7 @@ class Handler:
             return d
         dd = engine.Decision("", root.entry if root.entry_id else None, 0, "", True, [])
         engine.apply_owner(dd, root.text or "", root.ocr_text or "")
-        if engine.ONEC_SIDE_RX.search(root.answer_text or ""):
+        if engine.ONEC_SIDE_RX.search(root.answer_text or "") and not ext_wait(root):
             m = engine.onec_side_owner()
             if m is not None:
                 dd.responsible, dd.owner = [engine._person(m)], True

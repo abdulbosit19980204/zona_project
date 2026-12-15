@@ -65,8 +65,10 @@ class BareTaskTests(Team, FixBase):
         q = self.question("Ishlamayapti bugun hech narsa")
         self.staff(q, "qaysi bo'limda?", self.u_said, Message.CLARIFY)
         self.assertEqual(self.reply(q, self.u_it, "Endi qayta kirib ko'ring").reason, "answered:Saidabror")
-        q = self.question("Yana ishlamayapti ertalabdan beri")                       # aniqlashtirish yo'q — IT support operatori
-        self.assertEqual(self.reply(q, self.u_said, "Qayta kirib ko'ring, ochildi").reason, "answered:Xusniddin")
+        q = self.question("Yana ishlamayapti ertalabdan beri")                       # AN73: o'zi javob bergan ichki xodim — o'zi
+        self.assertEqual(self.reply(q, self.u_said, "Qayta kirib ko'ring, ochildi").reason, "answered:Saidabror")
+        q = self.question("Yana ochilmayapti kechqurundan beri")                     # umumiy akkaunt, aniqlashtirish yo'q — IT operatori
+        self.assertEqual(self.reply(q, self.u_it, "Qayta kirib ko'ring, ochildi").reason, "answered:Xusniddin")
         q = self.question("Printer omborda ulanmadi kecha kechqurun")                 # aniqlashtirgan — tashqi jamoa
         self.staff(q, "skrinshot bormi?", self.u_eldar, Message.CLARIFY)
         self.assertEqual(self.reply(q, self.u_it, "Endi qayta kirib ko'ring").reason, "answered:Xusniddin")
