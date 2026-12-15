@@ -202,6 +202,18 @@ def assignee_ids_for(username, conn=None):
         ids = list(qs.values_list("prbc_user", flat=True).distinct()[:2])
         if len(ids) == 1:
             return ids
+    # AN52 (a): jamoa kontakti (29627 → @Alisher_1c_prog, «Dasturchilar jamoasi»): xodim kartasi yo'q — kontakt ismi PRBC'da yagona
+    # bo'lsa o'sha (XIDIROV ALISHER …); aks holda vazifa mavzu mas'uliga tushib, «bog'lanmagan ijrochi» ro'yxatida qolardi
+    from zona.models import TeamContact
+    c = (TeamContact.objects.filter(telegram__iexact=u) | TeamContact.objects.filter(telegram__iexact=f"@{u}")) \
+        .select_related("member").first()
+    if c and c.name and c.member.level != "EXT" and len(c.name.split()) >= 2:
+        qs = active
+        for part in c.name.split()[:3]:
+            qs = qs.filter(full_name__icontains=part)
+        ids = list(qs.values_list("prbc_user", flat=True).distinct()[:2])
+        if len(ids) == 1:
+            return ids
     return []
 
 

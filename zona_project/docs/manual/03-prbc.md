@@ -114,7 +114,11 @@ dasturchiga yuboring (qoidaga qo'shiladi).
   avtomatik o'sha xodimga o'tadi (PRBC'da «Ijrochi almashtirildi — …» izohi). Faqat @belgilash yoki «manga emas» —
   ijrochini almashtirmaydi. Qo'lda o'zgartirilgan ijrochiga tegilmaydi.
 - Telegram → PRBC moslash: xodim PRBC'dagi shaxsga bog'langan bo'lsa (1C xodimlari), sozlamadagi qo'lda moslash
-  yoki zona xodimi ismi PRBC'da yagona bo'lsa.
+  yoki zona xodimi ismi PRBC'da yagona bo'lsa. **Jamoa kontakti** (masalan «Dasturchilar jamoasi» — @Alisher_1c_prog) ham
+  kontakt ismi (ism + familiya) PRBC'da yagona bo'lsa topiladi (AN52); tashqi jamoa (Pro-target) kontaktlari — yo'q. Ikki odam
+  mos kelsa — taxmin qilinmaydi, vazifa mavzu mas'uliga tushadi va ertalabki hisobotda «PRBC'da bog'lanmagan ijrochi» qatorida
+  ko'rinadi — PRBC sozlamasida qo'lda moslang.
+- Savol o'z vazifasiga takror bo'lib yozilmaydi (qayta ochilgan savol o'z vazifasini topardi — ST228 / 29769, AN52).
 
 ## Loyiha: har guruh o'z loyihasiga
 

@@ -365,6 +365,8 @@ def _same_topic(q, d):
     since = timezone.now() - timezone.timedelta(hours=DEDUPE_HOURS)
     qs = SupportTask.objects.filter(created_at__gte=since, message__user=q.user, message__chat_id=q.chat_id) \
         .exclude(status=SupportTask.FAILED).select_related("message").order_by("-created_at")
+    if q.pk:
+        qs = qs.exclude(message_id=q.pk)  # AN52 (b): savolning o'z vazifasi — o'ziga takror emas
     try:  # PRBC'da bekor qilingan vazifaga takror ulanmaydi — yangi vazifa (AN9 a)
         from prbc.models import Task as PrbcTask
         qs = qs.exclude(pk__in=PrbcTask.objects.filter(status_category="cancelled", support_task__isnull=False)
@@ -843,6 +845,10 @@ def maybe_create(q, d, tg=None, force=None):
     force — (kerak, ijrochi, sabab): qaror allaqachon aniq (owner_task)."""
     try:
         from .engine import learnable_question
+        if hasattr(q, "task"):
+            # AN52 (b): ST228 — 29769 o'z vazifasiga takror bo'lib yozilgan edi (qayta ochilgan savol: _same_topic o'z vazifasini
+            # topardi). Savolning vazifasi bor — o'sha, takror yozilmaydi
+            return q.task
         if not force and q.user_id and not q.photo_file_id and not learnable_question(CMD_RE.sub("", q.text or "")):
             # «Тут тоже самое», «nma boldi» — yangi holat emas: shu odamning ochiq vazifasiga izoh bo'ladi
             prev = _same_topic(q, d)

@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **Jamoa kontakti PRBC'da ism bo'yicha topiladi (AN52).** «@Alisher_1c_prog» ga ochiladigan vazifa endi Alisherning o'ziga
+  (oldin — mavzu mas'uli Saidabror'ga); savol o'z vazifasiga takror bo'lib yozilmaydi.
 - **«Vazifasiz ichki ish» — Pro-target qilgan ish kirmaydi (AN51).** Xodim faqat «@Guzel_Taipova» deb yo'naltirgan yoki savolni
   Pro-target xodimi yopgan bo'lsa, savol ichki xodimga yozilmaydi.
 - **PRBC'da qayta ochilgan vazifa botda ham ochiq; ijrochi almashsa — botda ham; «kim yopdi» (AN56).** Bot yopgan vazifa endi
