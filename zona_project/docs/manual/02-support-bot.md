@@ -402,7 +402,8 @@ yuborsa — u o'sha savolga qo'shilmaydi, alohida savol bo'ladi (masalan, modera
 bo'ladi» deb yozsa va uning shu guruhda 48 soat ichida ochiq (uzatilgan, «hal bo'lmadi» yoki «xato» belgilangan) savoli bo'lsa — bu yangi
 savol emas: xabar o'sha savolga qo'shiladi (PRBC vazifasiga izoh bo'lib tushadi), mas'ulga bitta eslatma ketadi, vazifa yo'q bo'lsa —
 ochiladi (EXT emas), «tushunarsiz» so'rovi yuborilmaydi. «Hal bo'lmadi» bosilganidan keyin 30 daqiqa ichida o'sha mavzuda (umumiy so'z
-yoki toifa) qayta yozish ham shunday.
+yoki toifa) qayta yozish ham shunday. Uzatilgan savol egasining keyingi **ma'lumot / chaqiriq** xabari («Aloo», ism va telefon, faqat
+`@xodim`) ham — ertasi kuni bo'lsa ham (48 soatgacha) — o'sha savolga qo'shiladi (AN54 (d)); agent `@ichki xodim` yozsa — unga vazifa.
 **Yetkazish marshruti xatosi (AN60, 15.12).** Ekranda «Не найдены активные маршруты доставки» yoki uning inglizcha ko'rinishi
 («Delivery routes were found only on warehouses … Check warehouse mapping») bo'lsa — bot yetkazish marshruti standartini beradi (mas'ul
 Saidabror, vazifa), «Ошибка при отправке заказа» yoki «Заказ остался в Корзине» ni emas; toifa — yetkazish.

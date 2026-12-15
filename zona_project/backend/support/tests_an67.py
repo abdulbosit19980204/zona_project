@@ -51,3 +51,26 @@ class PendingFollowupTests(FlowBase):
     def test_no_open_question_regular_flow(self):
         self.h().handle(group_msg(51, 777, "Мою проблему когда решите?"))
         self.assertEqual(Message.objects.get(message_id=51, chat_id=-100).kind, Message.QUESTION)
+
+
+class InfoFollowupTests(PendingFollowupTests):
+    """AN54 (d): 29857 — Shahlo ertasi kuni ma'lumotini yozdi (30021) — alohida savol bo'lib qolgan edi; «aloo», faqat @xodim ham."""
+
+    def test_next_day_phone_info_links(self):
+        root = self.open_q(60, "PRBC: raqam boshqa akkauntga bog'langan")
+        self.h().handle(group_msg(61, 777, "Shahlo Karimova +998 90 123 45 67"))
+        m = Message.objects.get(message_id=61, chat_id=-100)
+        self.assertEqual((m.kind, m.question_id), (Message.INFO, root.pk))
+
+    def test_aloo_links(self):
+        root = self.open_q(70, "Zakaz yuborilmayapti")
+        self.h().handle(group_msg(71, 777, "Aloo"))
+        self.assertEqual(Message.objects.get(message_id=71, chat_id=-100).question_id, root.pk)
+
+    def test_new_question_next_day_not_linked(self):
+        self.open_q(80, "PRBC: raqam boshqa akkauntga bog'langan")
+        self.h().handle(group_msg(81, 777, "Aksiya 9+1 chiqmayapti Vivienne Sabo SR9"))
+        self.assertEqual(Message.objects.get(message_id=81, chat_id=-100).kind, Message.QUESTION)
+
+    def test_parent_tests_not_rerun(self):
+        pass

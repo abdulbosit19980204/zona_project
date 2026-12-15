@@ -289,6 +289,9 @@ PENDING_RX = re.compile(r"(?i)когда\s+(?:реш|сдела|будет|от�
                         r"ответа\s+нет|не\s+ответил|никто\s+не\s+(?:ответ|отвеч)|до\s+сих\s+пор\s+не")
 PENDING_HOURS = 48
 NOT_SOLVED_MIN = 30
+# AN54 (d): uzatilgan savol egasining keyingi xabari — ma'lumot, chaqiriq: «aloo», ism / telefon, faqat @xodim (30021 → 29857, 29986 → 29831)
+INFO_ONLY_RX = re.compile(r"(?i)^\s*(?:a+l+o+|а+л+о+)(?!\w)|(?:\+?998|(?<!\d)9\d)[\s\-]?\d{2}[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)")
+MENTION_ONLY_RX = re.compile(r"^\s*(?:@\w{4,32}[\s,]*)+$")
 
 
 def _topic(text):
@@ -314,6 +317,11 @@ def pending_root(bot, chat_id, user, text, photo=False, now=None):
              .order_by("-created_at").first())
         if q is not None:
             return q
+    if t and not photo and (INFO_ONLY_RX.search(t) or MENTION_ONLY_RX.match(t)) and not engine.learnable_question(t):
+        q = (base.filter(status=Message.ESCALATED, created_at__gte=now - timezone.timedelta(hours=PENDING_HOURS))
+             .exclude(resolution=Message.YES).order_by("-created_at").first())
+        if q is not None:
+            return q  # AN54 (d): ma'lumot / chaqiriq — o'sha ochiq savolga
     q = (base.filter(resolution=Message.NO, resolved_at__gte=now - timezone.timedelta(minutes=NOT_SOLVED_MIN))
          .order_by("-created_at").first())
     if q is None or not (t or photo):

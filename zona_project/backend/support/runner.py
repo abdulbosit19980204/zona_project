@@ -1113,6 +1113,9 @@ class Handler:
         act = conversation.REOPEN if root.status == Message.ANSWERED else conversation.ATTACH
         info = self.on_followup(msg, group, user, text, photo, root, act, mode)
         root.refresh_from_db()
+        if "@" in (text or "") and not hasattr(root, "task"):
+            self._mention_task(root, text)  # AN60 / AN62 (a): agent savoliga javoban «@StargroupSaid» — o'sha ichki xodimga vazifa
+            root.refresh_from_db()
         if not hasattr(root, "task"):
             not_solved_task(root, self.tg)
             root.refresh_from_db()
