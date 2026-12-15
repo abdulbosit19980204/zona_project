@@ -128,12 +128,24 @@ _ERR_CODE_RX = re.compile(r"ошибка\s*(\d+)\s*[:.]?\s*обратитесь"
 
 
 # AN74 (PM 14.12 17:00): PRBC mini-ilova ochilmadi — «Не удалось загрузить PRBC … net::ERR_CONNECTION_RESET» (30355 HEINZ, 30367 J&J)
-PRBC_LOAD_RX = re.compile(r"(?i)не\s*удалось\s+загрузить\s+prbc|err_connection_reset")
+# AN63: 30146 «Ошибка. Не удалось загрузить PRBC. net::ERR_QUIC_PROTOCOL_ERROR» — ham shu (Telegram ichidagi brauzer xatosi)
+PRBC_LOAD_RX = re.compile(r"(?i)не\s*удалось\s+загрузить\s+prbc|net::\s*err_[a-z_]+|err_connection_reset")
 
 
 def outage_key(ocr, text=""):
     """Bir vaqtda ko'p agentda chiqadigan servis uzilishi ekrani kaliti («prbc_load») yoki "" (AN74)."""
     return "prbc_load" if PRBC_LOAD_RX.search(f"{ocr or ''}\n{text or ''}") else ""
+
+
+# AN69 (PM 14.12 10:00): 30307 — PRBC mini-ilova «Заполните профиль … Выполнено 0 из 2 … Номер телефона … E-mail» — agent profilni
+# to'ldirmagan (javob ekranning o'zida); umumiy «qaysi ilovada qo'shyapsiz?» FAQ (2435) va Xusniddinga vazifa — ortiqcha
+PROFILE_FILL_RX = re.compile(r"(?i)заполн\w*\s+профил")
+PROFILE_DONE_RX = re.compile(r"(?i)выполнено\s*\d+\s*из\s*\d+")
+
+
+def profile_fill(ocr):
+    """PRBC «Заполните профиль» ekrani (bajarilgan qadamlar hisobi bilan) — AN69."""
+    return bool(PROFILE_FILL_RX.search(ocr or "") and PROFILE_DONE_RX.search(ocr or ""))
 
 
 def admin_error_key(ocr):

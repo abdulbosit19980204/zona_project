@@ -29,6 +29,19 @@ SHORT_RX = re.compile(r"недостаточно\s+остат|not\s+enough\s+sto
 PRODUCT_RX = re.compile(r"tovar|товар|mahsulot|продукт|артикул|artikul|позици", re.I)
 MISSING_RX = re.compile(r"chiqma|chikma|ko.?rinma|korinma|\byo.?q\b|\bнет\b|нету|не\s+(вид|отобр|показ|выход|наход)|отсутств|"
                         r"пропал|tushma", re.I)
+# AN65 (PM 12.12 10:00): 30221 «Можете этот заказ удалить что бы товар мне показывалась в остатках» — zakazni o'chirish so'rovi, qoldiq
+# savoli emas (bot qoldiqni yozib bergan edi). «Заказ отменен» (holat savoli) — bu emas
+ORDER_DELETE_RX = re.compile(
+    r"(?i)(заказ|zakaz|заказни|буюртма|buyurtma)\w*[\s\S]{0,40}?(удал(и|ит|я)\w*|отмени(те|ть)|o.?chir(ib|ing|ish|vor)\w*|"
+    r"учир(иб|инг|иш|вор)\w*|ўчир(иб|инг|иш)\w*|bekor\s*qil(ing|ib|ish)|бекор\s*[қк]ил(инг|иб|иш))|"
+    r"(удали(те|ть)|отмени(те|ть)|o.?chirib|учириб|ўчириб|bekor\s*qiling)[\s\S]{0,25}?(заказ|zakaz|буюртма|buyurtma)")
+
+
+def order_delete(text):
+    """Agent zakazni o'chirish / bekor qilishni so'rayapti (AN65) — qoldiq tekshiruvi ishlamaydi, savol mas'ulga."""
+    return bool(ORDER_DELETE_RX.search(text or ""))
+
+
 _warming = threading.Lock()
 
 
@@ -161,6 +174,8 @@ def is_missing_product(text):
 
 def handle(text, ocr="", lang="uz", asked=False):
     """(matn, escalate) / ("ask", matn) / None. 1C ulanmagan yoki kesh isitilmagan — None (oddiy oqim)."""
+    if order_delete(text):
+        return None  # AN65: zakazni o'chirish so'rovi — qoldiq javobi emas
     shortage = is_shortage(text, ocr)
     if not shortage and not is_missing_product(text):
         return None

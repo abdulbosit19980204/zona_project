@@ -13,6 +13,9 @@
 
 ## 2026-12-15
 
+- **PRBC «net::ERR…» xatosi — Xusniddinga, «server» emas (AN63).** Mini-ilova yuklanmagan ekran kirish toifasiga o'tadi.
+- **Zakazni o'chirish so'roviga qoldiq javobi berilmaydi (AN65).** Savol mas'ulga o'tadi.
+- **«Заполните профиль» ekrani — standart bo'yicha, vazifasiz (AN69).** Standart bazaga qo'shilgach ishlaydi.
 - **«PRBC yuklanmadi» — bitta hodisa vazifasi (AN74).** «Не удалось загрузить PRBC / ERR_CONNECTION_RESET» 30 daqiqa ichida bir nechta agentda — bitta vazifa, keyingilari unga takror.
 - **Moderatsiyani kutayotgan nuqtaga vazifa yo'q (AN72 (a)).** «Moderatsiyaga yuborildi» javobidan keyin 60 daqiqa ichida «hali ko'rinmadi» — kartada «(1C tomoni)» qisman belgisi bo'lsa ham Saidabrorga vazifa ochilmaydi.
 - **Hisob vazifasi ijrochisi — javob bergan xodimning o'zi (AN73).** Toifasiz savolga Saidabror javob bersa, vazifa endi Xusniddinga emas, Saidabrorga; umumiy IT support akkaunti javobida — avvalgidek.

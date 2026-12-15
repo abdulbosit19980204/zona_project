@@ -1674,6 +1674,23 @@ def _admin_error_decision(templates, raw, lang, own):
     return d
 
 
+def _prbc_load_decision(templates, raw, lang, own):
+    """AN63 (30146 → 300 «Server ishlamayapti», TASK-3816 egasiga) / AN74 (1): PRBC mini-ilova yuklanmadi («Не удалось загрузить PRBC»,
+    «net::ERR_…») — kirish / PRBC ishi (Xusniddin). Triggerida «не удалось загрузить prbc» yoki «err_connection» bo'lgan standart bo'lsa —
+    u (mas'ul tasdiqlagach bazaga qo'shiladi); yo'q bo'lsa — kirish toifasi egasiga uzatiladi, server yozuvi berilmaydi."""
+    for e in templates:
+        trig = " ".join(e.triggers or []).lower()
+        if "не удалось загрузить prbc" in trig or "err_connection" in trig:
+            fields = extract_fields(e, raw)
+            return Decision("template", e, 95, render_answer(e, fields, lang), False, own(e), fields, e.status != Entry.APPROVED,
+                            note="PRBC yuklanmadi (ekran matni)")
+    m = category_owner("login")
+    resp = [_person(m)] if m is not None and getattr(m, "level", "") != "EXT" else []
+    d = Decision("", None, 0, "", True, resp, note="PRBC mini-ilova yuklanmadi (net::ERR) — kirish toifasi egasiga; standart yo'q")
+    d.owner = bool(resp)
+    return d
+
+
 def _image_only_topic(e, text, ocr):
     """AN68 (c): yozuv aksiya / to'lov mavzusida, savol matni ham, ekran matni (OCR) ham bu mavzuni aytmaydi — rasm o'xshashligi yetarli emas."""
     from . import systems
@@ -1739,6 +1756,14 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     from . import systems
     if systems.ADMIN_ERR_RX.search(ocr or "") and not (strong_text and match_template(text, templates)[0]):
         return _admin_error_decision(templates, raw, lang, own)  # AN62 (b): 174 emas — ombor qamrovi, Saidabror
+    if systems.outage_key(ocr) == "prbc_load" and not (strong_text and match_template(text, templates)[0]):
+        return _prbc_load_decision(templates, raw, lang, own)  # AN63: «server ishlamayapti» (300) emas — Xusniddin
+    if systems.profile_fill(ocr) and not (strong_text and match_template(text, templates)[0]):
+        pe = next((e for e in templates if "заполните профиль" in " ".join(e.triggers or []).lower()), None)
+        if pe is not None:  # AN69: standart (triggerida «Заполните профиль») — vazifasiz; yo'q bo'lsa — avvalgi yo'l
+            fields = extract_fields(pe, raw)
+            return Decision("template", pe, 95, render_answer(pe, fields, lang), False, own(pe), fields, pe.status != Entry.APPROVED,
+                            note="PRBC «Заполните профиль» (ekran matni)")
     if distinct and not strong_text and ocr:
         # ekranlar bir-biriga o'xshash bo'lishi mumkin (ProTarget xato oynalari: bir xil belgi va tugma), lekin ekrandagi
         # matn aniq boshqa holatni aytsa ("Token has been expired" ≠ "Inactive user account") — matn hal qiladi
@@ -2232,9 +2257,22 @@ ORDER_SYMPTOM_RX = re.compile(
     r"(yuborolmay|urolmay|ura\s*olmay|не\s*могу\s*(отправить|пробить|оформить))\w*\W{0,3}.{0,15}?(zakaz|заказ|buyurtma)", re.I)
 
 
+# AN69: 30307 «Не могу добавить новую точку» + PRBC «Заполните профиль» — sababi ekranda (matn umumiy FAQ 2435 ga olib borardi)
+POINT_SYMPTOM_RX = re.compile(
+    r"(не\s*(могу|получается|удается|удаётся)\s*добав\w*|не\s*добавля\w*|qo.?sh\w*\s*olmay|qo.?sholmay|qo.?shilmay|қўш\w*\s*олмая|"
+    r"dabavit\w*\s*(qil|kil)\w*ma|добавит\w*\s*(қил|кил)\w*ма)\W{0,3}.{0,25}?(точк|tochk|nuqta|нукта|нуқта|магазин|magazin|klient|клиент)|"
+    r"(нов\w*\s+точк|yangi\s+nuqta|янги\s+нуқта|точк\w*)\W{0,3}.{0,15}?(не\s*добавля|qo.?shilmay|qo.?sholmay)", re.I)
+
+
+# AN63: 30146 «Bot ishlamayabdi» + PRBC xato ekrani — matn umumiy («server ishlamayapti» FAQ'iga olib borardi), sababi ekranda
+BROKEN_SYMPTOM_RX = re.compile(r"(?i)ishlamay|ишламай|не\s*работа|ochilmay|очилмай|не\s*открыва|не\s*загружа|yuklanmay|юкланмай")
+
+
 def symptom_only(text):
-    """Savol matni faqat «zakaz o'tmayapti» alomati (sababni ekran aytadi) — rasm bilan kelsa OCR'siz tez javob berilmaydi (AN62 (b))."""
-    return bool(ORDER_SYMPTOM_RX.search(text or "")) and len(meaningful(text or "")) <= 6
+    """Savol matni faqat alomat («zakaz o'tmayapti», «yangi nuqta qo'sha olmayapman») — sababni ekran aytadi: rasm bilan kelsa OCR'siz tez
+    javob berilmaydi (AN62 (b), AN69)."""
+    t = text or ""
+    return bool(ORDER_SYMPTOM_RX.search(t) or POINT_SYMPTOM_RX.search(t) or BROKEN_SYMPTOM_RX.search(t)) and len(meaningful(t)) <= 6
 
 
 def ocr_contradicts(e, ocr):

@@ -78,6 +78,11 @@ NUDGE_TEXT = {"uz": "⏰ {who} — agent javob kutyapti: savol {ago} oldin yozil
               "ru": "⏰ {who} — агент ждёт ответа: вопрос задан {ago} назад ({at})."}
 
 
+def _order_delete(text):
+    from onec.stock import order_delete
+    return order_delete(text)
+
+
 MODERATION_WAIT_MIN = 60  # AN72 (a): moderatsiya kartasi «qo'lda tasdiqlansa 1 soatgacha» deydi
 NOT_SEEN_RX = re.compile(r"(?i)(к[уў]рин\w*ма|ko.?rin\w*ma|не\s+(видн|вид[иеа]т|появ|отобра)|не\s+вижу|ещ[её]\s+нет|"
                          r"пока\s+нет|hali\s+(yo.?q|chiqma)|хали\s+(й[ўу]қ|йук|чиқма|чикма))")
@@ -1732,6 +1737,9 @@ class Handler:
                     return q
                 if acc is not None:
                     d = acc
+            if d.stage == "ai" and not d.needs_human and d.entry is None and _order_delete(q.text):
+                # AN65: zakazni o'chirish so'rovi — AI javobi (qoldiq, umumiy maslahat) yechim emas: mas'ulga, «bot hal qildi» emas
+                d.needs_human, d.note = True, ("zakazni o'chirish so'rovi — mas'ulga (AN65). " + (d.note or ""))[:300]
             if mode == MODE_LIVE and not self.history:
                 d = mass_incident(q, d, self.settings)  # AN57: guruhda bir standart bo'yicha ≥ N savol — ommaviy holat
                 d = open_task_repeat(q, d)  # AN57 (a): 3-marta shu standart, vazifa ochiq — qisqa «TASK-… da»
