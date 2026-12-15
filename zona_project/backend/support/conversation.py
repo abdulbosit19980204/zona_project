@@ -292,6 +292,12 @@ NOT_SOLVED_MIN = 30
 # AN54 (d): uzatilgan savol egasining keyingi xabari — ma'lumot, chaqiriq: «aloo», ism / telefon, faqat @xodim (30021 → 29857, 29986 → 29831)
 INFO_ONLY_RX = re.compile(r"(?i)^\s*(?:a+l+o+|а+л+о+)(?!\w)|(?:\+?998|(?<!\d)9\d)[\s\-]?\d{2}[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}(?!\d)")
 MENTION_ONLY_RX = re.compile(r"^\s*(?:@\w{4,32}[\s,]*)+$")
+# AN57 (c): 30032 / 30041 «Код: UZ-00069590.» — bot 2371 javobida nuqta kodini so'ragan (30023 / 30037); kod xabari yangi savol va alohida
+# vazifa (TASK-3770) bo'lib ketgan. Faqat koddan iborat xabar + oxirgi javobida kod so'ralgan ochiq savol — o'sha savolning davomi
+CODE_ONLY_RX = re.compile(r"(?i)^\s*(?:код|kod|code)?\s*(?:тт|tt|точки|nuqta)?\s*[:：\-]?\s*UZ[-‐–\s]?\d{5,9}\s*[.!]?\s*$")
+CODE_ASK_RX = re.compile(r"(?i)код\w*\s+(?:торгов\w*\s+)?точк|nuqta\w*\s+kod|kod\w*\s*\(?\s*UZ|код\w*\s*\(?\s*UZ|"
+                         r"напишите\s+код|kodini\s+yoz|UZ-(?:…|\.\.\.)")
+CODE_ROOT_HOURS = 24
 
 
 def _topic(text):
@@ -322,6 +328,11 @@ def pending_root(bot, chat_id, user, text, photo=False, now=None):
              .exclude(resolution=Message.YES).order_by("-created_at").first())
         if q is not None:
             return q  # AN54 (d): ma'lumot / chaqiriq — o'sha ochiq savolga
+    if t and not photo and CODE_ONLY_RX.match(t):
+        q = (base.filter(status__in=[Message.ESCALATED, Message.ANSWERED], created_at__gte=now - timezone.timedelta(hours=CODE_ROOT_HOURS))
+             .exclude(resolution=Message.YES).order_by("-created_at").first())
+        if q is not None and CODE_ASK_RX.search(q.answer_text or ""):
+            return q  # AN57 (c): bot so'ragan nuqta kodi — o'sha savolning davomi
     q = (base.filter(resolution=Message.NO, resolved_at__gte=now - timezone.timedelta(minutes=NOT_SOLVED_MIN))
          .order_by("-created_at").first())
     if q is None or not (t or photo):

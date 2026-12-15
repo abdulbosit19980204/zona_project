@@ -35,6 +35,9 @@ class Settings(models.Model):
     ask_first_prompt = models.BooleanField("Jonli: kerakli ma'lumot yo'q bo'lsa avval uni so'rash", default=True)
     ask_timeout = models.PositiveIntegerField("Bot ma'lumot so'ragan savol: agent javob bermasa necha daqiqadan keyin mas'ulga o'tsin", default=10,
                                               db_default=10)
+    # AN57: bitta guruhda bitta standart (vazifa ochadigan) bo'yicha shu daqiqa ichida shuncha savol — ommaviy holat: bitta vazifa, qisqa javob
+    mass_window = models.PositiveIntegerField("Ommaviy holat: oyna (daqiqa)", default=60, db_default=60)
+    mass_count = models.PositiveIntegerField("Ommaviy holat: nechta savoldan (0 — o'chiq)", default=3, db_default=3)
     promo_add_short = models.BooleanField("Aksiya / skidka yoqish so'rovi: nuqta va tovar bo'lsa aksiya nomi so'ralmasin", default=False,
                                           db_default=False)
     card_next_step = models.BooleanField("PRBC kartasi: keyingi qadam (tashrif kuni bugun emas / marshrutda yo'q) — AN48, standart "

@@ -445,6 +445,12 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
           {field(t("t_askTimeout"), t("t_askTimeoutHint"),
             <Input type="number" min={1} max={240} value={f.ask_timeout} onChange={num("ask_timeout")}
               onBlur={blurSave("ask_timeout")} />)}
+          {field(t("t_massWindow"), t("t_massWindowHint"),
+            <Input type="number" min={5} max={1440} value={f.mass_window} onChange={num("mass_window")}
+              onBlur={blurSave("mass_window")} />)}
+          {field(t("t_massCount"), t("t_massCountHint"),
+            <Input type="number" min={0} max={50} value={f.mass_count} onChange={num("mass_count")}
+              onBlur={blurSave("mass_count")} />)}
           {sw("promo_add_short", t("t_promoShort"), t("t_promoShortHint"))}
           {sw("card_next_step", t("t_cardNext"), t("t_cardNextHint"))}
           {sw("contact_lookup", t("t_contacts"), t("t_contactsHint"))}

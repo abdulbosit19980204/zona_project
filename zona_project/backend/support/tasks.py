@@ -303,6 +303,12 @@ def _same_account_open(q, reason):
                 .order_by("created_at").values_list("pk", flat=True)[:10])
 
 
+def _mass_task(d):
+    """AN57: runner.mass_incident belgilagan ommaviy holat vazifasi (d.mass) yoki None."""
+    pk = getattr(d, "mass", 0) if d is not None else 0
+    return SupportTask.objects.filter(pk=pk).first() if pk else None
+
+
 MASS_ERR_MIN = 10
 
 
@@ -343,6 +349,15 @@ def _same_topic(q, d):
     text = CMD_RE.sub("", q.text or "").strip()
     fam = _family(q, d.entry if d is not None else None)
     for t in qs[:20]:
+        if t.status == SupportTask.DONE:
+            # AN57 (b): ST254 botda «done», PRBC'da TASK-3744 hamon In Progress — takror qo'shilgani hech kimga ko'rinmasdi. PRBC nusxasi ochiq
+            # bo'lsa — bot yozuvi «sent» ga qaytadi (takror izohi vazifaga tushadi); PRBC'da ham yopiq — avvalgidek (qayta ochish, AN9 a)
+            try:
+                from prbc.models import Task as PrbcTask
+                if PrbcTask.objects.filter(support_task=t, status_category__in=["new", "in_progress", "review"]).exists():
+                    SupportTask.objects.filter(pk=t.pk).update(status=SupportTask.SENT)
+            except Exception:  # noqa: BLE001
+                pass
         other = _family(t.message, t.entry)
         if fam and other and fam != other:
             continue  # boshqa toifa oilasi (yetkazish marshruti ≠ moderatsiya) — alohida holat (AN36 (3), 28963 → TASK-3473)
@@ -692,7 +707,7 @@ def maybe_create(q, d, tg=None, force=None):
                 return prev
         need, assignee, reason = force or decide_task(q, d)
         if not need:
-            prev = _second_screen(q) or _mass_error(q)
+            prev = _second_screen(q) or _mass_error(q) or _mass_task(d)
             if prev:
                 # vazifa kerak emas (mas'ul topilmadi / EXT), lekin shu odamning shu muammosi bo'yicha vazifa hozirgina ochilgan —
                 # ikkinchi skrinshot o'sha vazifaga izoh va fayl (28824 → TASK-3434, AN24)
@@ -705,7 +720,7 @@ def maybe_create(q, d, tg=None, force=None):
             return None
         if hasattr(q, "task"):
             return q.task
-        prev = _same_topic(q, d) or _mass_error(q)  # AN62 (c): boshqa agentda xuddi shu xato ekrani — bitta vazifa
+        prev = _same_topic(q, d) or _mass_error(q) or _mass_task(d)  # AN62 (c) / AN57: boshqa agentda xuddi shu holat — bitta vazifa
         if prev:
             SupportTask.objects.filter(pk=prev.pk).update(duplicates=list(dict.fromkeys([*(prev.duplicates or []), q.pk]))[-50:])
             return prev

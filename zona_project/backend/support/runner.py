@@ -171,6 +171,83 @@ def repeat_card(q, d):
     return True
 
 
+OPEN_TASK_SHORT = {"uz": "ℹ️ Bu muammo {code} vazifasida — {who} ko'rmoqda. Yangi nuqta bo'lsa, kodini (UZ-…) shu yerga yozing.",
+                   "ru": "ℹ️ Эта проблема уже в задаче {code} — ей занимается {who}. Если новая точка — напишите её код (UZ-…) сюда."}
+
+
+MASS_SHORT = {"uz": "ℹ️ Bu ommaviy holat — shu muammo bo'yicha {n} ta savol. {who} tekshirmoqda, vazifa {code}. Hal bo'lgach shu yerga yoziladi.",
+              "ru": "ℹ️ Это массовый случай — по этой проблеме уже {n} вопроса(ов). Проверяет {who}, задача {code}. Когда решится — напишем здесь."}
+
+
+def mass_incident(q, d, settings):
+    """AN57 (PM 09.12): 2371 «не найдены активные маршруты доставки» — 09.12 da bir guruhda 7 savol, 3 vazifa, bot bir xil ko'rsatmani
+    takrorladi (Said: «почти у всех ТТ?» — «Да»). Bitta guruhda bitta standart (creates_task) bo'yicha settings.mass_window daqiqada
+    ≥ settings.mass_count savol va birinchisining vazifasi ochiq — ko'rsatma qayta yozilmaydi: qisqa «ommaviy holat, <mas'ul> tekshirmoqda,
+    vazifa TASK-…»; yangi vazifa yo'q (o'sha vazifaga takror, d.mass); chegaraga yetgan birinchi marta mas'ul @ bilan chaqiriladi."""
+    if d is None or d.entry is None or d.needs_human or d.live or not d.entry.creates_task or not q.chat_id or q.stage == "ask":
+        return d
+    need, win = settings.mass_count or 0, settings.mass_window or 0
+    if need < 2 or win <= 0:
+        return d
+    from prbc.models import Task as PrbcTask
+
+    from .models import SupportTask
+    at = q.created_at or timezone.now()
+    prev = list(Message.objects.filter(chat_id=q.chat_id, kind=Message.QUESTION, entry_id=d.entry.pk,
+                                       created_at__gte=at - timezone.timedelta(minutes=win), created_at__lt=at)
+                .exclude(pk=q.pk).exclude(status=Message.IGNORED).values_list("pk", flat=True)[:50])
+    n = len(prev) + 1
+    if n < need:
+        return d
+    st = (SupportTask.objects.filter(message_id__in=prev).exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED])
+          .order_by("created_at").first())
+    if st is None:
+        return d
+    t = PrbcTask.objects.filter(support_task=st).first()
+    if t is not None and t.status_category not in ("new", "in_progress", "review", ""):
+        return d  # PRBC'da yopilgan — odatdagi yo'l
+    resp = d.entry.responsible if d.entry.responsible_id else None
+    who = resp.name if resp is not None else ((t.assignee if t is not None else "") or st.assignee or "mas'ul")
+    if n == need and resp is not None and resp.telegram:
+        who = f"{who} (@{resp.telegram.lstrip('@')})"  # chegaraga yetgan birinchi marta — mas'ulga bitta chaqiruv
+    code = t.code if t is not None and t.code else "PRBC"
+    d.text = MASS_SHORT["ru" if q.lang == "ru" else "uz"].format(n=n, who=who, code=code)
+    d.repeat, d.mass = 1, st.pk
+    d.note = (f"ommaviy holat (AN57): guruhda {n} ta savol {win} daqiqada — vazifa {code} ga takror. " + (d.note or ""))[:300]
+    return d
+
+
+def open_task_repeat(q, d):
+    """AN57 (a): 30006 … 30041 — bitta agent (E-Navoi SR1) 24 soatda 2371 bo'yicha 5 marta yozdi, bot ko'rsatmani yana 2 marta to'liq yozdi.
+    Shu agent + shu standart bo'yicha ochiq vazifa (asosiy savol + takrorlar ≥ 2) bo'lsa — uchinchisidan boshlab ko'rsatma qayta yozilmaydi:
+    qisqa «Bu muammo TASK-… da, <mas'ul> ko'rmoqda»; savol o'sha vazifaga takror (tasks._same_topic). Boshqa nuqta kodi — avvalgidek."""
+    if (d is None or d.entry is None or d.needs_human or d.live or not q.user_id or q.stage == "ask" or not d.entry.creates_task
+            or getattr(d, "mass", 0)):
+        return d
+    from prbc.models import Task as PrbcTask
+
+    from .models import SupportTask
+    from .tasks import _keys_of
+    at = q.created_at or timezone.now()
+    st = (SupportTask.objects.filter(message__user_id=q.user_id, message__chat_id=q.chat_id, entry_id=d.entry.pk,
+                                     created_at__gte=at - timezone.timedelta(hours=REPEAT_COMPLAINT_HOURS))
+          .exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED]).select_related("message").order_by("-created_at").first())
+    if st is None or 1 + len(st.duplicates or []) < 2:
+        return d
+    mine, theirs = _keys_of(q), _keys_of(st.message)
+    if mine and theirs and not mine & theirs:
+        return d  # boshqa nuqta — alohida holat
+    t = PrbcTask.objects.filter(support_task=st).first()
+    if t is not None and t.status_category not in ("new", "in_progress", "review", ""):
+        return d  # PRBC'da yopilgan — odatdagi yo'l (qayta ochish / yangi vazifa)
+    who = (d.entry.responsible.name if d.entry.responsible_id else "") or (t.assignee if t is not None else "") or st.assignee or "mas'ul"
+    code = t.code if t is not None and t.code else "PRBC"
+    d.text = OPEN_TASK_SHORT["ru" if q.lang == "ru" else "uz"].format(code=code, who=who)
+    d.repeat = 1
+    d.note = (f"takroriy (AN57): shu standart bo'yicha ochiq vazifa {code} — qisqa javob, savol takror. " + (d.note or ""))[:300]
+    return d
+
+
 def repeat_complaint(q, d):
     """M8: shu agentga shu standart 24 soatda necha marta berilgan: 1 — qisqa holat (jonli karta bo'lsa — o'zgarmaydi,
     karta yangi ma'lumot), ≥ 2 — mas'ulga (needs_human). Asl javob bilan bir xil matn uchinchi marta yuborilmaydi."""
@@ -1633,6 +1710,8 @@ class Handler:
                 if acc is not None:
                     d = acc
             if mode == MODE_LIVE and not self.history:
+                d = mass_incident(q, d, self.settings)  # AN57: guruhda bir standart bo'yicha ≥ N savol — ommaviy holat
+                d = open_task_repeat(q, d)  # AN57 (a): 3-marta shu standart, vazifa ochiq — qisqa «TASK-… da»
                 d = repeat_complaint(q, d)  # «Yana shuqa bo'lyapti» — bir xil standart qayta: mas'ulga (28652 → 28675)
             if d.claim and d.needs_human:
                 marks["claim"] = 1  # AI bajarilmagan ishni tasdiqlagan — javob o'rniga odamga (ertalabki hisobotda soni)

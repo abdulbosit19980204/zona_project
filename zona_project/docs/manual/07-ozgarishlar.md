@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **Ochiq vazifa bor muammo — qisqa javob, vazifa bitta (AN57).** Agentning 24 soat ichidagi xuddi shu muammosi vazifasi ochiq bo'lsa, bot ko'rsatmani qayta yozmaydi; faqat «Код: UZ-…» xabari so'ralgan kodga javob; PRBC'da ochiq vazifaning bot yozuvi «yuborildi»ga qaytadi.
+- **Ommaviy holat (AN57).** Bir guruhda bir standart bo'yicha 60 daqiqada 3+ savol — bitta vazifa, qisqa «ommaviy holat» javobi. Sozlamalar → Bot va guruhlar: oyna va son (0 — o'chiq).
 - **Support bot — begona rasm savolga yopishmaydi (AN71).** Boshqa agentning reply rasmi alohida savol; vazifaga faqat savol egasining
   qo'shimchasi; aksiya matnli savol moderatsiya ekrani bilan yopilmaydi.
 - **Aksiya yozuvi faqat rasm o'xshashligi bilan tanlanmaydi (AN68).** «Визиты» ekrani matnsiz — aniqlovchi savol, Saidabrorga vazifa yo'q.
