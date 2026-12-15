@@ -13,6 +13,9 @@
 
 ## 2026-12-15
 
+- **PRBC'da qayta ochilgan vazifa botda ham ochiq; ijrochi almashsa — botda ham; «kim yopdi» (AN56).** Bot yopgan vazifa endi
+  «bot (savol hal bo'ldi)», egasining nomi emas; ijrochilar jadvalida «Boshqa yopgan» ustuni, o'rtacha vaqt — faqat ijrochi o'zi
+  yopganlardan.
 - **«Xato» faqat bot javobida (AN55).** «Qabul qilindi / javob beradi» ostidagi ⚠️ — «uzatish / mas'ul noto'g'ri», panel «Xato»
   soniga kirmaydi, kartada alohida ko'rinadi. Panel «Bot hal qildi» soni bosh sahifa bilan bir xil hisoblanadi.
 - **Nuqtani o'chirish so'rovi rasm bilan — rasm bo'yicha javob emas (AN58).** Standart tasdiqlanguncha savol odamga, vazifasiz; takror

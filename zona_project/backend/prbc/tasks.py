@@ -21,6 +21,10 @@ from .models import Change, Connection, Person, Task
 
 log = logging.getLogger("prbc")
 OPEN = ("new", "in_progress", "review", "")
+LIVE = ("new", "in_progress", "review")
+# AN56 (a): PRBC'da odam yopilgan vazifani qayta ochishi mumkin (ST254 / TASK-3744) — shuncha kun ichida yopilganlar qayta
+# tekshiriladi: har biri ko'pi bilan REOPEN_CHECK_MIN daqiqada bir marta, bitta aylanishda REOPEN_LIMIT ta
+REOPEN_DAYS, REOPEN_CHECK_MIN, REOPEN_LIMIT = 3, 60, 5
 ROLES = {"assignee": "Ijrochi", "co_assignee": "Hamijrochi", "observer": "Kuzatuvchi"}
 
 
@@ -630,8 +634,9 @@ def report_text(t):
     """Qisqa matn (paneldagi vazifa javobida ko'rinadi)."""
     r = t.report or {}
     bits = [f"{t.code}: {t.status_name or 'Bajarildi'}"]
-    if r.get("completed_by"):
-        bits.append(f"yopdi: {r['completed_by']}")
+    who = closed_by(t)[1]  # AN56 (c): bot yopgani — «bot (savol hal bo'ldi)», egasining PRBC nomi emas
+    if who:
+        bits.append(f"yopdi: {who}")
     if t.completed_at:
         bits.append(f"{timezone.localtime(t.completed_at):%d.%m %H:%M}")
     if r.get("spent_minutes"):
@@ -910,7 +915,15 @@ def poll(conn=None, client=None, limit=30):
     n = 0
     qs = (Task.objects.filter(kind__in=[Task.OURS, Task.HIRE, Task.LEAVE], status_category__in=OPEN)
           | Task.objects.filter(kind=Task.OURS, status_category="done", report={}))
-    for t in qs.order_by(F("checked_at").asc(nulls_first=True), "id")[:limit]:
+    rows = list(qs.order_by(F("checked_at").asc(nulls_first=True), "id")[:limit])
+    now = timezone.now()
+    # AN56 (a): yaqinda yopilganlar — PRBC'da qayta ochilganmi (oldin «done» + hisobot bo'lsa umuman o'qilmasdi)
+    again = (Task.objects.filter(kind=Task.OURS, status_category="done", support_task__isnull=False,
+                                 completed_at__gte=now - timedelta(days=REOPEN_DAYS))
+             .exclude(report={}).exclude(pk__in=[t.pk for t in rows])
+             .filter(checked_at__lt=now - timedelta(minutes=REOPEN_CHECK_MIN))
+             .order_by("checked_at", "id")[:REOPEN_LIMIT])
+    for t in [*rows, *again]:
         try:
             data = client.get(f"/tasks/{t.prbc_id}/")
         except PrbcError as e:
@@ -921,6 +934,10 @@ def poll(conn=None, client=None, limit=30):
             continue
         before = t.status_category
         t = _mirror(data, kind=t.kind)
+        if before == "done" and t.status_category in LIVE:
+            _prbc_reopened(conn, t)  # AN56 (a)
+        if t.support_task_id and t.status_category in LIVE:
+            _sync_assignee(conn, t)  # AN56 (b)
         if t.status_category == "done" and not t.report:
             report = build_report(client, data)
             t.report, t.completed_by = report, (report.get("completed_by") or "")[:200]
@@ -930,7 +947,7 @@ def poll(conn=None, client=None, limit=30):
                                         + (f" ({t.completed_by})" if t.completed_by else ""))[:500])
             if t.support_task_id:
                 _close_support(conn, t)
-        elif t.status_category != before and t.support_task_id:
+        elif t.status_category != before and t.support_task_id and not (before == "done" and t.status_category in LIVE):
             from support.models import SupportTask
             SupportTask.objects.filter(pk=t.support_task_id).update(
                 reply=f"{t.code}: {t.status_name} — {t.assignee} — {task_url(conn, t)}"[:2000])
@@ -942,6 +959,84 @@ def poll(conn=None, client=None, limit=30):
         if t.status_category != before:
             n += 1
     return n
+
+
+def _prbc_reopened(conn, t):
+    """AN56 (a): PRBC'da yopilgan vazifa qayta ochildi (ST254 / TASK-3744: botda «done», PRBC'da In Progress) — bizda ham ochiq:
+    bot vazifasi «sent», hisobot tozalanadi (keyingi Done'da qayta yoziladi va «bajarildi» oqimi qayta ishlaydi; guruhga ikkinchi
+    «bajarildi» yozilmaydi — `notified`), savol egasidan «hal bo'ldimi?» kutish to'xtaydi. Bot o'zi qayta yopmaydi: faqat qayta
+    ochilgandan KEYINgi «hal bo'ldi» (control._solved_question) yoki odamning Done'i."""
+    from support.models import SupportTask
+    now = timezone.now()
+    sync = {k: v for k, v in (t.sync or {}).items() if k not in ("pushed", "pushed_at", "await", "panel_done")}
+    sync.update(prbc_reopened=now.isoformat(), reopens=int((t.sync or {}).get("reopens") or 0) + 1, overdue_noted=False)
+    Task.objects.filter(pk=t.pk).update(sync=sync, report={}, completed_by="", completed_at=None)
+    t.sync, t.report, t.completed_by, t.completed_at = sync, {}, "", None
+    if t.support_task_id:
+        SupportTask.objects.filter(pk=t.support_task_id).update(
+            status=SupportTask.SENT,
+            reply=f"{t.code}: {t.status_name} — PRBC'da qayta ochildi {timezone.localtime(now):%d.%m %H:%M} — {t.assignee} — "
+                  f"{task_url(conn, t)}"[:2000])
+    Change.objects.create(person=t.person, kind=Change.TASK, actor="prbc", data={"task": t.prbc_id},
+                          text=f"Qayta ochildi (PRBC): {t.code} — {t.title}"[:500])
+    log.info("prbc: %s qayta ochildi", t.code)
+
+
+def tg_names(pid, conn=None):
+    """AN56 (b): PRBC user id -> xodimning Telegram @username'lari (assignee_ids_for'ning teskarisi): xodim kartasi, kontakt,
+    bot foydalanuvchisi, keyin sozlamadagi qo'lda moslash (umumiy akkaunt — @IT_StarGroup)."""
+    out = []
+    for p in Person.objects.filter(prbc_user=pid).select_related("member", "staff_person", "tg_user")[:3]:
+        out += [p.member.telegram if p.member_id else "", p.staff_person.telegram if p.staff_person_id else "",
+                p.tg_user.username if p.tg_user_id else ""]
+    out += [str(k) for k, v in ((conn or Connection.get()).assignee_map or {}).items() if str(v) == str(pid)]
+    seen = []
+    for u in out:
+        u = (u or "").strip().lstrip("@")
+        if u and u.lower() not in {s.lower() for s in seen}:
+            seen.append(u)
+    return seen
+
+
+def _sync_assignee(conn, t):
+    """AN56 (b): PRBC'da asosiy ijrochi qo'lda almashtirilsa (ST257 / TASK-3748: StargroupSaid → Xusniddin) — bot vazifasining
+    ijrochisi ham (eslatma, ertalabki hisobot, «kimga uzatilgan»). Har yangi ijrochi bir marta tekshiriladi (`assignee_pid`);
+    Telegram'i topilmasa — o'zgarmaydi."""
+    from support.models import SupportTask
+    name = (t.assignee or "").split(" +")[0]
+    pid = next((p["id"] for p in t.people or [] if p.get("role") == "assignee" and p.get("name") == name), None)
+    sync = dict(t.sync or {})
+    if not pid or sync.get("assignee_pid") == pid:
+        return
+    st = SupportTask.objects.filter(pk=t.support_task_id).only("assignee").first()
+    if st is None:
+        return
+    names = tg_names(pid, conn)
+    cur = (st.assignee or "").strip().lstrip("@")
+    same = bool(cur) and (cur.lower() in {n.lower() for n in names} or pid in assignee_ids_for(cur, conn))
+    if not same and names:
+        SupportTask.objects.filter(pk=st.pk).update(assignee=names[0][:64])
+        log.info("prbc: %s ijrochisi %s -> %s", t.code, cur or "—", names[0])
+    sync["assignee_pid"] = pid
+    Task.objects.filter(pk=t.pk).update(sync=sync)
+    t.sync = sync
+
+
+def closed_by(t):
+    """AN56 (c): vazifani kim yopdi -> (tur, nom). «bot» — biz PRBC'ga Done yozdik (savol hal bo'ldi / xodim guruhda javob
+    berdi / yo'naltirildi): bot PRBC'ga egasining akkaunti bilan kiradi, tarixda «yopdi: egasi» ko'rinardi (7 kunda 93 / 118).
+    «self» — ijrochining o'zi, «other» — boshqa odam, «» — noma'lum / yopilmagan."""
+    if t.status_category != "done":
+        return "", ""
+    sync = t.sync or {}
+    if sync.get("pushed") == "done":
+        why = ("xodim guruhda javob berdi" if sync.get("answered_done") else "yo'naltirildi" if sync.get("redirected")
+               else "savol hal bo'ldi")
+        return "bot", f"bot ({why})"
+    by = (t.completed_by or (t.report or {}).get("completed_by") or "").strip()
+    if not by:
+        return "", ""
+    return ("self" if by.lower() in {n.strip().lower() for n in assignee_names(t)} else "other"), by
 
 
 def since_q(since):
@@ -961,15 +1056,22 @@ def stats(since=None, kinds=None):
     if since:
         qs = qs.filter(since_q(since))
     rows = {}
-    for t in qs.only("people", "assignee", "status_category", "due_at", "completed_at", "prbc_created_at", "report"):
+    for t in qs.only("people", "assignee", "status_category", "due_at", "completed_at", "prbc_created_at", "report", "sync",
+                     "completed_by"):
+        how = closed_by(t)[0]
         for name in assignee_names(t):
             r = rows.setdefault(name, {"name": name, "total": 0, "done": 0, "open": 0, "overdue": 0, "late": 0,
-                                       "cancelled": 0, "hours": []})
+                                       "cancelled": 0, "closed_bot": 0, "closed_other": 0, "hours": []})
             r["total"] += 1
             if t.status_category == "cancelled":
                 r["cancelled"] += 1
             elif t.status_category == "done":
                 r["done"] += 1
+                if how in ("bot", "other"):
+                    # AN56 (c): bot («savol hal bo'ldi») yoki boshqa odam yopgan — alohida ustun; xodim tezligi va kechikishiga
+                    # kirmaydi (yopilish vaqti ijrochining ishi emas)
+                    r["closed_bot" if how == "bot" else "closed_other"] += 1
+                    continue
                 if (t.report or {}).get("on_time") is False:
                     r["late"] += 1
                 if t.completed_at and t.prbc_created_at:

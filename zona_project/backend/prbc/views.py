@@ -363,6 +363,8 @@ def task_payload(t, conn, full=False):
          "files": int((t.sync or {}).get("files") or 0), "notified": (t.sync or {}).get("notified") or [],
          "due_in": int((t.due_at - timezone.now()).total_seconds()) if open_ and t.due_at else None,
          "pushed": (t.sync or {}).get("pushed") or "", "status_error": (t.sync or {}).get("status_error") or "",
+         # AN56: kim yopdi (bot / ijrochi / boshqa) va PRBC'da necha marta qayta ochilgan
+         "closed_kind": tasks.closed_by(t)[0], "closed_by": tasks.closed_by(t)[1], "reopens": int((t.sync or {}).get("reopens") or 0),
          **_question_info(t)}
     if full:
         d["report"] = t.report

@@ -191,6 +191,19 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   «hal bo'ldi»si yopmaydi: keyin kelgan takror savollarning hammasi hal bo'lsa yoki PRBC'da odam Done qilsa yopiladi; oldingi
   xodim javobi / izohi yangi shikoyatga dalil emas. Test guruh vazifasi qayta ochilmaydi. PRBC'da **bekor qilingan** vazifaga takror
   ulanmaydi — yangi vazifa ochiladi.
+- **PRBC'da odam qayta ochgan vazifa (AN56).** Oxirgi 3 kunda yopilgan vazifalar PRBC'dan qayta o'qiladi (har biri soatiga ko'pi
+  bilan bir marta). PRBC'da qayta ochilgan bo'lsa (masalan, takror shikoyatdan keyin ijrochi In Progress qilgan) — botda ham ochiq:
+  vazifa yozuvi «yuborildi» holatiga qaytadi («PRBC'da qayta ochildi …»), hisobot tozalanadi, ertalabki hisobot va «ochiq / muddati
+  o'tgan» ro'yxatlarida ko'rinadi. Bot uni qayta ochilishdan **oldingi** «hal bo'ldi» bilan yopmaydi — faqat keyingi «hal bo'ldi»
+  yoki PRBC'dagi Done bilan. Qayta ochilib bajarilganda hisobot qaytadan yoziladi; birinchi Done'ni bot yopgan bo'lsa (savol egasi
+  «hal bo'ldi» degan — guruhga yozilmagan), guruhga bir marta «✅ Bajarildi» yuboriladi.
+- **PRBC'da ijrochi almashtirilsa (AN56).** Ochiq vazifaning asosiy ijrochisi PRBC'da qo'lda o'zgartirilsa — bot yozuvidagi ijrochi
+  ham yangilanadi (xodimning Telegram'i: xodim kartasi, kontakt yoki PRBC sozlamasidagi qo'lda moslash). Umumiy akkaunt
+  (@IT_StarGroup) shu xodimga moslangan bo'lsa — o'zgarmaydi. Telegram'i topilmasa — eskisi qoladi.
+- **Kim yopdi (AN56).** Bot PRBC'ga egasining akkaunti bilan kiradi, shuning uchun bot yopgan vazifalar PRBC tarixida «egasi
+  yopdi» bo'lib ko'rinadi. Panelda ular **«bot (savol hal bo'ldi)»**, «bot (xodim guruhda javob berdi)» yoki «bot (yo'naltirildi)»
+  deb yoziladi. Ijrochilar jadvalida **«Boshqa yopgan»** ustuni — bot yoki boshqa odam yopgan vazifalar (sichqoncha bilan: bot /
+  boshqa odam soni); **«O'rtacha vaqt»** va «Kech bajarilgan» faqat ijrochining o'zi yopgan vazifalardan.
 - **Xodim ichki xodimni @ bilan ko'rsatsa** («Kilent ma'lumotlari bilan @StargroupSaid ga yozing») va savolda vazifa bo'lmasa —
   o'sha xodimga vazifa ochiladi (tashqi jamoa — Pro-target, Guzel — ko'rsatilsa vazifa yo'q). Savol «hal bo'ldi» bo'lgan bo'lsa —
   qayta ochiladi (admin paneldan yopgani — yo'q); e'tiborsiz qoldirilgan savolga va «@X rahmat» ga vazifa ochilmaydi. Vazifasi bor

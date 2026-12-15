@@ -392,15 +392,19 @@ def _solved_question(t, q, sync):
     (yoki PRBC'da odam Done qilsa — poll). Prod dalili: TASK-3292 / 28604 (PM 30.11 21:40)."""
     from django.utils.dateparse import parse_datetime
     from support.models import Message
+    # AN56 (a): PRBC'da odam qayta ochgan vazifani undan OLDINgi «hal bo'ldi» qayta yopmaydi (TASK-3744)
+    ro = parse_datetime(sync.get("prbc_reopened") or "") if sync.get("prbc_reopened") else None
     if not str(sync.get("reopened_for") or "").startswith("dup:"):
-        return q if q.resolution == Message.YES and not (q.resolved_by or "").startswith("prbc:") else None
+        ok = q.resolution == Message.YES and not (q.resolved_by or "").startswith("prbc:")
+        return q if ok and not (ro and (q.resolved_at is None or q.resolved_at <= ro)) else None
     since = parse_datetime(sync.get("reopened_since") or "") if sync.get("reopened_since") else None
     ids = [*(t.support_task.duplicates or []), int(sync["reopened_for"][4:] or 0)]
     rows = [m for m in Message.objects.filter(pk__in=ids)
             if m.pk == int(sync["reopened_for"][4:] or 0) or since is None or m.created_at > since]
     if not rows or any(m.resolution != Message.YES or (m.resolved_by or "").startswith("prbc:") for m in rows):
         return None
-    return max(rows, key=lambda m: m.resolved_at or m.created_at)
+    r = max(rows, key=lambda m: m.resolved_at or m.created_at)
+    return None if ro and (r.resolved_at or r.created_at) <= ro else r
 
 
 def _dup_again(t):

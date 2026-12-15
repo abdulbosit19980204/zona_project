@@ -60,6 +60,8 @@ interface PTask {
   id: number; code: string; title: string; kind: string; status: string; category: string; project: string; assignee: string;
   due_at: string | null; person_name: string; url: string; created_by: string; created_at: string | null; people: TPerson[];
   watchers: string; completed_at: string | null; completed_by: string; spent_minutes: number | null; overdue: boolean;
+  /** AN56: kim yopdi — bot (savol hal bo'ldi) / ijrochi / boshqa; PRBC'da necha marta qayta ochilgan */
+  closed_kind?: string; closed_by?: string; reopens?: number;
   on_time: boolean | null; has_report: boolean; question: number | null; files: number; notified: string[];
   asker?: string; group?: string; q_link?: string; due_in?: number | null;
   report?: {
@@ -70,7 +72,7 @@ interface PTask {
     history?: { at: string | null; verb: string; by: string; meta: Record<string, unknown> }[];
   };
 }
-interface StatRow { name: string; total: number; done: number; open: number; overdue: number; late: number; cancelled: number; avg_hours: number | null; avg_minutes?: number | null }
+interface StatRow { name: string; total: number; done: number; open: number; overdue: number; late: number; cancelled: number; avg_hours: number | null; avg_minutes?: number | null; closed_bot?: number; closed_other?: number }
 interface GroupRow { name: string; total: number; done: number; open: number; overdue: number; cancelled: number }
 interface TestResult { ok: boolean; me: { full_name?: string }; checks: Record<string, { ok: boolean; count?: number; detail?: string }>; projects: { id: number; name: string }[] }
 
@@ -423,7 +425,7 @@ function TaskCard({ x, now, onOpen }: { x: PTask; now: number; onOpen: () => voi
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
           {done && (
             <>
-              <span className="text-success">✓ {d(x.completed_at, true)}{x.completed_by && x.completed_by !== x.assignee && ` · ${x.completed_by}`}</span>
+              <span className="text-success">✓ {d(x.completed_at, true)}{x.closed_kind ? (x.closed_kind !== "self" && x.closed_by && ` · ${x.closed_by}`) : (x.completed_by && x.completed_by !== x.assignee && ` · ${x.completed_by}`)}</span>
               {took != null && <span className={cn("rounded-full px-2 py-0.5", late ? "bg-warning/15 text-warning" : "bg-success/10 text-success")}>{t("tookIn", { d: dur(took) })}</span>}
               {late && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">{t("late")}</span>}
             </>
@@ -469,7 +471,8 @@ function PickTable({ title, rows, cols, sel, field, onPick, avg }: {
             <tr>
               <th className="px-4 py-2 text-left font-medium">{field === "who" ? t("colAssignee") : t("colGroup")}</th>
               {cols.map(([st, , label]) => <th key={st} className="px-2 py-2 text-right font-medium">{t(label)}</th>)}
-              {avg && <th className="px-4 py-2 text-right font-medium">{t("colAvg")}</th>}
+              {avg && <th className="px-2 py-2 text-right font-medium" title={t("colClosedByHint")}>{t("colClosedBy")}</th>}
+              {avg && <th className="px-4 py-2 text-right font-medium" title={t("colAvgHint")}>{t("colAvg")}</th>}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -493,6 +496,12 @@ function PickTable({ title, rows, cols, sel, field, onPick, avg }: {
                       </td>
                     );
                   })}
+                  {avg && (
+                    <td className="px-2 py-1.5 text-right text-xs tabular-nums text-muted-foreground"
+                      title={t("closedSplit", { bot: ("closed_bot" in r && r.closed_bot) || 0, other: ("closed_other" in r && r.closed_other) || 0 })}>
+                      {(("closed_bot" in r && r.closed_bot) || 0) + (("closed_other" in r && r.closed_other) || 0) || "·"}
+                    </td>
+                  )}
                   {avg && <td className="px-4 py-1.5 text-right text-xs text-muted-foreground">{"avg_minutes" in r && r.avg_minutes != null ? dur(r.avg_minutes) : "—"}</td>}
                 </tr>
               );

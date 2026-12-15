@@ -26,6 +26,7 @@ import { statusLabel } from "./prbc-status";
 export interface CTask {
   id: number; code: string; title: string; status: string; category: string; assignee: string; due_at: string | null;
   due_in: number | null; url: string; created_at: string | null; completed_at: string | null; completed_by: string;
+  closed_kind?: string; closed_by?: string;
   asker: string; group: string; q_text: string; q_link: string; q_resolution: string; pushed: string; status_error: string;
   on_time: boolean | null; question: number | null;
 }
@@ -252,7 +253,7 @@ export function PrbcControl() {
                       <span className="truncate text-sm">{x.title}</span>
                     </div>
                     <div className="mt-0.5 flex flex-wrap gap-x-2 pl-5 text-xs text-muted-foreground">
-                      <span>{x.completed_by || x.assignee || "—"}</span>
+                      <span>{(x.closed_kind === "bot" ? x.assignee : x.completed_by || x.assignee) || "—"}</span>
                       {x.completed_at && <span>· {fmtDT(x.completed_at)}</span>}
                       {mins != null && <span className={late ? "text-warning" : "text-success"}>· {mins >= 120 ? t("hours", { n: fmtNum(Math.round(mins / 6) / 10, 1) }) : t("ctlMin", { n: mins })}</span>}
                       {x.pushed === "done" && <span title={t("ctlAutoClosedHint")}>· {t("ctlAutoClosed")}</span>}
