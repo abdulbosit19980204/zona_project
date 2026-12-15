@@ -1797,6 +1797,7 @@
     "formula": "Formula and source",
     "bSolved": "Solved by the bot",
     "bSolvedSub": "{pct}% of {total} questions",
+    "bNotCounted": "not counted: unsent {drafted}, marked wrong {wrong}",
     "bCases": "cases: bot {bot} / {total}",
     "bInd": "eval: {all}% / independent {ind}%",
     "bSaved": "Staff time saved",

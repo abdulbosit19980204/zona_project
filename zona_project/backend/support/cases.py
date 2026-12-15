@@ -205,8 +205,8 @@ def tasked_ids(qs_ids):
 def solved(c, staff=None, tasked=None):
     """Holatni bot hal qildimi: bot javob bergan savol bor, odamga uzatilmagan, «hal bo'lmadi» yo'q, PRBC vazifasi ochilmagan,
     👎 / «noto'g'ri» yo'q, xodimning mazmunli javobi yo'q va bot javobidan keyin agent yana muammo yozmagan (AN11)."""
-    if not any(q.stage in BOT_STAGES for q in c) or any(q.status == Message.ESCALATED for q in c):
-        return False
+    if not any(q.stage in BOT_STAGES and q.status != Message.DRAFTED for q in c) or any(q.status == Message.ESCALATED for q in c):
+        return False  # AN61: yuborilmagan qoralama (drafted) — bot hal qilmagan
     if any(q.resolution == Message.NO for q in c):
         return False
     if any(q.review == "wrong" or q.feedback == -1 for q in c):

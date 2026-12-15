@@ -13,6 +13,7 @@
 
 ## 2026-12-15
 
+- **Bot ulushi — faqat yuborilgan va «xato» bo'lmagan javoblar (AN61).** Yuborilmagan qoralama va «xato» belgilangan javob «bot hal qildi» ga kirmaydi; bosh sahifa va ertalabki hisobotda alohida qator.
 - **PRBC «net::ERR…» xatosi — Xusniddinga, «server» emas (AN63).** Mini-ilova yuklanmagan ekran kirish toifasiga o'tadi.
 - **Zakazni o'chirish so'roviga qoldiq javobi berilmaydi (AN65).** Savol mas'ulga o'tadi.
 - **«Заполните профиль» ekrani — standart bo'yicha, vazifasiz (AN69).** Standart bazaga qo'shilgach ishlaydi.

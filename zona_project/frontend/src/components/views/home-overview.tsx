@@ -38,7 +38,7 @@ interface HomeH extends HomeData {
   period: { from: string; to: string; days: number; prev_from: string; prev_to: string; hourly: boolean };
   summary: Summ; prev_summary: Summ;
   business: {
-    bot_solved: { value: number; prev: number; pct: number | null; prev_pct: number | null; total: number };
+    bot_solved: { value: number; prev: number; pct: number | null; prev_pct: number | null; total: number; drafted?: number; wrong?: number };
     saved: { hours: number | null; prev_hours: number | null; median_s: number | null; median_src: "period" | "30d"; hour_cost: number; sum: number | null };
     speed: { bot_s: number | null; prev_bot_s: number | null; staff_s: number | null; prev_staff_s: number | null; ratio: number | null; median_src: string };
     open: { questions: number; prev: number; open_now: number; oldest_at: string | null; prbc_overdue: number; prbc_oldest_due: string | null };
@@ -266,7 +266,8 @@ function Business({ d }: { d: HomeH }) {
         sub={<>{t("bSolvedSub", { pct: b.bot_solved.pct ?? "—", total: nf(b.bot_solved.total) })}
           {d.questions?.cases_total ? <> · {t("bCases", { bot: nf(d.questions.cases_bot ?? 0), total: nf(d.questions.cases_total) })}
             {d.questions.cases_at && <> ({t("asOfShort", { time: asOf(d.questions.cases_at) })}{d.questions.cases_refreshing ? <> · {t("refreshing")}</> : null})</>}</> : null}
-          {d.questions?.eval_ind != null && <> · {t("bInd", { all: d.questions.eval_all ?? "—", ind: d.questions.eval_ind })}</>}</>} />
+          {d.questions?.eval_ind != null && <> · {t("bInd", { all: d.questions.eval_all ?? "—", ind: d.questions.eval_ind })}</>}
+          {(b.bot_solved.drafted || b.bot_solved.wrong) ? <> · {t("bNotCounted", { drafted: nf(b.bot_solved.drafted ?? 0), wrong: nf(b.bot_solved.wrong ?? 0) })}</> : null}</>} />
       <BigCard icon={Clock3} label={t("bSaved")} why={f.saved} href="/support/analytics"
         value={b.saved.hours != null ? t("hours", { n: nf(b.saved.hours, 1) }) : "—"}
         delta={<Delta cur={b.saved.hours} prev={b.saved.prev_hours} good="up" unit={` ${t("hUnit")}`} />}

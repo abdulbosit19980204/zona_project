@@ -169,7 +169,9 @@ def build(now=None, day=None):
     start, end = day_bounds(day)
     qs = questions(start, end)
     total = qs.count()
-    bot = qs.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()  # bot javob bergan va odamga uzatilmagan
+    from . import levels
+    bot = qs.filter(levels.bot_q()).count()  # bot javob bergan, odamga uzatilmagan, yuborilgan va «xato» emas (AN61)
+    drafted, wrong = levels.not_counted(qs)
     cases, solved = independent(qs) if total else (0, 0)
     owners = _Owners()
     esc_rows = list(qs.filter(status=Message.ESCALATED).select_related("group", "entry__responsible", "handler"))
@@ -180,6 +182,8 @@ def build(now=None, day=None):
              f"\n<b>Savollar:</b> {total}",
              f"• bot hal qildi: hammasi {bot}/{total} ({_pct(bot, total)}) · mustaqil {solved}/{cases} ({_pct(solved, cases)})",
              f"• odamga uzatildi: {len(esc_rows)}"]
+    if drafted or wrong:  # AN61: ulushga kirmaydi
+        lines.insert(-1, f"• ulushga kirmagan: tayyorlangan, yuborilmagan {drafted} · «xato» belgilangan {wrong}")
     for name, n in by_owner.most_common(8):
         lines.append(f"   – {esc(name)}: {n}")
     if total:

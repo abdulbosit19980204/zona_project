@@ -34,8 +34,10 @@ def questions_block(start, end):
     qs, prev = _questions(start, end), _questions(start - (end - start), start)
     total, ptotal = qs.count(), prev.count()
     # levels.bot_solved bilan bir xil: bot javob bergan bosqich va xodimga uzatilmagan (holat paneli, Tahlil, home_stats — H-q)
-    bot = qs.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
-    pbot = prev.filter(stage__in=BOT_STAGES).exclude(status=Message.ESCALATED).count()
+    from . import levels
+    bot = qs.filter(levels.bot_q()).count()
+    pbot = prev.filter(levels.bot_q()).count()
+    drafted, wrong = levels.not_counted(qs)  # AN61: ulushga kirmaydi — alohida
     ev = evaluate.latest() or {}
     from . import cases
     # mustaqil holatlar (AN6) — panel va ertalabki hisobot bilan bir xil; fonda hisoblanib keshdan (AN14)
@@ -46,7 +48,7 @@ def questions_block(start, end):
     return {"total": total, "bot": bot, "bot_pct": round(100 * bot / total) if total else None,
             "cases_total": ct, "cases_bot": cb, "cases_at": at, "cases_refreshing": bool(ci.get("refreshing")),
             "prev_total": ptotal, "prev_bot_pct": round(100 * pbot / ptotal) if ptotal else None,
-            "escalated": qs.filter(status=Message.ESCALATED).count(),
+            "escalated": qs.filter(status=Message.ESCALATED).count(), "drafted": drafted, "wrong": wrong,
             "open": qs.filter(status=Message.ESCALATED).exclude(resolution=Message.YES).count(),
             "eval_all": ev.get("coverage_pct"), "eval_ind": (ev.get("independent") or {}).get("coverage_pct"),
             "eval_at": ev.get("at")}

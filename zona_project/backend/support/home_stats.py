@@ -22,7 +22,8 @@ MIN_MEDIAN_N = 5  # davrda xodim javoblari kam bo'lsa — median oxirgi 30 kunda
 
 FORMULAS = {
     "bot_solved": "Bot javob bergan (andoza / bilim bazasi / qoida / AI / rasm / PRBC tekshiruvi) va xodimga uzatilmagan savollar ÷ "
-                  "jami jonli savollar (test guruh, tarix importi, takror va e'tiborsiz chiqarilgan).",
+                  "jami jonli savollar (test guruh, tarix importi, takror va e'tiborsiz chiqarilgan). Guruhga yuborilmagan qoralama va "
+                  "«xato» deb belgilangan bot javobi ulushga kirmaydi — kartada alohida ko'rsatiladi.",
     "independent": "Oxirgi support_eval: bot javobi bilim bazasidagi standart bilan mos kelgan savollar ulushi (mustaqil — "
                    "xodim javobidan o'rganilmagan).",
     "saved": "Bot hal qilgan savollar × xodimning median javob vaqti (savol → birinchi xodim javobi, ish vaqti bo'yicha). Davrda "
@@ -82,6 +83,8 @@ def _rows(start, end):
     out = []
     for q in qs:
         out.append({"q": q, "at": q.created_at, "bot": levels.bot_solved(q), "stage": q.stage,
+                    "drafted": q.stage in levels.BOT_STAGES and q.status == Message.DRAFTED,
+                    "wrong": q.stage in levels.BOT_STAGES and q.status not in levels.NOT_SENT and q.review == "wrong",
                     "open": q.status == Message.ESCALATED and q.resolution != Message.YES,
                     "bad": q.stage in levels.BOT_STAGES and (q.feedback < 0 or q.resolution == Message.NO),
                     # savol emaslar (rahmat, xodimga shaxsiy gap, so'rovga javob) L1 ga kirmaydi — levels.summary bilan bir xil (M3)
@@ -97,7 +100,8 @@ def _summ(rows):
     return {"total": n, "bot": bot, "bot_pct": _pct(bot, n), "staff": n - bot - sum(1 for r in rows if r["open"] and not r["bot"]),
             "open": sum(1 for r in rows if r["open"]), "bad": sum(1 for r in rows if r["bad"]),
             "l1": len(l1), "l1_bot": l1_bot, "l1_pct": _pct(l1_bot, len(l1)),
-            "checks": sum(1 for r in rows if r["bot"] and r["stage"] in ("prbc", "onec"))}
+            "checks": sum(1 for r in rows if r["bot"] and r["stage"] in ("prbc", "onec")),
+            "drafted": sum(1 for r in rows if r.get("drafted")), "wrong": sum(1 for r in rows if r.get("wrong"))}
 
 
 def _speeds(start, end):
@@ -182,8 +186,8 @@ def _trend(end):
     weeks = []
     for i in range(4, 0, -1):
         a, b = end - timedelta(days=7 * i), end - timedelta(days=7 * (i - 1))
-        rows = list(_questions(a, b).values_list("stage", "status"))
-        bot = sum(1 for st, s in rows if st in levels.BOT_STAGES and s != Message.ESCALATED)
+        rows = list(_questions(a, b).values_list("stage", "status", "review"))
+        bot = sum(1 for st, s, rv in rows if st in levels.BOT_STAGES and s not in levels.NOT_SENT and rv != "wrong")  # AN61
         weeks.append({"from": a.date().isoformat(), "to": (b - timedelta(days=1)).date().isoformat(), "total": len(rows),
                       "bot_pct": _pct(bot, len(rows))})
     return weeks
@@ -273,7 +277,8 @@ def build(params, now=None):
 
     ratio = round(staff_s / bot_s, 1) if staff_s and bot_s else None
     business = {
-        "bot_solved": {"value": cur["bot"], "prev": prev["bot"], "pct": cur["bot_pct"], "prev_pct": prev["bot_pct"], "total": cur["total"]},
+        "bot_solved": {"value": cur["bot"], "prev": prev["bot"], "pct": cur["bot_pct"], "prev_pct": prev["bot_pct"], "total": cur["total"],
+                       "drafted": cur["drafted"], "wrong": cur["wrong"]},
         "saved": {"hours": saved_h, "prev_hours": psaved_h, "median_s": staff_s, "median_src": median_src, "hour_cost": hour_cost,
                   "sum": round(saved_h * hour_cost) if saved_h is not None and hour_cost else None},
         "speed": {"bot_s": bot_s, "prev_bot_s": pbot_s, "staff_s": staff_s, "prev_staff_s": pstaff_s, "ratio": ratio,

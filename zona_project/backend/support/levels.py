@@ -178,8 +178,26 @@ def level(q, replies=None):
     return "L1"
 
 
+NOT_SENT = (Message.ESCALATED, Message.DRAFTED)
+
+
 def bot_solved(q):
-    return q.stage in BOT_STAGES and q.status != Message.ESCALATED
+    """Bot hal qildi: bot javob bergan bosqich, odamga uzatilmagan. AN61: yuborilmagan qoralama (`drafted`, 30081) va «xato» belgilangan
+    javob (`review=wrong`, 30098) — bot hal qilmagan (panel, darajalar, holatlar va ertalabki hisobotda alohida qator)."""
+    return q.stage in BOT_STAGES and q.status not in NOT_SENT and (getattr(q, "review", "") or "") != "wrong"
+
+
+def bot_q():
+    """bot_solved ning so'rov ko'rinishi (Q)."""
+    from django.db.models import Q
+    return Q(stage__in=BOT_STAGES) & ~Q(status__in=NOT_SENT) & ~Q(review="wrong")
+
+
+def not_counted(qs):
+    """AN61: bot javob bosqichida, lekin ulushga kirmagan — (yuborilmagan qoralama, «xato» belgilangan)."""
+    drafted = qs.filter(stage__in=BOT_STAGES, status=Message.DRAFTED).count()
+    wrong = qs.filter(stage__in=BOT_STAGES, review="wrong").exclude(status__in=NOT_SENT).count()
+    return drafted, wrong
 
 
 def reason(q):
