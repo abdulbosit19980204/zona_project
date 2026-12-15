@@ -629,6 +629,37 @@ ning Kirish telefonini tozalash → 1C xodimini B akkauntga bog'lash → xodim b
 Birinchi marta yoqishdan oldin «Sinov rejimi» da bitta xodimni tekshiring va jurnalni kuzating; ayniqsa PRBC Kirish
 telefonini bo'sh qiymatga o'zgartirishga ruxsat beradimi — bermasa bot hammasini qaytaradi va mutaxassisga o'tadi.
 
+## PRBC orqali kirish (panelga)
+
+Panelga (foydali.stargroup.uz, foydali.xisobchim.uz) PRBC akkaunti bilan kirish mumkin. Kirish sahifasida tablar:
+
+| Tab | Qanday |
+|---|---|
+| **PRBC** | prbc.uz'ga qaysi telefon (yoki login) va parol bilan kirsangiz, shu. Parolni PRBC'ning o'zi tekshiradi, bizda saqlanmaydi |
+| **Telegram** | QR kodni telefon kamerasi bilan skanerlang yoki «Telegram'da ochish»ni bosing. @prbc_bot ochiladi, «Tasdiqlash»ni bosing. Tasdiq 5 daqiqa kutiladi, keyin «Qayta boshlash» |
+| **Panel logini** | Panelning o'z login-paroli (administrator, filial inventarizatsiya loginlari) — avvalgidek |
+
+PRBC'da Google kabi «OAuth» yo'naltirish xizmati yo'q. Shu ikki usul (parol va Telegram tasdig'i) PRBC beradigan hamma kirish usullari.
+
+**Kim kira oladi.** Faqat PRBC'da ro'yxatdan o'tgan va **faol** xodim. Quyidagi hollarda kirish rad etiladi:
+- PRBC akkaunti o'chirilgan yoki onboarding tugamagan (PRBC sababi ko'rsatiladi);
+- PRBC kadrlarida «bo'shagan» deb belgilangan;
+- panel akkaunti o'chirilgan.
+
+**Qaysi panel akkauntiga kiradi** (tartib bilan):
+1. PRBC kadri bog'langan akkaunt. Bog'lashning ikki yo'li bor:
+   - administrator: Foydalanuvchilar → «PRBC kadri»;
+   - foydalanuvchining o'zi: Sozlamalar → **Profil** → «PRBC akkaunti» → **Bog'lash** (telefon + parol yoki Telegram).
+2. Bog'lanmagan akkaunt, agar telefon (yagona) **va** ism-familiya PRBC'dagiga mos kelsa. Shu akkaunt avtomatik bog'lanadi.
+3. Telefon yoki ism mos, ikkinchisi mos emas — kirish to'xtaydi: «Avval panel login-parolingiz bilan kirib, Profil → PRBC
+   akkauntini bog'lang». Shu tufayli bir odamga ikkinchi akkaunt ochilmaydi.
+4. Panelda umuman yo'q PRBC xodimiga **yopiq akkaunt** ochiladi (login `prbc<id>`, parolsiz). Hech qaysi modul ochiq emas
+   («Sizga hali hech qaysi modul berilmagan»), modullarni administrator Foydalanuvchilar sahifasida beradi.
+
+**Xavfsizlik.** Telegram usulida QR'dagi kod boshqa odamga kirish bermaydi: tasdiqni faqat shu brauzer oladi. Bitta IP
+manzildan parol 8 marta noto'g'ri terilsa, 15 daqiqaga bloklanadi. PRBC tekshiruvidan keyin PRBC sessiyasi darhol yopiladi,
+bizda PRBC tokeni qolmaydi.
+
 ## Sozlamalar
 
 PRBC sozlamalari sahifasi:
@@ -651,12 +682,18 @@ PRBC sozlamalari sahifasi:
 | Odamga uzatilgan har savolga vazifa | yoqiq | Support sozlamasi bilan bir xil |
 | Savol holati vazifaga o'tadi | yoqiq | |
 | Muddat o'tsa — ogohlantirish | yoqiq | |
+| **Panelga PRBC orqali kirish** | yoqiq | Kirish sahifasida PRBC (telefon + parol) va Telegram tablari |
+| **Yangi PRBC xodimiga akkaunt ochish** | yoqiq | Panelda yo'q xodimga yopiq akkaunt; o'chiq bo'lsa, faqat bog'langanlar kiradi |
 | **Guruh → loyiha** jadvali | har guruh | Vazifa (yoqiq/o'chiq), loyiha, ijrochi (avto yoki tanlangan); eski guruhlar belgilangan |
 
 ## Muammolar
 
 | Belgi | Sabab va yechim |
 |---|---|
+| PRBC orqali kirishda «PRBC akkaunti hali faollashtirilmagan» | Xodim PRBC'da onboarding'dan o'tmagan (tashkilot/lavozim berilmagan). PRBC administratori faollashtiradi |
+| «Panelda sizga o'xshash akkaunt bor, lekin u PRBC'ga bog'lanmagan» | Panel login-paroli bilan kirib, Profil → PRBC akkaunti → Bog'lash. Yoki administrator Foydalanuvchilar → «PRBC kadri»ni tanlaydi |
+| PRBC orqali kirgan xodim bo'sh sahifa ko'radi | Unga yangi yopiq akkaunt ochilgan. Administrator Foydalanuvchilar'da modul beradi yoki xodimning PRBC kadrini mavjud akkauntiga bog'laydi |
+| «Bu PRBC akkaunti boshqa panel foydalanuvchisiga bog'langan» | Bitta PRBC akkaunti bitta panel akkauntiga. Administrator eski akkauntdagi «PRBC kadri»ni olib tashlaydi |
 | "Worker ishlamayapti" | `foydali-prbc` servisi to'xtagan — Servislar markazidan qayta ishga tushiring |
 | Vazifa ochilmadi | Guruhda vazifa o'chiq / eski guruh / savol aniq emas; Vazifalar nazoratida "vazifasiz savollar" bo'lsa — "Hammasiga vazifa ochish" |
 | Ijrochi noto'g'ri | Toifa mas'ulini (Support sozlamasi) yoki guruh ijrochisini (jadval) to'g'rilang |

@@ -206,7 +206,8 @@ Sozlamalar → Qoidalar → **Ish vaqti** (shu yerda bot ish vaqti ham).
 6. **Kalitlar:** ulanish yoqilgan, bo'shaganni avtomatik belgilash, qurilmalar ro'yxati, meni kuzatuvchi qilish,
    toifaning zaxira mas'ulini ham kuzatuvchi qilish (standart o'chiq),
    bajarilganda savolni yopish, fayllarni yuklash, guruhga "ochildi" / "bajarildi" xabari, **mijoz holatini
-   PRBC'dan tekshirish**.
+   PRBC'dan tekshirish**, **panelga PRBC orqali kirish** (standart yoqiq), **yangi PRBC xodimiga akkaunt ochish**
+   (standart yoqiq; o'chirsangiz — faqat bog'langan akkauntlar kiradi). Batafsil: PRBC bobi → «PRBC orqali kirish».
 7. **Saqlash**, keyin **Ulanishni tekshirish** — qaysi PRBC manbalari ochiqligi ko'rsatiladi.
 
 ### 2.2 Vazifa nazorati (muddat)
@@ -321,6 +322,13 @@ inventarizatsiya / faqat NSI / faqat AI sarfi).
 tanlang. Bog'langanda lavozim va telefon kadrdan olinadi va har kadrlar sinxronida (6 soatda) yangilanadi; lavozim yoki telefonni
 qo'lda o'zgartirsangiz — o'sha maydon sinxron bilan ustidan yozilmaydi. Ro'yxatda har foydalanuvchining kadri yoki «bog'lanmagan»;
 kadr bo'shagan, login esa faol bo'lsa — qizil **«Bo'shagan kadr — login faol»** belgisi (loginni o'chirish yoki tekshirish kerak).
+
+**PRBC orqali kirgan yangi xodim (15.12).** Panelda akkaunti yo'q PRBC xodimi PRBC orqali birinchi kirganda unga yopiq akkaunt
+ochiladi: login `prbc<id>`, izohda «PRBC orqali kirgan (sana)». Unga kerakli modullarni shu yerda bering. Agar u aslida mavjud
+akkauntning egasi bo'lsa, o'sha akkauntda «PRBC kadri»ni tanlang. Yangi akkauntni esa o'chiring.
+
+**Profil → PRBC akkaunti.** Har foydalanuvchi o'z PRBC akkauntini o'zi bog'laydi: Sozlamalar → Profil → «PRBC akkaunti» →
+**Bog'lash** → telefon + parol yoki Telegram. Keyin kirish sahifasidagi PRBC / Telegram tablari shu akkauntga kiradi.
 
 **Modullar va kirish darajasi** (foydalanuvchi oynasining pastida). Har modulga **alohida** daraja beriladi:
 Mas'uliyat platformasi, Support bot, PRBC integratsiya, IT inventarizatsiya, NSI tozalash, QR Drive, AI sarfi.

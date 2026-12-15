@@ -2,16 +2,17 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
-## 2026-12-11
-
-- **PRBC: bot vazifasida kuzatuvchi — faqat administrator.** Kamoliddin aka bot ochadigan vazifalarga endi kuzatuvchi
-  qilinmaydi (mavjud sozlamadan olib tashlandi, o'zgarish PRBC jurnalida). Toifaning zaxira mas'uli ham standartda
-  kuzatuvchi emas — PRBC → Sozlamalar'da alohida kalit bilan yoqiladi.
-- **PRBC sozlamalari: mas'ul va kuzatuvchilarni ism bo'yicha boshqarish.** «Standart ijrochilar» va «Kuzatuvchilar»
-  maydonlarida ID yozish o'rniga — odamlar ro'yxati: ism bo'yicha qidirib qo'shish, ✕ bilan olib tashlash; ulangan
-  akkaunt egasi «siz» belgisi bilan ko'rinadi.
-
 ## 2026-12-15
+
+- **Panelga PRBC orqali kirish.** Kirish sahifasida uchta tab bor:
+  - **PRBC** — prbc.uz telefon (login) + parol;
+  - **Telegram** — QR yoki «Telegram'da ochish» → @prbc_bot'da «Tasdiqlash»;
+  - **Panel logini** — avvalgidek.
+
+  Faqat PRBC'da faol xodim kiradi. U bog'langan panel akkauntiga kiradi (Profil → «PRBC akkaunti» → Bog'lash, yoki
+  administrator «PRBC kadri»ni tanlaydi). Panelda yo'q xodimga yopiq akkaunt ochiladi, modullarni administrator beradi. Parol
+  va PRBC tokeni bizda saqlanmaydi. PRBC sozlamalarida ikkita yangi kalit bor: «Panelga PRBC orqali kirish» va «Yangi PRBC
+  xodimiga akkaunt ochish».
 
 - **Deploy: panel ko'tarilmasa — o'zi qayta yaratiladi.** 15.12 16:28–16:42 da panel 502 berdi (pm2 eski jarayonni
   to'xtata olmadi, yangisi ishga tushmadi; API va bot ishlab turdi). Endi setup `foydali-frontend` ni qayta ishga tushirgach
@@ -71,6 +72,15 @@
   yiqilib, o'sha kompyuterning sarfi 13.12 dan rad etilardi (Ulug'bek); endi yozuvlar o'zi birlashadi, agent qolgan soatlarni qayta yuboradi.
 - **AI sarfi — akkaunt qayerda ko'ringan.** Har akkauntda: qaysi kompyuter, egasi, manba (Claude Code / desktop / foiz / tarix / log), IP,
   birinchi va oxirgi marta; email'i noma'lum akkauntga emailni to'g'ridan-to'g'ri yozish mumkin.
+
+## 2026-12-11
+
+- **PRBC: bot vazifasida kuzatuvchi — faqat administrator.** Kamoliddin aka bot ochadigan vazifalarga endi kuzatuvchi
+  qilinmaydi (mavjud sozlamadan olib tashlandi, o'zgarish PRBC jurnalida). Toifaning zaxira mas'uli ham standartda
+  kuzatuvchi emas — PRBC → Sozlamalar'da alohida kalit bilan yoqiladi.
+- **PRBC sozlamalari: mas'ul va kuzatuvchilarni ism bo'yicha boshqarish.** «Standart ijrochilar» va «Kuzatuvchilar»
+  maydonlarida ID yozish o'rniga — odamlar ro'yxati: ism bo'yicha qidirib qo'shish, ✕ bilan olib tashlash; ulangan
+  akkaunt egasi «siz» belgisi bilan ko'rinadi.
 
 ## 2026-12-09
 

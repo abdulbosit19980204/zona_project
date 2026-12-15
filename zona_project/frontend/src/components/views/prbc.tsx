@@ -40,6 +40,7 @@ interface Conn {
   worker_alive: boolean; task_watchers: number[]; close_on_done: boolean; named: Record<string, string>;
   notify_done: boolean; notify_created: boolean; attach_files: boolean; assignee_map: Record<string, number>;
   watch_self: boolean; watch_backup: boolean; self_watcher: { id: number; name: string } | null;
+  login_enabled: boolean; login_autocreate: boolean;
   outlet_lookup: boolean; ready: boolean; not_ready: string;
   sla_minutes: number; task_priority: number; work_start: number; work_end: number; work_days: number[];
   sync_status: boolean; overdue_alert: boolean; task_all_escalated: boolean;
@@ -762,6 +763,7 @@ function ConnTab({ conn }: { conn: Conn }) {
     watch_self: f.watch_self, watch_backup: f.watch_backup, outlet_lookup: f.outlet_lookup, sla_minutes: f.sla_minutes, task_priority: f.task_priority,
     work_start: f.work_start, work_end: f.work_end, work_days: f.work_days, sync_status: f.sync_status,
     overdue_alert: f.overdue_alert, task_all_escalated: f.task_all_escalated,
+    login_enabled: f.login_enabled, login_autocreate: f.login_autocreate,
     ...(f.password ? { password: f.password } : {}),
   }), t("saved"));
   const runTest = useAction(async () => {
@@ -800,7 +802,8 @@ function ConnTab({ conn }: { conn: Conn }) {
           ["watch_self", "cWatchSelf", "cWatchSelfHint"], ["watch_backup", "cWatchBackup", "cWatchBackupHint"],
           ["close_on_done", "cCloseDone", "cCloseDoneHint"], ["attach_files", "cAttach", "cAttachHint"],
           ["notify_created", "cNotifyCreated", "cNotifyCreatedHint"], ["notify_done", "cNotifyDone", "cNotifyDoneHint"],
-          ["outlet_lookup", "cOutletLookup", "cOutletLookupHint"]].map(([k, l, h]) => (
+          ["outlet_lookup", "cOutletLookup", "cOutletLookupHint"], ["login_enabled", "cLogin", "cLoginHint"],
+          ["login_autocreate", "cLoginAuto", "cLoginAutoHint"]].map(([k, l, h]) => (
           <label key={k} className="flex items-start justify-between gap-4 text-sm">
             <span>{t(l)}{h && <span className="block text-xs text-muted-foreground">{t(h, { me: conn.me?.full_name || "—" })}</span>}</span>
             <Switch checked={Boolean(f[k as "enabled"])} onCheckedChange={(v) => setF({ ...f, [k]: v })} />

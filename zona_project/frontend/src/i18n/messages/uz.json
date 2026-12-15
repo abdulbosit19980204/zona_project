@@ -187,7 +187,35 @@
     "password": "Parol",
     "submit": "Kirish",
     "submitting": "Kirilmoqda…",
-    "hint": "Hisobni administrator yaratadi. Parolni unutsangiz, administratorga murojaat qiling."
+    "hint": "Hisobni administrator yaratadi. Parolni unutsangiz, administratorga murojaat qiling.",
+    "tabPrbc": "PRBC",
+    "tabTelegram": "Telegram",
+    "tabPanel": "Panel logini",
+    "hintPrbc": "Panel loginini administrator beradi. PRBC yoki Telegram orqali — prbc.uz akkauntingiz bilan kirasiz."
+  },
+  "prbcLogin": {
+    "phone": "PRBC telefon raqami (yoki login)",
+    "password": "PRBC paroli",
+    "submit": "PRBC orqali kirish",
+    "link": "Bog'lash",
+    "checking": "PRBC'da tekshirilmoqda…",
+    "required": "Telefon (login) va parolni kiriting.",
+    "passwordHint": "prbc.uz'ga qaysi telefon va parol bilan kirsangiz, shu. Parol bizda saqlanmaydi — PRBC'ning o'zi tekshiradi.",
+    "starting": "PRBC bilan bog'lanilmoqda…",
+    "qr": "PRBC'ga Telegram orqali kirish QR kodi",
+    "telegramHint": "Telefon kamerasi bilan QR'ni skanerlang yoki tugmani bosing: Telegram'da @prbc_bot ochiladi — «Tasdiqlash»ni bosing.",
+    "openTelegram": "Telegram'da ochish",
+    "waiting": "Tasdiq kutilmoqda… {min}:{sec}",
+    "approved": "Tasdiqlandi, kirilmoqda…",
+    "expired": "Kutish vaqti tugadi.",
+    "restart": "Qayta boshlash",
+    "cardTitle": "PRBC akkaunti",
+    "cardHint": "Bog'langan PRBC akkaunti bilan «PRBC orqali kirish» (telefon + parol yoki Telegram) shu panel akkauntiga kiradi.",
+    "notLinked": "Bog'lanmagan.",
+    "relink": "Boshqa PRBC akkauntini bog'lash",
+    "linked": "PRBC akkaunti bog'landi: {name}",
+    "tabPassword": "Telefon + parol",
+    "tabTelegram": "Telegram"
   },
   "overview": {
     "title": "Umumiy koʻrinish",
@@ -1524,7 +1552,11 @@
     "addPerson": "Ism bo'yicha qo'shish…",
     "nobody": "hech kim",
     "notFound": "Topilmadi",
-    "remove": "Olib tashlash"
+    "remove": "Olib tashlash",
+    "cLogin": "Panelga PRBC orqali kirish",
+    "cLoginHint": "Kirish sahifasida PRBC telefon + parol va Telegram (@prbc_bot tasdig'i) usullari. Faqat PRBC'da faol xodim kiradi",
+    "cLoginAuto": "Yangi PRBC xodimiga akkaunt ochish",
+    "cLoginAutoHint": "Panelda akkaunti yo'q PRBC xodimi birinchi kirganda unga yopiq akkaunt ochiladi — modullarni administrator beradi. O'chiq bo'lsa, faqat bog'langan akkauntlar kiradi"
   },
   "prbcAccess": {
     "howTitle": "Qanday ishlaydi",

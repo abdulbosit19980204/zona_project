@@ -3,7 +3,7 @@ import { api } from "./client";
 import type {
   AdminUserInput, AIProvider, AIProviderKind, AIRouteResult, AITaskConfig, AITaskKey, AITestResult, AIText, AIUsage,
   AIUsageSummary, AuditEvent, Authority, ChangeKind, ChangePayload, ChangeRequest, ChangeStatus, Department,
-  EdgeCase, LoginResponse, Me, Member, OrgState, Process, ProcessRole, SearchResult, Synonym, SystemItem, Task, Team,
+  EdgeCase, LoginResponse, Me, PrbcLoginInfo, PrbcLoginResult, PrbcWebStart, Member, OrgState, Process, ProcessRole, SearchResult, Synonym, SystemItem, Task, Team,
   StaffAssignBody, StaffDiff, StaffImportBody, StaffPerson, StaffProject, StaffState, TokenPair, TranslateStatus,
   AIWorkload, BotAnswer, KnowledgeFormat, ProposalItem, TeamContact, Zone,
 } from "./types";
@@ -31,6 +31,12 @@ export const authApi = {
   updateMe: (body: Partial<Me>) => patch<Me>("auth/me/", body),
   changePassword: (old_password: string, new_password: string) =>
     post<TokenPair & { ok: boolean }>("auth/password/", { old_password, new_password }),
+  // PRBC orqali kirish (backend prbc/login.py): link=true — panelga kirgan foydalanuvchi o'z PRBC akkauntini bog'laydi
+  prbcInfo: () => get<PrbcLoginInfo>("auth/prbc/"),
+  prbcPassword: (phone: string, password: string, link = false) =>
+    post<PrbcLoginResult>("auth/prbc/password/", { phone, password, link }),
+  prbcWebStart: () => post<PrbcWebStart>("auth/prbc/web/start/"),
+  prbcWebPoll: (ticket: string, link = false) => post<PrbcLoginResult>("auth/prbc/web/poll/", { ticket, link }),
 };
 
 export const orgApi = {

@@ -18,7 +18,7 @@ ADMIN = [IsZonaAdmin]
 EDITABLE = ["enabled", "base_url", "phone", "lifecycle_project", "task_project", "task_default_assignees", "sync_minutes",
             "auto_left", "comment_devices", "task_watchers", "close_on_done", "notify_done", "notify_created",
             "attach_files", "assignee_map", "watch_self", "watch_backup", "outlet_lookup", "sla_minutes", "task_priority", "work_start",
-            "work_end", "work_days", "sync_status", "overdue_alert"]
+            "work_end", "work_days", "sync_status", "overdue_alert", "login_enabled", "login_autocreate"]
 
 
 def _actor(request):
@@ -93,7 +93,8 @@ def connection(request):
                 elif f in ("task_default_assignees", "task_watchers"):
                     v = [int(x) for x in (v or []) if str(x).isdigit()][:20]
                 elif f in ("enabled", "auto_left", "comment_devices", "close_on_done", "notify_done", "notify_created",
-                           "attach_files", "watch_self", "watch_backup", "outlet_lookup", "sync_status", "overdue_alert"):
+                           "attach_files", "watch_self", "watch_backup", "outlet_lookup", "sync_status", "overdue_alert",
+                           "login_enabled", "login_autocreate"):
                     v = bool(v)
                 elif f == "assignee_map":
                     v = parse_map(v)

@@ -187,7 +187,35 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "hint": "Accounts are created by an administrator. Forgot your password? Contact them."
+    "hint": "Accounts are created by an administrator. Forgot your password? Contact them.",
+    "tabPrbc": "PRBC",
+    "tabTelegram": "Telegram",
+    "tabPanel": "Panel login",
+    "hintPrbc": "Panel logins are issued by an administrator. With PRBC or Telegram you sign in with your prbc.uz account."
+  },
+  "prbcLogin": {
+    "phone": "PRBC phone (or login)",
+    "password": "PRBC password",
+    "submit": "Sign in with PRBC",
+    "link": "Link",
+    "checking": "Checking with PRBC…",
+    "required": "Enter the phone (login) and password.",
+    "passwordHint": "The same phone and password you use on prbc.uz. We do not store the password — PRBC checks it.",
+    "starting": "Connecting to PRBC…",
+    "qr": "QR code to sign in to PRBC via Telegram",
+    "telegramHint": "Scan the QR with your phone camera or press the button: @prbc_bot opens in Telegram — press “Confirm”.",
+    "openTelegram": "Open in Telegram",
+    "waiting": "Waiting for confirmation… {min}:{sec}",
+    "approved": "Confirmed, signing in…",
+    "expired": "The wait timed out.",
+    "restart": "Start again",
+    "cardTitle": "PRBC account",
+    "cardHint": "With a linked PRBC account, “Sign in with PRBC” (phone + password or Telegram) opens this panel account.",
+    "notLinked": "Not linked.",
+    "relink": "Link another PRBC account",
+    "linked": "PRBC account linked: {name}",
+    "tabPassword": "Phone + password",
+    "tabTelegram": "Telegram"
   },
   "overview": {
     "title": "Overview",
@@ -1524,7 +1552,11 @@
     "addPerson": "Add by name…",
     "nobody": "nobody",
     "notFound": "Not found",
-    "remove": "Remove"
+    "remove": "Remove",
+    "cLogin": "Sign in to the panel with PRBC",
+    "cLoginHint": "The sign-in page offers PRBC phone + password and Telegram (@prbc_bot confirmation). Only active PRBC employees can sign in",
+    "cLoginAuto": "Create an account for new PRBC employees",
+    "cLoginAutoHint": "A PRBC employee without a panel account gets a closed account on first sign-in — an administrator grants modules. When off, only linked accounts can sign in"
   },
   "prbcAccess": {
     "howTitle": "How it works",

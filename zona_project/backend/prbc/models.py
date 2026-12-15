@@ -73,6 +73,9 @@ class Connection(models.Model):
     bind_bot = models.BooleanField(default=True)
     bind_strict_name = models.BooleanField(default=True)
     bind_report = models.JSONField(default=dict, blank=True)  # nazorat: A (1C, Telegramsiz) + B (tg_, 1C siz) juftliklari
+    # PRBC orqali panelga kirish (egasi 15.12, prbc.login): telefon + parol yoki Telegram (PRBC bot tasdig'i)
+    login_enabled = models.BooleanField(default=True, db_default=True)
+    login_autocreate = models.BooleanField(default=True, db_default=True)  # bog'lanmagan PRBC xodimiga yopiq akkaunt ochiladi
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

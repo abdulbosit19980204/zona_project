@@ -479,6 +479,26 @@ export interface LoginResponse extends TokenPair {
   user: Me;
 }
 
+/** PRBC orqali kirish (backend prbc/auth_views.py) */
+export interface PrbcLoginInfo {
+  enabled: boolean;
+  password: boolean;
+  telegram: boolean;
+}
+export interface PrbcWebStart {
+  ticket: string;
+  deep_link: string;
+  expires_in: number;
+}
+/** Kirish: access/refresh/user (+ how: person | phone | created); Telegram: status; bog'lash: linked + person. */
+export interface PrbcLoginResult extends Partial<TokenPair> {
+  status?: "pending" | "expired" | "approved";
+  user?: Me;
+  how?: "person" | "phone" | "created";
+  linked?: boolean;
+  person?: { id: number; full_name: string };
+}
+
 /** WebSocket xabarlari (backend/zona/realtime.py) */
 export type RealtimeMessage =
   | { type: "hello"; data: { user: string } }

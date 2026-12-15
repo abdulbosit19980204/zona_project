@@ -62,7 +62,13 @@ keyingi qatorga o'raladi; uzun holat qatori (Tasdiqlangan / Ko'rib chiqilmoqda /
 
 ## Kirish va huquqlar
 
-- Panelga login va parol bilan kiriladi. Rollar: **ko'ruvchi**, **muharrir**, **administrator**.
+- Panelga kirish (kirish sahifasidagi uchta tab):
+  - **PRBC** — prbc.uz'dagi telefon (yoki login) va parol. Parol bizda saqlanmaydi, uni PRBC'ning o'zi tekshiradi.
+  - **Telegram** — QR kodni telefon kamerasi bilan skanerlang yoki «Telegram'da ochish»ni bosing. @prbc_bot ochiladi,
+    u yerda «Tasdiqlash»ni bosasiz va panel o'zi ochiladi (5 daqiqa ichida).
+  - **Panel logini** — panelning o'z login-paroli (administrator, inventarizatsiya filial loginlari).
+- PRBC orqali faqat PRBC'da ro'yxatdan o'tgan va faol xodim kiradi. Batafsil: PRBC bobi → «PRBC orqali kirish».
+- Rollar: **ko'ruvchi**, **muharrir**, **administrator**.
 - PRBC bo'limlari, Support sozlamalari va inventar boshqaruvi faqat **administrator**ga ko'rinadi.
 - Inventarizatsiya alohida loginlarga ega (filial xodimi, direktor — faqat ko'rish, boshqaruvchi).
 

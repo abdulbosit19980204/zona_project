@@ -3,19 +3,22 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { PrbcPasswordForm, PrbcTelegram } from "@/components/auth/prbc-login";
 import { Row, TextareaField, TextField } from "@/components/forms/form-kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldGroup } from "@/components/ui/field";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { queryKeys, useMe } from "@/hooks/use-org";
 import { errorMessage } from "@/lib/api/client";
 import { authApi } from "@/lib/api/endpoints";
+import type { PrbcLoginResult } from "@/lib/api/types";
 import { useAuth } from "@/stores/auth";
 
 const profileSchema = z.object({
@@ -121,6 +124,51 @@ export function ProfileTab() {
           <Button type="submit" variant="outline" className="mt-5" disabled={change.isPending}>{t("settings.changePassword")}</Button>
         </form>
       </Card>
+      <PrbcLinkCard />
     </div>
+  );
+}
+
+/** PRBC akkauntini bog'lash: keyin «PRBC orqali kirish» (telefon + parol yoki Telegram) shu panel akkauntiga kiradi. */
+function PrbcLinkCard() {
+  const t = useTranslations("prbcLogin");
+  const me = useMe();
+  const setUser = useAuth((s) => s.setUser);
+  const [open, setOpen] = useState(false);
+  const card = me?.person_card;
+
+  const linked = (r: PrbcLoginResult) => {
+    if (r.user) setUser(r.user);
+    setOpen(false);
+    toast.success(t("linked", { name: r.person?.full_name ?? "" }));
+  };
+
+  return (
+    <Card className="gap-4 p-5 xl:col-start-2">
+      <div>
+        <div className="font-semibold">{t("cardTitle")}</div>
+        <p className="text-xs text-muted-foreground">{t("cardHint")}</p>
+      </div>
+      {card ? (
+        <div className="text-sm">
+          <div className="font-medium">{card.full_name}</div>
+          {card.position && <div className="text-xs text-muted-foreground">{card.position}</div>}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("notLinked")}</p>
+      )}
+      {open ? (
+        <Tabs defaultValue="password" className="gap-3">
+          <TabsList className="w-full">
+            <TabsTrigger value="password">{t("tabPassword")}</TabsTrigger>
+            <TabsTrigger value="telegram">{t("tabTelegram")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="password"><PrbcPasswordForm link onDone={linked} /></TabsContent>
+          <TabsContent value="telegram"><PrbcTelegram link onDone={linked} /></TabsContent>
+        </Tabs>
+      ) : (
+        <Button variant="outline" onClick={() => setOpen(true)}>{card ? t("relink") : t("link")}</Button>
+      )}
+    </Card>
   );
 }
