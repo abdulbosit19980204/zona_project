@@ -197,6 +197,8 @@ def push_status(conn=None, client=None, limit=40):
     """Biz yaratgan vazifalar: savol holati PRBC'ga. Qaytaradi: o'zgartirilgan vazifalar soni."""
     from support.models import Message
     from support.tasks import ANSWERED_REASON
+
+    from .tasks import support_live
     conn = conn or Connection.get()
     if not conn.sync_status:
         return 0
@@ -315,6 +317,7 @@ def push_status(conn=None, client=None, limit=40):
                     pass
                 Task.objects.filter(pk=t.pk).update(due_at=due, report={}, completed_at=None,
                                                     sync=_reopened(sync, f"dup:{again.pk}", t.completed_at))
+                support_live(conn, t, "qayta ochildi (takroriy shikoyat)")  # PM 15.12 (4): bot vazifasi ham ochiq
                 n += 1
             continue
         if q.resolution == Message.NO and q.resolved_at and t.completed_at and q.resolved_at > t.completed_at \
@@ -328,6 +331,7 @@ def push_status(conn=None, client=None, limit=40):
                     pass
                 Task.objects.filter(pk=t.pk).update(due_at=due, report={}, completed_at=None,
                                                     sync=_reopened(sync, stamp, t.completed_at))
+                support_live(conn, t, "qayta ochildi (savol egasi: hal bo'lmadi)")
                 n += 1
     return n
 
@@ -417,8 +421,9 @@ def _dup_again(t):
     rows = list(Message.objects.filter(pk__in=st.duplicates).exclude(status=Message.IGNORED)
                 .select_related("user", "group").order_by("-created_at")[:10])
     for m in rows:
-        if m.created_at > t.completed_at and m.resolution != Message.YES:
-            return m
+        if (m.created_at > t.completed_at and m.resolution != Message.YES
+                and not (m.timing or {}).get("mass_ans")):
+            return m  # AN76 (a): xodim javobi qayta berilgan takror (mass_ans) — faqat «hal bo'lmadi» bosilsa qayta ochiladi
         if m.resolution == Message.NO and m.resolved_at and m.resolved_at > t.completed_at:
             return m
     return None

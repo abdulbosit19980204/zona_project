@@ -118,7 +118,7 @@ export interface SupportSettings {
   ocr_enabled: boolean; media_days: number; signature: string; ocr_available: boolean; ocr_languages: string;
   ai_ready: boolean; ai_quota_left: number;
   drafts_to_admin: boolean; escalation_ack: boolean; mention_responsible: boolean; feedback_buttons: boolean;
-  notify_candidates: boolean; learn_clarifications: boolean; ask_first_prompt: boolean; ask_timeout: number; mass_window: number; mass_count: number; promo_add_short: boolean; card_next_step: boolean;
+  notify_candidates: boolean; learn_clarifications: boolean; ask_first_prompt: boolean; ask_timeout: number; mass_window: number; mass_count: number; mass_answer_hours: number; promo_add_short: boolean; card_next_step: boolean;
   operator_owners: Record<string, number | string> | null; operator_backups: Record<string, number | string> | null;
   history_days: number; history_photos: boolean; history_max: number; history_night_from: number; history_night_to: number;
   mtproto_available: boolean; mtproto_connected: boolean; mtproto_user: string; mtproto_pending: boolean;
@@ -331,7 +331,18 @@ export interface Explore {
 /** Mas'ul (xodim yoki jamoa) — bilim bazasi yozuvi kimga tegishli; belgilash uchun Telegram'lari bilan. */
 export interface Owner { id: number; name: string; role: string; level: string; telegram: string[]; is_team: boolean }
 
+/** AN76 (b): ommaviy holat e'loni — kalit so'zlar bo'yicha bot shu matnni beradi, vazifa ochilmaydi. */
+export interface MassNotice {
+  id: number; title: string; keywords: string[]; text: string; text_ru: string; groups: number[]; starts_at: string; ends_at: string;
+  active: boolean; live: boolean; hits: number; source: number | null; source_text: string; created_by: string; created_at: string;
+  updated_at: string;
+}
+
 export const supportApi = {
+  notices: () => get<MassNotice[]>("notices/"),
+  createNotice: (body: Partial<MassNotice>) => post<MassNotice>("notices/", body),
+  updateNotice: (id: number, body: Partial<MassNotice>) => patch<MassNotice>(`notices/${id}/`, body),
+  deleteNotice: async (id: number) => { await api.delete(`${B}notices/${id}/`); },
   stats: (days = 7) => get<SupportStats>("stats/", { days }),
   categoryStats: (days = 30) => get<Record<string, { questions: number; answered_by: { name: string; count: number }[]; teams: string[] }>>(
     "category-stats/", { days }),

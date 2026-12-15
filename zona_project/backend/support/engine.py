@@ -2392,6 +2392,7 @@ def learnable_answer(text):
 
 
 _STAFF = {"key": None, "rows": []}
+STAFF_FULL_SEC = 1800  # namunalar keshini to'liq qayta qurish oralig'i (yangi javoblar oraliqda qo'shib boriladi)
 EVAL_HOLDOUT: set = set()  # support_eval: shu savollarning xodim javoblari namuna sifatida berilmaydi
 
 
@@ -2405,14 +2406,24 @@ def staff_examples(query, k=3, min_score=35):
     agg = Message.objects.filter(kind=Message.STAFF, question__isnull=False).aggregate(n=Count("id"), m=Max("id"))
     key = (agg["n"], agg["m"])
     if _STAFF["key"] != key:
+        # PM 15.12 (30634: d_ai_ex 2,7 s): har yangi xodim javobida 1 500 qator qayta qurilardi — endi faqat yangilari qo'shiladi;
+        # to'liq qayta qurish (tahrir / o'chirilganlar) STAFF_FULL_SEC da bir marta
+        last = _STAFF.get("max") or 0
+        full = _STAFF["key"] is None or not last or not _STAFF.get("rows") or time.monotonic() - (_STAFF.get("built") or 0) > STAFF_FULL_SEC \
+            or (agg["m"] or 0) < last
+        qs = (Message.objects.filter(kind=Message.STAFF, question__isnull=False, question__kind=Message.QUESTION)
+              .select_related("question").order_by("-id"))
         rows = []
-        for m in (Message.objects.filter(kind=Message.STAFF, question__isnull=False, question__kind=Message.QUESTION)
-                  .select_related("question").order_by("-id")[:1500]):
+        for m in (qs[:1500] if full else qs.filter(id__gt=last)[:1500]):
             qt = (m.question.text or m.question.ocr_text[:300]).strip()
             if len(m.text.strip()) < 12 or not qt or not_an_answer(m.text):
                 continue  # "Проверьте", "Готово", "Eldar можете помочь" — namuna emas (AI agentga shuni takrorlamasin)
             rows.append((list(dict.fromkeys(toks(qt)))[:MAX_TOKENS], qt[:300], m.text.strip()[:500], m.question_id))
-        _STAFF["rows"], _STAFF["key"] = rows, key
+        if full:
+            _STAFF["built"] = time.monotonic()
+        else:
+            rows = (rows + _STAFF["rows"])[:1500]
+        _STAFF["rows"], _STAFF["key"], _STAFF["max"] = rows, key, agg["m"] or 0
     qt = list(dict.fromkeys(toks(query or "")))[:MAX_TOKENS]
     if not qt:
         return []

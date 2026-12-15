@@ -4,6 +4,26 @@
 
 ## 2026-12-15
 
+- **Aksiya bo'yicha ommaviy holat (AN76 a).** Bir guruhda bir aksiya («200+43» / «14,95%» + brend) bo'yicha xodim javob bergan bo'lsa
+  (MDLZ: Saidabror 12:18 «Limit tugagan»), keyingi savollarga bot o'sha javobni beradi, yangi vazifa ochilmaydi (birinchisiga takror),
+  bajarilgan vazifa qayta ochilmaydi. Yangi sozlama: «Ommaviy holat: aksiya javobi (soat)», standart 24, 0 — o'chiq.
+- **Ommaviy holat e'loni (AN76 b).** Panel → Sozlamalar → Javob berish → «Ommaviy holat e'lonlari»: kalit so'zlar + javob + guruhlar +
+  tugash vaqti — muddat ichida mos savolga bot e'lon matnini beradi, vazifa ochilmaydi, hisoblagich yuradi. Xodimning uzun e'loni
+  («Уважаемые …») admin chatiga «Ommaviy holat qilib qo'yilsinmi?» tugmasi bilan keladi — tugma o'chiq qoralama ochadi.
+- **Aksiya kartasi to'g'ri ajratiladi (AN77).** «200+43 · Alpen Gold · Янгиюль К2», «14,95% · Юбилейное · Наманган К-2» (oldin
+  «Акция: не указано · Товар: na alpin», «95% Yubiley»).
+- **Javobsiz savol navbatchiga (AN78).** Mas'ulsiz, vazifasiz va javobsiz uzatilgan savol 30 ish daqiqasidan keyin: ichki egasi —
+  vazifa; Pro-target — guruhda @ eslatma + admin kartasi (vazifasiz); egasi yo'q — navbatchi (Xusniddin) ga `orphan:` vazifa.
+- **Yopilgan vazifadan keyin qayta murojaat (AN67 d) va ochiq vazifa takrori (AN54 i).** 48 soat ichida bajarilgan vazifa mavzusida
+  yana yozilsa — ko'rsatma emas, «TASK-… qayta ochildi»; ochiq vazifa (2 soat) — ikkinchi vazifa yo'q. Xodim aniqlashtirgandan keyin
+  15 daqiqa ichidagi qisqa ma'lumot (INN + nom) — yangi savol emas. Vazifa bajarilganda muallifning keyingi javobsiz savollari ham
+  tasdiqqa olinadi.
+- **PRBC vazifa sarlavhasi (AN79).** Matnsiz rasmda «Skrinshot: <guruh>» o'rniga vazifa nomi yoki ekran nomi + nuqta kodi.
+- **Javob vaqtini o'lchash (PM 15.12).** «send» ichida Telegram tarmog'i (s_net), kutish (s_wait) va chaqiruvlar soni (s_calls)
+  alohida yoziladi; rasmli javobni tahrirlash 15 s ichida (oldin cheksiz kutishi mumkin edi). Xodim javoblari namunalari keshi
+  har xodim javobida to'liq qayta qurilmaydi (faqat yangilari qo'shiladi).
+- **PRBC: bot qayta ochgan vazifa botda ham ochiq; jamoa kontakti ijrochi sifatida taniladi** (TASK-3816, TASK-3434).
+
 - **Panelga PRBC orqali kirish.** Kirish sahifasida uchta tab bor:
   - **PRBC** — prbc.uz telefon (login) + parol;
   - **Telegram** — QR yoki «Telegram'da ochish» → @prbc_bot'da «Tasdiqlash»;

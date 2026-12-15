@@ -11,6 +11,7 @@ router.register("bots", views.BotViewSet, basename="bot")
 router.register("groups", views.GroupViewSet, basename="group")
 router.register("entries", views.EntryViewSet, basename="entry")
 router.register("messages", views.MessageViewSet, basename="message")
+router.register("notices", views.MassNoticeViewSet, basename="notice")
 
 urlpatterns = [
     path("settings/", views.settings_view, name="settings"),

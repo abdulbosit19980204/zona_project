@@ -162,7 +162,7 @@ class TopicButtonTests(Base):
         self.assertTrue(promo.info_question("Alpengol maxfan?"))
         self.assertFalse(promo.info_question("Maxfan chiqmayapti, nega?"))
         info = promo.analyse("Alpengol maxfan?", "", False, None)
-        self.assertEqual((info.intent, info.promo, info.product), ("info", "Max Fun", "alpengol"))
+        self.assertEqual((info.intent, info.promo, info.product), ("info", "Max Fun", "Alpen Gold"))  # AN77: brend lug'ati
 
     def test_known_cases_unchanged(self):
         q = promo.analyse("Ассаламу алайкум, sr1 bukhara, аптека бу скидка йокиб беринг илтимос\nJohnson bebi maslalariga skidka",

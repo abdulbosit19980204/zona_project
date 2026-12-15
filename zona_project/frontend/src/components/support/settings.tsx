@@ -22,6 +22,7 @@ import { useSt, type SKey, type ST } from "./i18n";
 import { SettingRow } from "./shell";
 import { TasksPanel } from "./tasks-panel";
 
+import { NoticesEditor } from "./notices-editor";
 import { TagsEditor } from "./tags-editor";
 
 const MODES: Mode[] = ["collect", "shadow", "live", "off"];
@@ -34,7 +35,7 @@ export function SupportSettingsSection({ tab }: { tab: string }) {
     <>
       {tab === "bots" && <BotsSection t={t} />}
       {tab === "groups" && <GroupsSection t={t} />}
-      {tab === "answering" && <div className="grid gap-6"><SettingsForm t={t} part="answering" /><TagsEditor t={t} /></div>}
+      {tab === "answering" && <div className="grid gap-6"><SettingsForm t={t} part="answering" /><NoticesEditor t={t} /><TagsEditor t={t} /></div>}
       {tab === "images" && <SettingsForm t={t} part="images" />}
       {tab === "history" && <HistorySection t={t} />}
       {tab === "tasks" && <TasksPanel t={t} />}
@@ -451,6 +452,9 @@ function SettingsFields({ s, t, part }: { s: SupportSettings; t: ST; part: Part 
           {field(t("t_massCount"), t("t_massCountHint"),
             <Input type="number" min={0} max={50} value={f.mass_count} onChange={num("mass_count")}
               onBlur={blurSave("mass_count")} />)}
+          {field(t("t_massAnswer"), t("t_massAnswerHint"),
+            <Input type="number" min={0} max={168} value={f.mass_answer_hours} onChange={num("mass_answer_hours")}
+              onBlur={blurSave("mass_answer_hours")} />)}
           {sw("promo_add_short", t("t_promoShort"), t("t_promoShortHint"))}
           {sw("card_next_step", t("t_cardNext"), t("t_cardNextHint"))}
           {sw("contact_lookup", t("t_contacts"), t("t_contactsHint"))}

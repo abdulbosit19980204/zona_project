@@ -14,7 +14,7 @@ yoki «1C'da to'g'ri — ilovani sinxronlang» qaytaradi. Shungacha javob — «
 import re
 from dataclasses import dataclass, field
 
-PROMO_RX = re.compile(r"aktsi|aksi|akci|aktci|skid|chegirm|prom[oa]|bonus|\d{1,2}\s?%")  # «25 % бермитти» ham
+PROMO_RX = re.compile(r"aktsi|aksi|akci|aktci|skid|chegirm|prom[oa]|bonus|\d{1,2}\s?%|\d{2,4}\s?\+\s?\d{1,4}")  # «25 % бермитти», «200+43»
 ADD_RX = re.compile(r"(yoq|qosh|kosh|kush|qush|och|qoy|koy|kuy|postav|podkly|dobav|vklyuch|otkro|nastro|ulab|ula)\w*|"
                     r"\b(mojno|nujn\w*|kerak|kere|bering\w*|berin\w*|ber|dayte|daite|proshu|prosim)\b")
 # ma'lumot so'rovi (aksiya shartlari, ro'yxati, muddati, natijasi, yangi aksiya taklifi) — aniq holat emas, oddiy oqim
@@ -23,11 +23,18 @@ INFO_RX = re.compile(r"shart|qanday|qachon|royxat|ro'yxat|spisok|uslovi|kakie|ka
 NOT_WORK_RX = re.compile(r"chiqma|chikma|ishlama|ishlamay|bermay|bermit|bermat|ochilma|qoshilma|koshilma|kushilma|"
                          r"qushilma|tushma|ne vixod|ne rabota|ne otobraj|ne primen|ne poyav|ne vidn|\bnet\b|\bnetu\b|\byoq\b|"
                          r"otklyuch|propal|ne pokaz|ne prixod")
-PERCENT_RX = re.compile(r"\d{1,2}(?:[.,]\d)?\s?%")
+# AN77 (30598): «−14.95%» — butun foiz («95%» emas)
+PERCENT_RX = re.compile(r"(?<![\d.,])\d{1,3}(?:[.,]\d{1,2})?\s?%")
+# AN77 (30669, 30681): «200+43», «200 +43» — aksiya nomi (N+M); telefon «+998…» emas
+PLUS_RX = re.compile(r"(?<![\d+])(\d{1,4})\s?\+\s?(\d{1,4})(?![\d%])")
 # aksiya turi — lotin va kirill (fold: «стронгу» -> «strongu», «элита» -> «elita», «строн» -> «stron») (T9, 28015)
-KIND_RX = re.compile(r"\b(strong\w*|stron\b|streng\w*|elit\w*|loyal\w*|vip\b|premium\w*|yubiley\w*|ma(?:x|ks)\s?f[au]n\w*)")
+KIND_RX = re.compile(r"\b(strong\w*|stron\b|streng\w*|elit\w*|loyal\w*|vip\b|premium\w*|ma(?:x|ks)\s?f[au]n\w*)")
 KIND_NAME = (("stron", "Strong"), ("streng", "Strong"), ("elit", "Elit"), ("loyal", "Loyal"), ("vip", "VIP"),
-             ("premium", "Premium"), ("yubiley", "Yubiley"), ("max", "Max Fun"), ("maks", "Max Fun"))
+             ("premium", "Premium"), ("max", "Max Fun"), ("maks", "Max Fun"))
+# AN77: brend lug'ati (fold qilingan matnda) — tovar nomi «na alpin» emas, «Alpen Gold»; «Юбилейное» — brend (aksiya turi emas, 30598)
+BRAND_RX = re.compile(r"\b(alp[ei]n\s?gol\w*|al'?p[ei]n\s?gol\w*|yubiley\w*|milka\w*|oreo\w*|barni\w*|barny\w*|picnic\w*|pikni\w*|tuc\b)")
+BRAND_NAME = (("alp", "Alpen Gold"), ("yubiley", "Юбилейное"), ("milka", "Milka"), ("oreo", "Oreo"), ("barn", "Barni"),
+              ("picnic", "Picnic"), ("pikni", "Picnic"), ("tuc", "TUC"))
 # tovar / loyiha nomi savol matnida («Johnson масла», «шампунь», «Alpengol maxfan?») — aksiya nomi bo'lmasa ham tovar ma'lum
 PRODUCT_WORD_RX = re.compile(r"\b(johnson\w*|djonson\w*|dzhonson\w*|jonson\w*|shampun\w*|masl(?:a|o|ali)\w*|losyon\w*|prisypk\w*|krem\w*|gel\w{0,3}|"
                              r"alpen\s?gol\w*|milk[ay]\w*|barn[iy]\w*|oreo\w*|pikni\w*|picnic\w*|shokolad\w*|choko\w*|tuc\b|vitan\w*|heinz\w*|"
@@ -41,6 +48,11 @@ def kind_name(raw):
     r = (raw or "").lower()
     return next((name for stem, name in KIND_NAME if r.startswith(stem)), raw)
 QUOTED_RX = re.compile(r"[«\"“]([^»\"”\n]{2,60})[»\"”]")
+# AN77 (30669): hudud — agent yozganidek to'liq («Янгиюль К2», «Наманган К-2»), pozivnoydan oldingi so'z bilan
+TERR_ORIG_RX = re.compile(r"(?<![\w])([A-Za-zА-Яа-яЁёЎўҚқҒғҲҳʻ'’\-]{3,})[\s,]+((?:sr|ps|mr|tp|jn|nf|k|f|ср|пс|мр|тп|к|ф)[\s.\-№]?\d{1,2})(?!\d)",
+                          re.IGNORECASE)
+TERR_STOP_RX = re.compile(r"^(aksi|akts|akci|акци|скид|skid|chegir|promo|bonus|tochk|точк|nuqta|klient|клиент|магаз|dokon|do'kon|"
+                          r"zakaz|заказ|uz$)", re.IGNORECASE)
 TERRITORY_RX = re.compile(r"(?<![\w])(sr|ps|mr|tp|k|jn|nf|f)[\s.\-№]?\d{1,2}(?![\d])")
 PRODUCT_RX = re.compile(r"(?:\bna|\bdlya|\bpo)\s+(?!tochk|tt\b|magaz|aptek|apteek|market|klient|kilent|eto|etu|etoy|vse|nix|skid|akts|aktsi|promo)\w{3,}|"
                         r"\b(?!klient|kilent|klent|nuqta|tochk|dukon|dokon|magaz|aptek|apteek|dorixon|market|mijoz|filial|skid|aksi|akts|akci|chegir|promo|shu\b|bu\b|"
@@ -55,6 +67,79 @@ class Info:
     territory: str = ""                    # «Samarqand SR4» yoki kartadagi hudud
     product: str = ""                      # tovar yoki "skrinshot"
     missing: list = field(default_factory=list)
+
+
+def brand(folded):
+    """«alpin gold», «alpen gold», «yubileynoe» -> «Alpen Gold», «Юбилейное» (AN77) yoki ""."""
+    m = BRAND_RX.search(folded or "")
+    if not m:
+        return ""
+    raw = m.group(1)
+    return next((name for stem, name in BRAND_NAME if raw.startswith(stem)), raw)
+
+
+def _pct(x):
+    return re.sub(r"\s", "", x).replace(".", ",")
+
+
+def promo_name(folded, ocr=False):
+    """Aksiya nomi naqshlari: «200+43», «14,95%», aksiya turi (Strong / Elit …). Matnda — ikkitagacha, skrinshotda — bittadan."""
+    k = 1 if ocr else 2
+    bits = ([f"{m.group(1)}+{m.group(2)}" for m in PLUS_RX.finditer(folded or "")][:1]
+            + [_pct(m.group(0)) for m in PERCENT_RX.finditer(folded or "")][:k]
+            + [kind_name(m.group(1)) for m in KIND_RX.finditer(folded or "")][:k])
+    return " ".join(dict.fromkeys(bits)).strip()
+
+
+def territory_of(text):
+    """«… не выходит 200+43\nЯнгиюль К2» -> «Янгиюль К2» (AN77): pozivnoy va undan oldingi so'z (bosh harf bilan yoki viloyat nomi)."""
+    from .engine import fold
+    for m in TERR_ORIG_RX.finditer(text or ""):
+        word, code = m.group(1).strip("-'’ʻ"), m.group(2)
+        if len(word) < 3 or TERR_STOP_RX.match(word):
+            continue
+        if word[:1].isupper() or fold(word).startswith(_region_stems()):
+            return f"{word} {code.upper()}"
+    return ""
+
+
+def _region_stems():
+    from .engine import REGION_STEMS
+    return REGION_STEMS
+
+
+def promo_key(text, ocr=""):
+    """AN76 (a): bitta aksiya — (naqsh, brend): «200+43» / «14,95%» va «Alpen Gold» (matn birinchi, keyin skrinshot). Naqsh yo'q — None."""
+    from .engine import fold
+    t, o = fold(text or ""), fold(ocr or "")
+    pat = ""
+    for src in (t, o):
+        m = PLUS_RX.search(src)
+        if m:
+            pat = f"{m.group(1)}+{m.group(2)}"
+            break
+        m = PERCENT_RX.search(src)
+        if m:
+            pat = _pct(m.group(0))
+            break
+    if not pat:
+        return None
+    return pat, brand(t) or brand(o)
+
+
+def same_promo(a, b):
+    """Ikki kalit bitta aksiyami: naqsh bir xil; brend ikkalasida bo'lsa — bir xil."""
+    if not a or not b or a[0] != b[0]:
+        return False
+    return not (a[1] and b[1] and a[1] != b[1])
+
+
+def card_line(info):
+    """«200+43 · Alpen Gold · Янгиюль К2» — aksiya, tovar, hudud (AN77 qabul mezoni)."""
+    if info is None:
+        return ""
+    prod = "" if info.product == "skrinshot" else info.product
+    return " · ".join(x for x in (info.promo, prod, info.territory) if x)
 
 
 def _region(folded):
@@ -87,23 +172,22 @@ def analyse(text, ocr="", has_photo=False, asker=None):
     ids = find_ids(text or "", ocr or "")
     info.outlet = ", ".join(ids) or ("skrinshot" if has_photo else "")
     m = QUOTED_RX.search(text or "")
-    bits = [x.group(0) for x in PERCENT_RX.finditer(t)][:2] + [kind_name(x.group(1)) for x in KIND_RX.finditer(t)][:2]
-    if not bits:
-        bits = [x.group(0) for x in PERCENT_RX.finditer(o)][:1] + [kind_name(x.group(1)) for x in KIND_RX.finditer(o)][:1]
-    info.promo = (m.group(1) if m else " ".join(dict.fromkeys(bits))).strip()
+    info.promo = (m.group(1).strip() if m else (promo_name(t) or promo_name(o, ocr=True)))  # matn birinchi, keyin skrinshot (AN77)
     terr = TERRITORY_RX.search(t)
     region = _region(t)
-    info.territory = " ".join(x for x in (region.capitalize() if region else "", terr.group(0).upper() if terr else "")
-                              if x).strip()
+    info.territory = territory_of(text) or " ".join(
+        x for x in (region.capitalize() if region else "", terr.group(0).upper() if terr else "") if x).strip()
     sp = getattr(asker, "staff_person", None) if asker is not None and getattr(asker, "staff_person_id", None) else None
     if not info.territory and sp is not None and sp.territory and sp.role not in ("SVR", "RSM", "ASM", "ROP"):
         info.territory = sp.territory  # savol beruvchi agentning o'z kartasidagi hudud — so'ralmaydi
     named = PRODUCT_WORD_RX.search(t)
+    br = brand(t)  # AN77: brend lug'ati birinchi — «на альпин гольд» -> «Alpen Gold» («na alpin» emas)
     if info.intent in ("broken", "info"):
-        p = named or PRODUCT_RX.search(t)
-        info.product = p.group(0).strip() if p else ("skrinshot" if has_photo else "")
-    elif named:
-        info.product = named.group(0).strip()  # yoqish so'rovida ham: «аптекага скидка йокиб беринг, Johnson масла» (28851)
+        p = None if br else (named or PRODUCT_RX.search(t))
+        raw = re.sub(r"^(?:na|dlya|po)\s+", "", p.group(0).strip()) if p else ""  # «на / na» predlogisiz
+        info.product = br or raw or brand(o) or ("skrinshot" if has_photo else "")
+    elif br or named:
+        info.product = br or named.group(0).strip()  # yoqish so'rovida ham: «аптекага скидка йокиб беринг, Johnson масла» (28851)
     info.missing = [k for k in ("outlet", "promo", "product", "territory")
                     if not getattr(info, k) and (k != "product" or info.intent in ("broken", "info"))]
     if info.intent == "add" and info.outlet and info.product and "promo" in info.missing and _short_add():

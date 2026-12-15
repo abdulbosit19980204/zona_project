@@ -222,8 +222,207 @@ OPEN_TASK_SHORT = {"uz": "ℹ️ Bu muammo {code} vazifasida — {who} ko'rmoqda
                    "ru": "ℹ️ Эта проблема уже в задаче {code} — ей занимается {who}. Если новая точка — напишите её код (UZ-…) сюда."}
 
 
+# AN67 (d) / AN54 (i), PM 15.12: muallifning shu mavzudagi vazifasi — yopilgan (qayta ochiladi) yoki ochiq (takror)
+CLOSED_TASK_SHORT = {"uz": "🔁 {code} qayta ochildi — mas'ul {who}. Yangi xabaringiz vazifaga qo'shildi, hal bo'lgach shu yerga yoziladi.",
+                     "ru": "🔁 Задача {code} снова открыта — ответственный {who}. Ваше сообщение добавлено в задачу, когда решится — напишем здесь."}
+FOLLOW_CLOSED_HOURS = 48
+FOLLOW_OPEN_HOURS = 2
+
+
+def task_followup(q, d):
+    """AN67 (d) / AN54 (i), PM 15.12: muallifning shu guruhdagi vazifasi bor va yangi savol o'sha mavzuda (conversation.topic_match) —
+    umumiy ko'rsatma berilmaydi, savol o'sha vazifaga takror (d.mass — tasks._mass_task, yangi vazifa yo'q):
+    (d) vazifa 48 soat ichida bajarilgan (30649 → TASK-3924; bot faq 74 bergan edi) — vazifa qayta ochiladi (prbc.control._dup_again:
+    «🔁 Yana: …», yangi muddat, rasm), agentga «TASK-… qayta ochildi, mas'ul — @…» (mas'ulga ham eslatma);
+    (i) vazifa ochiq, savoli 2 soat ichida (30528 / ST348 → 30570 / ST354 — ikkinchi vazifa TASK-3955 ochilgan edi) — «TASK-… da».
+    Jonli karta (PRBC / 1C) javobi o'zgarmaydi — faqat bog'lanadi."""
+    if d is None or not q.user_id or not q.chat_id or q.stage == "ask" or getattr(d, "mass", 0):
+        return d
+    if q.group_id and q.group.is_test:
+        return d
+    from prbc.models import Task as PrbcTask
+
+    from .conversation import topic_match
+    from .models import SupportTask
+    at = q.created_at or timezone.now()
+    rows = (SupportTask.objects.filter(message__user_id=q.user_id, message__chat_id=q.chat_id,
+                                       created_at__gte=at - timezone.timedelta(hours=FOLLOW_CLOSED_HOURS), created_at__lt=at)
+            .exclude(message_id=q.pk).exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED])
+            .select_related("message").order_by("-created_at")[:5])
+    for st in rows:
+        t = PrbcTask.objects.filter(support_task=st).first()
+        if t is None or st.message is None:
+            continue
+        if t.status_category in ("new", "in_progress", "review"):
+            if st.message.created_at < at - timezone.timedelta(hours=FOLLOW_OPEN_HOURS):
+                continue
+            closed = False
+        elif t.status_category == "done" and t.completed_at and t.completed_at >= at - timezone.timedelta(hours=FOLLOW_CLOSED_HOURS):
+            closed = True
+        else:
+            continue
+        if not topic_match(q, st.message):  # toifa oilasi: 30601 to'lov (TASK-3961 ochiq) → 30701 zakaz — bitta holat
+            continue
+        from zona.models import Member
+        tg = (st.assignee or "").lstrip("@")
+        m = Member.objects.filter(telegram__iexact=tg).first() if tg else None
+        name = ((d.entry.responsible.name if d.entry is not None and d.entry.responsible_id else "") or (m.name if m else "")
+                or t.assignee or tg or "mas'ul")
+        who = f"{name} (@{tg})" if closed and tg and tg.lower() not in name.lower() else name  # qayta ochildi — ijrochiga eslatma
+        code = t.code or "PRBC"
+        d.mass = st.pk  # savol o'sha vazifaga takror (maybe_create → _mass_task), yangi vazifa ochilmaydi
+        d.followup = code
+        if not d.live:
+            lang = "ru" if q.lang == "ru" else "uz"
+            d.text = (CLOSED_TASK_SHORT if closed else OPEN_TASK_SHORT)[lang].format(code=code, who=who)
+            d.needs_human, d.repeat = False, 1
+            if d.entry is None:
+                d.stage = "prbc"  # PRBC vazifasi holati — taxmin emas (engine.allowed)
+        d.note = ((f"qayta murojaat (AN67 d): {code} bajarilgan — takror, vazifa qayta ochiladi. " if closed else
+                   f"ochiq vazifa (AN54 i): {code} — takror, yangi vazifa yo'q. ") + (d.note or ""))[:300]
+        return d
+    return d
+
+
 MASS_SHORT = {"uz": "ℹ️ Bu ommaviy holat — shu muammo bo'yicha {n} ta savol. {who} tekshirmoqda, vazifa {code}. Hal bo'lgach shu yerga yoziladi.",
               "ru": "ℹ️ Это массовый случай — по этой проблеме уже {n} вопроса(ов). Проверяет {who}, задача {code}. Когда решится — напишем здесь."}
+
+
+# AN76 (b), PM 15.12: ommaviy holat e'loni (panel → Javob berish → Ommaviy holat e'lonlari)
+NOTICE_MIN_LEN = 300
+NOTICE_START_RX = re.compile(r"^\W*(уважаем\w*|hurmatli|внимание|diqqat|e'lon|эълон|объявлени\w*)", re.IGNORECASE)
+NOTICE_STOP = {"уважаемые", "торговые", "представители", "пожалуйста", "hurmatli", "внимание", "которые", "которых", "сейчас", "просим",
+               "обращаться", "вопросам", "работы", "результате", "проведённой", "проведенной"}
+NOTICE_OFFER = ("📣 Xodim e'loni — {who}, {group}:\n«{text}»\n\nOmmaviy holat qilib qo'yilsinmi? Tugma panelda o'chiq qoralama ochadi: "
+                "kalit so'zlar va guruhlarni tekshirib, yoqing (matn mas'ul tasdig'idan keyin).")
+
+
+def notice_candidate(text):
+    """Xodimning uzun e'loni («Уважаемые торговые представители! В результате…», ≥ 300 belgi) — ommaviy holat taklifi."""
+    t = (text or "").strip()
+    return len(t) >= NOTICE_MIN_LEN and bool(NOTICE_START_RX.match(t))
+
+
+def notice_words(text, limit=6):
+    """E'lon matnidan kalit so'z taklifi (qoralama uchun; admin tekshiradi): uzun, takrorlanmaydigan so'zlar."""
+    out = []
+    for w in re.findall(r"[^\W\d_]{7,}", (text or "").lower()):
+        if w not in NOTICE_STOP and w not in out:
+            out.append(w)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def notice_for(q, now=None):
+    """AN76 (b): faol e'lon (muddat ichida, guruh mos) va savol matni / skrinshotida kalit so'zlardan biri — MassNotice yoki None."""
+    from .models import MassNotice
+    now = now or timezone.now()
+    rows = list(MassNotice.objects.filter(active=True, starts_at__lte=now, ends_at__gt=now).prefetch_related("groups")[:20])
+    if not rows:
+        return None
+    t = engine.fold(f"{q.text or ''}\n{q.ocr_text or ''}")
+    for n in rows:
+        gids = {g.pk for g in n.groups.all()}
+        if gids and q.group_id not in gids:
+            continue
+        if any((k or "").strip() and engine.fold(k.strip()) in t for k in (n.keywords or [])):
+            return n
+    return None
+
+
+# AN76 (a), PM 15.12: bitta aksiya bo'yicha xodim javob bergan — keyingi savollarga o'sha javob (yangi vazifa yo'q)
+PROMO_ANSWER = {"uz": "ℹ️ Bu aksiya ({promo}) bo'yicha {who} {hm} da javob berdi: «{ans}». Savolingiz {code} ga qo'shildi.",
+                "ru": "ℹ️ По этой акции ({promo}) {who} ответил(а) в {hm}: «{ans}». Ваш вопрос добавлен к {code}."}
+PROMO_MASS_MAX = 150  # oynadagi savollar (guruh bo'yicha) — kalit shu qadarida solishtiriladi
+_NOT_ANSWER_RX = re.compile(r"^(rahmat|raxmat|спасибо|благодарю|spasibo|ok|ок|хорошо|xop|xo'p|ha|да|yes|\W*)$", re.IGNORECASE)
+
+
+def meaningful_answer(text):
+    """Xodimning mazmunli javobi: kamida 5 harf, faqat @chaqiruv / «???» / «rahmat» emas, savol bilan tugamaydi («Kodini yozing?» emas)."""
+    t = re.sub(r"@\w+", "", text or "").strip()
+    if len(re.sub(r"[\W\d_]", "", t)) < 5 or _NOT_ANSWER_RX.match(t) or t.endswith("?"):
+        return False
+    return True
+
+
+def staff_who(m):
+    """Javob bergan xodimning nomi: jamoa kontakti / a'zo / Telegram nomi."""
+    u = m.user if m.user_id else None
+    if u is not None:
+        for name in ((u.contact.name if u.contact_id else ""), (u.member.name if u.member_id else ""), u.real_name, u.name):
+            if (name or "").strip():
+                return name.strip()
+    return (m.answered_by or "").strip() or "xodim"
+
+
+def promo_mass(q, d, settings):
+    """AN76 (a), PM 15.12: MDLZ «200+43» Alpen Gold — 30533 (12:14) ga Saidabror 12:18 da «Limit tugagan» deb javob berdi (TASK-3948 bajarildi),
+    keyin yana 5 savol (30562, 30568 + 30594, 30669, 30681), har biri alohida vazifa yoki ko'rsatma oldi. Kalit — guruh + aksiya
+    (promo.promo_key: «200+43» / «14,95%» + brend, matn birinchi, keyin skrinshot), standart id emas.
+    Shu guruhda settings.mass_answer_hours ichida shu aksiya bo'yicha savolga xodim mazmunli javob bergan bo'lsa — bot o'sha javobni beradi,
+    savol birinchi vazifaga takror (d.mass, yangi vazifa yo'q; bajarilgan vazifa qayta ochilmaydi — prbc.control._dup_again, faqat
+    «hal bo'lmadi» bosilsa). Javob hali yo'q, lekin shu aksiya bo'yicha ≥ settings.mass_count savol va birinchisining vazifasi ochiq —
+    «ommaviy holat, mas'ul tekshirmoqda» (MASS_SHORT). Qaytaradi: yangi Decision yoki None (odatdagi yo'l)."""
+    hours = getattr(settings, "mass_answer_hours", 0) or 0
+    if hours <= 0 or not q.chat_id or q.stage == "ask" or q.kind != Message.QUESTION or getattr(d, "mass", 0):
+        return None
+    if q.group_id and q.group.is_test:
+        return None
+    from . import promo, systems
+    key = promo.promo_key(q.text or "", q.ocr_text or "")
+    if key is None:
+        return None
+    title = d.entry.title if d is not None and d.entry is not None else ""
+    if systems.detect(q.text or "", q.ocr_text or "", title)["category"] != "promo" and not promo.PLUS_RX.search(engine.fold(q.text or "")):
+        return None  # «Вот же ответ 200+43» — «N+M» naqshining o'zi aksiya
+    from prbc.models import Task as PrbcTask
+
+    from .models import SupportTask
+    at = q.created_at or timezone.now()
+    rows = list(Message.objects.filter(chat_id=q.chat_id, kind=Message.QUESTION, created_at__gte=at - timezone.timedelta(hours=hours),
+                                       created_at__lt=at).exclude(pk=q.pk).exclude(status=Message.IGNORED)
+                .only("pk", "text", "ocr_text", "created_at").order_by("-created_at")[:PROMO_MASS_MAX])
+    same = [m.pk for m in rows if promo.same_promo(key, promo.promo_key(m.text or "", m.ocr_text or ""))]
+    if not same:
+        return None
+    st = (SupportTask.objects.filter(message_id__in=same).exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED])
+          .order_by("created_at").first())
+    t = PrbcTask.objects.filter(support_task=st).first() if st is not None else None
+    code = (t.code if t is not None and t.code else "") or "PRBC"
+    lang = "ru" if q.lang == "ru" else "uz"
+    label = " · ".join(x for x in key if x)
+    ans = next((r for r in Message.objects.filter(question_id__in=same, kind=Message.STAFF).select_related("user", "user__contact",
+                                                                                                        "user__member")
+                .order_by("created_at")[:20] if meaningful_answer(r.text)), None)
+    entry = d.entry if d is not None and d.entry is not None and d.entry.answer_mode != "off" else None
+    resp = list(d.responsible) if d is not None else []
+    if ans is not None:
+        local = timezone.localtime(ans.created_at)
+        hm = local.strftime("%H:%M") if local.date() == timezone.localtime(at).date() else local.strftime("%d.%m %H:%M")
+        line = re.sub(r"\s+", " ", re.sub(r"@\w+", "", ans.text or "")).strip()[:200]
+        text = PROMO_ANSWER[lang].format(promo=label, who=staff_who(ans), hm=hm, ans=line,
+                                         code=code if st is not None else ("задаче" if lang == "ru" else "vazifa"))
+        if st is None:  # vazifa ochilmagan (xodim guruhda javob bergan) — qo'shiladigan vazifa yo'q
+            text = text.rsplit(". ", 1)[0] + "."
+        nd = engine.Decision("prbc", entry, 100, text, False, resp, note=(f"ommaviy holat (AN76 a): aksiya {label} — xodim javobi #{ans.pk} "
+                                                                          f"({hm}), {len(same)} ta oldingi savol; {code} ga takror")[:300])
+        nd.mass_ans = ans.pk
+        nd.no_task = True
+    else:
+        need = settings.mass_count or 0
+        if need < 2 or len(same) + 1 < need or st is None:
+            return None
+        if t is not None and t.status_category not in ("new", "in_progress", "review", ""):
+            return None  # vazifa yopilgan, javob guruhda yo'q — odatdagi yo'l
+        owner = d.entry.responsible if d is not None and d.entry is not None and d.entry.responsible_id else None
+        who = (owner.name if owner is not None else "") or (t.assignee if t is not None else "") or st.assignee or "mas'ul"
+        nd = engine.Decision("prbc", entry, 100, MASS_SHORT[lang].format(n=len(same) + 1, who=who, code=code), False, resp,
+                             note=f"ommaviy holat (AN76 a): aksiya {label} — {len(same) + 1} ta savol, javob hali yo'q; {code} ga takror"[:300])
+    if st is not None:
+        nd.mass = st.pk  # savol birinchi vazifaga takror (tasks._mass_task), yangi vazifa ochilmaydi
+    nd.repeat = 1
+    return nd
 
 
 def mass_incident(q, d, settings):
@@ -231,7 +430,8 @@ def mass_incident(q, d, settings):
     takrorladi (Said: «почти у всех ТТ?» — «Да»). Bitta guruhda bitta standart (creates_task) bo'yicha settings.mass_window daqiqada
     ≥ settings.mass_count savol va birinchisining vazifasi ochiq — ko'rsatma qayta yozilmaydi: qisqa «ommaviy holat, <mas'ul> tekshirmoqda,
     vazifa TASK-…»; yangi vazifa yo'q (o'sha vazifaga takror, d.mass); chegaraga yetgan birinchi marta mas'ul @ bilan chaqiriladi."""
-    if d is None or d.entry is None or d.needs_human or d.live or not d.entry.creates_task or not q.chat_id or q.stage == "ask":
+    if (d is None or d.entry is None or d.needs_human or d.live or not d.entry.creates_task or not q.chat_id or q.stage == "ask"
+            or getattr(d, "mass", 0)):
         return d
     need, win = settings.mass_count or 0, settings.mass_window or 0
     if need < 2 or win <= 0:
@@ -298,6 +498,8 @@ def open_task_repeat(q, d):
 def repeat_complaint(q, d):
     """M8: shu agentga shu standart 24 soatda necha marta berilgan: 1 — qisqa holat (jonli karta bo'lsa — o'zgarmaydi,
     karta yangi ma'lumot), ≥ 2 — mas'ulga (needs_human). Asl javob bilan bir xil matn uchinchi marta yuborilmaydi."""
+    if d is not None and (getattr(d, "followup", "") or getattr(d, "mass_ans", 0)):
+        return d  # AN67 (d) / AN54 (i) / AN76 (a): vazifaga bog'landi yoki xodim javobi berildi — qisqa javob o'zgarmaydi
     if d is not None and q.stage != "ask" and d.live and repeat_card(q, d):
         return d
     if d is None or d.needs_human or d.entry is None or not q.user_id or q.stage == "ask":
@@ -726,6 +928,10 @@ class Handler:
                 return self.on_followup(msg, group, user, text, photo, got[0], conversation.ASK, mode)  # bot so'ragan ma'lumot
             if got is not None and got[1] == "asked":  # AN30: bot so'ragan skrinshot (28858 → 28859) — o'sha savolga qo'shimcha
                 return self.on_info(msg, group, user, text, photo, got[0], mode, asked=got[1])
+        if not fresh and not self.history and mode == MODE_LIVE and not loc:
+            root = conversation.clarify_info_root(self.bot, chat["id"], user, text, bool(photo))
+            if root is not None:  # AN54 (i): xodim aniqlashtirgandan keyin qisqa ma'lumot (30688 «311730201 Fast muno») — o'sha holatga
+                return self.on_followup(msg, group, user, text, photo, root, conversation.ATTACH, mode)
         if not fresh and not reply_other and not self.history and mode == MODE_LIVE and not loc:
             root = conversation.pending_root(self.bot, chat["id"], user, text, bool(photo))
             if root is not None:  # AN67 / AN60 (4): «когда решите», «javob berilmadi», «hal bo'lmadi» dan keyingi qayta yozish — o'sha savol
@@ -1761,7 +1967,11 @@ class Handler:
         try:
             self._t_start = t_start
             if mode == MODE_LIVE and not self.history:
-                acc = self._outlet_access(q, d)  # «yangi tochka qo'sha olmayapman» — PRBC ruxsatlari (prbc.access)
+                acc = self._notice(q, d)  # AN76 (b): ommaviy holat e'loni (kalit so'z) — e'lon matni, vazifa yo'q
+                if acc is None:
+                    acc = self._promo_mass(q, d)  # AN76 (a): shu aksiya bo'yicha guruhda xodim javob bergan — o'sha javob, vazifaga takror
+                if acc is None:
+                    acc = self._outlet_access(q, d)  # «yangi tochka qo'sha olmayapman» — PRBC ruxsatlari (prbc.access)
                 if acc is None:
                     acc = self._existing_outlets(q, d, skip_ask)  # «ИНН уже есть в 1С» — 1C'dagi nuqtalar (prbc.existing)
                 if acc is None:
@@ -1783,6 +1993,8 @@ class Handler:
                     return q
                 if acc is not None:
                     d = acc
+            if hasattr(self.tg, "stats_begin"):
+                self.tg.stats_begin()  # PM 15.12: «send» ichidagi Telegram vaqti (s_net / s_wait / s_calls), qolgani — bot ichi
             if removal and not (d.entry is not None and REMOVE_RX.search(" ".join([d.entry.title or "", *(d.entry.triggers or [])]))):
                 # AN58: standart («Nuqtani o'chirish», mas'ul supervayzer) tasdiqlanguncha — uzatish, vazifasiz, mas'ul belgilanmaydi
                 d = engine.Decision("", None, 0, "", True, [], note=("o'chirish so'rovi — standart yo'q, uzatish vazifasiz (AN58). "
@@ -1793,8 +2005,13 @@ class Handler:
                 d.needs_human, d.note = True, ("zakazni o'chirish so'rovi — mas'ulga (AN65). " + (d.note or ""))[:300]
             if mode == MODE_LIVE and not self.history:
                 d = mass_incident(q, d, self.settings)  # AN57: guruhda bir standart bo'yicha ≥ N savol — ommaviy holat
+                d = task_followup(q, d)  # AN67 (d) / AN54 (i): muallifning shu mavzudagi vazifasi — qayta ochish / takror
                 d = open_task_repeat(q, d)  # AN57 (a): 3-marta shu standart, vazifa ochiq — qisqa «TASK-… da»
                 d = repeat_complaint(q, d)  # «Yana shuqa bo'lyapti» — bir xil standart qayta: mas'ulga (28652 → 28675)
+            if getattr(d, "notice", 0):
+                marks["notice"] = d.notice  # AN76 (b): e'lon matni berildi
+            if getattr(d, "mass_ans", 0):
+                marks["mass_ans"] = d.mass_ans  # AN76 (a): xodim javobi qayta berildi (bajarilgan vazifa shu sabab qayta ochilmaydi)
             if d.claim and d.needs_human:
                 marks["claim"] = 1  # AI bajarilmagan ishni tasdiqlagan — javob o'rniga odamga (ertalabki hisobotda soni)
             res = self._respond(q, d, mode, skip_ask)
@@ -1802,6 +2019,9 @@ class Handler:
                 marks["reply"] = int((self._t_reply - t_start) * 1000)  # qayta ishlash boshidan guruhga javob ketguncha
             if getattr(self, "_send_tries", 0):
                 marks["send_tries"] = self._send_tries  # AN40 (3): javob nechta Telegram urinishida yetdi
+            st = self.tg.stats_end() if hasattr(self.tg, "stats_end") else None
+            if isinstance(st, dict):
+                marks.update({f"s_{k}": v for k, v in st.items() if v})
             mark("send")
             if mode == MODE_LIVE and q.stage not in ("dup", "ask"):
                 from . import tasks
@@ -2068,6 +2288,88 @@ class Handler:
             return None
         card = "\n\n".join(x for x in (days, card) if x)
         return self._with_card(d, card, "1C/PRBC: marshrut") if card else None
+
+    def _notice(self, q, d):
+        """AN76 (b): ommaviy holat e'loni — bot e'lon matnini beradi, PRBC vazifa ochilmaydi, e'lon hisoblagichi +1."""
+        try:
+            if q.stage == "ask" or self._duplicate_of(q, d):
+                return None
+            n = notice_for(q)
+        except Exception:  # noqa: BLE001
+            log.exception("ommaviy holat e'loni")
+            return None
+        if n is None:
+            return None
+        from django.db.models import F
+
+        from .models import MassNotice
+        MassNotice.objects.filter(pk=n.pk).update(hits=F("hits") + 1)
+        text = n.text_ru if q.lang == "ru" and (n.text_ru or "").strip() else n.text
+        nd = engine.Decision("prbc", None, 100, text, False, [], note=f"ommaviy holat e'loni (AN76 b): #{n.pk} «{n.title}»"[:300])
+        nd.no_task, nd.notice, nd.repeat = True, n.pk, 1
+        return nd
+
+    def _notice_offer(self, msg, group, user, text):
+        """AN76 (b) (2): xodimning uzun e'loni — admin chatiga «Ommaviy holat qilib qo'yilsinmi?» tugmasi (bir marta)."""
+        from django.core.cache import cache
+        admin = self.bot.admin_chat_id
+        if not admin or not notice_candidate(text) or (group is not None and group.is_test):
+            return False
+        key = f"support:ntc:{msg['chat']['id']}:{msg['message_id']}"
+        if not cache.add(key, (text or "")[:4000], 3 * 86400):
+            return False
+        body = NOTICE_OFFER.format(who=user.staff_name(), group=(group.title if group is not None else msg["chat"]["id"]),
+                                   text=text.strip()[:700] + ("…" if len(text.strip()) > 700 else ""))
+        btn = [[{"text": "📣 Ommaviy holat qilib qo'yish (qoralama)", "callback_data": f"ntc:{msg['chat']['id']}:{msg['message_id']}"}]]
+        try:
+            self.tg.send(admin, body, html=False, buttons=btn)
+        except Exception as e:  # noqa: BLE001
+            log.info("notice offer: %s", e)
+        return True
+
+    def _notice_draft(self, cb, rest, user, chat_id):
+        """AN76 (b) (2): admin chatidagi tugma — o'chiq qoralama (matn, guruh, 24 soat, kalit so'z taklifi)."""
+        from django.core.cache import cache
+
+        from .models import MassNotice
+        if not (user.is_staff or chat_id == self.bot.admin_chat_id):
+            return self.tg.answer_callback(cb["id"], "Faqat xodim yoki admin chati")
+        cid, _, mid = rest.partition(":")
+        try:
+            cid, mid = int(cid), int(mid)
+        except ValueError:
+            return self.tg.answer_callback(cb["id"], "Xato tugma")
+        text = cache.get(f"support:ntc:{cid}:{mid}")
+        src = Message.objects.filter(bot=self.bot, chat_id=cid, message_id=mid).first()
+        text = text or (src.text if src is not None else "")
+        if not text:
+            return self.tg.answer_callback(cb["id"], "E'lon matni topilmadi (eskirgan)")
+        old = MassNotice.objects.filter(source=src).first() if src is not None else None
+        if old is None:
+            first = re.split(r"[\n.!]", text.strip(), maxsplit=1)[0][:80] or "E'lon"
+            old = MassNotice.objects.create(title=first, keywords=notice_words(text), text=text[:4000], source=src, active=False,
+                                            ends_at=timezone.now() + timezone.timedelta(hours=24), created_by=user.staff_name()[:150])
+            g = Group.objects.filter(bot=self.bot, chat_id=cid).first()
+            if g is not None:
+                old.groups.add(g)
+        try:
+            m = cb.get("message") or {}
+            self.tg.edit_text(m["chat"]["id"], m["message_id"], engine.html.escape(
+                f"📝 Qoralama #{old.pk} ochildi (o'chiq). Panel → Sozlamalar → Javob berish → «Ommaviy holat e'lonlari»: kalit so'zlar, "
+                f"guruhlar va matnni tekshirib, yoqing."))
+        except Exception as e:  # noqa: BLE001
+            log.info("notice draft edit: %s", e)
+        return self.tg.answer_callback(cb["id"], f"Qoralama #{old.pk}")
+
+    def _promo_mass(self, q, d):
+        """AN76 (a): promo_mass — albomning takror rasmi emas; xatosi javobni to'xtatmaydi."""
+        try:
+            if self._duplicate_of(q, d):
+                return None
+            return promo_mass(q, d, self.settings)
+        except Exception:  # noqa: BLE001
+            log.exception("aksiya ommaviy holati")
+            return None
 
     def _promo_check(self, q, d, skip_ask):
         """Aksiya / skidka so'rovi (support.promo, KOORDINATSIYA 3c): nuqta, aksiya, hudud (va «ishlamayapti»da tovar)
@@ -2438,6 +2740,8 @@ class Handler:
         """
         if not text:
             return None
+        if not self.history:
+            self._notice_offer(msg, group, user, text)  # AN76 (b): uzun e'lon — admin chatiga ommaviy holat taklifi
         loose = False
         if not reply_to:
             # reply qilmasdan yozdi: guruhda javob kutayotgan yagona odam bo'lsa — o'sha savolga (o'rganilmaydi)
@@ -2610,6 +2914,8 @@ class Handler:
                 if q.resolution != Message.YES and not resolution.is_final(q):  # 👍 — hal bo'ldi, 👎 — hal bo'lmadi
                     resolution.mark(q, Message.YES if q.feedback > 0 else Message.NO, "savol egasi (👍/👎)")
             return self.tg.answer_callback(cb["id"], "Rahmat!")
+        if kind == "ntc":  # AN76 (b): xodim e'loni — ommaviy holat qoralamasi
+            return self._notice_draft(cb, rest, user, chat_id)
         if kind == "apr":  # «Tasdiq bilan» amal kartasi (L2-2): ✅ Bajarish / ✖ Rad — faqat xodim yoki admin chati
             from prbc import approvals
             rid, _, val = rest.partition(":")
@@ -3624,6 +3930,11 @@ class BotWorker(threading.Thread):
                 _t.clarified_due(client, bot_id=self.bot_id)
             except Exception:  # noqa: BLE001
                 log.exception("clarified tasks failed")
+            try:  # AN78: uzatilgan, mas'ulsiz va javobsiz savol 30 daqiqadan keyin — toifa egasiga / navbatchiga
+                from . import tasks as _t
+                _t.orphans_due(client, bot_id=self.bot_id)
+            except Exception:  # noqa: BLE001
+                log.exception("orphan questions failed")
             try:  # aniqlovchi savolga 15 daqiqa javob yo'q — xodimga (L1-2)
                 from . import clarify
                 clarify.timeouts(Handler(Bot.objects.get(pk=self.bot_id), client, executor=getattr(self, "pool", None)))

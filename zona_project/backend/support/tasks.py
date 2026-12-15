@@ -804,6 +804,98 @@ def _clarifies(m):
     return asks_back(m.text) and not REDIRECT_RX.search(m.text or "")
 
 
+ORPHAN_MIN = 30          # AN78: uzatilgan, mas'ulsiz va javobsiz savol — ish vaqtida shuncha daqiqadan keyin
+ORPHAN_WINDOW_H = 26     # tekshiruv oynasi (kechagi kechqurun kelgan savol ertalab ham ko'riladi)
+ORPHAN_SINCE = timezone.datetime(2026, 12, 15, 13, 0, tzinfo=timezone.timezone.utc)  # 18:00 Toshkent — orqaga tegilmaydi
+ORPHAN_TEXT = {"uz": "⏰ {who} — bu savol {ago} javobsiz ({at}). Iltimos, ko'rib chiqing.",
+               "ru": "⏰ {who} — этот вопрос без ответа {ago} ({at}). Пожалуйста, посмотрите."}
+
+
+def orphans_due(tg=None, now=None, bot_id=None):
+    """AN78 (PM 15.12): 30518 «klient programmada yo'q bo'p qolibdi» — `escalated`, toifasiz, handler'siz, xodim javobisiz 5 soat
+    turdi, hech kimga xabar bormadi (AN54 (b) faqat hisobotda ko'rsatardi). Ish vaqtida ORPHAN_MIN daqiqadan keyin, bir marta:
+    (1) toifa bo'sh — matn / OCR bo'yicha qayta aniqlanadi («klient … yo'q» → client); (2) toifa egasi ichki xodim — unga vazifa;
+    (3) egasi tashqi jamoa (Pro-target) — vazifa YO'Q (EXT qoidasi), guruhda o'sha mas'ul @ bilan bir marta eslatiladi va admin
+    chatiga «javobsiz» kartasi; (4) toifa ham, egasi ham yo'q — navbatchi (birinchi liniya: IT support operatori) ga vazifa `orphan:`.
+    -> [(savol, natija)]."""
+    from django.core.cache import cache
+
+    from . import systems
+    from .engine import _first_line, category_owner
+    from .workload import work_secs
+    now = now or timezone.now()
+    lo = max(now - timezone.timedelta(hours=ORPHAN_WINDOW_H), ORPHAN_SINCE)
+    qs = (Message.objects.filter(kind=Message.QUESTION, status=Message.ESCALATED, handler__isnull=True, task__isnull=True,
+                                 created_at__gte=lo, created_at__lte=now - timezone.timedelta(minutes=ORPHAN_MIN))
+          .exclude(resolution=Message.YES).exclude(stage__in=["dup", "ask"])
+          .select_related("group", "bot", "user").order_by("created_at"))
+    if bot_id:
+        qs = qs.filter(bot_id=bot_id)
+    out = []
+    dups = set()
+    for ids in (SupportTask.objects.filter(created_at__gte=lo - timezone.timedelta(days=3)).exclude(duplicates=[])
+                .values_list("duplicates", flat=True)):
+        dups.update(ids or [])
+    for q in qs[:30]:
+        if (q.group_id and q.group.is_test) or work_secs(q.created_at, now) < ORPHAN_MIN * 60:
+            continue
+        if Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).exists():
+            continue
+        if q.pk in dups:
+            continue  # boshqa vazifaga takror bo'lib qo'shilgan — o'sha vazifada
+        if not cache.add(f"support:orphan:{q.pk}", 1, 3 * 86400):
+            continue  # bir marta
+        cat = q.category
+        if not cat:
+            cat = systems.detect(q.text or "", q.ocr_text or "")["category"] or ""
+            if cat and cat != "other":
+                Message.objects.filter(pk=q.pk).update(category=cat)
+                q.category = cat
+        owner = category_owner(cat, group=q.group) if cat and cat != "other" else None
+        try:
+            if owner is not None and getattr(owner, "level", "") != "EXT":
+                t = owner_task(q, owner, f"orphan-owner:{owner.name}", tg)
+                out.append((q, f"vazifa: {owner.name}" if t is not None else "vazifa ochilmadi"))
+            elif owner is not None:
+                _orphan_remind(q, owner, tg, now)
+                out.append((q, f"eslatma: {owner.name} (vazifasiz)"))
+            else:
+                duty = _first_line()
+                t = owner_task(q, duty, f"orphan:{duty.name}", tg) if duty is not None else None
+                if t is None:
+                    _orphan_remind(q, None, tg, now)
+                out.append((q, f"navbatchi: {duty.name}" if t is not None else "navbatchi topilmadi"))
+        except Exception:  # noqa: BLE001 — bitta savol xatosi qolganlarini to'xtatmasin
+            log.exception("orphan %s", q.pk)
+            continue
+        log.info("AN78: savol %s mas'ulsiz %s daqiqa — %s", q.pk, int(work_secs(q.created_at, now) // 60), out[-1][1])
+    return out
+
+
+def _orphan_remind(q, owner, tg, now):
+    """AN78 (3): tashqi jamoa / navbatchisiz — guruhda bir eslatma (mas'ul @ bilan) va admin chatiga karta; vazifa yo'q."""
+    from . import resolution
+    if tg is None:
+        return
+    lang = "ru" if q.lang == "ru" else "uz"
+    tag = (getattr(owner, "telegram", "") or "").lstrip("@") if owner is not None else ""
+    who = f"@{tag}" if tag else (owner.name if owner is not None else ("Мутахассис" if lang == "ru" else "Mutaxassis"))
+    at = timezone.localtime(q.created_at).strftime("%H:%M")
+    try:
+        tg.send(q.chat_id, ORPHAN_TEXT[lang].format(who=who, ago=resolution.elapsed(q), at=at), reply_to=q.message_id)
+    except Exception:  # noqa: BLE001
+        log.warning("orphan group remind %s failed", q.pk)
+    admin = q.bot.admin_chat_id if q.bot_id else None
+    if admin:
+        link = q.group.message_link(q.message_id) if q.group_id else ""
+        text = (f"⏰ Javobsiz {int(ORPHAN_MIN)}+ daq. (mas'ul: {owner.name if owner is not None else 'yo‘q'}, toifa: "
+                f"{q.category or '—'}) — {q.group.title if q.group_id else ''}\n«{(q.text or q.ocr_text or '(rasm)')[:300]}»")
+        try:
+            tg.send(admin, text, html=False, buttons=[[{"text": "↗ Savolga o'tish", "url": link}]] if link else None)
+        except Exception:  # noqa: BLE001
+            log.warning("orphan admin card %s failed", q.pk)
+
+
 def clarified_due(tg=None, now=None, bot_id=None):
     """AN50: ichki xodim (EXT emas, PRBC'da bog'langan) aniqlashtirgan, savol CLARIFIED_MIN daqiqadan keyin ham uzatilgan holatda,
     yopilmagan va vazifasiz — vazifa oxirgi aniqlashtirgan xodimga (sabab `clarified:<ism>`). Vazifasi bor savolga xodim xabari PRBC
@@ -955,9 +1047,32 @@ CATEGORY_TITLES = {"client": "Klient / nuqta", "prbc_outlet": "PRBC: yangi nuqta
                    "sync": "Sinxronizatsiya", "network": "Aloqa", "onec_error": "1C dastur xatosi"}
 
 
+# AN79 (PM 15.12): TASK-3947 / 3968 / 3970 sarlavhasi «Skrinshot: <guruh> (…)» edi — ekran nomi OCR'dagi sarlavhadan
+SCREEN_TITLES = ((re.compile(r"(?i)выбор\s+акци"), "Aksiya tanlash ekrani"),
+                 (re.compile(r"(?i)оформлени\w*\s+заказ"), "Zakazni rasmiylashtirish ekrani"),
+                 (re.compile(r"(?im)^\W*итог\b|проверьте\s+товары\s+в\s+корзин"), "Savat (zakaz) ekrani"),
+                 (re.compile(r"(?im)^\W*информация\W*$|код\s+учетной\s+системы|UZ-\d{5,9}\s*\|"), "Nuqta ma'lumoti ekrani"),
+                 (re.compile(r"(?i)план\s+посещено"), "Vizitlar ekrani"))
+
+
+def screen_title(ocr):
+    """«Информация … UZ-00027408 | …» -> «Nuqta ma'lumoti ekrani» (AN79) yoki ""."""
+    return next((name for rx, name in SCREEN_TITLES if rx.search(ocr or "")), "")
+
+
+def title_ok(title):
+    """Vazifa sarlavhasi bo'la oladimi: «Skrinshot: …», «Savol», faqat hudud («Наманган к2») — yo'q; «Нет скидки» — ha (AN79)."""
+    from .engine import REGION_STEMS, fold
+    t = (title or "").strip()
+    if not t or t.startswith("Skrinshot") or t in ("Savol", "Rasmli savol"):
+        return False
+    rest = [w for w in re.findall(r"[a-z']+", fold(t)) if not w.startswith(REGION_STEMS) and not re.fullmatch(r"(sr|ps|mr|tp|k|f)", w)]
+    return len("".join(rest)) >= 4
+
+
 def photo_title(q):
     """Matnsiz (rasmli) savol sarlavhasi — hech qachon «Rasmli savol» emas (AN30): nomlangan ekran turi -> toifa nomi -> ekrandagi
-    qizil xato qatori -> «Skrinshot: <guruh>»."""
+    qizil xato qatori -> OCR'dagi ekran nomi (AN79) -> «Skrinshot: <guruh>»."""
     from .engine import learnable_question
     from .models import Media
     if q.pk:
@@ -974,7 +1089,7 @@ def photo_title(q):
     main = " ".join((q.alert_text or "").split())
     if main and learnable_question(main):
         return main[:120]
-    return "Skrinshot" + (f": {q.group.title[:60]}" if q.group_id and q.group else "")
+    return screen_title(q.ocr_text) or "Skrinshot" + (f": {q.group.title[:60]}" if q.group_id and q.group else "")
 
 
 def problem_text(q, title, entry=None):
@@ -1002,8 +1117,11 @@ def problem_text(q, title, entry=None):
         body = entry.title
     else:
         # vazifa yaratilganda olingan sarlavha (xom matnning birinchi qatori) — salom, @ va havolasiz (TASK 117)
-        body = text or (photo_title(q) if q.photo_file_id else
-                        strip_greeting(" ".join(MENTION_RX.sub(" ", MAIL_RX.sub(" ", title or "")).split())) or title)
+        if q.photo_file_id:
+            # AN79: vazifa nomi («Нет скидки»), bo'lmasa ekran turi / toifa / OCR'dagi ekran nomi + kod (pastda) — «Skrinshot: guruh» emas
+            body = text or (title.strip() if title_ok(title) else "") or photo_title(q)
+        else:
+            body = text or strip_greeting(" ".join(MENTION_RX.sub(" ", MAIL_RX.sub(" ", title or "")).split())) or title
     if len(body) > 160:
         body = body[:160].rsplit(" ", 1)[0] + "…"
     extra = []

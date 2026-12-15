@@ -4,6 +4,7 @@ Faqat yangi jadvallar (support_*). Zona jadvallariga faqat o'qish uchun bog'lana
 xodim yoki jamoa o'chirilsa, bu yerdagi bog'lanish bo'shaydi (SET_NULL), hech narsa yo'qolmaydi.
 """
 from django.db import models
+from django.utils import timezone
 
 from zona.models import Member, StaffPerson, TeamContact, Zone
 
@@ -38,6 +39,9 @@ class Settings(models.Model):
     # AN57: bitta guruhda bitta standart (vazifa ochadigan) bo'yicha shu daqiqa ichida shuncha savol — ommaviy holat: bitta vazifa, qisqa javob
     mass_window = models.PositiveIntegerField("Ommaviy holat: oyna (daqiqa)", default=60, db_default=60)
     mass_count = models.PositiveIntegerField("Ommaviy holat: nechta savoldan (0 — o'chiq)", default=3, db_default=3)
+    # AN76 (a): bitta aksiya (guruh + «200+43» / «14,95%» + brend) bo'yicha xodimning javobi shuncha soat keyingi savollarga beriladi
+    mass_answer_hours = models.PositiveIntegerField("Ommaviy holat: aksiya bo'yicha xodim javobi necha soat amal qiladi (0 — o'chiq)",
+                                                    default=24, db_default=24)
     promo_add_short = models.BooleanField("Aksiya / skidka yoqish so'rovi: nuqta va tovar bo'lsa aksiya nomi so'ralmasin", default=False,
                                           db_default=False)
     card_next_step = models.BooleanField("PRBC kartasi: keyingi qadam (tashrif kuni bugun emas / marshrutda yo'q) — AN48, standart "
@@ -671,3 +675,35 @@ class ScreenType(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class MassNotice(models.Model):
+    """AN76 (b), PM 15.12: ommaviy holat e'loni (1C dubl tozalash — 8 savol, 4 guruh; Guzel 14:54 da e'lon qilgan). Faol muddatda savol
+    matni / skrinshotida kalit so'zlardan biri bo'lsa (tanlangan guruhlarda; bo'sh — hammasi) bot shu matnni beradi, vazifa ochilmaydi,
+    hisoblagich (hits) yuradi. Xodimning uzun e'loni admin chatiga tugma bilan taklif qilinadi — tugma o'chiq qoralama ochadi."""
+
+    title = models.CharField(max_length=200)
+    keywords = models.JSONField(default=list, blank=True)  # so'z / ibora (fold bilan solishtiriladi), istalgani mos kelsa
+    text = models.TextField()
+    text_ru = models.TextField(blank=True, default="")
+    groups = models.ManyToManyField(Group, blank=True, related_name="+")
+    starts_at = models.DateTimeField(default=timezone.now)
+    ends_at = models.DateTimeField()
+    active = models.BooleanField(default=False)
+    hits = models.PositiveIntegerField(default=0)
+    source = models.ForeignKey(Message, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_by = models.CharField(max_length=150, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def live(self):
+        now = timezone.now()
+        return bool(self.active and self.starts_at <= now < self.ends_at)
+

@@ -60,6 +60,7 @@ GETUPDATES_LATE_MS = 2000
 # 30068 da send 28,7 s). Tahrir takrorlansa zarari yo'q («not modified»); yangi xabar takrorlanishi mumkin — 5 s dan keyin ham.
 ANSWER_TIMEOUT = 5
 ANSWER_RETRIES = 1
+ANSWER_MEDIA_TIMEOUT = 15  # PM 15.12: rasmli javob (fayl bilan editMessageMedia) — oldin 120 s, jurnalga ham yozilmasdi
 FRAME_TIMEOUT = 5  # animatsiya kadri: qisqa, qayta urinishsiz (yakuniy javob navbatini band qilmasin)
 
 
@@ -89,6 +90,20 @@ class Client:
         """Shu oqimdagi oxirgi chaqiruv nechta urinishda tugadi (AN40 (3): `timing.send_tries`)."""
         return getattr(self._tl, "tries", 0)
 
+    # PM 15.12 (30631: send 37,7 s, jurnalda Telegram yozuvi yo'q): «send» ichida Telegram qancha — shu oqim bo'yicha hisob
+    def stats_begin(self):
+        self._tl.stats = {}
+
+    def stats_end(self):
+        st = getattr(self._tl, "stats", None) or {}
+        self._tl.stats = None
+        return st
+
+    def _stat(self, key, value):
+        st = getattr(self._tl, "stats", None)
+        if st is not None:
+            st[key] = st.get(key, 0) + int(value)
+
     # ------------------------------------------------------------ past daraja
     def call(self, method, params=None, timeout=None, retries=2):
         data = json.dumps({k: v for k, v in (params or {}).items() if v is not None}).encode()
@@ -108,16 +123,24 @@ class Client:
                     body = {"ok": False, "error_code": e.code, "description": str(e)}
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 log.warning("tg %s: %s — %d ms (urinish %d / %d)", method, e, int((time.monotonic() - t0) * 1000), attempt + 1, retries + 1)
+                self._stat("net", (time.monotonic() - t0) * 1000)
+                self._stat("calls", 1)
                 if attempt < retries:
                     time.sleep(0.3 * (attempt + 1))
+                    self._stat("wait", 300 * (attempt + 1))
                     continue
                 raise TelegramError(f"Tarmoq xatosi: {e}") from e
+            if method != "getUpdates":
+                self._stat("net", (time.monotonic() - t0) * 1000)
+                self._stat("calls", 1)
             if body.get("ok"):
                 return body.get("result")
             code = body.get("error_code", 0)
             retry_after = (body.get("parameters") or {}).get("retry_after", 0)
             if code == 429 and attempt < retries:
-                time.sleep(min(int(retry_after or 5), 60) + 1)
+                pause = min(int(retry_after or 5), 60) + 1
+                time.sleep(pause)
+                self._stat("wait", pause * 1000)
                 continue
             raise TelegramError(body.get("description", "Telegram xatosi"), code, retry_after)
         raise TelegramError("Telegram javob bermadi")
@@ -131,6 +154,7 @@ class Client:
             self._last_any = slot
         if at > now:
             time.sleep(at - now)
+            self._stat("wait", (at - now) * 1000)
 
     # ------------------------------------------------------------ yuqori daraja
     def get_me(self):
@@ -188,6 +212,7 @@ class Client:
             self._last_edit[(chat_id, message_id)] = at
         if at > now:
             time.sleep(at - now)
+            self._stat("wait", (at - now) * 1000)
         params = {"chat_id": chat_id, "message_id": int(message_id), "text": text[:4096], "disable_web_page_preview": True,
                   "parse_mode": "HTML" if html else None}
         if buttons:
@@ -216,12 +241,13 @@ class Client:
         media = {"type": item["kind"], "media": item.get("file_id") or "attach://f0", "caption": caption, "parse_mode": "HTML"}
         params = {"chat_id": chat_id, "message_id": int(message_id), "media": media,
                   "reply_markup": {"inline_keyboard": buttons} if buttons else None}
-        if item.get("file_id"):
-            r = self.call("editMessageMedia", params)
+        if item.get("file_id"):  # yakuniy javob — matnli tahrir kabi qisqa (oldin 12 s × 3)
+            r = self.call("editMessageMedia", params, timeout=ANSWER_TIMEOUT, retries=ANSWER_RETRIES)
         else:
             if item["kind"] == "document":
                 media["disable_content_type_detection"] = True
-            r = self.call_multipart("editMessageMedia", params, {"f0": (item.get("name") or "file", item["data"])})
+            r = self.call_multipart("editMessageMedia", params, {"f0": (item.get("name") or "file", item["data"])},
+                                    timeout=ANSWER_MEDIA_TIMEOUT)
         return r, (self._file_id(r, item["kind"]) if isinstance(r, dict) else None)
 
     def send_captioned(self, chat_id, item, caption, reply_to=None, buttons=None):
@@ -282,13 +308,19 @@ class Client:
         body.write(f"--{boundary}--\r\n".encode())
         req = urllib.request.Request(f"{self.base}/bot{self.token}/{method}", data=body.getvalue(),
                                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 res = json.loads(r.read().decode("utf-8"))
+            _slow(method, t0, 0)
         except urllib.error.HTTPError as e:
             res = json.loads(e.read().decode("utf-8") or "{}")
         except (urllib.error.URLError, TimeoutError, OSError) as e:
+            log.warning("tg %s: %s — %d ms (fayl bilan)", method, e, int((time.monotonic() - t0) * 1000))
             raise TelegramError(f"Tarmoq xatosi: {e}") from e
+        finally:
+            self._stat("net", (time.monotonic() - t0) * 1000)
+            self._stat("calls", 1)
         if not res.get("ok"):
             raise TelegramError(res.get("description", "Telegram xatosi"), res.get("error_code", 0),
                                 (res.get("parameters") or {}).get("retry_after", 0))

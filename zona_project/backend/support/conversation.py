@@ -304,6 +304,44 @@ def _topic(text):
     return {w[:5] for w in engine.toks(text or "") if len(w) >= 5}
 
 
+# AN67 (d) / AN54 (i): bir mavzu oilasi (30601 «Безналичный не могу нажать» → 30701 «…не могу заказ оформить» — o'sha zakaz)
+FOLLOW_FAMILY = {"payment": "order", "delivery": "order", "order": "order", "prbc_outlet": "access", "login": "access",
+                 "client": "cvr", "visit": "cvr", "route": "cvr"}
+FOLLOW_ROOT_HOURS = 48
+
+
+def topic_match(q, root, family=True):
+    """AN67 (d), PM 15.12: yangi xabar o'sha mavzudami — obyekt kaliti (UZ-kod, zakaz, STIR) bo'lsa faqat u bo'yicha (boshqa nuqta —
+    boshqa holat); bo'lmasa umumiy so'z (nuqta nomi: «К4 Фаргона Офис») yoki bir toifa oilasi."""
+    from . import systems
+    from .tasks import _keys_of
+    a, b = _keys_of(q), _keys_of(root)
+    if a and b:
+        return bool(a & b)
+    if _topic(q.text) & _topic(root.text):
+        return True
+
+    def cat(m):
+        return m.category or systems.detect(m.text or "", m.ocr_text or "")["category"] or ""
+    ca, cb = cat(q), cat(root)
+    if not ca or ca == "other":
+        return False
+    return FOLLOW_FAMILY.get(ca, ca) == FOLLOW_FAMILY.get(cb, cb) if family else ca == cb
+
+
+def open_followups(root, until):
+    """AN67 (d): vazifa yopilganda — muallifning o'sha guruhda shu mavzuda keyin yozgan, javobsiz qolgan savollari (30464 «Офис точка
+    чикмаяпти Кориб берилар» — TASK-3924 Done bo'lganda ham `escalated / asked` qolgan). O'z vazifasi bo'lganlari — emas."""
+    if root is None or not root.user_id:
+        return []
+    rows = (Message.objects.filter(bot_id=root.bot_id, chat_id=root.chat_id, user_id=root.user_id, kind=Message.QUESTION,
+                                   created_at__gt=root.created_at, created_at__lte=until,
+                                   status__in=[Message.ESCALATED, Message.NEW], task__isnull=True)
+            .exclude(resolution=Message.YES).exclude(stage="dup").order_by("created_at")[:10])
+    lim = root.created_at + timezone.timedelta(hours=FOLLOW_ROOT_HOURS)
+    return [m for m in rows if m.created_at <= lim and topic_match(m, root)]
+
+
 def pending_root(bot, chat_id, user, text, photo=False, now=None):
     """-> shu odamning ochiq savoli yoki None. (1) «когда решите / javob berilmadi / ответа нет» + 48 soat ichidagi ochiq (escalated,
     «hal bo'lmadi», «xato» belgilangan) savol; (2) AN67 (c): «hal bo'lmadi» bosilganidan 30 daqiqa ichida shu mavzuda qayta yozdi
@@ -340,6 +378,33 @@ def pending_root(bot, chat_id, user, text, photo=False, now=None):
     same_cat = (systems.detect(t)["category"] or "") not in ("", "other") and \
         systems.detect(t)["category"] == (q.category or systems.detect(q.text or "", q.ocr_text or "")["category"])
     return q if (_topic(t) & _topic(q.text) or same_cat) else None
+
+
+# AN54 (i), PM 15.12: 30688 «311730201\nFast muno» (u381) — 16:16 dagi xodim aniqlashtirishidan («Можете дать инн…», 30678) 5 daqiqa keyin
+# yuborilgan INN + nuqta nomi yangi savol bo'lib ketdi; aslida agentning ochiq holati (30570 / TASK-3955) uchun ma'lumot
+CLARIFY_INFO_MIN = 15
+CLARIFY_INFO_RX = re.compile(r"(?<!\d)\d{5,14}(?!\d)|UZ[-‐–\s]?\d{5,9}", re.IGNORECASE)
+
+
+def clarify_info_root(bot, chat_id, user, text, photo=False, now=None):
+    """AN54 (i): guruhda xodim aniqlashtirib so'raganidan (CLARIFY) keyin CLARIFY_INFO_MIN daqiqa ichida kelgan qisqa ma'lumot (INN / kod /
+    telefon + nom, ≤ 6 so'z, savol emas) -> muallifning 48 soat ichidagi ochiq (uzatilgan) savoli, bo'lmasa aniqlashtirilgan savol; yoki None."""
+    t = (text or "").strip()
+    if user is None or not t or photo or "?" in t or len(re.findall(r"\w+", t)) > 6 or not CLARIFY_INFO_RX.search(t):
+        return None
+    now = now or timezone.now()
+    clar = (Message.objects.filter(bot=bot, chat_id=chat_id, kind=Message.CLARIFY, question__isnull=False,
+                                   created_at__gte=now - timezone.timedelta(minutes=CLARIFY_INFO_MIN), created_at__lt=now)
+            .select_related("question").order_by("-created_at").first())
+    if clar is None or (clar.user_id and clar.user_id == user.pk):
+        return None
+    own = (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind=Message.QUESTION, status=Message.ESCALATED,
+                                  created_at__gte=now - timezone.timedelta(hours=PENDING_HOURS), created_at__lt=now)
+           .exclude(resolution=Message.YES).exclude(stage="dup").order_by("-created_at").first())
+    if own is not None:
+        return own
+    q = clar.question
+    return q if q.kind == Message.QUESTION and q.status not in (Message.IGNORED, Message.CLOSED) else None
 
 
 # AN30: bot javobida rasm so'ralgan (28858: «…напишите код территории, ФИО, позывной и скриншот»)

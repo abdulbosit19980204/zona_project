@@ -47,7 +47,9 @@ asl nom — masalan «In Progress» — belgi ustida sichqoncha turganda ko'rina
 - **Sarlavha:** savolning o'zi (salomlashuvsiz — «Assalamu alekum hammaga», «Ассаламу алэйкум», «Всем добрый день», «Salom aka» kabi barcha
   variantlar — va @username'siz, yolg'iz «@» ham qolmaydi) yoki tanilgan holat nomi; qavsda — hudud kodi («Urganch K3», «Samarqand SR4»,
   sarlavhada bo'lmasa), nuqta kodi (UZ-…), zakaz raqami, kimdan. Qisqa «urganch k3 korib bering» kabi matn sarlavha bo'lmasa ham hudud
-  qavsda qoladi. Matnsiz rasmli savolda — ekran turi yoki toifa nomi («Kirish / akkaunt»).
+  qavsda qoladi. Matnsiz rasmli savolda — vazifa nomi («Нет скидки»), bo'lmasa ekran turi yoki toifa nomi («Kirish / akkaunt»),
+  bo'lmasa skrinshotdagi ekran nomi («Nuqta ma'lumoti ekrani», «Savat (zakaz) ekrani», «Aksiya tanlash ekrani») va qavsda nuqta kodi —
+  «Skrinshot: <guruh>» faqat hech narsa topilmasa (AN79, 15.12).
 - **Tavsif:** savol matni, kimdan va qaysi guruhdan, agent ma'lumotlari (kod, loyiha, hudud, supervayzer), guruhdagi
   xabar havolasi, bot javobi, savol egasining qo'shimchalari, **qaysi sababga ko'ra shu ijrochi tanlangani** va muddat.
 - **Fayllar:** savoldagi rasm va fayllar vazifaga biriktiriladi; keyin yuborilganlari ham qo'shib boriladi.
@@ -206,7 +208,12 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   yangi muddat, izoh «🔁 Yana: … — Vazifa qayta ochildi», keyin rasm va matn ham). Bunday vazifani asosiy savolning **oldingi**
   «hal bo'ldi»si yopmaydi: keyin kelgan takror savollarning hammasi hal bo'lsa yoki PRBC'da odam Done qilsa yopiladi; oldingi
   xodim javobi / izohi yangi shikoyatga dalil emas. Test guruh vazifasi qayta ochilmaydi. PRBC'da **bekor qilingan** vazifaga takror
-  ulanmaydi — yangi vazifa ochiladi.
+  ulanmaydi — yangi vazifa ochiladi. Bot vazifani qayta ochganda bizdagi vazifa yozuvi ham «yuborildi» holatiga qaytadi (15.12).
+  Istisno (AN76 a): bot aksiya bo'yicha xodim javobini qayta bergan takror vazifani qayta ochmaydi — faqat agent «hal bo'lmadi» bossa.
+- **Vazifa bajarilganda** muallifning shu guruhda, shu mavzuda keyin yozgan javobsiz savollari (o'z vazifasi yo'q) ham takror
+  sifatida qo'shiladi va vazifa bilan birga yopiladi yoki savol egasidan «hal bo'ldimi?» so'raladi (AN67 d: 30464 → TASK-3924).
+- **Ijrochi jamoa kontakti bo'lsa** (masalan @IT_StarGroup emas, «@Alisher_1c_prog» — jamoa a'zosi kontakti), PRBC'dagi ijrochi
+  shu kontaktning PRBC akkaunti bo'yicha ham taniladi (15.12, TASK-3434).
 - **PRBC'da odam qayta ochgan vazifa (AN56).** Oxirgi 3 kunda yopilgan vazifalar PRBC'dan qayta o'qiladi (har biri soatiga ko'pi
   bilan bir marta). PRBC'da qayta ochilgan bo'lsa (masalan, takror shikoyatdan keyin ijrochi In Progress qilgan) — botda ham ochiq:
   vazifa yozuvi «yuborildi» holatiga qaytadi («PRBC'da qayta ochildi …»), hisobot tozalanadi, ertalabki hisobot va «ochiq / muddati

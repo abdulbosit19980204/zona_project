@@ -37,7 +37,7 @@ class AnalyseTests(ControlsBase):
         self.assertEqual((i.intent, i.outlet, i.promo, i.territory, i.missing),
                          ("add", "UZ-00049130", "Max Fun 26+4", "Navoiy SR1", []))
         i = promo.analyse("Самарканд Sr 4 не выходит 13% скидка как стронг", "", True)
-        self.assertEqual((i.intent, i.promo, i.territory, i.product), ("broken", "13% Strong", "Samarkand SR 4", "skrinshot"))
+        self.assertEqual((i.intent, i.promo, i.territory, i.product), ("broken", "13% Strong", "Самарканд SR 4", "skrinshot"))  # AN77: hudud agent yozganidek
 
     def test_territory_from_agent_card_but_not_supervisor(self):
         agent = SimpleNamespace(staff_person_id=1, staff_person=SimpleNamespace(territory="Samarqand SR4", role="TP"))

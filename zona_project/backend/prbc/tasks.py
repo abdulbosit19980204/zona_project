@@ -695,6 +695,13 @@ def _close_support(conn, t):
         return
     by = f"prbc: {t.code} bajarildi" + (f" ({t.completed_by})" if t.completed_by else "")
     ids = [i for i in [st.message_id, *(st.duplicates or [])] if i]
+    if q0 is not None:
+        # AN67 (d): muallifning shu mavzudagi keyingi, javobsiz savollari (30464) — vazifa bilan birga yopiladi / tasdiq so'raladi
+        from support.conversation import open_followups
+        extra = [m.pk for m in open_followups(q0, t.completed_at or timezone.now()) if m.pk not in ids]
+        if extra:
+            ids += extra
+            SupportTask.objects.filter(pk=st.pk).update(duplicates=list(dict.fromkeys([*(st.duplicates or []), *extra]))[-50:])
     proof = done_proof(t, ids)
     tg, wait = None, []
     for q in Message.objects.filter(pk__in=ids).select_related("bot", "group").order_by("pk"):
@@ -949,6 +956,7 @@ def poll(conn=None, client=None, limit=30):
         if before == "done" and t.status_category in LIVE:
             _prbc_reopened(conn, t)  # AN56 (a)
         if t.support_task_id and t.status_category in LIVE:
+            support_live(conn, t, "PRBC'da ochiq")  # PM 15.12 (4): botda «done» qolganlari tekislanadi
             _sync_assignee(conn, t)  # AN56 (b)
         if t.status_category == "done" and not t.report:
             report = build_report(client, data)
@@ -1002,6 +1010,12 @@ def tg_names(pid, conn=None):
         out += [p.member.telegram if p.member_id else "", p.staff_person.telegram if p.staff_person_id else "",
                 p.tg_user.username if p.tg_user_id else ""]
     out += [str(k) for k, v in ((conn or Connection.get()).assignee_map or {}).items() if str(v) == str(pid)]
+    if not any(out):
+        # PM 15.12 (TASK-3434 → XIDIROV ALISHER): jamoa kontakti (@Alisher_1c_prog) — assignee_ids_for'ning AN52 yo'li teskari
+        from zona.models import TeamContact
+        for c in TeamContact.objects.exclude(telegram="").exclude(member__level="EXT").select_related("member")[:200]:
+            if len((c.name or "").split()) >= 2 and assignee_ids_for(c.telegram, conn) == [pid]:
+                out.append(c.telegram)
     seen = []
     for u in out:
         u = (u or "").strip().lstrip("@")
@@ -1018,8 +1032,8 @@ def _sync_assignee(conn, t):
     name = (t.assignee or "").split(" +")[0]
     pid = next((p["id"] for p in t.people or [] if p.get("role") == "assignee" and p.get("name") == name), None)
     sync = dict(t.sync or {})
-    if not pid or sync.get("assignee_pid") == pid:
-        return
+    if not pid or (sync.get("assignee_pid") == pid and sync.get("assignee_v") == 2):
+        return  # assignee_v 2 — jamoa kontakti ham qidirilgan (PM 15.12: TASK-3434 bir marta qayta tekshiriladi)
     st = SupportTask.objects.filter(pk=t.support_task_id).only("assignee").first()
     if st is None:
         return
@@ -1029,9 +1043,21 @@ def _sync_assignee(conn, t):
     if not same and names:
         SupportTask.objects.filter(pk=st.pk).update(assignee=names[0][:64])
         log.info("prbc: %s ijrochisi %s -> %s", t.code, cur or "—", names[0])
-    sync["assignee_pid"] = pid
+    sync["assignee_pid"], sync["assignee_v"] = pid, 2
     Task.objects.filter(pk=t.pk).update(sync=sync)
     t.sync = sync
+
+
+def support_live(conn, t, why=""):
+    """PM 15.12 (4), TASK-3816: PRBC'da ochiq vazifaning bot vazifasi «done» bo'lib qolmasin — bot o'zi qayta ochganda ham
+    (control: takroriy shikoyat / «hal bo'lmadi»), oldin qolib ketganlari ham (poll har aylanishda tekislaydi)."""
+    from support.models import SupportTask
+    if not t.support_task_id:
+        return 0
+    return SupportTask.objects.filter(pk=t.support_task_id, status=SupportTask.DONE).update(
+        status=SupportTask.SENT,
+        reply=(f"{t.code}: {t.status_name} — {why or 'qayta ochildi'} {timezone.localtime(timezone.now()):%d.%m %H:%M} — "
+               f"{t.assignee} — {task_url(conn, t)}")[:2000])
 
 
 def closed_by(t):

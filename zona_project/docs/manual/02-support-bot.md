@@ -66,6 +66,10 @@ Qo'shimcha:
   - To'liq bo'lsa (yoki so'ralgandan keyin) — «🎁 Aksiya so'rovi — 1C'da tekshiriladi: nuqta …, aksiya …, hudud …» deb
     yozadi, toifa mas'uli (Saidabror) belgilanadi va unga shu ma'lumot bilan PRBC vazifa ochiladi (vazifa tavsifida
     «Bot javobi» qatori).
+  - Kartadagi maydonlar (15.12, AN77): **aksiya** — «200+43» / «200 +43», «14,95%» (butun foiz, «95%» emas), tur (Strong, Elit…);
+    avval savol matnidan, bo'lmasa skrinshotdan. **Tovar** — brend lug'ati bo'yicha («альпин гольд» → Alpen Gold, «ЮБИЛЕЙНОЕ» →
+    Юбилейное, Milka, Oreo, Barni, Picnic, TUC), «на / na» predlogisiz. **Hudud** — agent yozganidek to'liq («Янгиюль К2»,
+    «Наманган К-2»). «Юбилейное» — brend, aksiya turi emas.
   - Aksiya shartlari, ro'yxati, yangi aksiya taklifi, «ikki aksiya birga ishlamaydi» kabi aniq standart javobi bor
     savollar — avvalgidek standart bilan.
   - Yoqish/o'chirish: Sozlamalar → **Avval so'raladigan ma'lumot** (shu tugma). Panelda bosqich — «Aksiya tekshiruvi».
@@ -336,6 +340,7 @@ Yozuvni tahrirlaganda shu qoidaga zid matn yozilgan bo'lsa — yozuvni to'g'rila
 | Sekin javobda oraliq xabar | — | "ko'ryapman…" |
 | Javobni yig'ish | 3 daqiqa | O'qilgach, javob bir qatorga yig'iladi |
 | Ommaviy holat: oyna / nechta savoldan | 60 daqiqa / 3 | Bir guruhda bir standart bo'yicha shuncha savol — bitta vazifa, qisqa javob (AN57). 0 — o'chiq |
+| Ommaviy holat: aksiya javobi (soat) | 24 | Bir guruhda bir aksiya («200+43», «14,95%» + brend) bo'yicha xodim javobi shuncha soat keyingi savollarga beriladi, yangi vazifa yo'q (AN76 a). 0 — o'chiq |
 | Toifa bo'yicha mas'ul | aksiya, to'lov, qoldiq → Saidabror; login → Xusniddin | Butun tizimda ustun; vazifa ijrochisi ham shundan. Xodim, jamoa a'zosi yoki butun jamoa (masalan Pro-target — Guzel va Eldar) tanlanadi. Har toifaga **zaxira mas'ul** ham qo'yiladi (javobda birga belgilanadi; PRBC'da kuzatuvchi — faqat PRBC sozlamasida yoqilsa). **Istisno:** toifa mas'uli tashqi jamoa (Pro-target) bo'lsa-yu, savol tanilgan yozuvning mas'uli yoki bot javobida nomi aytilgan xodim ichki xodim bo'lsa (masalan, «client» → Pro-target, lekin PRBC «Данные контрагента не получены» — Xusniddin), mas'ul o'sha ichki xodim. Tashqi jamoa a'zosi mas'ul bo'lsa ham, bot javobida shaxsiy ismi emas, **jamoa nomi** («решает Pro-target»; Telegram belgilash o'sha odamga boradi) |
 | Toifa qanday aniqlanadi | — | Savol matnidagi so'zlar bo'yicha. Avval **PRBC: yangi nuqta** tekshiriladi: PRBC orqali yangi nuqta qo'shish («Заявки на точки», «ИНН уже есть в 1С», «magazin dabavit qilolmayapman», «новая точка не добавляется») — bu IT support (Xusniddin) ishi; matnda ProTarget podklyucheniyesi/moderatsiya/vizit bo'lsa — bu toifa emas. «✅ Торговая точка создана в 1С» (muvaffaqiyat ekrani) ham bu toifa emas — nuqta qo'shilgan, bot PRBC jonli holatini aytadi, keyingi qadam ProTarget. Keyin: «ТТ», «точка», «tochka», «klient», «подключение» → Klient; «доступ», «dostup», «ruxsat», «позывной», «pozivnoy», «parol», «login» → Kirish; «aksiya» → Aksiya; «narx», «цены», «прайс» → **Narx** (1C tomoni — Saidabror; «Сделайте синхрон» deyilgan bo'lsa ham Sinxronlash emas; skrinshotdagi «Цена» — savatcha, narx savoli hisoblanmaydi); «программа секин», «не работает приложение», «ilova ishlamayapti» (so'zlar qaysi tartibda bo'lsa ham) → Sinxronlash (Pro-target). **1C dastur xatosi** («Отчет об ошибке», «Ошибка при вызове метода», «Документ.….Форма.…») va **yangi agentga ruxsat** («новый агент + номер / доступ» → Kirish) — boshqa so'zlardan oldin. Birinchi mos kelgan toifa olinadi (Aksiya, To'lov, Dostavka, Narx, Zakaz, Klient… tartibida). **Tungi AI belgilash** (muammo, yechim, ilova) toifani faqat mas'ul o'zgarmasa yoki qoida toifa topmagan bo'lsa almashtiradi — aks holda qoida toifasi qoladi; xodim paneldan qo'ygan toifa har doim ustun |
 
@@ -428,6 +433,43 @@ bitta vazifa, keyingilari takror: PRBC vazifasiga «🔁 Xuddi shu xato — endi
 **PRBC ochilmadi — bitta hodisa (AN74, 15.12).** Skrinshotda «Не удалось загрузить PRBC» yoki «net::ERR_CONNECTION_RESET» bo'lsa va **30 daqiqa** ichida xuddi shu ekran boshqa agentdan (boshqa guruhdan ham) kelsa — yangi vazifa ochilmaydi: savol birinchi ochiq vazifaga takror bo'lib qo'shiladi (PRBC izohi «🔁 … endi N agentda»). Birinchi savol «hal bo'ldi» bo'lgan yoki 30 daqiqa o'tgan bo'lsa — yangi vazifa. Shu ekran uchun standart javob (vazifasiz) — mas'ul (Xusniddin) matnni tasdiqlagach bilim bazasiga qo'shiladi.
 **Ochiq vazifa bor muammo qayta yozilsa (AN57, 15.12).** Agent vazifa ochadigan standart bo'yicha yana yozsa (masalan, «Код точки» so'ralgan holat) va shu guruhda uning 24 soat ichidagi xuddi shu muammosi bo'yicha vazifa hali ochiq bo'lsa (ikkinchi va keyingi marta) — bot ko'rsatmani qayta yozmaydi: qisqa «Bu muammo TASK-… vazifasida — {mas'ul} ko'rmoqda» deydi, yangi vazifa ochilmaydi, savol o'sha vazifaga takror bo'lib qo'shiladi (PRBC izohi). Boshqa nuqta kodi aytilgan bo'lsa — bu boshqa muammo, odatdagidek. Bot nuqta kodini so'ragan bo'lsa, agentning keyingi faqat koddan iborat xabari («Код: UZ-…», 24 soatgacha) — yangi savol emas, o'sha savolga javob. Bot yozuvi «bajarildi» bo'lib qolgan, lekin PRBC vazifasi hali ochiq bo'lsa — yozuv «yuborildi» holatiga qaytariladi.
 **Ommaviy holat (AN57, 15.12).** Bitta guruhda bir standart (vazifa ochadigan) bo'yicha **60 daqiqa** ichida **3 ta** va undan ko'p savol kelsa (turli agentlardan ham) — bu ommaviy holat: keyingi savollarga yangi vazifa ochilmaydi (birinchisiga takror), bot qisqa «ommaviy holat, mas'ul tekshirmoqda» deb javob beradi; mas'ul Telegram'da faqat chegaraga yetganda bir marta belgilanadi. Sozlamalar → Bot va guruhlar → «Ommaviy holat: oyna (daqiqa)» (standart 60) va «Ommaviy holat: nechta savoldan» (standart 3, **0 — o'chiq**). Birinchi vazifa yopilgan bo'lsa — keyingi savol odatdagidek yangi vazifa oladi.
+
+**Ommaviy holat — aksiya bo'yicha (AN76 a, 15.12).** Kalit — standart emas, **guruh + aksiya**: «200+43» / «14,95%» naqshi va brend
+(Alpen Gold…), matndan yoki skrinshotdan. Shu guruhda shu aksiya bo'yicha savolga xodim **mazmunli javob** bergan bo'lsa (faqat @chaqiruv,
+«???», «rahmat» yoki savol bilan tugagan aniqlashtirish emas) — keyingi savollarga bot o'sha javobni beradi: «ℹ️ Bu aksiya (200+43 ·
+Alpen Gold) bo'yicha Saidabror 12:18 da javob berdi: «Limit tugagan». Savolingiz TASK-… ga qo'shildi.» Yangi vazifa ochilmaydi —
+savol birinchi vazifaga takror; bajarilgan vazifa shu sabab qayta ochilmaydi (agent «❌ hal bo'lmadi» bossa — ochiladi). Xodim javobi
+hali yo'q bo'lsa va shu aksiya bo'yicha 3 ta savol bo'lsa — «ommaviy holat, mas'ul tekshirmoqda». Javob qancha amal qiladi —
+Sozlamalar → Bot va guruhlar → **«Ommaviy holat: aksiya javobi (soat)»**, standart **24**, **0 — o'chiq**. Javob eskirgan bo'lsa
+(limit qo'shilgan) — xodim guruhda yangi javob yozadi, keyingi savollarga o'sha beriladi; yoki sozlamani 0 qiling.
+
+**Ommaviy holat e'loni (AN76 b, 15.12).** Bir vaqtda ko'p guruhda bir xil muammo bo'lsa (masalan, 1C'da dubl nuqtalar tozalangani —
+15.12 da 4 guruhda 8 savol), Sozlamalar → **Javob berish** → **«Ommaviy holat e'lonlari»** da e'lon qo'shing: nomi, **kalit so'zlar**
+(vergul bilan; istalgani savol matnida yoki skrinshotda bo'lsa mos keladi — «programmada yoq», «не видно», «старое название»), **bot
+javobi** (o'zbekcha, ixtiyoriy ruscha), **guruhlar** (tanlanmasa — hammasi), **tugash vaqti** va «Yoqilgan». Muddat ichida mos savolga
+bot e'lon matnini beradi, **PRBC vazifa ochilmaydi**, savol odamga uzatilmaydi, e'lon kartasida «N ta savolga berildi» hisoblagichi
+yuradi. Muddat tugagach e'lon o'z-o'zidan ishlamay qoladi. Xodim guruhda uzun e'lon yozsa («Уважаемые …», 300+ belgi) — admin chatiga
+«📣 Xodim e'loni … Ommaviy holat qilib qo'yilsinmi?» kartasi keladi; tugma panelda **o'chiq qoralama** ochadi (matn, o'sha guruh,
+24 soat, taxminiy kalit so'zlar) — kalit so'z va matnni tekshirib (mas'ul tasdig'idan keyin) yoqing. Noto'g'ri savollarga tushsa —
+kalit so'zni aniqroq qiling yoki e'lonni o'chiring.
+
+**Yopilgan vazifadan keyin qayta murojaat (AN67 d, 15.12).** Agentning shu guruhdagi vazifasi **48 soat** ichida bajarilgan va u shu
+mavzuda (nuqta kodi, umumiy so'z — «К4 Фаргона Офис», yoki bir toifa oilasi) yana yozsa — bot umumiy ko'rsatma bermaydi: «🔁 TASK-…
+qayta ochildi — mas'ul … (@…). Yangi xabaringiz vazifaga qo'shildi». Savol o'sha vazifaga takror bo'ladi, PRBC vazifasi qayta ochiladi
+(izoh, yangi muddat, rasm). Vazifa **ochiq** bo'lsa va oldingi savol 2 soat ichida bo'lsa (AN54 i) — «Bu muammo TASK-… vazifasida»,
+ikkinchi vazifa ochilmaydi (ST348 / ST354). Toifa oilalari: to'lov / yetkazish / zakaz; PRBC yangi nuqta / kirish; klient / vizit /
+marshrut. Vazifa bajarilganda muallifning shu mavzuda keyin yozgan javobsiz savollari ham vazifa bilan birga yopiladi yoki «hal
+bo'ldimi?» so'raladi (30464).
+
+**Aniqlashtirishdan keyingi qisqa ma'lumot (AN54 i, 15.12).** Xodim guruhda aniqlashtirib so'ragandan («Можете дать инн…») keyin
+**15 daqiqa** ichida kelgan qisqa xabar (INN / kod / telefon + nom, 6 so'zgacha, savol emas — «311730201 Fast muno») yangi savol
+emas: muallifning ochiq savoliga (bo'lmasa aniqlashtirilgan savolga) qo'shimcha bo'ladi, vazifasi bo'lsa — PRBC izohi.
+
+**Javobsiz qolgan savol (AN78, 15.12).** Odamga uzatilgan, mas'ul belgilanmagan, vazifasiz va xodim javobisiz savol **30 ish
+daqiqasidan** keyin (bir marta): toifa bo'sh bo'lsa — matndan qayta aniqlanadi; toifa egasi ichki xodim — unga PRBC vazifa
+(`orphan-owner:`); egasi tashqi jamoa (Pro-target) — vazifa yo'q, guruhda o'sha mas'ul @ bilan bir marta eslatiladi va admin chatiga
+«⏰ Javobsiz 30+ daq.» kartasi; toifa ham, egasi ham yo'q — navbatchiga (IT support operatori, Xusniddin) vazifa `orphan:`. Test guruh,
+boshqa vazifaga takror bo'lgan savol — tegilmaydi. 15.12 18:00 dan oldingi savollarga qo'llanmaydi.
 **PRBC «Заполните профиль» ekrani (AN69, 15.12).** Ekranda «Заполните профиль» va «Выполнено N из M» bo'lsa — agent PRBC profilini (telefon, e-mail) to'ldirmagan. Bilim bazasida triggerida «Заполните профиль» bo'lgan standart bo'lsa — bot o'sha javobni beradi, vazifa ochilmaydi; agent «to'ldirdim, baribir chiqmadi» desa — mas'ulga (Xusniddin) vazifa. Standart hali yo'q bo'lsa — avvalgidek. «Не могу добавить новую точку» kabi umumiy matn rasm bilan kelsa, bot avval skrinshot matnini o'qiydi.
 **Zakazni o'chirish so'rovi (AN65, 15.12).** «Заказ удалите», «zakazni bekor qiling», «заказни учириб беринг» — bu qoldiq savoli emas: bot 1C qoldig'ini yozmaydi, AI javobi ham «hal qilindi» deb yuborilmaydi — savol mas'ulga o'tadi. «Tovar qoldig'i qancha?» — avvalgidek qoldiq javobi. Alohida standart matni mas'ul tasdiqlagach qo'shiladi.
 

@@ -20,7 +20,7 @@ from zona.serializers import _person_card
 
 from . import ocr, runner
 from .engine import ai_quota_left, decide, detect_lang, to_html
-from .models import (MODES, AIJob, Bot, Entry, EntryVersion, Group, HistoryJob, Media, Message, Settings,
+from .models import (MODES, AIJob, Bot, Entry, EntryVersion, Group, HistoryJob, MassNotice, Media, Message, Settings,
                      Suggestion, TgUser)
 from .telegram import Client, TelegramError
 
@@ -44,7 +44,7 @@ class AdminOnly(IsZonaAdmin):
 SETTINGS_FIELDS = ["api_id", "ai_enabled", "ai_daily_limit", "ai_min_confidence", "faq_threshold", "route_threshold",
                    "learn_from_staff", "ocr_enabled", "media_days", "signature", "drafts_to_admin", "escalation_ack",
                    "mention_responsible", "feedback_buttons", "notify_candidates", "learn_clarifications",
-                   "ask_first_prompt", "ask_timeout", "mass_window", "mass_count", "promo_add_short", "history_days", "history_photos", "history_max", "image_match",
+                   "ask_first_prompt", "ask_timeout", "mass_window", "mass_count", "mass_answer_hours", "promo_add_short", "history_days", "history_photos", "history_max", "image_match",
                    "history_night_from", "history_night_to",
                    "image_threshold", "image_autolabel", "mention_asker", "mention_supervisor", "workers",
                    "contact_lookup", "ai_primary", "ai_primary_below", "album_window",
@@ -239,6 +239,40 @@ class GroupViewSet(ZonaViewSet):
         log.info("group %s (%s) left by %s %s", g.pk, g.title, _actor(request), note)
         data = GroupSerializer(self.get_queryset().get(pk=g.pk), context={"request": request}).data
         return Response({**data, "note": note})
+
+
+# ====================================================================== AN76 (b): ommaviy holat e'lonlari
+class MassNoticeSerializer(serializers.ModelSerializer):
+    live = serializers.BooleanField(read_only=True)
+    source_text = serializers.SerializerMethodField()
+    groups = serializers.PrimaryKeyRelatedField(many=True, queryset=Group.objects.all(), required=False)
+
+    class Meta:
+        model = MassNotice
+        fields = ["id", "title", "keywords", "text", "text_ru", "groups", "starts_at", "ends_at", "active", "live", "hits", "source",
+                  "source_text", "created_by", "created_at", "updated_at"]
+        read_only_fields = ["hits", "source", "created_by", "created_at", "updated_at"]
+
+    def get_source_text(self, n):
+        return (n.source.text or "")[:500] if n.source_id and n.source else ""
+
+    def validate_keywords(self, value):
+        return _clean_list(value, limit=30, size=120)
+
+
+class MassNoticeViewSet(ZonaViewSet):
+    serializer_class = MassNoticeSerializer
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_permissions(self):
+        return [AdminOnly()] if self.request.method in ("POST", "PATCH", "DELETE") else [CanView()]
+
+    def get_queryset(self):
+        return MassNotice.objects.select_related("source").prefetch_related("groups")[:200] if self.action == "list" else \
+            MassNotice.objects.select_related("source").prefetch_related("groups")
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=_actor(self.request)[:150])
 
 
 # ====================================================================== bilim bazasi
