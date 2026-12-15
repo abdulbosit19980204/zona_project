@@ -33,3 +33,20 @@ class PrbcCheckTaskTests(tb.FlowBase):
         st = SupportTask.objects.filter(message=q).first()
         self.assertIsNotNone(st)
         self.assertTrue(st.reason.startswith("prbc-check:Xusniddin"), st.reason)
+
+    def test_h_earlier_same_account_question_becomes_duplicate(self):
+        """AN54 (h): 30064 (10.12, vazifasiz) → 30091 (11.12) vazifasiga takror."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+        st = Settings.load()
+        st.task_mode = "api"  # prod rejimi
+        st.save()
+        self.h().handle(group_msg(1, tb.TG, "This number belongs to another PRBC account"))
+        first = Message.objects.get(kind=Message.QUESTION)
+        SupportTask.objects.filter(message=first).delete()  # deploydan oldingi holat: vazifa ochilmagan
+        Message.objects.filter(pk=first.pk).update(created_at=timezone.now() - timedelta(hours=18), stage="prbc")
+        self.h().handle(group_msg(2, tb.TG, "This number belongs to another PRBC account, iltimos qarab bering"))
+        second = Message.objects.filter(kind=Message.QUESTION).exclude(pk=first.pk).get()
+        st = SupportTask.objects.get(message=second)
+        self.assertEqual(st.duplicates, [first.pk])

@@ -407,6 +407,15 @@ yoki toifa) qayta yozish ham shunday. Uzatilgan savol egasining keyingi **ma'lum
 **Yetkazish marshruti xatosi (AN60, 15.12).** Ekranda «Не найдены активные маршруты доставки» yoki uning inglizcha ko'rinishi
 («Delivery routes were found only on warehouses … Check warehouse mapping») bo'lsa — bot yetkazish marshruti standartini beradi (mas'ul
 Saidabror, vazifa), «Ошибка при отправке заказа» yoki «Заказ остался в Корзине» ni emas; toifa — yetkazish.
+«Заказ остался в Корзине» standarti faqat savolda yoki ekranda savat / sinxronlash belgisi («Корзина», «Синхронизировать»)
+bo'lsa beriladi (AN60 (2)). Shu agentning 24 soat ichidagi xuddi shu ekranli savoli — avvalgi ochiq savolga takror, vazifa bitta (AN60 (3)).
+**«Ошибка 95: обратитесь к вашему администратору» (AN62, 15.12).** ProTarget ekranida «Ошибка NN: обратитесь к вашему администратору» yoki
+«Локация ТТ не имеет покрытия ни одного склада» bo'lsa — nuqta lokatsiyasi hech bir omborga bog'lanmagan (1C tomoni). Bot 174 «Buyurtma
+yuborishda texnik xato» ni bermaydi va aniqlovchi savol so'ramaydi (ekranda Код ТТ va Локация bor): savol **yetkazish** toifasiga, mas'ul —
+shu toifa egasi (Sozlamalar → toifa egalari; hozir Saidabror), vazifa ochiladi. Bilim bazasida triggerida «покрытия … склада» yoki
+«ошибка 95» bo'lgan standart qo'shilsa — bot o'sha standart javobni beradi. Matn faqat «zakaz yuborilmayapti» kabi alomat bo'lsa, bot
+skrinshot matnini o'qib (ko'pi bilan 3 s) keyin javob beradi. **Bir guruhda 10 daqiqa ichida bir nechta agentda xuddi shu xato** —
+bitta vazifa, keyingilari takror: PRBC vazifasiga «🔁 Xuddi shu xato — endi N agentda (kim, qaysi guruh)» izohi tushadi.
 **Aksiya / to'lov yozuvi faqat rasm bo'yicha tanlanmaydi (AN68).** Rasm o'xshashligi «Klientga aksiya qo'shish» kabi aksiya / to'lov yozuviga
 olib borsa-yu, savol matnida ham, ekran matnida ham bu mavzu yo'q bo'lsa (masalan, «Визиты» ro'yxati, matnsiz) — bu yozuv olinmaydi,
 bot «nima kerak?» deb so'raydi, vazifa ochilmaydi.
@@ -464,8 +473,18 @@ mutaxassisi ko'rib chiqadi» bilan tugasa — savol toifasi **login**, mas'ul �
 Xusniddin), u javobda belgilanadi va unga **darhol vazifa** ochiladi (sabab `prbc-check:…`, kartadagi topilgan akkaunt ma'lumoti matnda).
 **Ichki xodim @ bilan chaqirilsa (AN62, 15.12).** Savolda agent ichki xodimni ko'rsatgan bo'lsa (`@StargroupSaid …`) — toifa egasi tashqi
 jamoa (Pro-target) bo'lsa ham vazifa o'sha xodimga (`mention:…`). Faqat tashqi jamoa xodimi ko'rsatilgan bo'lsa — vazifa yo'q (avvalgidek).
+**Ish tashqi jamoaga yo'naltirilsa (AN62 (d), 15.12).** Ichki xodimning savolga oxirgi xabari faqat tashqi jamoa a'zosini ko'rsatsa
+(`@Guzel_Taipova`, `@anarbekoov`) va 15 daqiqa ichida ichki xodim o'zi javob yozmasa — ochiq PRBC vazifasi «↪ Yo'naltirildi: Pro-target — kim, qachon» izohi bilan yopiladi, guruhga
+«bajarildi» yozilmaydi, savol **ochiq** qoladi (mas'ul — tashqi jamoa, «hal bo'ldi» emas). Vazifa oldinroq Done bo'lgan bo'lsa ham,
+keyin yo'naltirilsa — «hal bo'ldimi?» kutish savolni muddat bilan yopmaydi. Tashqi jamoaning o'z javoblari («rasm yuboring») buni
+o'zgartirmaydi; ichki xodim keyin o'zi mazmunli javob yozsa — odatdagi yo'l. «Lokatsiya noto'g'ri / o'zgartirib bering» (nuqta kartasi
+bilan ham) — toifa **vizit** (Pro-target).
 **Qabul qilgan xodim (AN66).** Xodim savolni qabul qilgan (handler), savol egasi esa «hal bo'ldi» bosgan bo'lsa — ishni shu ichki xodim
 qilgan hisoblanadi («vazifasiz ichki ish» hisobotida va hisob vazifasida u).
+**Ichki xodim agentga aniqlovchi savol bersa (AN54 (g), 15.12).** Bot javob bera olmay uzatgan, toifasi Pro-target (tashqi jamoa) bo'lgan savolga ichki
+xodim (masalan Saidabror) «агент код?», «qaysi tochka?» kabi aniqlovchi javob yozsa — u savolni **qabul qilgan** hisoblanadi: savolda
+mas'ul bo'lib belgilanadi va unga **vazifa** ochiladi (sabab `picked:…`). Tashqi jamoa xodimining aniqlovchi savoli, savol allaqachon
+vazifali, «hal bo'ldi» yoki bot o'zi javob bergan bo'lsa — vazifa ochilmaydi (u holda vazifa xodimning yakuniy javobida); ichki toifa egasi bor yoki toifasiz savolda — avvalgidek (toifa egasiga / xodimning yakuniy javobida).
 
 Qolgan vazifa sozlamalari — [PRBC sozlamalari](/docs/prbc#sozlamalar).
 

@@ -1657,12 +1657,41 @@ def _route_error_entry(screen, templates):
     return None
 
 
+def _admin_error_decision(templates, raw, lang, own):
+    """AN62 (b): ProTarget «Ошибка 95: обратитесь к вашему администратору … Локация ТТ не имеет покрытия ни одного склада» — 30186 ga 174
+    «Buyurtma yuborishda texnik xato» berilgan (mos emas). Triggerida «покрытия … склада» yoki «ошибка 95» bo'lgan shablon bo'lsa — u;
+    yo'q bo'lsa — yetkazish toifasi egasiga (Saidabror, 1C ombor xaritasi) uzatiladi, bot o'zi javob o'ylab topmaydi."""
+    for e in templates:
+        trig = " ".join(e.triggers or []).lower()
+        if ("покрыти" in trig and "склад" in trig) or "ошибка 95" in trig:
+            fields = extract_fields(e, raw)
+            return Decision("template", e, 95, render_answer(e, fields, lang), False, own(e), fields, e.status != Entry.APPROVED,
+                            note="ProTarget «Ошибка NN: обратитесь к администратору» (ekran matni)")
+    m = category_owner("delivery")
+    resp = [_person(m)] if m is not None and getattr(m, "level", "") != "EXT" else []
+    d = Decision("", None, 0, "", True, resp, note="ProTarget «Ошибка NN: обратитесь к администратору» — ombor qamrovi (1C); standart yo'q")
+    d.owner = bool(resp)
+    return d
+
+
 def _image_only_topic(e, text, ocr):
     """AN68 (c): yozuv aksiya / to'lov mavzusida, savol matni ham, ekran matni (OCR) ham bu mavzuni aytmaydi — rasm o'xshashligi yetarli emas."""
     from . import systems
     head = " ".join([e.title or "", *(e.triggers or [])])
     blob = f"{text or ''} {ocr or ''}"
     return any(rx.search(head) and not rx.search(blob) for k, rx in systems.CAT_RX if k in ("promo", "payment"))
+
+
+# AN60 (2): 30098 «Доброе утро. Не могу пробить заказ» + «Delivery routes … warehouse mapping» ekrani → 393 «Заказ остался в Корзине»
+# (faq, ishonch 100). Yozuv sarlavhasidagi aniq holat belgisi savol matnida ham, ekranda ham bo'lmasa — u yozuv tanlanmaydi
+SIGN_REQUIRED = [(re.compile(r"(?i)корзин"), re.compile(r"(?i)корзин|korzin|savat|синхрон|sinxron|синхр|cart\b"))]
+
+
+def missing_sign(e, text, ocr):
+    if e is None:
+        return False
+    blob = f"{text or ''} {ocr or ''}"
+    return any(t.search(e.title or "") and not need.search(blob) for t, need in SIGN_REQUIRED)
 
 
 def off_topic(text, e):
@@ -1707,6 +1736,9 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     for e, c, idx in sorted(imgs, key=lambda x: -x[1]):
         if e is not None and all(e.pk != d[0].pk for d in distinct):
             distinct.append((e, c, idx))
+    from . import systems
+    if systems.ADMIN_ERR_RX.search(ocr or "") and not (strong_text and match_template(text, templates)[0]):
+        return _admin_error_decision(templates, raw, lang, own)  # AN62 (b): 174 emas — ombor qamrovi, Saidabror
     if distinct and not strong_text and ocr:
         # ekranlar bir-biriga o'xshash bo'lishi mumkin (ProTarget xato oynalari: bir xil belgi va tugma), lekin ekrandagi
         # matn aniq boshqa holatni aytsa ("Token has been expired" ≠ "Inactive user account") — matn hal qiladi
@@ -1809,13 +1841,15 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
     e, score = match_faq(qtext, faqs)
     if e and score < TOPIC_SURE and off_topic(qtext, e):
         e, score = None, 0  # «скидку дайте пожалуйста» ≠ «подключите пожалуйста» (30.11, xabar 28719)
+    if e and missing_sign(e, text, ocr):
+        e, score = None, 0  # AN60 (2): «Заказ остался в Корзине» savat / sinxron belgisisiz emas (30098)
     faq_ok = bool(e) and score >= settings.faq_threshold
     ai_first = settings.ai_enabled and settings.ai_primary and not (faq_ok and score >= settings.ai_primary_below)
     if faq_ok and not ai_first:
         return Decision("faq", e, score, render_answer(e, {}, lang), False, own(e), {}, e.status != Entry.APPROVED)
     if not faq_ok:
         sd = semantic_decision(qtext, lang, entries, settings, own)
-        if sd is not None and not off_topic(qtext, sd.entry):
+        if sd is not None and not off_topic(qtext, sd.entry) and not missing_sign(sd.entry, text, ocr):
             return sd
     if fast:
         return None
@@ -2188,6 +2222,19 @@ REJECT_RX = re.compile(r"отклон[её]н|отклонил|rad etil|rad qili
 GENERIC_ASK = re.compile(r"нима\s*(деган|килай|қилай|кил|бу)|nima\s*(degan|qilay|qil)|что\s*(это|делать|значит|такое)|"
                          r"как\s*(быть|сделать|выбрать)|не\s*(могу|получается|понимаю)|tushunmad|тушунмад|"
                          r"qilolmay|килолмай|қилолмай|qila\s*olmay|кила\s*олмай|ishlamay|ишламай|yordam|ёрдам|помогите", re.I)
+
+
+# AN62 (b): «Zakaz yuborilmayapti» / «zakaz ura olmaypman» + skrinshot — matn faqat alomat, sababi ekranda («Ошибка 95 … не имеет покрытия
+# ни одного склада»): 30186 ga OCR'siz tez yo'lda matn bo'yicha 174 berilgan. Bunday matnda ekran matni o'qiladi (ko'pi bilan OCR_TEXT_WAIT)
+ORDER_SYMPTOM_RX = re.compile(
+    r"(zakaz|заказ|buyurtma|буюртма)\w*\W{0,3}.{0,20}?(yuborilmay|yuborolmay|jo.natolmay|o.?tmay|utmay|ura\s*olmay|urolmay|uro?lmadim|"
+    r"ketmay|не\s*(отправ|проход|пробива|уход|оформ))|"
+    r"(yuborolmay|urolmay|ura\s*olmay|не\s*могу\s*(отправить|пробить|оформить))\w*\W{0,3}.{0,15}?(zakaz|заказ|buyurtma)", re.I)
+
+
+def symptom_only(text):
+    """Savol matni faqat «zakaz o'tmayapti» alomati (sababni ekran aytadi) — rasm bilan kelsa OCR'siz tez javob berilmaydi (AN62 (b))."""
+    return bool(ORDER_SYMPTOM_RX.search(text or "")) and len(meaningful(text or "")) <= 6
 
 
 def ocr_contradicts(e, ocr):

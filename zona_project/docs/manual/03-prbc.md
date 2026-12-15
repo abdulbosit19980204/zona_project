@@ -154,6 +154,7 @@ PRBC guruh loyihasiga ruxsat bermasa — vazifa standart loyihada ochiladi.
 | PRBC'da xodim **Done** qildi va guruhda mazmunli javob yozgan yoki PRBC'da izoh qoldirgan | savol "hal bo'ldi", guruhga hisobot (kim, qancha vaqtda, izohlar) va "hal bo'ldimi?" tugmalari yopiladi |
 | PRBC'da **Done**, lekin ijrochi faqat «?», @belgi, «+» yozgan yoki umuman yozmagan | savol egasidan **«✅ TASK-… bajarildi deb belgilandi. … hal bo'ldimi?»** (tugmalar bilan) |
 | Paneldan admin vazifani «bajarildi» qildi | savol "hal bo'ldi" (admin qarori — so'ralmaydi) |
+| Ichki xodimning oxirgi javobi faqat tashqi jamoa a'zosini ko'rsatdi (`@Guzel_Taipova`) va 15 daqiqada ichki javob yo'q — AN62 (d) | **Done** (+ izoh «↪ Yo'naltirildi: Pro-target»); savol **ochiq**, «hal bo'ldi» emas, guruhga «bajarildi» yozilmaydi; Done'dan keyin yo'naltirilsa — «hal bo'ldimi?» kutish ham savolni yopmaydi |
 
 PRBC "Done"ni rad etsa (masalan, Definition of Done bajarilmagan) — sababi Vazifalar nazoratida ⚠ bilan ko'rinadi.
 
@@ -212,6 +213,11 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   shuningdek **xodim javob berib yopgan, lekin vazifasi yo'q** savollar (mas'ul — javob bergan xodim, IT support — operatori; agent @ bilan
   chaqirgan ichki xodim). Boshqa vazifaga takror bo'lib qo'shilgan savol (o'sha agentning ochiq vazifasi) — ro'yxatda yo'q, ishi o'sha
   vazifada. Shu ro'yxat 0 bo'lishi kerak.
+  **AN54 (15.12):** toifasiz, mas'ulsiz va 30 daqiqada xodim javobi bo'lmagan uzatilgan savol ham ro'yxatda — **«mas'ulsiz»** deb;
+  Операторы guruhidagi qoralama (bot guruhga yozmagan) 30 daqiqada javobsiz qolsa — toifa egasi nomi bilan; mas'ul topilmagan yoki
+  Pro-target toifali savolga ichki xodim ish javobini yozgan bo'lsa (masalan «tekshirib koring») — o'sha xodim nomi bilan.
+- **Bir agentning bir xil PRBC akkaunt holati (AN54 (h)).** PRBC tekshiruvi vazifasi ochilganda shu agentning shu guruhdagi oxirgi 48
+  soatdagi vazifasiz, hal bo'lmagan PRBC tekshiruvi savollari shu vazifaga takror bo'lib qo'shiladi (vazifa bajarilganda ular ham yopiladi).
   Hozirgi ochiq savollarga orqaga avtomatik vazifa ochilmaydi — faqat yangi voqealarda.
 
 ### Takroriy mijoz (🔁)

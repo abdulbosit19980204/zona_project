@@ -119,12 +119,32 @@ YATT_CHANGE_RX = re.compile(
 ONEC_ERR_RX = re.compile(
     r"отч[её]т\s+об\s+ошибке|otchy?ot\s+ob\s+oshibke|ошибка\s+при\s+вызове\s+метода|исключительн\w+\s+ситуаци|"
     r"(?:документ|справочник|обработка|отчет|общиймодуль)[.\s\"«»]+\w{4,}[.\s\"«»]+форма[.\s\"«»]+форма\w*", re.I)
+# AN62 (b): ProTarget «Ошибка 95: обратитесь к вашему администратору … Локация ТТ не имеет покрытия ни одного склада» (30186 / 30190 / 30191,
+# uch agent, 4 daqiqada) — nuqta lokatsiyasi hech bir omborga bog'lanmagan: 1C tomoni (yetkazish / ombor xaritasi, Saidabror), «zakaz» so'zi
+# bo'lsa ham Pro-target (order) emas va 174 «Buyurtma yuborishda texnik xato» emas
+ADMIN_ERR_RX = re.compile(r"ошибка\s*\d+\s*[:.]?\s*обратитесь\s+к\s+(?:вашему\s+)?администратор|"
+                          r"не\s+имеет\s+покрыти\w*\s+ни\s+одного\s+склад", re.I)
+_ERR_CODE_RX = re.compile(r"ошибка\s*(\d+)\s*[:.]?\s*обратитесь", re.I)
+
+
+def admin_error_key(ocr):
+    """Ekrandagi «Ошибка NN … обратитесь к администратору» xatosi kaliti («err95» / «cover») yoki "" — ommaviy xato (AN62 (c))."""
+    if not ADMIN_ERR_RX.search(ocr or ""):
+        return ""
+    m = _ERR_CODE_RX.search(ocr or "")
+    return f"err{m.group(1)}" if m else "cover"
+
+
 NEW_AGENT_RX = re.compile(r"(?i)(нов\w+|yangi|янги)\s+(агент|agent)\w*(?=[\s\S]{0,120}(номер|\+?998|доступ|dostup|регистр|r[ei]gistr|логин|login|парол|parol))")
 # AN45 (3), PM 03.12 17:30: «не могу зайти / войти в программу», «kira olmayapman», «dasturga kirolmayapman» — kirish (login),
 # matnda «магазин / do'kon» bo'lsa ham (29196: «… не могу зайти в программу… возле магазина стою»). «В программе не входит ИНН» — emas
 CANT_LOGIN_RX = re.compile(r"(?i)(не\s*могу\s+(зайти|войти)|не\s+(получается|удается|удаётся)\s+(зайти|войти)|kira\s*olmayapman|"
                            r"kirolmayapman|kirolmayapmiz|kira\s*olmadim|kirolmadim|dastur\w*\s+kir\w*ma|programma\w*\s+kir\w*ma|"
                            r"кира\s*олмаяпман|киролмаяпман|киролмадим|дастур\w*\s+кир\w*ма|програм\w*\s+кир\w*ма)")
+# AN62 (d3): nuqta lokatsiyasi noto'g'ri / o'zgartirish — vizit (Pro-target), «точка» so'zi yoki nuqta kartasi bo'lsa ham
+WRONG_LOC_RX = re.compile(r"(?i)(lokats|lakats|lokac|lakac|локац|лакац|лакатс|локатс|joylashuv|геолокац|geolokats)\w*\W{0,3}.{0,30}?"
+                          r"(noto.?g.?ri|нот[уў][гғх]ри|xato|хато|неправил|неверн|не\s*та[мк]|o.?zgart|[уў]згарт|[уў]згатир|"
+                          r"to.?g.?rila|т[уў][гғх]рила|измени|поменя|исправ)")
 # «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
 PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)(?:промо|ma(?:x|ks)\s?f[au]n|макс\s?ф[ау]н)")  # «Alpengol maxfan?» (28848)
 
@@ -148,6 +168,8 @@ def detect(text="", ocr="", entry_title=""):
         origin = app
     if ONEC_ERR_RX.search(blob):
         return {"app": "1c", "origin": "1c", "category": "onec_error", "conf": 85}
+    if ADMIN_ERR_RX.search(ocr or ""):
+        return {"app": "protarget", "origin": "1c", "category": "delivery", "conf": 85}  # AN62 (b): ombor qamrovi — Saidabror
     cat = "prbc_outlet" if prbc_outlet(" ".join(x for x in (entry_title, text, ocr) if x)) else ""
     if not cat and YATT_CHANGE_RX.search(text or ""):
         cat = "payment"  # mijoz rekvizitlari (tadbirkorlik) o'zgardi — 1C, Saidabror (M9)
@@ -155,6 +177,8 @@ def detect(text="", ocr="", entry_title=""):
         cat = "login"  # yangi agentga ruxsat / ro'yxat (28657) — IT support
     if not cat and CANT_LOGIN_RX.search(text or ""):
         cat = "login"  # dasturga kira olmayapman (AN45 (3), 29196) — «магазин» so'zi bo'lsa ham
+    if not cat and WRONG_LOC_RX.search(text or ""):
+        cat = "visit"  # AN62 (d3): «лакатса нотухри узгатирип беринг» + nuqta kartasi (30226) — lokatsiya Pro-target'da, mijoz emas
     if not cat and PROMO_TEXT_RX.search(text or ""):
         cat = "promo"
     if not cat:

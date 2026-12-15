@@ -860,6 +860,27 @@ class Handler:
             log.exception("answered task failed")
             return None
 
+    def _picked_task(self, q, user):
+        """AN54 (g): 30058 (J&J, toifa order → Pro-target) — Saidabror «Какой точка ?» deb aniqlashtirdi, agent javob berdi, keyin 2,5 soat
+        jim: vazifa yo'q edi. Toifa egasi tashqi jamoa bo'lgan uzatilgan savolni ichki xodim aniqlashtirsa — u qabul qilgan (handler) va vazifa
+        unga (sabab picked:…). Pro-target xodimi aniqlashtirsa — yo'q; vazifa bor / savol yopilgan — yo'q."""
+        try:
+            from . import systems, tasks
+            if hasattr(q, "task") or q.resolution == Message.YES or q.status != Message.ESCALATED or tasks.unbound_staff(user):
+                return None  # bot javob bergan savolda aniqlashtirish — vazifa yakuniy javobda (AN35)
+            doer = tasks.staff_doer(user)
+            if doer is None:
+                return None
+            cat = q.category or systems.detect(q.text or "", q.ocr_text or "")["category"]
+            owner = engine.category_owner(cat, group=q.group if q.group_id else None) if cat else None
+            if owner is None or getattr(owner, "level", "") != "EXT":
+                return None  # ichki toifa egasi / toifasiz — o'z yo'li (vazifa yakuniy javobda, AN17 d)
+            Message.objects.filter(pk=q.pk, handler__isnull=True).update(handler=user)
+            return tasks.owner_task(q, doer, f"picked:{doer.name}", self.tg)
+        except Exception:  # noqa: BLE001 — vazifa xatosi xodim xabarini to'xtatmasin
+            log.exception("picked task failed")
+            return None
+
     def _mention_task(self, q, text):
         try:
             from . import tasks
@@ -1454,7 +1475,15 @@ class Handler:
                 pg.stop()
             marks["work"] = int((time.monotonic() - t0) * 1000)
             try:
-                Message.objects.filter(pk=q.pk).update(timing={**getattr(self, "timing", {}), **marks})
+                # AN71 (c): 30445 — 16:12 dagi birinchi ishlov o'lchovi 16:22 dagi qayta ishlovda (begona rasm) ustidan yozilgan, 10 daqiqa
+                # jimlik sababini aniqlab bo'lmadi. Endi birinchi o'lchov «first» da qoladi va har savol natijasi jurnalga yoziladi
+                old = Message.objects.filter(pk=q.pk).values_list("timing", flat=True).first() or {}
+                new = {**getattr(self, "timing", {}), **marks}
+                if old.get("work") is not None:
+                    new["first"] = old.get("first") or {k: v for k, v in old.items() if k != "first"}
+                Message.objects.filter(pk=q.pk).update(timing=new)
+                cur = Message.objects.filter(pk=q.pk).values_list("stage", "status", "bot_reply_id").first() or ("", "", None)
+                log.info("savol %s: stage=%s status=%s javob=%s %d ms", q.pk, cur[0] or "-", cur[1], "ha" if cur[2] else "yo'q", marks["work"])
             except Exception:  # noqa: BLE001 — o'lchov javobni to'xtatmasin
                 pass
 
@@ -1519,7 +1548,7 @@ class Handler:
             mark("alert")
         leader = engine.is_leader(q.user)
         if media and media.kind == Media.PHOTO and not q.ocr_text:
-            strong = engine.substantive(q.text) and not q.alert_text
+            strong = engine.substantive(q.text) and not q.alert_text and not engine.symptom_only(q.text)  # AN62 (b): sababi ekranda
             # OCR'siz tez javob faqat ekran deyarli aynan bir xil bo'lsa: o'xshash xato oynalari (bir xil dizayn, boshqa
             # matn) adashtirmasin — aks holda avval ekrandagi matn o'qiladi (1–2 s) va matn hal qiladi
             exact = image and image[1] >= SURE_IMAGE
@@ -2282,6 +2311,8 @@ class Handler:
         elif not loose:
             self._mention_task(q, text)  # «@StargroupSaid ga yozing» — vazifasiz savol shu ichki xodimga (AN9 b, 28677)
         if clarify:
+            if not self.history and not loose:
+                self._picked_task(q, user)  # AN54 (g): EXT toifali savolni ichki xodim aniqlashtirib oldi
             return a
         target = engine.handoff_to(text)
         if engine.is_handoff(text) or target is not None:

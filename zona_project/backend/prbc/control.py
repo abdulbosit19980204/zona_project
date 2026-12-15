@@ -170,6 +170,29 @@ def _when(dt):
     return timezone.localtime(dt).strftime("%d.%m %H:%M") if dt else ""
 
 
+REDIRECT_GRACE_MIN = 15  # yo'naltirishdan keyin ichki xodim shu vaqt ichida o'zi javob yozsa — yo'naltirish emas (tests_assignee)
+
+
+def ext_redirect(q, since=None, now=None):
+    """AN62 (d1): 30226 — ichki xodimlar (Said, Xusniddin) savolga faqat «@Guzel_Taipova» deb yozgan: ish tashqi jamoaga (Pro-target)
+    yo'naltirildi. Ichki xodimning savolga OXIRGI xabari faqat tashqi jamoa a'zosini ko'rsatsa — (xabar, jamoa) yoki None.
+    Tashqi jamoaning o'z xabarlari («Dokonning rasimini yuborin») hisobga olinmaydi; keyin ichki xodim mazmunli javob yozsa — None."""
+    from support import engine
+    from support.models import Message
+    qs = Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__member")
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    for m in qs.order_by("-created_at")[:15]:
+        if m.user_id and _external(m.user):
+            continue
+        target = engine.handoff_to(m.text or "")
+        if target is not None and getattr(target, "level", "") == "EXT":
+            grace = (now or timezone.now()) - timedelta(minutes=REDIRECT_GRACE_MIN)
+            return (m, target) if m.created_at <= grace else None
+        return None
+    return None
+
+
 def push_status(conn=None, client=None, limit=40):
     """Biz yaratgan vazifalar: savol holati PRBC'ga. Qaytaradi: o'zgartirilgan vazifalar soni."""
     from support.models import Message
@@ -206,6 +229,18 @@ def push_status(conn=None, client=None, limit=40):
                     n += 1
                 except PrbcError as e:
                     log.info("answered wait %s: %s", t.code, e)
+        if not sync.get("redirected"):
+            r = ext_redirect(q, since=t.prbc_created_at or t.support_task.created_at)
+            if r is not None:  # AN62 (d1): ish tashqi jamoaga yo'naltirildi — vazifa yopiladi, savol ochiq (hal bo'ldi emas)
+                m, target = r
+                who = m.user.staff_name() if m.user_id else "Xodim"
+                note = (f"↪ Yo'naltirildi: {target.name} — {who} guruhda tashqi jamoani ko'rsatdi ({_when(m.created_at)}): "
+                        f"«{(m.text or '')[:200]}». Ish tashqi jamoada; savol ochiq qoladi, hal bo'ldi deb belgilanmaydi.")
+                if set_status(conn, client, t, "done", note):
+                    Task.objects.filter(pk=t.pk).update(sync={**sync, "redirected": {"msg": m.pk, "to": target.name}, "pushed": "done",
+                                                              "pushed_at": timezone.now().isoformat()})
+                    n += 1
+                continue
         solved_q = _solved_question(t, q, sync)
         if solved_q is not None:
             who = solved_q.resolved_by or "savol egasi"

@@ -231,14 +231,19 @@ def auto_closed_mention(start, end):
             yield q
 
 
+ORPHAN = "mas'ulsiz"
+
+
 def taskless_inner(start, end):
     """AN9 (d): vazifasiz ichki ish — odamga uzatilgan / «hal bo'lmadi», PRBC vazifasi yo'q, mas'uli ichki xodim (toifa
     egasi, handler yoki xodim @ bilan ko'rsatgan), tashqi jamoa (EXT) emas. -> [(savol, mas'ul nomi)]."""
     from .engine import ONEC_SIDE_RX, category_owner, onec_side_owner
     from .tasks import mentioned_internal
     out = []
-    stuck = Q(stage="ask", status=Message.NEW, created_at__lte=timezone.now() - timedelta(minutes=30))  # bot so'rab, kutib qolgan (AN21 b)
-    qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO) | stuck)
+    old = timezone.now() - timedelta(minutes=30)
+    stuck = Q(stage="ask", status=Message.NEW, created_at__lte=old)  # bot so'rab, kutib qolgan (AN21 b)
+    drafted = Q(status=Message.DRAFTED, created_at__lte=old)  # AN54 (c): Операторы guruhi qoralamasi 30 daqiqada ham javobsiz (29922)
+    qs = (questions(start, end).filter(Q(status=Message.ESCALATED) | Q(resolution=Message.NO) | stuck | drafted)
           .exclude(resolution=Message.YES).filter(task__isnull=True)
           .select_related("group", "handler__member", "handler__contact__operator", "user", "entry__responsible"))
     auto = list(auto_closed_mention(start, end))
@@ -251,9 +256,9 @@ def taskless_inner(start, end):
     for q in sorted([*qs.order_by("created_at")[:200], *auto], key=lambda x: x.created_at):
         if q.pk in seen:
             continue
-        seen.add(q.pk)
         m = None
-        for t in Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10]:
+        replies = list(Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10])
+        for t in replies:
             m = mentioned_internal(t) or m
         if m is None and q.handler_id:  # umumiy akkaunt (@IT_StarGroup) — operatori (AN35 (3)); xodim — o'zi
             h = q.handler
@@ -266,6 +271,12 @@ def taskless_inner(start, end):
             m = q.entry.responsible
         if m is not None and getattr(m, "level", "") != "EXT":
             out.append((q, m.name))
+            seen.add(q.pk)
+        elif m is None and not q.category and not replies and q.created_at <= old and q.status in (Message.ESCALATED, Message.DRAFTED):
+            out.append((q, ORPHAN))  # AN54 (b): 29857 — uzatilgan, toifasiz, mas'ulsiz va javobsiz savol tashlab ketilardi
+            seen.add(q.pk)
+        # mas'ul topilmagan / tashqi jamoa, lekin ichki xodim ish javobini yozgan — pastdagi qism (work_doer) ko'radi
+        # (AN54 (e): 29857 → Xusniddin «tekshirib koring»; EXT xodimi javobi — work_doer'da hisobga olinmaydi)
     # AN35 (4): xodim javob berib yopgan (yoki agent @ bilan chaqirgan), lekin vazifasi yo'q savollar — ijrochi ishni qilgan xodim
     from .tasks import work_doer
     done = (questions(start, end).filter(task__isnull=True).filter(Q(staff_replies__isnull=False) | Q(resolved_by__startswith="xodim:"))

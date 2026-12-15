@@ -275,12 +275,18 @@ def sync_question(conn, client, t, st=None):
     files = comments = 0
     dups = list(Message.objects.filter(pk__in=[i for i in (st.duplicates or []) if i not in sent_dups])
                 .select_related("user", "group").order_by("id"))
+    agents = {q.user_id} if q.user_id else set()
+    agents |= set(Message.objects.filter(pk__in=[i for i in (st.duplicates or []) if i in sent_dups]).values_list("user_id", flat=True))
     for dq in dups:  # shu mavzudagi takroriy savol — vazifaga izoh (kim, qaysi guruh, matn)
         sent_dups.add(dq.pk)
         who = (dq.user.name if dq.user_id else "") + (f" · {dq.group.title}" if dq.group_id else "")
         text = (dq.text or dq.ocr_text or "").strip()
+        other = bool(dq.user_id) and dq.user_id not in agents
+        if dq.user_id:
+            agents.add(dq.user_id)
+        head = f"🔁 Xuddi shu xato — endi {len(agents)} agentda" if other else "🔁 Shu mavzuda yana savol"  # AN62 (c)
         try:
-            client.comment(t.prbc_id, f"🔁 Shu mavzuda yana savol ({who}, {timezone.localtime(dq.created_at):%d.%m %H:%M}):"
+            client.comment(t.prbc_id, f"{head} ({who}, {timezone.localtime(dq.created_at):%d.%m %H:%M}):"
                                       f"\n{text[:2000] or '(rasm)'}")
             comments += 1
         except PrbcError as e:
@@ -641,6 +647,8 @@ def _close_support(conn, t):
     st.save(update_fields=["status", "reply"])
     q0 = st.message if st.message_id else None
     sync = dict(t.sync or {})
+    if sync.get("redirected"):
+        return  # AN62 (d1): tashqi jamoaga yo'naltirilgani uchun yopildi — savol ochiq, guruhga «bajarildi» yozilmaydi
     already = sync.get("pushed") == "done"  # savol guruhda hal bo'lgani uchun biz yopdik — guruhga qayta yozilmaydi
     if conn.notify_done and q0 is not None and not already and "done" not in (sync.get("notified") or []):
         if notify_group(st, done_text(t, q0.lang)):  # guruhdagi savolga: bajarildi + izohlar
@@ -776,6 +784,15 @@ def done_proof(t, ids):
     return ""
 
 
+def _redirected(q, since, now=None):
+    from .control import ext_redirect
+    try:
+        return ext_redirect(q, since=since, now=now) is not None
+    except Exception:  # noqa: BLE001 — tekshiruv qo'shimcha
+        log.exception("ext redirect %s", q.pk)
+        return False
+
+
 def _askable(q):
     """Savol egasidan «hal bo'ldimi?» so'rasa bo'ladimi: jonli savol, guruh test emas, egasi xodim emas."""
     from support.models import Message
@@ -811,6 +828,15 @@ def await_agent(conn=None, now=None, rows=None):
         outcome = ""
         if main is None or is_final(main):
             outcome = "stop"
+        elif main.resolution != YES and _redirected(main, start, now):
+            # AN62 (d1): 30226 — Done (09:52) dan keyin Said / Xusniddin «@Guzel_Taipova»: ish Pro-target'da, savol egasi javob
+            # bermadi deb «hal bo'ldi» qilinmaydi (keyingi kun timeout bilan yopilgan edi) — savol ochiq, so'rov tugmalari olinadi
+            outcome = "redirected"
+            if main.resolution == Message.ASKED:
+                Message.objects.filter(pk=main.pk).update(resolution="", resolved_at=None, resolved_by="")
+            if main.confirm_msg_id or main.staff_msg_id:
+                drop_prompts(_bot_client(main), main)
+                Message.objects.filter(pk=main.pk).update(confirm_msg_id=None, staff_msg_id=None)
         elif main.resolution == YES:
             outcome = "yes"  # savol egasi tasdiqladi (tugma / «rahmat»)
         elif main.resolution in (NO, WORK) and main.resolved_at and main.resolved_at >= start:

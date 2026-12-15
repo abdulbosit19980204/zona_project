@@ -23,6 +23,14 @@
 - **Inglizcha yetkazish marshruti xatosi — 2371 standarti (AN60).** «Delivery routes … warehouse mapping» ekrani endi to'g'ri taniladi.
 - **Bot so'ragan ma'lumot muddati — jurnalda (AN64).** Muddati o'tgan har `ask` savoli bot jurnaliga yoziladi.
 - **Uzatilgan savoldan keyingi «aloo», ism / telefon, @xodim — o'sha savolga (AN54).**
+- **Ichki xodim Pro-target savoliga aniqlovchi savol bersa — unga vazifa (AN54).** Xodim savolni qabul qilgan hisoblanadi.
+- **«Ошибка 95: обратитесь к вашему администратору» — Saidabrorga, bitta vazifa (AN62).** 174 berilmaydi; bir necha agentda
+  10 daqiqa ichida shu xato — bitta vazifa, qolganlari takror («N agentda»).
+- **Ish Pro-target'ga yo'naltirilsa — vazifa «yo'naltirildi» bilan yopiladi, savol ochiq (AN62).** «Lokatsiya noto'g'ri» — vizit.
+- **«Vazifasiz ichki ish» to'liqroq (AN54).** Mas'ulsiz uzatilgan savol, 30 daqiqalik javobsiz qoralama va xodim javob bergan
+  Pro-target toifali savol ham ko'rinadi; bir agentning bir xil PRBC akkaunt savollari — bitta vazifa.
+- **«Заказ остался в Корзине» faqat savat belgisi bilan (AN60).** Bir agentning 24 soatdagi bir xil ekrani — bitta vazifa.
+- **Har savol natijasi bot jurnalida (AN71).** Qayta ishlovda birinchi o'lchov saqlanadi.
 
 ## 2026-12-14
 

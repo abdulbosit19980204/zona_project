@@ -129,6 +129,12 @@ api.telegram.org va prbc.uz ga bir vaqtda uziladi, IPv4 — xato 0; bot jurnalid
 `/etc/gai.conf` i o'zgartirilmaydi — server umumiy). Sozlama: serverdagi `ZONA_IPV4_HOSTS` (vergul bilan; standart
 `api.telegram.org,prbc.uz`; bo'sh — o'chiq, avvalgidek).
 
+### Savol nega javobsiz qoldi (AN71 (c), 15.12)
+Bot har savolni ishlagach jurnalga natijasini yozadi: `savol 30445: stage=- status=escalated javob=yo'q 1309 ms`. Tekshirish:
+`journalctl -u foydali-support-bot | grep "savol 30445"`. Savol qayta ishlansa (masalan qo'shimcha rasm bilan), birinchi ishlov
+o'lchovi savolning `timing.first` maydonida saqlanadi — oldin ustidan yozilardi (30445 da 16:12 dagi 10 daqiqalik jimlik sababi shu
+sabab aniqlanmadi: AI javobi 16:12:36 da 3,1 s da kelgan, xato yo'q).
+
 ### «database is locked» (baza band)
 Bazaga bir vaqtda faqat bitta yozuv bo'ladi (SQLite, WAL; kutish 20 s). Kimdir uzoq yozuv qilsa (masalan, deploydan keyin katta
 ma'lumot skripti — 01.12 20:00:49, NSI), boshqa xizmatlar 20 s kutib «database is locked» beradi. Bot holatini yozish (oxirgi

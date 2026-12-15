@@ -72,6 +72,9 @@ def needed(q, d):
     from .levels import ASK_ACTION_RX
     if ASK_ACTION_RX.search(q.text or ""):
         return False  # «Кушиб беринг» + skrinshot — amal so'rovi (L2): obyekt rasmda, «nima ishlamayapti?» o'rinsiz
+    from .systems import ADMIN_ERR_RX
+    if ADMIN_ERR_RX.search(getattr(q, "ocr_text", "") or ""):
+        return False  # AN62 (b): «Ошибка 95 … Код ТТ, Локация» — ekranning o'zi xato va ma'lumot (30191 «Nma boldi?»), mas'ulga
     from .engine import UNGROUNDED_NOTE
     if d.note == UNGROUNDED_NOTE:
         return True  # bazada yo'q xato, AI ijrochi to'qigan (AN15): matnli savolda ham avval bir marta aniqlashtiriladi

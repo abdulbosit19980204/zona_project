@@ -287,6 +287,41 @@ def _second_screen(q):
     return None
 
 
+SAME_ACCOUNT_HOURS = 48
+
+
+def _same_account_open(q, reason):
+    """AN54 (h): 30064 (10.12) va 30091 (11.12) — bir agentning bir xil PRBC akkaunt holati («raqam boshqa akkauntga bog'langan …
+    avtomatik bog'lab bo'lmaydi»): ikkinchisiga vazifa ochildi, birinchisi vazifasiz ochiq qoldi. PRBC tekshiruvi vazifasi ochilganda shu
+    agentning shu guruhdagi SAME_ACCOUNT_HOURS ichidagi vazifasiz, hal bo'lmagan PRBC tekshiruvi savollari — shu vazifaga takror."""
+    if not reason.startswith("prbc-check") or not q.user_id or not q.chat_id:
+        return []
+    since = (q.created_at or timezone.now()) - timezone.timedelta(hours=SAME_ACCOUNT_HOURS)
+    return list(Message.objects.filter(kind=Message.QUESTION, user_id=q.user_id, chat_id=q.chat_id, stage="prbc", task__isnull=True,
+                                       created_at__gte=since, created_at__lt=q.created_at or timezone.now())
+                .exclude(pk=q.pk).exclude(resolution=Message.YES).exclude(status__in=[Message.IGNORED, Message.CLOSED])
+                .order_by("created_at").values_list("pk", flat=True)[:10])
+
+
+MASS_ERR_MIN = 10
+
+
+def _mass_error(q):
+    """AN62 (c): 30186 / 30190 / 30191 — bir guruhda 4 daqiqada uch agent bir xil «Ошибка 95: обратитесь к вашему администратору» ekrani:
+    bitta holat (1C ombor qamrovi). Shu guruhda MASS_ERR_MIN ichida xuddi shu xato kaliti bilan ochilgan vazifa (boshqa agentniki ham) — o'sha."""
+    from . import systems
+    key = systems.admin_error_key(q.ocr_text or "")
+    if not key or not q.chat_id or q.kind != Message.QUESTION:
+        return None
+    since = (q.created_at or timezone.now()) - timezone.timedelta(minutes=MASS_ERR_MIN)
+    for t in (SupportTask.objects.filter(message__chat_id=q.chat_id, message__created_at__gte=since)
+              .exclude(status__in=[SupportTask.FAILED, SupportTask.SKIPPED]).exclude(message_id=q.pk)
+              .select_related("message").order_by("created_at")[:20]):
+        if t.message.resolution != Message.YES and systems.admin_error_key(t.message.ocr_text or "") == key:
+            return t
+    return None
+
+
 def _same_topic(q, d):
     """Shu odamning 24 soat ichidagi SHU HOLATI bo'yicha vazifasi (mavjud vazifaga izoh) yoki None (yangi vazifa).
 
@@ -657,7 +692,7 @@ def maybe_create(q, d, tg=None, force=None):
                 return prev
         need, assignee, reason = force or decide_task(q, d)
         if not need:
-            prev = _second_screen(q)
+            prev = _second_screen(q) or _mass_error(q)
             if prev:
                 # vazifa kerak emas (mas'ul topilmadi / EXT), lekin shu odamning shu muammosi bo'yicha vazifa hozirgina ochilgan —
                 # ikkinchi skrinshot o'sha vazifaga izoh va fayl (28824 → TASK-3434, AN24)
@@ -670,7 +705,7 @@ def maybe_create(q, d, tg=None, force=None):
             return None
         if hasattr(q, "task"):
             return q.task
-        prev = _same_topic(q, d)
+        prev = _same_topic(q, d) or _mass_error(q)  # AN62 (c): boshqa agentda xuddi shu xato ekrani — bitta vazifa
         if prev:
             SupportTask.objects.filter(pk=prev.pk).update(duplicates=list(dict.fromkeys([*(prev.duplicates or []), q.pk]))[-50:])
             return prev
@@ -681,7 +716,7 @@ def maybe_create(q, d, tg=None, force=None):
             text, link = build_text(q, title, assignee, getattr(d, "task_card", ""))
             media = _task_media(q)
             return SupportTask.objects.create(message=q, entry=d.entry, assignee=assignee, title=title, text=text,
-                                              link=link, media_ids=media, reason=reason)
+                                              link=link, media_ids=media, reason=reason, duplicates=_same_account_open(q, reason))
         if s.task_mode == "command":
             return post_command(q, d, title, assignee, reason, tg, s)
         if s.task_mode != "account":
@@ -692,7 +727,7 @@ def maybe_create(q, d, tg=None, force=None):
         text, link = build_text(q, title, assignee, getattr(d, "task_card", ""))
         media = _task_media(q)
         return SupportTask.objects.create(message=q, entry=d.entry, assignee=assignee, title=title, text=text, link=link,
-                                          media_ids=media, reason=reason)
+                                          media_ids=media, reason=reason, duplicates=_same_account_open(q, reason))
     except Exception:  # noqa: BLE001 — vazifa xatosi javob berishni to'xtatmasin
         log.exception("task create failed for %s", q.pk)
         return None
