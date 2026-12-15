@@ -149,6 +149,12 @@ def decide_task(q, d, s=None):
         return False, "", ""
     e = d.entry
     if is_external(d):
+        # AN62 (a): 30190 «@StargroupSaid zakaz ura olmaypman» — toifa order (EXT), lekin agent ichki xodimni @ bilan chaqirgan: vazifa
+        # o'sha xodimga (AN49 cheklovi @ bilan chaqirilgan holatga tatbiq etilmaydi). Bot o'zi to'liq hal qilgan javob — yo'q
+        solved_ = q.status == Message.ANSWERED and d.stage in ("template", "faq", "image", "prbc") and not d.needs_human
+        who = None if solved_ or mentions_ext(q.text) else _mentioned_staff(q)
+        if who is not None:
+            return True, _tg_of(who, s), f"mention:{who.name}"[:200]
         # tashqi jamoa (Pro-target, EXT) mas'ul — PRBC vazifasi umuman ochilmaydi va boshqa xodimga ham tushirilmaydi
         # (egasining qoidasi, 2026-11-27)
         return False, "", "ext"
@@ -597,6 +603,12 @@ def work_doer(q):
             return doer
     if (q.resolved_by or "").startswith("xodim:") and q.handler_id:
         doer = staff_doer(q.handler)  # AN44 (1): «✅ Javob berildi» tugmasi bilan yopgan ichki xodim (matnsiz)
+        if doer is not None and not unbound_staff(q.handler):
+            return doer
+    if q.handler_id and q.resolution == Message.YES and (q.resolved_by or "").startswith("savol egasi"):
+        # AN66 (c): 30424 — Saidabror savolni qabul qilgan (handler, stage staff), guruhga faqat «Assalomu alekum» yozgan, agent «hal bo'ldi»
+        # bosgan → ijrochi topilmay vazifa ham, hisobot qatori ham yo'q edi. Qabul qilgan ichki xodim — ishni qilgan
+        doer = staff_doer(q.handler)
         if doer is not None and not unbound_staff(q.handler):
             return doer
     for t in (Message.objects.filter(question=q, kind=Message.INFO).exclude(text="").order_by("created_at")

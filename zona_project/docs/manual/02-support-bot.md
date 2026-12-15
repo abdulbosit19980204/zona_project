@@ -398,6 +398,11 @@ ko'rsatiladi; asl nusxa faqat rasm bosilganda olinadi; ro'yxat yangilanganda ras
 yuborsa — u o'sha savolga qo'shilmaydi, alohida savol bo'ladi (masalan, moderatsiya skrinshoti — o'z xabarnomasi). PRBC vazifasiga
 «📎 Savol egasidan qo'shimcha» faqat savol muallifining xabarlaridan tushadi. Savol matni aniq boshqa mavzuni aytsa (masalan «не выходит
 акция …»), keyin kelgan moderatsiya ekrani uni «ma'lumot xabari» deb yopmaydi.
+**Ochiq savol haqida qayta so'rash (AN67, AN60, 15.12).** Agent «Мою проблему когда решите?», «Жавоб берилмади», «ответа нет», «qachon hal
+bo'ladi» deb yozsa va uning shu guruhda 48 soat ichida ochiq (uzatilgan, «hal bo'lmadi» yoki «xato» belgilangan) savoli bo'lsa — bu yangi
+savol emas: xabar o'sha savolga qo'shiladi (PRBC vazifasiga izoh bo'lib tushadi), mas'ulga bitta eslatma ketadi, vazifa yo'q bo'lsa —
+ochiladi (EXT emas), «tushunarsiz» so'rovi yuborilmaydi. «Hal bo'lmadi» bosilganidan keyin 30 daqiqa ichida o'sha mavzuda (umumiy so'z
+yoki toifa) qayta yozish ham shunday.
 **Aksiya / to'lov yozuvi faqat rasm bo'yicha tanlanmaydi (AN68).** Rasm o'xshashligi «Klientga aksiya qo'shish» kabi aksiya / to'lov yozuviga
 olib borsa-yu, savol matnida ham, ekran matnida ham bu mavzu yo'q bo'lsa (masalan, «Визиты» ro'yxati, matnsiz) — bu yozuv olinmaydi,
 bot «nima kerak?» deb so'raydi, vazifa ochilmaydi.
@@ -453,6 +458,10 @@ suhbat_toplam.json`) bo'yicha botning hozirgi qoidalari (AI'siz) va prod bazadag
 **PRBC jonli tekshiruvi odamga uzatsa (AN54, 15.12).** Karta «raqam boshqa akkauntga bog'langan … avtomatik bog'lab bo'lmaydi … IT
 mutaxassisi ko'rib chiqadi» bilan tugasa — savol toifasi **login**, mas'ul — kirish toifasi egasi (Sozlamalar → toifa egalari; hozir
 Xusniddin), u javobda belgilanadi va unga **darhol vazifa** ochiladi (sabab `prbc-check:…`, kartadagi topilgan akkaunt ma'lumoti matnda).
+**Ichki xodim @ bilan chaqirilsa (AN62, 15.12).** Savolda agent ichki xodimni ko'rsatgan bo'lsa (`@StargroupSaid …`) — toifa egasi tashqi
+jamoa (Pro-target) bo'lsa ham vazifa o'sha xodimga (`mention:…`). Faqat tashqi jamoa xodimi ko'rsatilgan bo'lsa — vazifa yo'q (avvalgidek).
+**Qabul qilgan xodim (AN66).** Xodim savolni qabul qilgan (handler), savol egasi esa «hal bo'ldi» bosgan bo'lsa — ishni shu ichki xodim
+qilgan hisoblanadi («vazifasiz ichki ish» hisobotida va hisob vazifasida u).
 
 Qolgan vazifa sozlamalari — [PRBC sozlamalari](/docs/prbc#sozlamalar).
 

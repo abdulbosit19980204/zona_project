@@ -17,6 +17,9 @@
   qo'shimchasi; aksiya matnli savol moderatsiya ekrani bilan yopilmaydi.
 - **Aksiya yozuvi faqat rasm o'xshashligi bilan tanlanmaydi (AN68).** «Визиты» ekrani matnsiz — aniqlovchi savol, Saidabrorga vazifa yo'q.
 - **PRBC jonli tekshiruvi uzatgan savol — login, Xusniddin, darhol vazifa (AN54).**
+- **«Когда решите?», «javob berilmadi» — ochiq savolga (AN67, AN60).** Yangi savol emas: o'sha savolga, mas'ulga eslatma, vazifa bo'lmasa —
+  ochiladi; «hal bo'lmadi» dan keyin 30 daqiqada shu mavzuda qayta yozish ham.
+- **@ichki xodim — Pro-target toifasida ham vazifa o'sha xodimga (AN62); qabul qilgan xodim — ijrochi (AN66).**
 
 ## 2026-12-14
 

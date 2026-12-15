@@ -603,6 +603,10 @@ class Handler:
             if got is not None and got[1] == "asked":  # AN30: bot so'ragan skrinshot (28858 → 28859) — o'sha savolga qo'shimcha
                 return self.on_info(msg, group, user, text, photo, got[0], mode, asked=got[1])
         if not fresh and not reply_other and not self.history and mode == MODE_LIVE and not loc:
+            root = conversation.pending_root(self.bot, chat["id"], user, text, bool(photo))
+            if root is not None:  # AN67 / AN60 (4): «когда решите», «javob berilmadi», «hal bo'lmadi» dan keyingi qayta yozish — o'sha savol
+                return self._pending_followup(msg, group, user, text, photo, root, mode)
+        if not fresh and not reply_other and not self.history and mode == MODE_LIVE and not loc:
             root = conversation.same_case_root(self.bot, chat["id"], user, text, bool(photo))
             if root is not None:  # AN27: «Тушунмадим?» (yopilgan savol), «Новая чихмаяпти» (ochiq savolning takrori) — o'sha holat
                 act = conversation.REOPEN if root.resolution == Message.YES else (
@@ -1101,6 +1105,18 @@ class Handler:
                 self._mention_task(q, text)  # AN35 (2): agent bot javobidan keyin «@ganiyevxusniddin» — o'sha ichki xodimga vazifa (EXT — yo'q)
         # rasm yuklash, OCR va qayta javob — fon oqimida (yangi xabarlarni qabul qilish kutib qolmaydi)
         self._bg("_info_work", info.pk, q.pk, mode, bool(photo), asked)
+        return info
+
+    def _pending_followup(self, msg, group, user, text, photo, root, mode):
+        """AN67 / AN60 (4): ochiq savol haqida qayta so'rash — o'sha savolga qo'shimcha (PRBC vazifasiga izoh), mas'ulga bitta eslatma,
+        vazifa yo'q bo'lsa — ochiladi (EXT emas). «Xato» belgilangan / javob berilgan savol — qayta ochiladi."""
+        act = conversation.REOPEN if root.status == Message.ANSWERED else conversation.ATTACH
+        info = self.on_followup(msg, group, user, text, photo, root, act, mode)
+        root.refresh_from_db()
+        if not hasattr(root, "task"):
+            not_solved_task(root, self.tg)
+            root.refresh_from_db()
+        self._nudge(root, text, force=True)
         return info
 
     def _nudge(self, q, text, force=False):

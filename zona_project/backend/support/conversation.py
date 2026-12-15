@@ -282,6 +282,47 @@ def same_case_root(bot, chat_id, user, text, photo=False, now=None):
     return q if mine & theirs else None
 
 
+# AN67 / AN60 (4) (PM 11.12–15.12): agent ochiq savoli haqida so'raydi — «Мою проблему когда решите?» (30403 ← 30318), «Жавоб берилмади»
+# (30129 ← 30098 / 30058). Yangi savol emas («tushunarsiz» so'rovi ham emas): o'sha savolga, mas'ulga eslatma
+PENDING_RX = re.compile(r"(?i)когда\s+(?:реш|сдела|будет|ответ|исправ)|(?<!\w)(?:qachon|қачон|качон)\s+(?:hal|ҳал|хал|bo.?ladi|бўлади|qil|қил)|"
+                        r"muammo\w*\s+nima\s+bo|мо[юя]\s+проблем|javob\s+(?:berilmadi|bermadi|yo.?q)|жавоб\s+(?:берилмади|бермади|йўқ|йук)|"
+                        r"ответа\s+нет|не\s+ответил|никто\s+не\s+(?:ответ|отвеч)|до\s+сих\s+пор\s+не")
+PENDING_HOURS = 48
+NOT_SOLVED_MIN = 30
+
+
+def _topic(text):
+    return {w[:5] for w in engine.toks(text or "") if len(w) >= 5}
+
+
+def pending_root(bot, chat_id, user, text, photo=False, now=None):
+    """-> shu odamning ochiq savoli yoki None. (1) «когда решите / javob berilmadi / ответа нет» + 48 soat ichidagi ochiq (escalated,
+    «hal bo'lmadi», «xato» belgilangan) savol; (2) AN67 (c): «hal bo'lmadi» bosilganidan 30 daqiqa ichida shu mavzuda qayta yozdi
+    (umumiy so'z / toifa) — 30457 → 30464 «Офис точка чикмаяпти Кориб берилар» + rasm."""
+    from django.db.models import Q
+
+    from . import systems
+    if user is None:
+        return None
+    now = now or timezone.now()
+    t = (text or "").strip()
+    base = (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind=Message.QUESTION, created_at__lt=now)
+            .exclude(stage="dup").exclude(status__in=[Message.IGNORED, Message.CLOSED]))
+    if t and PENDING_RX.search(t) and len(re.findall(r"\w+", t)) <= 12:
+        q = (base.filter(created_at__gte=now - timezone.timedelta(hours=PENDING_HOURS)).exclude(resolution=Message.YES)
+             .filter(Q(status=Message.ESCALATED) | Q(review="wrong") | Q(resolution__in=[Message.NO, Message.WORK]))
+             .order_by("-created_at").first())
+        if q is not None:
+            return q
+    q = (base.filter(resolution=Message.NO, resolved_at__gte=now - timezone.timedelta(minutes=NOT_SOLVED_MIN))
+         .order_by("-created_at").first())
+    if q is None or not (t or photo):
+        return None
+    same_cat = (systems.detect(t)["category"] or "") not in ("", "other") and \
+        systems.detect(t)["category"] == (q.category or systems.detect(q.text or "", q.ocr_text or "")["category"])
+    return q if (_topic(t) & _topic(q.text) or same_cat) else None
+
+
 # AN30: bot javobida rasm so'ralgan (28858: «…напишите код территории, ФИО, позывной и скриншот»)
 SHOT_ASK_RX = re.compile(r"(?i)скрин|skrin|screen|(?<!\w)(?:rasm|расм|фото|foto|surat|сурат)\w*")
 ASKED_PHOTO_MIN = 30
