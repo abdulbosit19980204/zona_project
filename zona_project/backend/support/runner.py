@@ -1603,7 +1603,9 @@ class Handler:
                                       existing=(q.timing or {}).get("ph"))
         if pg.enabled:
             q.lang = engine.lang_for(q)
+            t_pg = time.monotonic()
             pg.begin()  # har bir savolga darhol reply va animatsiya
+            marks["m_begin"] = int((time.monotonic() - t_pg) * 1000)  # AN59: «media» ichida — oraliq xabar yuborish
 
         def mark(name):
             nonlocal tick
@@ -1612,13 +1614,20 @@ class Handler:
             tick = now
         if q.photo_file_id:
             pg.phase("photo")
-            media = self._fetch_media(q)
+            media = self._fetch_media(q, deadline=self._media_deadline(q, mode))
+            dl = self._last_download()
+            if dl:  # AN59: «media» nimadan iborat — getFile, yuklash, urinishlar, muddat o'tdimi
+                marks.update({f"m_{k}": v for k, v in dl.items()})
+                if dl.get("late"):
+                    log.warning("savol %s: rasm %s s da yuklanmadi — javob matn bo'yicha (getFile %s ms, yuklash %s ms)",
+                                q.pk, self._media_deadline(q, mode), dl.get("file", "-"), dl.get("dl", "-"))
             if (media and media.kind == Media.PHOTO and settings.ocr_enabled and not q.ocr_text and not media.ocr_text
                     and not self.history and self._bg_ocr()):
                 # AN10 (2): to'liq matn rasm yuklangan zahoti fonda — tanish, qizil yozuv va AI bilan parallel
                 # (izoh kutilsa (defer) ham davom etadi, qayta ishlashda o'sha natija olinadi)
                 self._ocr_future, self._ocr_media = self._start_ocr(q, media), media.pk
         images, photos = [], []
+        t_match = time.monotonic()
         if media and settings.image_match:
             # albomdagi HAR BIR rasm alohida tanib olinadi (turli mavzudagi ekranlar bo'lishi mumkin)
             photos = sorted(Media.objects.filter(message=q, kind=Media.PHOTO).exclude(dhash="")[:10], key=_album_order)
@@ -1633,6 +1642,7 @@ class Handler:
                         best, media = (entry, dist), m
             if best:
                 image = (best[0], vision.confidence(best[1]))
+            marks["m_match"] = int((time.monotonic() - t_match) * 1000)  # AN59: ekranni tanish
         mark("media")
         if (not (q.text or "").strip() and media is not None and not images and (settings.merge_window or 0)
                 and mode == MODE_LIVE and getattr(self, "defer", None) and not q.media_group_id):
@@ -1670,6 +1680,15 @@ class Handler:
                     # Umuman kutmaslik bo'lmaydi: «Кушиб беринг Навоий СР3» + moderatsiya ekrani — javob faqat ekran matnidan
                     pg.phase("photo")
                     deferred_ocr = not self._ocr_wait(q, media, OCR_TEXT_WAIT)
+                    mark("ocr")
+                elif mode == MODE_LIVE and not self.history and (images or (q.alert_text and (q.text or "").strip())):
+                    # AN53 / AN59: izohsiz (yoki alomatli) rasm — to'liq OCR ko'pi bilan OCR_PHOTO_WAIT (30068: 25,3 s); ulgurmasa —
+                    # tanilgan ekran (yoki matn + qizil yozuv) bo'yicha javob, OCR javobdan keyin (tahlil uchun). Hech narsa yo'q — kutiladi
+                    pg.phase("photo")
+                    deferred_ocr = not self._ocr_wait(q, media, OCR_PHOTO_WAIT)
+                    if deferred_ocr:
+                        marks["ocr_late"] = 1
+                        log.warning("savol %s: OCR %s s da tugamadi — javob ekran turi / qizil yozuv bo'yicha", q.pk, OCR_PHOTO_WAIT)
                     mark("ocr")
                 else:
                     pg.phase("photo")
@@ -2626,8 +2645,21 @@ class Handler:
         return self.tg.answer_callback(cb["id"])
 
     # ---------------------------------------------------------------- yordamchilar
-    def _fetch_media(self, q):
-        """Savoldagi faylni serverga saqlaydi (Media). Rasm uchun vizual iz hisoblanadi."""
+    def _media_deadline(self, q, mode):
+        """AN59: jonli savolda rasm yuklash muddati. Aniq matnli savol — MEDIA_TEXT_SECONDS (javob matndan ham chiqadi); rasmsiz
+        javob bo'lmaydigan (izohsiz / faqat alomat) — MEDIA_PHOTO_SECONDS. Tarix va boshqa rejimlar — muddatsiz (avvalgidek)."""
+        if mode != MODE_LIVE or self.history:
+            return None
+        strong = engine.substantive(q.text) and not engine.symptom_only(q.text)
+        return MEDIA_TEXT_SECONDS if strong else MEDIA_PHOTO_SECONDS
+
+    def _last_download(self):
+        f = getattr(self.tg, "last_download", None)
+        return f() if callable(f) else {}
+
+    def _fetch_media(self, q, deadline=None):
+        """Savoldagi faylni serverga saqlaydi (Media). Rasm uchun vizual iz hisoblanadi. deadline — yuklash muddati (AN59)."""
+        kw = {"deadline": deadline} if deadline else {}
         # albom bo'laklari (album:<id>) asosiy rasmdan oldin saqlanib qolishi mumkin — ularni asosiy rasm deb olmaymiz
         existing = Media.objects.filter(message=q).exclude(name__startswith="album:").first()
         if existing:
@@ -2638,7 +2670,7 @@ class Handler:
                 fid = q.photo_file_id or next(iter((existing.tg_file_ids or {}).values()), "")
                 if data is None and fid:
                     try:
-                        data = self.tg.download(fid, max_bytes=8 * 1024 * 1024)
+                        data = self.tg.download(fid, max_bytes=8 * 1024 * 1024, **kw)
                     except TelegramError:
                         data = None
                 if data:
@@ -2648,7 +2680,7 @@ class Handler:
         data = self.photo_bytes.get(q.message_id)
         if data is None:
             try:
-                data = self.tg.download(file_id, max_bytes=(8 if kind == "photo" else 20) * 1024 * 1024)
+                data = self.tg.download(file_id, max_bytes=(8 if kind == "photo" else 20) * 1024 * 1024, **kw)
             except TelegramError as e:
                 q.error = f"Fayl olinmadi: {e}"[:300]
                 return None
@@ -3466,6 +3498,11 @@ class Progress:
 _OCR_SLOTS = threading.BoundedSemaphore(max(2, (os.cpu_count() or 4) - 2))
 ALERT_SECONDS = 5  # qizil xato yozuvini o'qish chegarasi (AN10)
 OCR_TEXT_WAIT = 3  # AN10 (2): matnli savolda to'liq OCR'ni ko'pi bilan shuncha kutish (fonda rasm yuklangan zahoti boshlanadi)
+# AN53 / AN59 (PM 09.12, 10.12): izohsiz rasmda OCR ko'pi bilan 10 s (tanilgan ekran yoki qizil yozuv bo'lsa — usiz javob);
+# rasm yuklash (getFile + fayl) jami: aniq matnli savolda 8 s, rasmsiz javob bo'lmaydiganida 20 s (oldin 8 s × 4 + 10 s × 3 gacha)
+OCR_PHOTO_WAIT = 10
+MEDIA_TEXT_SECONDS = 8
+MEDIA_PHOTO_SECONDS = 20
 _OCR_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="support-ocr")
 _OCR_RUNNING = {}  # Media pk -> (future, boshlangan vaqt): izoh kutilib qayta ishlanganda o'sha OCR davom etadi (AN10 (2))
 

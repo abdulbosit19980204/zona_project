@@ -59,7 +59,7 @@ class FakeClient:
     def typing(self, chat_id):
         pass
 
-    def download(self, file_id, max_bytes=0):
+    def download(self, file_id, max_bytes=0, **kw):
         return b"img"
 
 

@@ -138,6 +138,17 @@ tekshiruvlari (nuqta ruxsatlari, arizalar, marshrut, zakaz, qoldiq, aksiya) — 
 yuborish. Panel: Support → Tezlik → «Tekshiruvlar (PRBC / 1C)». Diqqat: yangi xabar 5 s da javob bermay qayta yuborilsa, Telegram
 birinchisini ham qabul qilgan bo'lishi mumkin — kamdan-kam ikki marta ko'rinadi (tahrirda bunday bo'lmaydi).
 
+### Rasm yuklash, OCR va AI muddatlari (AN59, AN53 — 15.12)
+- **Rasm yuklash** (getFile + fayl) jonli savolda jami: aniq matnli savolda **8 s** (javob matndan ham chiqadi), izohsiz yoki faqat
+  alomatli («ishlamayapti») savolda **20 s** (oldin 8 s × 4 + 10 s × 3 gacha). 8 s da yuklanmasa — javob matn bo'yicha, jurnalda
+  `savol 30385: rasm 8 s da yuklanmadi — javob matn bo'yicha (getFile … ms, yuklash … ms)`, savol xatosi «Fayl olinmadi: muddat tugadi».
+- **OCR** izohsiz rasmda ko'pi bilan **10 s** kutiladi, agar ekran tanilgan bo'lsa yoki matn + qizil yozuv bo'lsa; ulgurmasa — javob
+  shular bo'yicha, OCR javobdan keyin tugaydi (tahlil uchun), jurnalda `OCR 10 s da tugamadi`. Hech narsa bo'lmasa (tanilmagan rasm,
+  matnsiz) — OCR avvalgidek kutiladi (aks holda savol bo'sh qoladi).
+- **Nima sekin** (savolning `timing` maydoni): `m_begin` — oraliq xabar, `m_file` — getFile, `m_dl` — fayl yuklash, `m_tries` — urinishlar,
+  `m_late` — muddat o'tdi, `m_match` — ekranni tanish (hammasi «media» ichida); `ocr_late` — OCR kutilmadi; `d_ai_run` — AI modeli
+  (muddat shu qismga), `d_ai_ex` — xodim javoblari namunalari; `d_ai − d_ai_run` — so'rovni tayyorlash.
+
 ### Savol nega javobsiz qoldi (AN71 (c), 15.12)
 Bot har savolni ishlagach jurnalga natijasini yozadi: `savol 30445: stage=- status=escalated javob=yo'q 1309 ms`. Tekshirish:
 `journalctl -u foydali-support-bot | grep "savol 30445"`. Savol qayta ishlansa (masalan qo'shimcha rasm bilan), birinchi ishlov

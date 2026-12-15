@@ -340,31 +340,65 @@ class Client:
             ids[i] = self._file_id(r, it["kind"])
         return ids
 
-    def download(self, file_id, max_bytes=8 * 1024 * 1024):
+    def last_download(self):
+        """Shu oqimdagi oxirgi download o'lchovi (AN59): {"file": getFile ms, "dl": yuklash ms, "tries": urinishlar, "late": muddat o'tdi}."""
+        return dict(getattr(self._tl, "dl", None) or {})
+
+    def _get_file(self, file_id, end):
+        if end is None:
+            return self.call("getFile", {"file_id": file_id}, timeout=8, retries=3)
+        for attempt in range(4):  # AN59: umumiy muddat ichida — har urinishga qolgan vaqt
+            left = end - time.monotonic()
+            if left < 1:
+                break
+            try:
+                return self.call("getFile", {"file_id": file_id}, timeout=min(8, left), retries=0)
+            except TelegramError as e:
+                if e.code and e.code != 429:
+                    raise
+                time.sleep(min(0.3 * (attempt + 1), max(0, end - time.monotonic())))
+        self._tl.dl["late"] = 1
+        raise TelegramError("Faylni yuklab bo'lmadi: muddat tugadi (getFile)")
+
+    def download(self, file_id, max_bytes=8 * 1024 * 1024, deadline=None):
         """Faylni yuklash. Hajm getFile'dan ma'lum — aynan shuncha bayt o'qiladi (server ulanishni yopishini kutmaymiz:
-        aks holda Telegram ba'zan 60 soniya ushlab turadi). Qotib qolsa — qisqa kutishdan keyin qayta urinadi."""
-        info = self.call("getFile", {"file_id": file_id}, timeout=8, retries=3)
+        aks holda Telegram ba'zan 60 soniya ushlab turadi). Qotib qolsa — qisqa kutishdan keyin qayta urinadi.
+        deadline (s) — AN59: getFile + yuklash jami shu muddatdan oshmaydi (jonli savol); None — avvalgidek (8 s × 4 + 10 s × 3)."""
+        t0 = time.monotonic()
+        end = t0 + deadline if deadline else None
+        st = self._tl.dl = {"tries": 0}
+        info = self._get_file(file_id, end)
+        st["file"] = int((time.monotonic() - t0) * 1000)
         size = int(info.get("file_size") or 0)
         if size > max_bytes:
             raise TelegramError("Fayl juda katta")
         url = f"{self.base}/file/bot{self.token}/{urllib.parse.quote(info['file_path'])}"
         last = None
-        for attempt in range(3):
-            try:
-                req = urllib.request.Request(url, headers={"Connection": "close"})
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    if size:
-                        buf = bytearray()
-                        while len(buf) < size:
-                            chunk = r.read(min(65536, size - len(buf)))
-                            if not chunk:
-                                break
-                            buf.extend(chunk)
-                        if len(buf) >= size:
-                            return bytes(buf)
-                        raise TimeoutError("fayl to'liq kelmadi")
-                    return r.read(max_bytes + 1)[:max_bytes]
-            except (urllib.error.URLError, TimeoutError, OSError) as e:
-                last = e
-                time.sleep(0.3 * (attempt + 1))
-        raise TelegramError(f"Faylni yuklab bo'lmadi: {last}")
+        t1 = time.monotonic()
+        try:
+            for attempt in range(3):
+                left = None if end is None else end - time.monotonic()
+                if left is not None and left < 1:
+                    st["late"] = 1
+                    break
+                st["tries"] = attempt + 1
+                try:
+                    req = urllib.request.Request(url, headers={"Connection": "close"})
+                    with urllib.request.urlopen(req, timeout=10 if left is None else min(10, left)) as r:
+                        if size:
+                            buf = bytearray()
+                            while len(buf) < size:
+                                chunk = r.read(min(65536, size - len(buf)))
+                                if not chunk:
+                                    break
+                                buf.extend(chunk)
+                            if len(buf) >= size:
+                                return bytes(buf)
+                            raise TimeoutError("fayl to'liq kelmadi")
+                        return r.read(max_bytes + 1)[:max_bytes]
+                except (urllib.error.URLError, TimeoutError, OSError) as e:
+                    last = e
+                    time.sleep(0.3 * (attempt + 1) if end is None else min(0.3 * (attempt + 1), max(0, end - time.monotonic())))
+        finally:
+            st["dl"] = int((time.monotonic() - t1) * 1000)
+        raise TelegramError(f"Faylni yuklab bo'lmadi: {'muddat tugadi; ' if st.get('late') else ''}{last or ''}".rstrip("; "))

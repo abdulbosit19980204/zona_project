@@ -480,7 +480,7 @@ class FakeTg:
     def edit_text(self, chat_id, message_id, text, **kw):
         self.edited.append((chat_id, message_id, text))
 
-    def download(self, file_id, max_bytes=0):
+    def download(self, file_id, max_bytes=0, **kw):
         return b"tg-bytes-" + file_id.encode()
 
 

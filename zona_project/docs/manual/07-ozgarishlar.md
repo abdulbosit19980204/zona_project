@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **Rasm yuklash va OCR muddatli (AN59, AN53).** Rasm 8 s (matnli savol) / 20 s ichida yuklanadi, izohsiz rasmda OCR ko'pi bilan 10 s —
+  tanilgan ekran yoki qizil yozuv bo'lsa javob kutmaydi. Sekinlik sababi (yuklash, tanish, AI tayyorlovi) savol o'lchovida.
 - **Javob Telegram'ga tezroq yetadi (AN40 (3), (4)).** Javob yuborish 5 s × 2 urinish (oldin 12 s × 2–3), Telegram'dan xabar olish
   so'rovi 12 s da yangilanadi (oldin 28 s). Tezlik panelida PRBC / 1C tekshiruvlari vaqti alohida qator — «Yuborish» endi faqat Telegram.
 - **Bot ulushi — faqat yuborilgan va «xato» bo'lmagan javoblar (AN61).** Yuborilmagan qoralama va «xato» belgilangan javob «bot hal qildi» ga kirmaydi; bosh sahifa va ertalabki hisobotda alohida qator.

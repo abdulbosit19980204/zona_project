@@ -76,7 +76,7 @@ class FakeClientMedia(FakeClient):
         super().__init__()
         self.photo, self.media_sent = photo, []
 
-    def download(self, file_id, max_bytes=0):
+    def download(self, file_id, max_bytes=0, **kw):
         return self.photo
 
     def send_media(self, chat_id, items, reply_to=None):

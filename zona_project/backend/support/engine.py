@@ -9,6 +9,7 @@ Bu modul Telegram'dan mustaqil: kirish — matn, chiqish — Decision. Shu sabab
 import html
 import re
 import threading
+import time
 from dataclasses import dataclass, field
 
 from django.db.models import Q
@@ -20,7 +21,7 @@ from zona.search.normalize import fold, tokens
 
 from .models import Entry, Message, Settings, TgUser
 from .ocr import fix_homoglyphs
-from .stopwatch import timed
+from .stopwatch import add as _sw_add, timed
 
 GREETING = {"salom", "assalomu", "alaykum", "rahmat", "raxmat", "spasibo", "privet", "zdravstvuyte", "ok", "okey",
             "xop", "xo'p", "xorosho", "yaxshi", "tushunarli", "ponyatno", "ha", "yoq", "da", "net", "+", "👍"}
@@ -1126,6 +1127,7 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
         message += f"\n\nRASMDAGI MATN (OCR, xato o'qilgan bo'lishi mumkin):\n{ocr[:1500]}"
     from zona import conf as zconf
     from zona.ai.providers import deadline
+    t_run = time.monotonic()
     try:
         # guruhdagi odam kutyapti: AI (zaxira modellar bilan birga) ko'pi bilan AI_LIVE_SECONDS — keyin odamga uzatiladi;
         # bitta modelga ko'pi bilan AI_LIVE_PER_CALL (AN10: bitta osilgan model butun muddatni yegan, qolgan 10 tasi sinalmagan)
@@ -1133,6 +1135,8 @@ def ai_answer(raw, lang, context_entries, rule_task, settings, ocr="", image_ent
             data, meta = ai.run(AITaskConfig.SUPPORT, None, raw[:200], system, message, AI_SCHEMA)
     except AIError:
         return None
+    finally:
+        _sw_add("ai_run", (time.monotonic() - t_run) * 1000)  # AN59: muddat faqat shu qismga; d_ai − ai_run — tayyorlov
     conf_pct = round(100 * max(0.0, min(1.0, float(data.get("confidence") or 0))))
     out = {"text": route_rule(team_names(str(data.get("answer") or "").strip()), lang), "confidence": conf_pct,
            "needs_human": bool(data.get("needs_human")), "reason": str(data.get("reason") or "")[:300], "meta": meta}
@@ -2390,6 +2394,7 @@ _STAFF = {"key": None, "rows": []}
 EVAL_HOLDOUT: set = set()  # support_eval: shu savollarning xodim javoblari namuna sifatida berilmaydi
 
 
+@timed("ai_ex")  # AN59: d_ai ichida — xodim javoblari namunalari (kesh yangilanishi ~0,8 s)
 def staff_examples(query, k=3, min_score=35):
     """Xodimlarning o'xshash savollarga bergan haqiqiy javoblari (oxirgi 1500 ta) — AI'ga namuna sifatida.
     Kesh: yangi xodim javobi kelmaguncha qayta o'qilmaydi."""
