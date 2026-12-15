@@ -1643,6 +1643,20 @@ SPLASH_QUERY = "программа не грузит"
 TOPIC_SURE = 90
 
 
+ROUTE_ERR_RX = re.compile(r"(?i)delivery\s+routes?\s+(?:were\s+)?(?:only\s+)?(?:found|not\s+found)|warehouse\s+mapping|"
+                          r"не\s+найдены\s+активные\s+маршруты\s+доставки")
+
+
+def _route_error_entry(screen, templates):
+    """AN60 (1): ekranda yetkazish marshruti xatosi (ruscha yoki inglizcha) — triggerida «маршруты доставки» bo'lgan tasdiqlangan shablon."""
+    if not ROUTE_ERR_RX.search(screen or ""):
+        return None
+    for e in templates:
+        if any("маршрут" in (t or "").lower() and "доставк" in (t or "").lower() for t in (e.triggers or [])):
+            return e
+    return None
+
+
 def _image_only_topic(e, text, ocr):
     """AN68 (c): yozuv aksiya / to'lov mavzusida, savol matni ham, ekran matni (OCR) ham bu mavzuni aytmaydi — rasm o'xshashligi yetarli emas."""
     from . import systems
@@ -1708,6 +1722,15 @@ def _decide(raw, lang="uz", allow_unapproved=False, image=None, text=None, ocr="
         # siyrak ekran (o'rtada bitta belgi va 1-2 qator matn) rasm xeshi bo'yicha boshqa siyrak ekranga o'xshab ketadi:
         # "Tasdiq kutilmoqda" ≠ "Request was throttled". Ekrandagi matn shablonga umuman aloqasi yo'q bo'lsa — rasmga ishonilmaydi
         distinct = [x for x in distinct if not ocr_contradicts(x[0], ocr)]
+    # qizil yozuvda bo'lsa — pastdagi qizil yozuv qoidasi hal qiladi; bu yerda faqat ekran matni (inglizcha 1C xatosi qizil emas)
+    route = None if ROUTE_ERR_RX.search(alert or "") else _route_error_entry(ocr or "", templates)
+    if route is not None and strong_text and match_template(text, templates)[0] not in (None, route):
+        route = None  # savol matni aniq boshqa shablonni aytadi («безналичными qo'shib bering») — matn ustun (tests_v28)
+    if route is not None:
+        # AN60 (1): 30058 / 30098 — «Оформление заказа» ekranida «Delivery routes were found only on warehouses that do not match … Check
+        # warehouse mapping» (inglizcha) — bot 174 / 393 ni bergan edi; to'g'risi — yetkazish marshruti yozuvi (2371, Saidabror, vazifa)
+        return Decision("template", route, 95, render_answer(route, extract_fields(route, raw), lang), False, own(route), {},
+                        route.status != Entry.APPROVED, note="yetkazish marshruti xatosi (ekran matni)")
     if alert and len(meaningful(alert)) >= 2 and not (strong_text and match_template(text, templates)[0]):
         # skrinshotdagi QIZIL xato yozuvi — eng aniq belgi ("Для данной ТТ не найдены активные маршруты доставки"):
         # ekrandagi boshqa so'zlar (to'lov turlari, menyu) emas, shu xabar bo'yicha javob

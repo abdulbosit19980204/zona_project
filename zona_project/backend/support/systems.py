@@ -37,7 +37,7 @@ CAT_RX = [
     ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|причисл|prichisl|рассроч|rassroch|rasroch|"
                 r"безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),
     # yetkazib berish (dostavka marshruti, dostavshik) va akt sverka — Saidabror (KB #2371, #356; 28.11 vazifasiz qolgan)
-    ("delivery", r"dostav|достав|yetkazib ber|етказиб бер"),
+    ("delivery", r"dostav|достав|yetkazib ber|етказиб бер|delivery\s+routes?|warehouse\s+mapping"),  # AN60: inglizcha 1C xatosi
     # narx o'zgardi / eski narx — 1C tomoni (Saidabror, KB #2436); «sinxron qiling» bo'lsa ham sync (Pro-target) emas (0m c)
     ("price", r"(?<!\w)(narx\w*|нарх\w*|цен(а|ы|у|е|ой|ам|ах|ами)?|прайс\w*|prays\w*)(?!\w)"),
     ("order", r"zakaz|заказ|buyurtma|корзин|savat"),

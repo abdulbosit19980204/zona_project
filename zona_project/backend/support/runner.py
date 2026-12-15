@@ -2019,7 +2019,11 @@ class Handler:
             q.next_ask_at = None
         else:
             q.stage = ""
-        return self.process_question(q, q.group.effective_mode(), skip_ask=timeout)
+        try:
+            return self.process_question(q, q.group.effective_mode(), skip_ask=timeout)
+        except Exception:  # AN64: muddat o'tgan savol qayta ishlanmay qolsa — sababi jurnalda bo'lsin
+            log.exception("ask davomi (savol %s, muddat=%s) qayta ishlanmadi", qid, timeout)
+            raise
 
     def _bind_continue(self, qid, chat_id):
         """Raqam keldi (yoki urinishlar tugadi): savol guruhda qayta ishlanadi, natija shaxsiy chatga ham."""

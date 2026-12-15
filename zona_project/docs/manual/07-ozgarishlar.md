@@ -20,6 +20,8 @@
 - **«Когда решите?», «javob berilmadi» — ochiq savolga (AN67, AN60).** Yangi savol emas: o'sha savolga, mas'ulga eslatma, vazifa bo'lmasa —
   ochiladi; «hal bo'lmadi» dan keyin 30 daqiqada shu mavzuda qayta yozish ham.
 - **@ichki xodim — Pro-target toifasida ham vazifa o'sha xodimga (AN62); qabul qilgan xodim — ijrochi (AN66).**
+- **Inglizcha yetkazish marshruti xatosi — 2371 standarti (AN60).** «Delivery routes … warehouse mapping» ekrani endi to'g'ri taniladi.
+- **Bot so'ragan ma'lumot muddati — jurnalda (AN64).** Muddati o'tgan har `ask` savoli bot jurnaliga yoziladi.
 
 ## 2026-12-14
 

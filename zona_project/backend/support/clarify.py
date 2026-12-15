@@ -162,6 +162,8 @@ def timeouts(handler, now=None, limit=20):
     for q in due(now, handler.bot.pk)[:limit]:
         if not Message.objects.filter(pk=q.pk, next_ask_at=q.next_ask_at).update(next_ask_at=None):
             continue  # boshqa jarayon olib bo'ldi
+        # AN64: 30225 (11.12 19:48) ertasi kuni ham `ask` da qolgan — jurnalda iz yo'q edi; endi har muddat o'tgan savol yoziladi
+        logging.getLogger("support").info("ask muddati o'tdi: savol %s (muddat %s) — bor ma'lumot bilan mas'ulga", q.pk, q.next_ask_at)
         handler._bg("_clarify_continue", q.pk, True)
         n += 1
     return n

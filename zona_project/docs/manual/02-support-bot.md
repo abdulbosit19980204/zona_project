@@ -403,6 +403,9 @@ bo'ladi» deb yozsa va uning shu guruhda 48 soat ichida ochiq (uzatilgan, «hal 
 savol emas: xabar o'sha savolga qo'shiladi (PRBC vazifasiga izoh bo'lib tushadi), mas'ulga bitta eslatma ketadi, vazifa yo'q bo'lsa —
 ochiladi (EXT emas), «tushunarsiz» so'rovi yuborilmaydi. «Hal bo'lmadi» bosilganidan keyin 30 daqiqa ichida o'sha mavzuda (umumiy so'z
 yoki toifa) qayta yozish ham shunday.
+**Yetkazish marshruti xatosi (AN60, 15.12).** Ekranda «Не найдены активные маршруты доставки» yoki uning inglizcha ko'rinishi
+(«Delivery routes were found only on warehouses … Check warehouse mapping») bo'lsa — bot yetkazish marshruti standartini beradi (mas'ul
+Saidabror, vazifa), «Ошибка при отправке заказа» yoki «Заказ остался в Корзине» ni emas; toifa — yetkazish.
 **Aksiya / to'lov yozuvi faqat rasm bo'yicha tanlanmaydi (AN68).** Rasm o'xshashligi «Klientga aksiya qo'shish» kabi aksiya / to'lov yozuviga
 olib borsa-yu, savol matnida ham, ekran matnida ham bu mavzu yo'q bo'lsa (masalan, «Визиты» ro'yxati, matnsiz) — bu yozuv olinmaydi,
 bot «nima kerak?» deb so'raydi, vazifa ochilmaydi.
