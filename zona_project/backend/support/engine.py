@@ -45,6 +45,7 @@ class Decision:
     claim: bool = False        # AI javobi «bajarildi» dagani uchun yuborilmadi (M12 c) — ertalabki hisobotda soni
     draft: bool = False        # yozuv yuborilmagan AI qoralamasidan (draft_source): egasini aniqlaydi, javob hisoblanmaydi
     task_card: str = ""        # agentga ko'rsatilmagan to'liq PRBC kartasi — faqat vazifa matniga (AN31: aksiya savoli)
+    no_task: bool = False      # AN58: uzatiladi, lekin PRBC vazifasi ochilmaydi (masalan, nuqtani o'chirish — standart tasdiqlanguncha)
 
 
 # ------------------------------------------------------------------ yordamchilar

@@ -83,6 +83,27 @@ def _order_delete(text):
     return order_delete(text)
 
 
+# AN58 (PM 10.12 13:00): 29995 «Удалит килиш керак Андижон ср2» + nuqta kartasi («Информация UZ-00053842») — rasm o'xshashligi
+# bo'yicha aksiya standarti (2372) berildi va Saidabrorga vazifa; Saidabror: «Bu ishlarni supervayzerlar qila oladi». Izohda o'chirish /
+# olib tashlash so'ralsa — javob rasm turidan emas (matn bo'yicha), rasm shu javobga o'rgatilmaydi; standart tasdiqlanguncha uzatish, vazifasiz
+REMOVE_RX = re.compile(r"(?i)(?<!\w)(?:(?:удал(?:ить|ите|и|ит|ять|яйте|ение|ения)|udalit|убер(?:и|ите)|убрать|delete)(?!\w)|"
+                       r"o?['ʻ`’]?chir(?:ib(?!\w)(?!\s+(?:qo|қ[уў]|к[уў])\S*(?:di|ди|gan|ган)(?!\w))|ing(?:lar)?|ish|ilsin|sin|asiz)(?!\w)|"
+                       r"[ўу]чир(?:иб(?!\w)(?!\s+(?:қ[уў]|к[уў])\S*(?:ди|ган)(?!\w))|инг(?:лар)?|иш|илсин|син)(?!\w)|"
+                       r"(?:olib|chiqarib)\s+tashla|(?:олиб|чиқариб|чикариб)\s+ташла)")
+
+
+# «учириб хам билмаяпман», «o'chirib bo'lmayapti», «удалить не могу» — o'chira olmaslik (muammo, 30459), so'rov emas
+CANT_RX = re.compile(r"(?i)^\W*(?:(?:хам|ҳам|ham)\s+)?(?:(?:бил|bil|б[уў]л|bo.?l|ол|olm|ўл)\w*?(?:ма|ma)|не\s+(?:мог|получ|уда[её]т|выход))")
+
+
+def outlet_remove(text):
+    """Nuqtani (yoki boshqa yozuvni) o'chirish / olib tashlash so'rovi; zakazni o'chirish — AN65 (o'z yo'li)."""
+    t = text or ""
+    if _order_delete(t):
+        return False
+    return any(not CANT_RX.match(t[m.end():m.end() + 40]) for m in REMOVE_RX.finditer(t))
+
+
 MODERATION_WAIT_MIN = 60  # AN72 (a): moderatsiya kartasi «qo'lda tasdiqlansa 1 soatgacha» deydi
 NOT_SEEN_RX = re.compile(r"(?i)(к[уў]рин\w*ма|ko.?rin\w*ma|не\s+(видн|вид[иеа]т|появ|отобра)|не\s+вижу|ещ[её]\s+нет|"
                          r"пока\s+нет|hali\s+(yo.?q|chiqma)|хали\s+(й[ўу]қ|йук|чиқма|чикма))")
@@ -1643,6 +1664,11 @@ class Handler:
             if best:
                 image = (best[0], vision.confidence(best[1]))
             marks["m_match"] = int((time.monotonic() - t_match) * 1000)  # AN59: ekranni tanish
+        removal = bool(q.photo_file_id) and outlet_remove(q.text)  # AN58: izohli rasm (29995) — matnli so'rovlar avvalgidek
+        if removal and images:
+            # AN58: «o'chirib bering» + nuqta kartasi — rasm turi bo'yicha javob emas (29995 → 2372 aksiya); ekran faqat OCR uchun
+            images, image = [], None
+            marks["remove"] = 1
         mark("media")
         if (not (q.text or "").strip() and media is not None and not images and (settings.merge_window or 0)
                 and mode == MODE_LIVE and getattr(self, "defer", None) and not q.media_group_id):
@@ -1730,7 +1756,7 @@ class Handler:
                     if tried:
                         marks["d_ai_models"] = tried[:10]  # [model, ms, javob berdimi] — har urinish (AN10 (2) o'lchovi)
             mark("decide")
-        if len(photos) <= 1:
+        if len(photos) <= 1 and not removal:  # AN58: o'chirish so'rovidagi rasm boshqa javobning namunasi bo'lib qolmasin
             self._autolabel(media, d)
         try:
             self._t_start = t_start
@@ -1757,6 +1783,11 @@ class Handler:
                     return q
                 if acc is not None:
                     d = acc
+            if removal and not (d.entry is not None and REMOVE_RX.search(" ".join([d.entry.title or "", *(d.entry.triggers or [])]))):
+                # AN58: standart («Nuqtani o'chirish», mas'ul supervayzer) tasdiqlanguncha — uzatish, vazifasiz, mas'ul belgilanmaydi
+                d = engine.Decision("", None, 0, "", True, [], note=("o'chirish so'rovi — standart yo'q, uzatish vazifasiz (AN58). "
+                                                                     + (d.note or ""))[:300])
+                d.no_task = True
             if d.stage == "ai" and not d.needs_human and d.entry is None and _order_delete(q.text):
                 # AN65: zakazni o'chirish so'rovi — AI javobi (qoldiq, umumiy maslahat) yechim emas: mas'ulga, «bot hal qildi» emas
                 d.needs_human, d.note = True, ("zakazni o'chirish so'rovi — mas'ulga (AN65). " + (d.note or ""))[:300]

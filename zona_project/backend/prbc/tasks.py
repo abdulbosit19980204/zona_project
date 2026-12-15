@@ -313,6 +313,18 @@ def sync_question(conn, client, t, st=None):
                 if e.status in (401, 403, 404, 405):
                     sent_media.discard(m.pk)
                     break
+    sent_notes = set(sync.get("notes_sent") or [])
+    for note in sync.get("notes") or []:  # AN58 (c): takroriy savoldagi xodim belgisi — vazifaga izoh (support.tasks.dup_note)
+        key = f"{note.get('q')}:{(note.get('text') or '')[:60]}"
+        if key in sent_notes or not note.get("text"):
+            continue
+        sent_notes.add(key)
+        try:
+            client.comment(t.prbc_id, note["text"][:1500])
+            comments += 1
+        except PrbcError as e:
+            log.info("dup note %s: %s", t.prbc_id, e)
+    sync["notes_sent"] = sorted(sent_notes)
     infos = _info(q)
     checked = set(sync.get("repeat_codes") or [])
     if not sync.get("created_info_done"):  # vazifa matnida (build_text) tekshirilgan kodlar qayta izoh bo'lmaydi

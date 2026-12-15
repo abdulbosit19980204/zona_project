@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **Nuqtani o'chirish so'rovi rasm bilan — rasm bo'yicha javob emas (AN58).** Standart tasdiqlanguncha savol odamga, vazifasiz; takror
+  savolga xodim belgisi yangi vazifa emas, mavjud vazifaga izoh.
 - **Rasm yuklash va OCR muddatli (AN59, AN53).** Rasm 8 s (matnli savol) / 20 s ichida yuklanadi, izohsiz rasmda OCR ko'pi bilan 10 s —
   tanilgan ekran yoki qizil yozuv bo'lsa javob kutmaydi. Sekinlik sababi (yuklash, tanish, AI tayyorlovi) savol o'lchovida.
 - **Javob Telegram'ga tezroq yetadi (AN40 (3), (4)).** Javob yuborish 5 s × 2 urinish (oldin 12 s × 2–3), Telegram'dan xabar olish

@@ -148,6 +148,8 @@ def decide_task(q, d, s=None):
         # yoki nofaol guruh
         return False, "", ""
     e = d.entry
+    if getattr(d, "no_task", False):
+        return False, "", "no-task"  # AN58: nuqtani o'chirish so'rovi — standart tasdiqlanguncha uzatish, vazifasiz
     if is_external(d):
         # AN62 (a): 30190 «@StargroupSaid zakaz ura olmaypman» — toifa order (EXT), lekin agent ichki xodimni @ bilan chaqirgan: vazifa
         # o'sha xodimga (AN49 cheklovi @ bilan chaqirilgan holatga tatbiq etilmaydi). Bot o'zi to'liq hal qilgan javob — yo'q
@@ -700,6 +702,12 @@ def owner_task(q, member, reason, tg=None):
     from .engine import Decision
     if member is None or getattr(member, "level", "") == "EXT" or hasattr(q, "task"):
         return None
+    prev = dup_of(q)
+    if prev is not None:
+        # AN58 (c): 30000 «bu yuqoridagi holatning o'zi» (TASK-3764 takrori) — baribir staff-mention bilan TASK-3766 ochilgan edi.
+        # Takror savolga alohida vazifa yo'q: mavjud vazifaga izoh (PRBC worker yuboradi)
+        dup_note(prev, q, f"👤 {reason.split(':', 1)[0]}: {member.name} (takroriy savol, {timezone.localtime(q.created_at):%d.%m %H:%M})")
+        return None
     s = Settings.load()
     if not s.tasks_enabled or q.kind != Message.QUESTION or q.status == Message.IGNORED:
         return None
@@ -717,6 +725,33 @@ def owner_task(q, member, reason, tg=None):
         Message.objects.filter(pk=q.pk).update(resolution="", resolved_at=None, resolved_by="", status=Message.ESCALATED)
         q.refresh_from_db()
     return maybe_create(q, Decision("", q.entry, 0, "", True, []), tg, force=(True, _tg_of(member, s), reason[:200]))
+
+
+def dup_of(q, days=14):
+    """AN58 (c): savol boshqa vazifaning takrori (SupportTask.duplicates) bo'lsa — o'sha vazifa (oxirgi `days` kun)."""
+    if not q.pk:
+        return None
+    since = timezone.now() - timezone.timedelta(days=days)
+    for st in (SupportTask.objects.filter(created_at__gte=since).exclude(message_id=q.pk)
+               .only("id", "duplicates", "message_id").order_by("-id")[:500]):
+        if q.pk in (st.duplicates or []):
+            return st
+    return None
+
+
+def dup_note(st, q, text):
+    """Mavjud vazifaga izoh navbati: PRBC vazifasi bor bo'lsa — `sync.notes` ga, worker (prbc.tasks.sync_question) yuboradi."""
+    from prbc.models import Task as PrbcTask
+    t = PrbcTask.objects.filter(support_task_id=st.pk).order_by("-id").first()
+    if t is None:
+        return False
+    sync = dict(t.sync or {})
+    notes = [n for n in (sync.get("notes") or []) if isinstance(n, dict)]
+    if any(n.get("q") == q.pk and n.get("text") == text for n in notes):
+        return False
+    sync["notes"] = [*notes, {"q": q.pk, "text": text[:1000]}][-20:]
+    PrbcTask.objects.filter(pk=t.pk).update(sync=sync)
+    return True
 
 
 # AN50 (PM 09.12 10:00): 29639 — Xusniddin aniqlashtirdi, agent javob berdi, savol 2 kun `escalated`, vazifa yo'q edi
