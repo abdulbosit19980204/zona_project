@@ -145,6 +145,7 @@ class Command(BaseCommand):
                         try:  # AN39: guruhdan PRBC'ning o'z /vazifa'si bilan ochilgan vazifalar — faqat o'qish, savolga bog'lash
                             from prbc import group_tasks
                             group_tasks.scan(Client(Connection.get()))
+                            group_tasks.route(Client(Connection.get()))  # AN39 (d)–(g): yangi ijrochisiz guruh vazifalari
                         except Exception:  # noqa: BLE001
                             log.exception("guruh vazifalari")
                 elif conn.sync_requested:  # ulanish yoqilmagan — so'rov bajarilmaydi, aniq sababi yoziladi

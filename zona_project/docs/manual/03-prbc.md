@@ -185,8 +185,20 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   **ijrochisiz** qoladi. Tizim bunday vazifalarni (PRBC'dagi «telegram_source» — guruh va xabar havolasi bizning guruhimizdan) har
   2 daqiqada **faqat o'qiydi**: PRBC → Vazifalar sahifasida «Guruhdan (agent ochgan)» filtri bilan ko'rinadi, o'sha savolga bog'lanadi
   (o'sha xabar, bo'lmasa o'sha guruh / mavzudagi ±5 daqiqadagi savol). Bog'langan savolga bot o'zi ikkinchi vazifa ochmaydi.
-- Ertalabki hisobotda **«Ijrochisiz PRBC vazifalari (guruhdan): N — TASK-…»**. Ijrochini PRBC'da **egasi** qo'yadi — tizim bu
-  vazifalarga hech narsa yozmaydi (holat, izoh, ijrochi).
+  Guruhga bog'langan PRBC loyihasidagi vazifalar ham ko'riladi — loyiha nomi guruh nomidan farq qilsa ham (masalan
+  «COSMOPROF-EVELIN ROP» guruhi → «COSMOPROF ROP» loyihasi).
+- **Ijrochini bot qo'yadi (AN39, 15.12).** Yangi (2 soatdan yosh), ijrochisiz guruh vazifasi **bir marta** ko'rib chiqiladi:
+  - matnda ichki xodim **@ bilan** ko'rsatilgan bo'lsa — ijrochi o'sha xodim («… @StargroupSaid» → Saidabror);
+  - aks holda sarlavha / tavsif toifasi bo'yicha — **toifa mas'uli** (aksiya → Saidabror; PRBC → Sozlamalar / bot sozlamalaridagi
+    «toifa mas'ullari»). PRBC'ga izoh: «👤 Ijrochi: … — sabab (bot, AN39)»;
+  - bir muallif **10 daqiqa ichida** bir xil / o'xshash sarlavhali vazifa ochsa — keyingisi **bekor qilinadi** (izoh: «🔁 Takror:
+    asosiy vazifa TASK-…»), asosiysiga «🔁 Takror vazifa …» izohi yoziladi;
+  - toifa mas'uli **Pro-target** (lokatsiya, vizit va h.k.) bo'lsa — ijrochi qo'yilmaydi, vazifa hisobotda alohida;
+  - toifa aniqlanmasa (masalan «Кушилмаяпти») — tegilmaydi, egasi o'zi qo'yadi. 2 soatdan eski vazifalarga tegilmaydi.
+- Ertalabki hisobotda ikki ro'yxat: **«Ijrochisiz PRBC vazifalari (guruhdan): N — TASK-…»** (ijrochini egasi qo'yadi) va
+  **«Pro-target uchun (guruh vazifalari, ijrochi qo'yilmaydi): N — TASK-…»**. Bekor qilingan takrorlar ro'yxatga kirmaydi.
+- Muammo bo'lsa: ijrochi noto'g'ri qo'yilgan bo'lsa — PRBC'da o'zgartiring (bot qayta qo'ymaydi); toifa mas'uli noto'g'ri bo'lsa —
+  sozlamalardagi toifa mas'ulini tuzating.
 
 ### Vazifasiz ichki ish bo'lmasin (AN9)
 - **Bajarilgan vazifaga yangi shikoyat** — shu agent shu mavzuda yana yozsa va savol vazifaga takror sifatida tushsa, vazifa

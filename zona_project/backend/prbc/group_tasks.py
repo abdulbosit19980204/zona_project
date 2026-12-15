@@ -1,11 +1,14 @@
 """AN39 (PM 02.12 17:30): agentlar guruhdan PRBC'ning o'z /vazifa buyrug'i bilan ochgan vazifalar (J&J — TASK-3465, 3476, 3478):
 ijrochisiz, holati New, savolimizga bog'lanmagan; Saidabror guruhda «☑️ / Проверьте» deb bajaradi, PRBC'dagi vazifa egasiz qoladi.
 
-Bu modul PRBC'ga hech narsa YOZMAYDI (ijrochi qo'yish — egasining qarori): faqat o'qiydi —
+Skaner PRBC'ga hech narsa YOZMAYDI: faqat o'qiydi —
   • `telegram_source` (guruh, xabar raqami, havola) bizning guruhlarimizdan bo'lgan, biz yaratmagan vazifalar nusxasi (Task.kind = group);
   • vazifa savolga bog'lanadi: o'sha xabar (savol yoki uning qo'shimchasi), bo'lmasa o'sha guruh / mavzudagi ±5 daqiqadagi savol;
     bog'langan savolga «vazifasi bor» belgisi (SupportTask, holati «skipped», PRBC'ga yuborilmaydi) — AN35 hisob vazifasi ochilmaydi;
-  • ertalabki hisobotda «Ijrochisiz PRBC vazifalari (guruhdan)» qatori."""
+  • ertalabki hisobotda «Ijrochisiz PRBC vazifalari (guruhdan)» va «Pro-target uchun» qatorlari.
+AN39 (d)–(g), PM 15.12: YANGI ijrochisiz guruh vazifasi bir marta yo'naltiriladi (`route`) — takror (bir muallif, 10 daqiqa, o'xshash
+sarlavha) asosiysiga izoh bo'ladi; matnda @ichki xodim yoki toifa egasi (ichki) — ijrochi; toifa egasi Pro-target — ijrochi qo'yilmaydi.
+Eski vazifalarga tegilmaydi."""
 import logging
 import re
 from datetime import timedelta
@@ -21,6 +24,8 @@ SCAN_PAGE = 50          # har aylanishda oxirgi shuncha vazifa ko'riladi
 DETAILS_PER_RUN = 20    # ro'yxat javobida telegram_source bo'lmasa — to'liq o'qish chegarasi
 OPEN = ("new", "in_progress", "")
 REASON = "group-task:"
+ROUTE_MIN = 120  # AN39: faqat shuncha daqiqadan yangi vazifa yo'naltiriladi (eskilari — egasining qarori, orqaga tegilmaydi)
+DUP_MIN = 10     # AN39 (f): bir muallifning shu oraliqdagi o'xshash vazifasi — takror
 
 
 def source_of(src):
@@ -43,8 +48,11 @@ def scan(client, max_pages=4):
     from support.models import Group
 
     from .tasks import _dt, _mirror
+    from .models import Connection
     groups = {(g.title or "").strip().lower(): g.chat_id for g in Group.objects.filter(is_active=True)}
     chats = set(groups.values())
+    # AN39: guruhga bog'langan loyiha ham (COSMOPROF-EVELIN ROP → «COSMOPROF ROP», 41): nomi boshqa — 15 vazifa ko'rinmay qolgan edi
+    gproj = {int(v) for v in (Connection.get().group_projects or {}).values() if str(v).isdigit()}
     ours = set(Task.objects.exclude(kind=GROUP).values_list("prbc_id", flat=True))
     n = details = 0
     for it in client.pages("/tasks/", {"ordering": "-id"}, max_pages=max_pages):
@@ -55,7 +63,8 @@ def scan(client, max_pages=4):
         if "telegram_source" not in it:
             project = it.get("project")
             pname = ((project.get("name") if isinstance(project, dict) else "") or "").strip().lower()
-            if t is None and pname not in groups:
+            pid = project.get("id") if isinstance(project, dict) else project
+            if t is None and pname not in groups and pid not in gproj:
                 continue  # guruhimiz loyihasi emas
             sy = (t.sync or {}) if t is not None else {}
             if t is not None and t.prbc_updated_at == _dt(it.get("updated_at")) and (sy.get("question") or sy.get("creator")):
@@ -132,4 +141,98 @@ def link(t, chat, topic, mid, creator=""):
 
 def unassigned():
     """Ijrochisiz, ochiq guruh vazifalari (hisobot / panel)."""
-    return Task.objects.filter(kind=GROUP, assignee="", status_category__in=OPEN).order_by("prbc_created_at")
+    return (Task.objects.filter(kind=GROUP, assignee="", status_category__in=OPEN).exclude(sync__has_key="dup_of")
+            .order_by("prbc_created_at"))
+
+
+def _norm(title):
+    from zona.search.normalize import fold
+    return " ".join(re.findall(r"[a-z0-9]+", fold(title or "")))
+
+
+def _similar(a, b):
+    from support.engine import similarity
+    x, y = _norm(a), _norm(b)
+    return bool(x) and (x == y or similarity(x, y) >= 60)
+
+
+def classify(t, text=None):
+    """AN39: guruh vazifasining egasi -> (Member | None, sabab, ext). (d) matnda @ bilan ko'rsatilgan ichki xodim; (e) toifa egasi —
+    sarlavha / tavsifdan, bo'lmasa bog'langan savoldan; (g) toifa egasi tashqi jamoa (Pro-target: lokatsiya, vizit) — ext=True."""
+    from support.engine import category_owner
+    from support.models import Group, Message
+    from support.systems import detect
+    from support.tasks import mentioned_internal
+    text = text if text is not None else (t.title or "")
+    m = mentioned_internal(text)
+    if m is not None:
+        return m, "matnda @ bilan ko'rsatilgan", False
+    sync = t.sync or {}
+    q = Message.objects.filter(pk=sync.get("question")).select_related("group").first() if sync.get("question") else None
+    g = q.group if q is not None and q.group_id else Group.objects.filter(chat_id=sync.get("tg_chat")).first()
+    cat = detect(text)["category"] or (q.category if q is not None else "")
+    o = category_owner(cat, group=g) if cat else None
+    if o is None:
+        return None, "", False
+    if getattr(o, "level", "") == "EXT":
+        return o, f"toifa egasi ({cat})", True
+    return o, f"toifa egasi ({cat})", False
+
+
+def for_ext(t):
+    """Hisobot: ijrochisiz guruh vazifasi Pro-target ishi (g)."""
+    sync = t.sync or {}
+    return bool(sync.get("ext")) if "routed" in sync else classify(t)[2]
+
+
+def route(client, conn=None, now=None):
+    """AN39 (d)–(g): yangi (ROUTE_MIN), ijrochisiz guruh vazifalari — bir marta (`sync.routed`). -> nechtasi o'zgardi."""
+    from django.utils import timezone
+
+    from .control import _member_ids, reassign, set_status
+    from .models import Connection
+    conn = conn or Connection.get()
+    now = now or timezone.now()
+    n = 0
+    rows = (Task.objects.filter(kind=GROUP, assignee="", status_category__in=OPEN, prbc_created_at__gte=now - timedelta(minutes=ROUTE_MIN))
+            .exclude(sync__has_key="routed").order_by("prbc_created_at", "id"))
+    for t in rows:
+        sync = dict(t.sync or {})
+        try:
+            # (f) bir muallifning 10 daqiqa ichidagi o'xshash vazifasi — asosiysiga izoh, takror bekor qilinadi
+            main = None
+            if sync.get("creator") and sync.get("creator") != "-" and t.prbc_created_at:
+                for o in (Task.objects.filter(kind=GROUP, sync__creator=sync["creator"], sync__tg_chat=sync.get("tg_chat"),
+                                              prbc_created_at__gte=t.prbc_created_at - timedelta(minutes=DUP_MIN),
+                                              prbc_created_at__lt=t.prbc_created_at).exclude(pk=t.pk)
+                          .exclude(status_category="cancelled").order_by("prbc_created_at")):
+                    if not (o.sync or {}).get("dup_of") and _similar(o.title, t.title):
+                        main = o
+                        break
+            if main is not None:
+                client.comment(main.prbc_id, f"🔁 Takror vazifa {t.code} ({sync['creator']}, "
+                                             f"{timezone.localtime(t.prbc_created_at):%H:%M}): «{(t.title or '')[:200]}». Ish shu vazifada.")
+                set_status(conn, client, t, "cancelled", f"🔁 Takror: asosiy vazifa {main.code} — ish o'sha yerda (bot, AN39).")
+                sync.update(routed="dup", dup_of=main.code)
+                Task.objects.filter(pk=t.pk).update(sync=sync)
+                n += 1
+                continue
+            data = client.get(f"/tasks/{t.prbc_id}/")
+            text = f"{t.title or ''} {data.get('description') or ''}".strip()
+            m, why, ext = classify(t, text)
+            if ext:  # (g) Pro-target ishi — ijrochi qo'yilmaydi, hisobotda «Pro-target uchun»
+                sync.update(routed="ext", ext=m.name)
+            elif m is None:
+                sync.update(routed="none")
+            else:
+                ids = _member_ids(m, conn)
+                if ids:
+                    reassign(conn, client, t, ids[0], f"👤 Ijrochi: {m.name} — {why} (bot, AN39).")
+                    sync.update(routed="assigned", assignee_why=f"{m.name}: {why}")
+                else:
+                    sync.update(routed="unbound", unbound=m.name)
+            Task.objects.filter(pk=t.pk).update(sync={**(Task.objects.get(pk=t.pk).sync or {}), **sync})
+            n += 1
+        except PrbcError as e:
+            log.info("AN39 route %s: %s", t.code, e)
+    return n

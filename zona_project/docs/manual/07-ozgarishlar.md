@@ -13,6 +13,10 @@
 
 ## 2026-12-15
 
+- **Guruhdan agent ochgan PRBC vazifasiga ijrochini bot qo'yadi (AN39 d–g).** Matnda @ichki xodim bo'lsa — o'sha xodim, bo'lmasa
+  toifa mas'uli (aksiya → Saidabror); bir muallifning 10 daqiqa ichidagi o'xshash vazifasi bekor qilinib, asosiysiga izoh
+  yoziladi; Pro-target ishi (lokatsiya, vizit) — ijrochisiz, ertalabki hisobotda alohida «Pro-target uchun» ro'yxati. Guruhga
+  bog'langan loyihadagi vazifalar (COSMOPROF ROP) ham endi ko'riladi.
 - **Jamoa kontakti PRBC'da ism bo'yicha topiladi (AN52).** «@Alisher_1c_prog» ga ochiladigan vazifa endi Alisherning o'ziga
   (oldin — mavzu mas'uli Saidabror'ga); savol o'z vazifasiga takror bo'lib yozilmaydi.
 - **«Vazifasiz ichki ish» — Pro-target qilgan ish kirmaydi (AN51).** Xodim faqat «@Guzel_Taipova» deb yo'naltirgan yoki savolni

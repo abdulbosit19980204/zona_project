@@ -354,14 +354,19 @@ def _unbound_lines(start, end):
 def _group_task_lines(limit=8):
     """AN39: agentlar guruhdan PRBC'ning o'z /vazifa'si bilan ochgan, ijrochisiz ochiq vazifalar — ijrochini PRBC'da egasi qo'yadi."""
     try:
-        from prbc.group_tasks import unassigned
+        from prbc.group_tasks import for_ext, unassigned
         rows = list(unassigned()[:50])
+        ext = [t for t in rows if for_ext(t)]  # AN39 (g): lokatsiya / vizit — Pro-target ishi, ijrochi qo'yilmaydi
     except Exception:  # noqa: BLE001
         return []
-    if not rows:
-        return []
-    codes = ", ".join(esc(t.code or str(t.prbc_id)) for t in rows[:limit]) + (" …" if len(rows) > limit else "")
-    return [f"\n<b>Ijrochisiz PRBC vazifalari (guruhdan):</b> {len(rows)} — {codes}"]
+    rest = [t for t in rows if t not in ext]
+
+    def codes(xs):
+        return ", ".join(esc(t.code or str(t.prbc_id)) for t in xs[:limit]) + (" …" if len(xs) > limit else "")
+    out = [f"\n<b>Ijrochisiz PRBC vazifalari (guruhdan):</b> {len(rest)} — {codes(rest)}"] if rest else []
+    if ext:
+        out.append(f"\n<b>Pro-target uchun (guruh vazifalari, ijrochi qo'yilmaydi):</b> {len(ext)} — {codes(ext)}")
+    return out
 
 
 def _claim_lines(qs, limit=5):
