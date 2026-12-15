@@ -51,10 +51,16 @@ def replied_to(chat_id, message_id):
 
 
 SLOW_MS = 2000  # AN10 (1): Telegram chaqiruvi shundan uzoq bo'lsa — jurnalga (davomiylik, usul, urinish)
-# AN40 (3), PM 04.12: getUpdates HTTP chegarasi long-poll + 20 s (oldin + 5 s: har 9–13 daqiqada aynan 13,0–13,1 s da uzilardi) —
-# Telegram javobi kechikadimi yoki ulanish osiladimi, farqlash uchun (bir kunlik o'lchov). Long-poll'dan 2 s dan ortiq kech javob — jurnalga
-GETUPDATES_SLACK = 20
+# AN40 (4), PM 10.12: getUpdates HTTP chegarasi long-poll + 4 s (8 + 4 = 12 s). 04.12 da + 20 s qilingan edi — o'shanda uzilishlar
+# sababi server IPv6 ulanishi edi (AN40 (1)); 09.12 dan Telegram faqat IPv4 (AN40 (2)). Endi «osilgan» so'rov 12 s da uziladi va
+# darhol yangisi ochiladi (yangilanishlar yo'qolmaydi: offset tasdiqlanmagan). Long-poll'dan 2 s dan ortiq kech javob — jurnalga
+GETUPDATES_SLACK = 4
 GETUPDATES_LATE_MS = 2000
+# AN40 (3), PM 10.12: guruhga javob (yakuniy tahrir / yuborish) — qisqa muddat va bitta qayta urinish (oldin 12 s × 2–3 urinish,
+# 30068 da send 28,7 s). Tahrir takrorlansa zarari yo'q («not modified»); yangi xabar takrorlanishi mumkin — 5 s dan keyin ham.
+ANSWER_TIMEOUT = 5
+ANSWER_RETRIES = 1
+FRAME_TIMEOUT = 5  # animatsiya kadri: qisqa, qayta urinishsiz (yakuniy javob navbatini band qilmasin)
 
 
 def _slow(method, t0, attempt, poll=0):
@@ -77,6 +83,11 @@ class Client:
         self._last_chat = {}
         self._last_edit = {}
         self._last_any = 0.0
+        self._tl = threading.local()
+
+    def last_tries(self):
+        """Shu oqimdagi oxirgi chaqiruv nechta urinishda tugadi (AN40 (3): `timing.send_tries`)."""
+        return getattr(self._tl, "tries", 0)
 
     # ------------------------------------------------------------ past daraja
     def call(self, method, params=None, timeout=None, retries=2):
@@ -84,6 +95,7 @@ class Client:
         req = urllib.request.Request(f"{self.base}/bot{self.token}/{method}", data=data,
                                      headers={"Content-Type": "application/json"})
         for attempt in range(retries + 1):
+            self._tl.tries = attempt + 1
             t0 = time.monotonic()
             try:
                 with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
@@ -125,7 +137,7 @@ class Client:
         return self.call("getMe", timeout=15)
 
     def get_updates(self, offset, timeout=8):
-        # qisqa long-poll (8 s); HTTP chegarasi + GETUPDATES_SLACK (AN40 (3): + 5 s da har 9–13 daqiqada 13 s uzilish)
+        # qisqa long-poll (8 s); HTTP chegarasi + GETUPDATES_SLACK (AN40 (4): 8 + 4 s)
         return self.call("getUpdates", {"offset": offset, "timeout": timeout,
                                         "allowed_updates": ["message", "edited_message", "callback_query", "message_reaction", "chat_member",
                                                             "my_chat_member"]},
@@ -180,9 +192,11 @@ class Client:
                   "parse_mode": "HTML" if html else None}
         if buttons:
             params["reply_markup"] = {"inline_keyboard": buttons}
-        # animatsiya kadri qisqa kutadi: tarmoqda uzoq "osilib" qolib, keyin yakuniy javobni bosib ketmasin
+        # animatsiya kadri qisqa kutadi: tarmoqda uzoq "osilib" qolib, keyin yakuniy javobni bosib ketmasin;
+        # yakuniy tahrir — ANSWER_TIMEOUT × (1 + ANSWER_RETRIES) (AN40 (3)); uzilsa Progress._confirm fonda qayta yozadi
         try:
-            return self.call("editMessageText", params, retries=0 if quiet else 1, timeout=8 if quiet else None)
+            return self.call("editMessageText", params, retries=0 if quiet else ANSWER_RETRIES,
+                             timeout=FRAME_TIMEOUT if quiet else ANSWER_TIMEOUT)
         except TelegramError as e:
             if "no text in the message" not in str(e):
                 raise
@@ -193,7 +207,7 @@ class Client:
             cap, mode = plain(text)[:900] + "…", None
         return self.call("editMessageCaption", {"chat_id": chat_id, "message_id": int(message_id), "caption": cap,
                                                 "parse_mode": mode, "reply_markup": params.get("reply_markup")},
-                         retries=0 if quiet else 1, timeout=8 if quiet else None)
+                         retries=0 if quiet else ANSWER_RETRIES, timeout=FRAME_TIMEOUT if quiet else ANSWER_TIMEOUT)
 
     EDIT_KINDS = ("photo", "video", "animation", "document")
 

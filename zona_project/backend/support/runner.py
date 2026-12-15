@@ -22,7 +22,7 @@ from . import contacts, conversation, engine, ocr, resolution, review, slim, sto
 from .levels import REPEAT_COMPLAINT_RX
 from .models import (MODE_COLLECT, MODE_LIVE, MODE_OFF, MODE_SHADOW, Bot, Entry, EntryVersion, Group, HistoryJob,
                      Media, Message, Settings, TgUser)
-from .telegram import Client, TelegramError
+from .telegram import ANSWER_RETRIES, ANSWER_TIMEOUT, Client, TelegramError
 
 log = logging.getLogger("support")
 APPROVER_LEVELS = {"L2", "L3", "LEAD", "BIZ"}
@@ -1597,7 +1597,7 @@ class Handler:
         unapproved = mode in (MODE_SHADOW, MODE_COLLECT)
         media, image, deferred_ocr = None, None, False
         tick = t_start = time.monotonic()
-        self._t_reply = None
+        self._t_reply, self._send_tries = None, 0
         self._ocr_future, self._ocr_media = None, None
         pg = self.progress = Progress(self.tg, q, mode == MODE_LIVE and settings.progress_messages and not self.history,
                                       existing=(q.timing or {}).get("ph"))
@@ -1733,6 +1733,7 @@ class Handler:
                     acc = self._stock_check(q, d, skip_ask)  # «недостаточно остатка», «tovar yo'q» — 1C qoldiq (onec.stock)
                 if acc is None:
                     acc = self._promo_check(q, d, skip_ask)  # aksiya so'rovi: yetishmagan ma'lumot (support.promo)
+                mark("acc")  # AN40 (3): PRBC / 1C tekshiruvlari — «send» (Telegram'ga javob) dan alohida
                 if acc == "asked":
                     return q
                 if acc is not None:
@@ -1749,6 +1750,8 @@ class Handler:
             res = self._respond(q, d, mode, skip_ask)
             if getattr(self, "_t_reply", None):
                 marks["reply"] = int((self._t_reply - t_start) * 1000)  # qayta ishlash boshidan guruhga javob ketguncha
+            if getattr(self, "_send_tries", 0):
+                marks["send_tries"] = self._send_tries  # AN40 (3): javob nechta Telegram urinishida yetdi
             mark("send")
             if mode == MODE_LIVE and q.stage not in ("dup", "ask"):
                 from . import tasks
@@ -3015,15 +3018,36 @@ class Handler:
             pg.on_done = self._replied
         return pg if pg is not None else Progress(self.tg, Message(chat_id=0, message_id=0), False)
 
-    def _replied(self):
-        if getattr(self, "_t_reply", 0) is None:
-            self._t_reply = time.monotonic()
+    def _tries(self):
+        f = getattr(self.tg, "last_tries", None)
+        return f() if callable(f) else 0
 
-    def _safe_send(self, chat_id, text, reply_to=None, buttons=None, timeout=None, retries=2):
+    def _replied(self, tries=None):
+        if getattr(self, "_t_reply", 0) is None:
+            self._t_reply = time.monotonic()  # guruhga birinchi javob ketgan payt (tezlik o'lchovi)
+            self._send_tries = self._tries() if tries is None else tries
+
+    # AN40 (3): ikki qisqa urinish (ANSWER_TIMEOUT) tarmoqda uzilsa — javob yo'qolmasin: oxirgi bir urinish uzunroq muddat bilan
+    LAST_CHANCE_TIMEOUT = 12
+
+    def _safe_send(self, chat_id, text, reply_to=None, buttons=None, timeout=None, retries=None):
+        """Guruhga xabar. Standart: ANSWER_TIMEOUT s × (1 + ANSWER_RETRIES) (AN40 (3), oldin 12 s × 3); ikkalasi tarmoqda uzilsa —
+        yana bir urinish LAST_CHANCE_TIMEOUT bilan. timeout berilgan (qisqa uzatish xabari, AN10 (1)) — oxirgi urinishsiz."""
+        last_chance = timeout is None
         try:
-            sent = self.tg.send(chat_id, text, reply_to=reply_to, buttons=buttons, timeout=timeout, retries=retries)
-            if sent and getattr(self, "_t_reply", 0) is None:
-                self._t_reply = time.monotonic()  # guruhga birinchi javob ketgan payt (tezlik o'lchovi)
+            try:
+                sent = self.tg.send(chat_id, text, reply_to=reply_to, buttons=buttons, timeout=timeout or ANSWER_TIMEOUT,
+                                    retries=ANSWER_RETRIES if retries is None else retries)
+                tries = self._tries()
+            except TelegramError as e:
+                if e.code or not last_chance:
+                    raise
+                done = self._tries()
+                log.warning("send: %d qisqa urinish uzildi — oxirgi urinish %d s (chat=%s)", done, self.LAST_CHANCE_TIMEOUT, chat_id)
+                sent = self.tg.send(chat_id, text, reply_to=reply_to, buttons=buttons, timeout=self.LAST_CHANCE_TIMEOUT, retries=0)
+                tries = done + 1
+            if sent:
+                self._replied(tries)
             return sent
         except TelegramError as e:
             log.warning("send failed chat=%s: %s", chat_id, e)
@@ -3291,7 +3315,8 @@ class Progress:
         try:
             if self.id is None:
                 # qisqa kutish, qayta urinishsiz: tarmoq sekin bo'lsa oraliq xabarsiz davom etamiz (javob kechikmaydi)
-                sent = self.tg.send(self.q.chat_id, self._frame(0), reply_to=self.q.message_id, timeout=12, retries=0)
+                # AN40 (3): 12 → ANSWER_TIMEOUT s — osilgan oraliq xabar butun javobni kutdirmasin (javob keyin oddiy xabar bo'lib ketadi)
+                sent = self.tg.send(self.q.chat_id, self._frame(0), reply_to=self.q.message_id, timeout=ANSWER_TIMEOUT, retries=0)
                 self.id = (sent or {}).get("message_id")
         except Exception as e:  # noqa: BLE001 — oraliq xabar javobni to'xtatmasin
             log.warning("progress failed: %s", e)
@@ -3385,7 +3410,9 @@ class Progress:
                 self._edit_lock.release()
 
     CONFIRM_AFTER = (3.0, 12.0)
-    LOCK_WAIT = 10.0
+    # AN40 (3): yo'ldagi kadrni ko'pi bilan 2 s kutamiz (oldin 10 s); ulgurmasa — javob baribir yoziladi, keyin _confirm
+    # 3 s va 12 s dan so'ng qayta tasdiqlaydi (kech yetgan kadr javobni bosib ketgan bo'lsa)
+    LOCK_WAIT = 2.0
 
     def _confirm(self, html_text, buttons=None, fallback=False):
         """Tarmoq beqaror paytda: kechikib yetgan eski kadr javobni bosib ketgan bo'lsa — javob qayta yoziladi.

@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **Javob Telegram'ga tezroq yetadi (AN40 (3), (4)).** Javob yuborish 5 s × 2 urinish (oldin 12 s × 2–3), Telegram'dan xabar olish
+  so'rovi 12 s da yangilanadi (oldin 28 s). Tezlik panelida PRBC / 1C tekshiruvlari vaqti alohida qator — «Yuborish» endi faqat Telegram.
 - **Bot ulushi — faqat yuborilgan va «xato» bo'lmagan javoblar (AN61).** Yuborilmagan qoralama va «xato» belgilangan javob «bot hal qildi» ga kirmaydi; bosh sahifa va ertalabki hisobotda alohida qator.
 - **PRBC «net::ERR…» xatosi — Xusniddinga, «server» emas (AN63).** Mini-ilova yuklanmagan ekran kirish toifasiga o'tadi.
 - **Zakazni o'chirish so'roviga qoldiq javobi berilmaydi (AN65).** Savol mas'ulga o'tadi.

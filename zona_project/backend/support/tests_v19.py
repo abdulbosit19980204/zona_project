@@ -134,8 +134,8 @@ class SlowNetworkTests(FlowBase):
         def finish():
             pg.finish("ANSWER")
             done.set()
+        self.addCleanup(setattr, Progress, "LOCK_WAIT", Progress.LOCK_WAIT)
         Progress.LOCK_WAIT = 0.1
-        self.addCleanup(setattr, Progress, "LOCK_WAIT", 10.0)
         t = threading.Thread(target=finish)
         t.start()
         time.sleep(0.2)

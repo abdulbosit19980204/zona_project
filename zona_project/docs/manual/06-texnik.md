@@ -128,6 +128,15 @@ api.telegram.org va prbc.uz ga bir vaqtda uziladi, IPv4 — xato 0; bot jurnalid
 10–20 s keyin edi. Shuning uchun backend, support-bot va PRBC worker shu ikki host uchun faqat IPv4 manzilini ishlatadi (tizimning
 `/etc/gai.conf` i o'zgartirilmaydi — server umumiy). Sozlama: serverdagi `ZONA_IPV4_HOSTS` (vergul bilan; standart
 `api.telegram.org,prbc.uz`; bo'sh — o'chiq, avvalgidek).
+**15.12 dan (AN40 (3), (4)) — qisqa muddatlar.** getUpdates HTTP chegarasi endi **8 + 4 = 12 s** (+ 20 s faqat IPv6 sababini topish
+uchun edi): osilgan so'rov 12 s da uziladi va darhol yangisi ochiladi, yangilanishlar yo'qolmaydi. Guruhga javob (oraliq xabarni javobga
+aylantirish yoki yangi xabar) — **5 s × 2 urinish** (oldin 12 s × 2–3); ikkala yangi xabar urinishi tarmoqda uzilsa — javob yo'qolmasin
+deb yana bir urinish 12 s bilan (jurnalda `send: 2 qisqa urinish uzildi — oxirgi urinish 12 s`). Oraliq «ko'ryapman…» xabari 5 s,
+animatsiya kadri 5 s; javob yo'ldagi kadrni ko'pi bilan 2 s kutadi (kech yetgan kadr javobni bosib ketsa — 3 s va 12 s dan keyin qayta
+yoziladi). Savol o'lchovida (`timing`): `send_tries` — javob nechta Telegram urinishida yetdi; `acc` — javobdan oldingi PRBC / 1C
+tekshiruvlari (nuqta ruxsatlari, arizalar, marshrut, zakaz, qoldiq, aksiya) — oldin `send` ichida edi, endi `send` faqat javobni
+yuborish. Panel: Support → Tezlik → «Tekshiruvlar (PRBC / 1C)». Diqqat: yangi xabar 5 s da javob bermay qayta yuborilsa, Telegram
+birinchisini ham qabul qilgan bo'lishi mumkin — kamdan-kam ikki marta ko'rinadi (tahrirda bunday bo'lmaydi).
 
 ### Savol nega javobsiz qoldi (AN71 (c), 15.12)
 Bot har savolni ishlagach jurnalga natijasini yozadi: `savol 30445: stage=- status=escalated javob=yo'q 1309 ms`. Tekshirish:
