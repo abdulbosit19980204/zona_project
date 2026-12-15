@@ -13,6 +13,8 @@
 
 ## 2026-12-15
 
+- **«Vazifasiz ichki ish» — Pro-target qilgan ish kirmaydi (AN51).** Xodim faqat «@Guzel_Taipova» deb yo'naltirgan yoki savolni
+  Pro-target xodimi yopgan bo'lsa, savol ichki xodimga yozilmaydi.
 - **PRBC'da qayta ochilgan vazifa botda ham ochiq; ijrochi almashsa — botda ham; «kim yopdi» (AN56).** Bot yopgan vazifa endi
   «bot (savol hal bo'ldi)», egasining nomi emas; ijrochilar jadvalida «Boshqa yopgan» ustuni, o'rtacha vaqt — faqat ijrochi o'zi
   yopganlardan.

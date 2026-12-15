@@ -242,7 +242,7 @@ def taskless_inner(start, end):
     """AN9 (d): vazifasiz ichki ish — odamga uzatilgan / «hal bo'lmadi», PRBC vazifasi yo'q, mas'uli ichki xodim (toifa
     egasi, handler yoki xodim @ bilan ko'rsatgan), tashqi jamoa (EXT) emas. -> [(savol, mas'ul nomi)]."""
     from .engine import ONEC_SIDE_RX, category_owner, onec_side_owner
-    from .tasks import mentioned_internal
+    from .tasks import ext_only_mention, mentioned_internal
     out = []
     old = timezone.now() - timedelta(minutes=30)
     stuck = Q(stage="ask", status=Message.NEW, created_at__lte=old)  # bot so'rab, kutib qolgan (AN21 b)
@@ -264,6 +264,8 @@ def taskless_inner(start, end):
         replies = list(Message.objects.filter(question=q, kind__in=[Message.STAFF, Message.CLARIFY]).values_list("text", flat=True)[:10])
         for t in replies:
             m = mentioned_internal(t) or m
+        if m is None and any(ext_only_mention(t) for t in replies):
+            continue  # AN51: xodim faqat tashqi jamoani @ bilan ko'rsatgan («@Guzel_Taipova») — ish Pro-target'da, ichki ish emas
         if m is None and q.handler_id:  # umumiy akkaunt (@IT_StarGroup) — operatori (AN35 (3)); xodim — o'zi
             h = q.handler
             m = (h.contact.operator if h.contact_id and h.contact.operator_id else None) or (h.member if h.member_id else None)

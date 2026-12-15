@@ -573,6 +573,35 @@ def mentioned_person(text):
     return ContactOwner(c) if c is not None else m
 
 
+def ext_only_mention(text):
+    """AN51: xodim xabari faqat @-belgidan iborat va ko'rsatilganlarning hammasi tashqi jamoa (EXT) — «@Guzel_Taipova» (29403, 29750):
+    bu ish emas, ish Pro-target'ga uzatilgan."""
+    from .engine import _norm_username, _people_index
+    t = text or ""
+    names = re.findall(r"@(\w+)", t)
+    if not names or re.sub(r"@\w+|[\W_]", "", t):
+        return False
+    found = set()
+    for u in names:
+        un = _norm_username(u)
+        found |= {m for m, _n, users in _people_index() if un in users}
+    return bool(found) and all(getattr(m, "level", "") == "EXT" for m in found)
+
+
+def ext_closed(q):
+    """AN51: savolni tashqi jamoa xodimi yopgan («xodim: Guzel Taipova», 29750) — ishni EXT qilgan."""
+    rb = q.resolved_by or ""
+    if not rb.startswith("xodim:"):
+        return False
+    name = rb.split(":", 1)[1].strip()
+    from prbc.control import is_external_user
+    if q.handler_id and is_external_user(q.handler) and q.handler.staff_name().strip().lower() == name.lower():
+        return True
+    from zona.models import Member, TeamContact
+    return bool(name) and (Member.objects.filter(level="EXT", name__iexact=name).exists()
+                           or TeamContact.objects.filter(member__level="EXT", name__iexact=name).exists())
+
+
 def mentions_internal(text):
     """Matnda kamida bitta ichki xodim @ bilan ko'rsatilganmi (uzatish: «@StargroupSaid Bir korib berasizmi»)."""
     from .engine import _norm_username, _people_index
@@ -671,13 +700,18 @@ def reply_kind(text, q=None):
 def work_doer(q):
     """AN35 (4): vazifasiz savolda ishni qilgan ichki xodim — yakunlovchi / ish javobi yozgan xodim (umumiy akkauntda — operator),
     bo'lmasa agent @ bilan chaqirgan ichki xodim. -> Member yoki None (EXT, faqat salom / aniqlashtirish — None)."""
-    for a in (Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__operator")
-              .order_by("-created_at")[:10]):
+    staff = list(Message.objects.filter(question=q, kind=Message.STAFF).select_related("user__member", "user__contact__operator")
+                 .order_by("-created_at")[:10])
+    for a in staff:
         doer = staff_doer(a.user)
         # AN44 (2): yopilgandan keyingi ish javobi («Marshuritga qoshing!» agentning erta «Спасибо» sidan keyin) — ish;
         # xushmuomala gap («Raxmat», «ok», «Yaxshi, ishlaringizga omad») reply_kind'da allaqachon ish emas
         if doer is not None and reply_kind(a.text, q):
             return doer
+    if ext_closed(q) or any(ext_only_mention(a.text) for a in staff):
+        # AN51: ichki xodim ish javobi yo'q, savolni EXT yopgan (29750) yoki xodim faqat EXT'ni @ bilan ko'rsatgan (29403) — ishni
+        # Pro-target qilgan; agentning «@StargroupSaid» / «@IT_StarGroup» chaqiruvi ijrochi emas
+        return None
     if (q.resolved_by or "").startswith("xodim:") and q.handler_id:
         doer = staff_doer(q.handler)  # AN44 (1): «✅ Javob berildi» tugmasi bilan yopgan ichki xodim (matnsiz)
         if doer is not None and not unbound_staff(q.handler):

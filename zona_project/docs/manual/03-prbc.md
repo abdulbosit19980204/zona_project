@@ -231,6 +231,9 @@ Muammo bo'lsa: savol "hal bo'ldi" bo'lmay qolgan bo'lsa — PRBC vazifa kartasid
   **AN54 (15.12):** toifasiz, mas'ulsiz va 30 daqiqada xodim javobi bo'lmagan uzatilgan savol ham ro'yxatda — **«mas'ulsiz»** deb;
   Операторы guruhidagi qoralama (bot guruhga yozmagan) 30 daqiqada javobsiz qolsa — toifa egasi nomi bilan; mas'ul topilmagan yoki
   Pro-target toifali savolga ichki xodim ish javobini yozgan bo'lsa (masalan «tekshirib koring») — o'sha xodim nomi bilan.
+  **AN51:** ish Pro-target'da bo'lgan savollar ro'yxatga kirmaydi — ichki xodim faqat tashqi jamoa xodimini @ bilan ko'rsatgan
+  bo'lsa («@Guzel_Taipova», boshqa matnsiz) yoki savolni tashqi jamoa xodimi yopgan bo'lsa («xodim: Guzel Taipova»). Bunda agentning
+  «@StargroupSaid» / «@IT_StarGroup» chaqiruvi ijrochi hisoblanmaydi. Ichki xodim ish javobi bo'lsa — avvalgidek o'sha xodim.
 - **Bir agentning bir xil PRBC akkaunt holati (AN54 (h)).** PRBC tekshiruvi vazifasi ochilganda shu agentning shu guruhdagi oxirgi 48
   soatdagi vazifasiz, hal bo'lmagan PRBC tekshiruvi savollari shu vazifaga takror bo'lib qo'shiladi (vazifa bajarilganda ular ham yopiladi).
   Hozirgi ochiq savollarga orqaga avtomatik vazifa ochilmaydi — faqat yangi voqealarda.
