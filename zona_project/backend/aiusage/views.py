@@ -70,7 +70,7 @@ def body_json(request):
 
 
 RATE = 30  # qurilma: daqiqasiga so'rov
-AGENT_VERSION = "1.4.1"  # agent bundan eski bo'lsa o'zini yangilaydi (xodim ishtirokisiz)
+AGENT_VERSION = "1.5.0"  # agent bundan eski bo'lsa o'zini yangilaydi (xodim ishtirokisiz)
 
 
 class Limited(Exception):
@@ -807,12 +807,48 @@ def session_payload(x):
             "models": x.models_used, "tools": x.tools}
 
 
+def _ms(v):
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+DESK_KEYS = ("id", "kind", "title", "model", "effort", "project", "created", "last", "turns", "sched", "archived", "mode", "error", "error_at", "crashes",
+             "status", "needs", "chrome", "remote", "spawned", "side", "app", "cli_ver", "conn_used", "artifacts", "cu_apps")
+
+
+def _desktop(devs, days):
+    """Claude desktop ilovasi sessiyalari (agent 1.5.0): sarlavha, model, turn, rejalashtirilgan vazifa, xato. Token / $ — shu sessiyaning
+    Claude Code logidan (cli = log fayli nomi); akkaunt — desktop papkasidagi akkaunt uuid bo'yicha."""
+    since = (timezone.now() - timedelta(days=days)).timestamp() * 1000
+    rows = []
+    for d in devs:
+        inv = getattr(d, "inventory", None)
+        for x in (inv.sections.get("desktop_sessions") if inv else None) or []:
+            if isinstance(x, dict) and x.get("id") and _ms(x.get("last")) >= since:
+                rows.append((d, x))
+    clis = {str(x["cli"]) for _, x in rows if x.get("cli")}
+    use = {(s.device_id, s.session_id): s for s in ClaudeSession.objects.filter(device__in=devs, session_id__in=clis)} if clis else {}
+    uuids = {str(x["acct"]) for _, x in rows if x.get("acct")}
+    emails = dict(ClaudeAccount.objects.filter(account_uuid__in=uuids).exclude(email="").values_list("account_uuid", "email")) if uuids else {}
+    out = []
+    for d, x in rows:
+        s = use.get((d.pk, str(x.get("cli") or "")))
+        out.append({k: x.get(k) for k in DESK_KEYS} | {"device": d.pk, "account": emails.get(str(x.get("acct") or "")),
+                                                       "requests": s.requests if s else None, "new_tokens": s.input + s.output + s.cache_write if s else None,
+                                                       "cost_usd": float(s.cost_usd) if s else None})
+    out.sort(key=lambda r: -_ms(r.get("last")))
+    return out[:500]
+
+
 def _profile(request, devs, admin):
     devs = list(devs.select_related(*DEVICE_QS).prefetch_related("inventory"))
     out = []
     for d, x in with_usage(devs):
         inv = getattr(d, "inventory", None)
-        out.append(device_payload(d, admin) | x | {"inventory": inv.sections if inv else {}, "inventory_changed": inv.changed if inv else {},
+        sec = {k: v for k, v in inv.sections.items() if k != "desktop_sessions"} if inv else {}  # desktop sessiyalari alohida (token bilan)
+        out.append(device_payload(d, admin) | x | {"inventory": sec, "inventory_changed": inv.changed if inv else {},
                                                     "inventory_at": inv.updated_at if inv else None})
     try:
         days = min(max(int(request.query_params.get("days") or 30), 1), 180)
@@ -832,7 +868,7 @@ def _profile(request, devs, admin):
             x["week_devices"] = sorted(({"device": k, "hostname": names.get(k, ("?", None))[0] if (admin or k in mine_ids) else None, "mine": k in mine_ids,
                                          "cost_usd": round(v[0], 2), "new_tokens": v[1], "requests": v[2]} for k, v in per.items()), key=lambda r: -r["cost_usd"])
         accs.append(x)
-    return Response({"devices": out, "sessions": [session_payload(x) for x in ss], "accounts": accs})
+    return Response({"devices": out, "sessions": [session_payload(x) for x in ss], "accounts": accs, "desktop": _desktop(devs, days)})
 
 
 @panel_api(["GET"])
@@ -868,13 +904,13 @@ def people(request):
     by_dev = defaultdict(list)
     for r in rows:
         by_dev[r["device_id"]].append(r)
-    sess7 = defaultdict(int)
+    sess7, week_ms = defaultdict(int), (now - timedelta(days=7)).timestamp() * 1000
     for dev_id in ClaudeSession.objects.filter(device__in=devs, last_at__gte=now - timedelta(days=7)).values_list("device_id", flat=True):
         sess7[dev_id] += 1
     people = {}
     for d in devs:
         k = d.owner_id or 0
-        p = people.setdefault(k, {"owner": user_of(d.owner), "devices": [], "accounts": set(), "live": 0, "sessions_7d": 0, "skills": set(),
+        p = people.setdefault(k, {"owner": user_of(d.owner), "devices": [], "accounts": set(), "live": 0, "sessions_7d": 0, "desktop_7d": 0, "skills": set(),
                                   "plugins": set(), "mcp": set(), "scheduled": 0, "rows": [], "last_seen": None})
         revoked = d.status == Device.REVOKED
         p["devices"].append({"id": d.pk, "hostname": d.hostname, "revoked": revoked,
@@ -892,6 +928,7 @@ def people(request):
         p["plugins"] |= {x.get("name") for x in (sec.get("plugins") or []) if isinstance(x, dict)}
         p["mcp"] |= {x.get("name") for x in (sec.get("mcp") or []) if isinstance(x, dict)}
         p["scheduled"] += len(sec.get("scheduled") or [])
+        p["desktop_7d"] += sum(1 for x in (sec.get("desktop_sessions") or []) if isinstance(x, dict) and _ms(x.get("last")) >= week_ms)
         if d.last_seen_at and (not p["last_seen"] or d.last_seen_at > p["last_seen"]):
             p["last_seen"] = d.last_seen_at
     out = []

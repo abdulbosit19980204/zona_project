@@ -623,7 +623,8 @@ def ingest_sessions(device, items):
     return n
 
 
-INV_SECTIONS = ("claude", "skills", "plugins", "mcp", "agents", "commands", "scheduled", "hooks", "settings", "projects", "live", "tasks")
+INV_SECTIONS = ("claude", "skills", "plugins", "mcp", "agents", "commands", "scheduled", "hooks", "settings", "projects", "live", "tasks",
+                "desktop", "desktop_sessions")  # 1.5.0: Claude desktop ilovasi (sozlamalar va sessiyalar)
 
 
 def _scrub(v, depth=0):

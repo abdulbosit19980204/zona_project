@@ -72,6 +72,33 @@ oxirgi 30 kunni qayta o'qiydi — ilgari o'qilmay qolgan sarf ham keladi.
   foizi** (desktop'dan o'zi keladi) va akkaunt / qurilma bog'lanishi. Telefon va claude.ai sayti — xuddi shunday, faqat foizda.
 - Mac'da ham xuddi shunday (`~/Library/Application Support/Claude`).
 
+## Claude ilovasi — sessiyalar va sozlamalar (agent 1.5.0, 15.12)
+Agent endi Claude desktop ilovasining o'zidan ham o'qiydi. Yangilanish o'zi keladi (5 daqiqa ichida), xodim hech narsa qilmaydi.
+Ko'rish: xodim profili (administrator — «Xodimlar va Claude muhiti» jadvalida qatorni bosing; xodim — «Claude muhitim») → **Claude ilovasi** tabi.
+- **Ilova**: versiyasi, ichidagi Claude Code versiyasi, tili, birinchi ishga tushgan kun, Remote Control yoqilganmi, rejalashtirilgan
+  vazifalar (Code / Cowork) yoqilganmi, Cowork brauzer va web qidiruv, ishonchli papkalar, yon eslatmalar va masofaviy sessiya joylari
+  soni, ulangan connector'lar (PRBC, Gmail …), o'rnatilgan artifact ilovalari, Cowork rejalashtirilgan vazifalari.
+- **Jami (30 kun)**: ilovadagi sessiyalar, turn (javob) soni, rejalashtirilgan ishga tushishlar, xato / limit, $ (Claude Code logidan).
+- **Model bo'yicha** va **rejalashtirilgan vazifa bo'yicha** (masalan `foydali-tungi-qabul` necha marta ishlagan, oxirgi marta, nechtasi
+  xato bilan tugagan); **ishlatilgan connector'lar** (masalan «PRBC · 45» — 45 ta chaqiruv).
+- **Ilovadagi sessiyalar**: sarlavha, loyiha, model va effort, turn soni, boshlangan → oxirgi faollik, holat (bajarildi / ko'rib chiqishga
+  tayyor / to'xtab qolgan, «javob kutmoqda»), xato bo'lsa «limit tugagan» yoki «xato» (ustiga olib borilsa — xabar matni), token va $
+  (shu sessiyaning Claude Code logidan; log bo'lmasa «—»). Belgilar: rejalashtirilgan vazifa nomi, yon sessiya, telefondan boshqarilgan,
+  Chrome, kompyuter boshqaruvi (qaysi dasturlar — ustiga olib boring), artifact (nomlari), arxivda. Filtr: hammasi / qo'lda /
+  rejalashtirilgan / xato-limit va qidiruv.
+- «Xodimlar va Claude muhiti» jadvalida «Sessiya 7 kun» ustunida «+N ilovada» — shu xodimning 7 kunlik ilova sessiyalari.
+
+Nima yuborilmaydi: prompt va javob matni, sessiya xulosasi, fayl yo'llari (faqat loyiha nomi), URL'lar, connector sozlamalari, kalit va
+tokenlar (`config.json` dan faqat versiya, til va birinchi ishga tushish vaqti olinadi). Sessiya **sarlavhasi** (200 belgigacha) va
+artifact nomlari yuboriladi.
+
+Tezlik: ilovaning sessiya fayllari katta (har biri ~0,5 MB). Agent faqat **o'zgargan** faylni o'qiydi (natija kompyuterdagi
+`desk-cache.json` da saqlanadi), bir ishga tushishda ko'pi bilan 60 ta — birinchi marta hammasi 2–3 ishga tushishda (10–15 daqiqa) to'ladi,
+keyin har safar bir necha fayl. Ro'yxat 30 kun, 300 sessiyagacha; faqat o'zgarganda yuboriladi.
+
+**Desktop chat (oddiy suhbat) tokenlari** kompyuterda yozilmaydi — ular faqat claude.ai serverida (Enterprise tarifidagi Analytics API).
+Shuning uchun chat sarfi faqat akkauntning haqiqiy haftalik / 5 soatlik foizida ko'rinadi (yuqoriga qarang).
+
 ## Akkaunt almashish tarixi va statistika (09.12)
 «AI sarfi» sahifasida (administrator) **«Akkauntlar statistikasi va almashish tarixi»** bo'limi. Davr: 7 / 30 / 90 kun yoki 1 yil.
 - **Umumiy:** ishlatilgan akkauntlar, qurilmalar, almashishlar soni, yangi token, API narxi, faol soatlar.
@@ -228,12 +255,14 @@ skill / plugin / MCP soni, rejalashtirilgan vazifalar va sarf. Qatorni (yoki qur
 - **Umumiy**: Claude Code versiyasi, hozirgi va ishlatilgan akkauntlar, tarif turi va darajasi, rol, model va ruxsat rejimi, telemetriya.
 - **Sessiyalar**: hozir ochiq sessiyalar (nomi, loyiha, Desktop / VS Code / CLI, band yoki bo'sh) va 30 kunlik tarix (loyiha, akkaunt,
   vaqt, so'rovlar, token, $, nimaga sarflangan).
+- **Claude ilovasi** (agent 1.5.0): desktop ilovaning sozlamalari va sessiyalari — sarlavha, model, turn, rejalashtirilgan vazifa,
+  xato / limit, connector'lar (yuqorida «Claude ilovasi — sessiyalar va sozlamalar»).
 - **Skillar** (o'rnatilgan va ishlatilgani, necha marta, oxirgi marta), **Pluginlar**, **MCP** (server va claude.ai connectorlari),
   **Vazifalar** (rejalashtirilgan vazifalar, vazifa ro'yxatlari soni, hook / agent / buyruqlar), **Loyihalar**.
 Xodim o'zi «Claude muhitim» tugmasi bilan o'z profilini ko'radi.
 
 Yuborilmaydi: suhbat va prompt matni, fayllar, MCP sozlamasi (kalitlar, env, URL), hook buyruqlari, vazifa matnlari. Faqat nomlar,
-qisqa tavsiflar (skill / vazifa tavsifi 200 belgigacha), sessiya nomi, sonlar va vaqtlar.
+qisqa tavsiflar (skill / vazifa tavsifi 200 belgigacha), sessiya nomi va ilova sessiyasining sarlavhasi, sonlar va vaqtlar.
 
 **Tarmoq**: agent har 5 daqiqada har bo'limning xeshini hisoblaydi va **faqat o'zgargan bo'limni** yuboradi; sessiyalardan faqat shu
 oraliqda o'zgarganlari, sarfdan faqat yangi soatlar. Odatiy ishga tushish 1–4 soniya, bir necha KB.
@@ -265,7 +294,7 @@ nechta xodimda bo'lsa aralashmaydi.
 
 ## Yangilanish va tezlik
 Panel har 30 soniyada o'zi yangilanadi; agent har 5 daqiqada, telemetriya har daqiqada yuboradi. Agent serverda yangi versiya bo'lsa o'zini
-yangilaydi (1.2.0 dan boshlab; hozirgi 1.3.1). 1.3.0 agent loglarni o'qishda to'xtab qolsa o'zini yangilay olmaydi — bunday
+yangilaydi (1.2.0 dan boshlab; hozirgi 1.5.0). 1.3.0 agent loglarni o'qishda to'xtab qolsa o'zini yangilay olmaydi — bunday
 kompyuterda (qatorda signal yo'q, faqat telemetriya keladi) «Qurilmani ulash» buyrug'ini bir marta qayta ishga tushiring; 1.3.1 dan boshlab
 yangilanish loglarni o'qishdan oldin bo'ladi. Eski agent (1.0–1.1) o'rnatilgan kompyuterda bir marta qayta o'rnating: yangi kod oling va buyruqni qayta
 ishga tushiring — eski yozuv o'zi bekor bo'ladi, sarf tarixi yangisiga ko'chadi (ikki marta sanalmaydi).
@@ -276,7 +305,8 @@ bilan qurilma tokenini oladi. Token serverda faqat HMAC xeshi bilan saqlanadi; q
 Qurilmani bekor qilish — token darhol ishlamay qoladi, sarf tarixi saqlanadi.
 
 ## Maxfiylik
-Prompt, javob, fayl mazmuni, OAuth token qabul qilinmaydi va saqlanmaydi — faqat sonlar, model nomi va akkaunt identifikatorlari.
+Prompt, javob, fayl mazmuni, OAuth token qabul qilinmaydi va saqlanmaydi — faqat sonlar, model nomi, akkaunt identifikatorlari va
+nomlar (skill, connector, sessiya sarlavhasi). Server ham kalit / token / env nomli maydonlarni o'zi tashlab yuboradi.
 Kelajakdagi yoki 7 kundan eski soatlar rad etiladi (bir martalik o'tmish yuborish — 30 kungacha).
 
 ## Narx

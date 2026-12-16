@@ -4,6 +4,11 @@
 
 ## 2026-12-15
 
+- **Claude ilovasidan ma'lumot (AI sarfi, agent 1.5.0).** Agent desktop ilovaning o'zidan ham o'qiydi: ilova versiyasi va sozlamalari
+  (Remote Control, rejalashtirilgan vazifalar, Cowork, connector'lar), har ilova sessiyasining sarlavhasi, modeli, turn soni,
+  rejalashtirilgan vazifa nomi, xato / limit, ishlatilgan connector'lar va kompyuter boshqaruvi. Profilda yangi «Claude ilovasi» tabi:
+  jami, model va rejalashtirilgan vazifa bo'yicha jadval, sessiyalar ro'yxati (token / $ — Claude Code logidan). Agent o'zi yangilanadi;
+  faqat o'zgargan fayl o'qiladi. Prompt, javob va kalitlar yuborilmaydi; chat tokenlari kompyuterda yo'q (faqat foizda).
 - **«AI sarfi» hammaga ochiq.** Har bir foydalanuvchi, shu jumladan PRBC orqali kirgan yangi akkaunt, «Mening AI sarfim»ni
   (o'z qurilmalari va sarfi) ko'radi. ««AI sarfi» moduliga ruxsatingiz yo'q» xatosi endi chiqmaydi. Hamma qurilmalar va
   akkauntlar faqat administratorda qoladi. Bu ochiqlik boshqa modullarga yoki umumiy API'larga ruxsat bermaydi.

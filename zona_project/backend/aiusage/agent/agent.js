@@ -7,7 +7,7 @@
 //   osascript -l JavaScript agent.js setup      — Claude Code telemetriyasini yoqish (o'rnatuvchi chaqiradi)
 //   osascript -l JavaScript agent.js uninstall  — sozlamani olib tashlash (fayllarni o'rnatuvchi o'chiradi)
 ObjC.import("Foundation");
-const VERSION = "1.4.1";
+const VERSION = "1.5.0";
 const KEEP_DAYS = 31;
 const SERVICE = "uz.stargroup.aiusage";
 const app = Application.currentApplication();
@@ -128,7 +128,7 @@ function deskRoots() {
 }
 function deskSessions(state, roots, acc) {
   if (!state.ds || Object.keys(state.ds).length > 5000) state.ds = {};
-  const map = {}, orgAcct = {};
+  const map = {}, orgAcct = {}, files = [];
   roots.forEach((r) => {
     const sb = r + "/claude-code-sessions";
     if (!exists(sb)) return;
@@ -138,6 +138,7 @@ function deskSessions(state, roots, acc) {
         if (!state.accts[a]) state.accts[a] = { email: "", account_uuid: a, organization_uuid: o, organization_name: "" };
         ls(sb + "/" + a + "/" + o).filter((f) => f.indexOf("local_") === 0 && f.slice(-5) === ".json").forEach((f) => {
           const fp = sb + "/" + a + "/" + o + "/" + f;
+          files.push([fp, a]);
           let sid = state.ds[fp] || "";
           if (!sid) { const j = readJson(fp); sid = j && j.cliSessionId ? String(j.cliSessionId) : ""; if (sid) state.ds[fp] = sid; }
           if (sid) map[sid] = a;
@@ -145,7 +146,89 @@ function deskSessions(state, roots, acc) {
       });
     });
   });
+  DESK.roots = roots; DESK.files = files;
   return { map: map, orgAcct: orgAcct };
+}
+// Claude desktop ilovasi (1.5.0): sessiyalar va ilova sozlamalari. local_*.json katta (~0.5 MB) — faqat o'zgargan fayl o'qiladi
+// (desk-cache.json: fayl vaqti + qisqa yozuv), bir ishga tushishda ko'pi bilan 60 ta. Yuboriladi: sarlavha, model, effort, vaqtlar, turn soni,
+// rejalashtirilgan vazifa nomi, xato (masalan limit), holat toifasi, connector / artifact / ilova nomlari. Yuborilmaydi: prompt, javob,
+// xulosa matni, URL, fayl yo'li (faqat loyiha nomi), token (config.json dan faqat versiya va til).
+const DESK = { roots: [], files: [] };
+function mtime(p) {
+  const a = fm.attributesOfItemAtPathError(p, null);
+  if (a.isNil()) return 0;
+  const d = a.objectForKey("NSFileModificationDate");
+  return d.isNil() ? 0 : Math.round(Number(d.timeIntervalSince1970) * 1000);
+}
+const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+const cnt = (v) => (Array.isArray(v) ? v.length : 0);
+function names(list, key, n, max) {
+  const o = [];
+  (Array.isArray(list) ? list : []).forEach((c) => { const s = c && typeof c[key] === "string" ? c[key].slice(0, n) : ""; if (s && o.length < max && o.indexOf(s) < 0) o.push(s); });
+  return o;
+}
+function connUsed(j) {  // ishlatilgan connector'lar: chaqiruv soni (uuid -> nom remoteMcpServersConfig dan)
+  const nm = {}, u = {};
+  (Array.isArray(j.remoteMcpServersConfig) ? j.remoteMcpServersConfig : []).forEach((c) => { if (c && typeof c.uuid === "string" && typeof c.name === "string") nm[c.uuid] = c.name.slice(0, 60); });
+  (Array.isArray(j.servedConnectorCalls) ? j.servedConnectorCalls : []).forEach((c) => { if (!c || !c.connectorCall) return; const k = nm[c.connectorCall.uuid] || "?"; u[k] = (u[k] || 0) + 1; });
+  return Object.keys(u).slice(0, 10).map((k) => ({ name: k, calls: u[k] }));
+}
+function deskRec(j, acct) {
+  const p = j.postTurnSummary || null, t = j.toolSurfaceSnapshot || {}, sp = j.spawnedFrom || null;
+  return { id: str(j.sessionId, 64), cli: str(j.cliSessionId, 64), acct: acct, kind: str(j.recordKind, 20), title: str(j.title, 200), model: str(j.model, 60),
+    effort: str(j.effort, 20), project: proj(j.cwd), created: Number(j.createdAt) || 0, last: Number(j.lastActivityAt) || 0, turns: Number(j.completedTurns) || 0,
+    sched: str(j.scheduledTaskId, 80), archived: !!j.isArchived, mode: str(j.permissionMode, 30), error: str(j.error, 120), error_at: Number(j.errorAt) || 0,
+    crashes: cnt(j.queryCrashes), status: p ? str(p.status_category, 30) : "", needs: !!(p && typeof p.needs_action === "string" && p.needs_action),
+    chrome: j.chromeTabGroupId != null, remote: !!j.steeredByRemoteClient, spawned: !!sp, side: !!(sp && sp.sideSession),
+    app: str(t.appVersion, 30), cli_ver: str(t.cliVersion, 30), conn_used: connUsed(j), artifacts: names(j.publishedArtifacts, "title", 100, 10),
+    cu_apps: names(j.cuAllowedApps, "displayName", 60, 20) };
+}
+function desktop() {
+  if (!DESK.roots.length) return null;
+  const cachePath = DIR + "/desk-cache.json", cache = readJson(cachePath) || {}, since = Date.now() - 30 * 864e5, next = {}, recs = [], conn = [];
+  let budget = 60;
+  DESK.files.map((x) => [x[0], x[1], mtime(x[0])]).filter((x) => x[2] > since).sort((a, b) => b[2] - a[2]).forEach((x) => {
+    const fp = x[0], c = cache[fp];
+    if (c && c.m === x[2]) next[fp] = c;
+    else if (budget > 0) { budget--; const j = readJson(fp); if (j && j.sessionId) next[fp] = { m: x[2], r: deskRec(j, x[1]), c: names(j.remoteMcpServersConfig, "name", 60, 40) }; }
+    else if (c) next[fp] = c;  // o'zgargan, lekin navbati keyingi safar: eski yozuv turadi
+    if (next[fp]) { recs.push(next[fp].r); if (recs.length <= 20) (next[fp].c || []).forEach((n) => { if (n && conn.indexOf(n) < 0) conn.push(n); }); }
+  });
+  try { writeText(cachePath, JSON.stringify(next)); } catch (e) { /* keyingi safar */ }
+  const app = { version: "", first_launch: null, locale: "", prefs: {}, trusted_folders: 0, remote_control: 0, remote_spaces: 0, side_notes: 0,
+                scheduled: [], artifact_apps: [], connectors: conn.sort() };
+  const BOOL = ["ccRemoteControlDefaultEnabled", "ccdScheduledTasksEnabled", "coworkScheduledTasksEnabled", "coworkBrowserToolsEnabled", "coworkWebSearchEnabled", "coworkHipaaRestricted", "orgWorkAcrossAppsDisabled"];
+  DESK.roots.forEach((r) => {
+    const dc = readJson(r + "/config.json") || {};  // faqat versiya, til, birinchi ishga tushish (token keshi yuborilmaydi)
+    if (dc.updaterLastSeenVersion) app.version = str(dc.updaterLastSeenVersion, 30);
+    if (dc.first_launch_at) app.first_launch = Number(dc.first_launch_at) || null;
+    if (dc.locale) app.locale = str(dc.locale, 20);
+    const pr = (readJson(r + "/claude_desktop_config.json") || {}).preferences;
+    if (pr) {
+      BOOL.forEach((k) => { if (pr[k] != null) app.prefs[k] = !!pr[k]; });
+      ["coworkPreferredBrowser", "sidebarMode"].forEach((k) => { if (typeof pr[k] === "string" && pr[k]) app.prefs[k] = pr[k].slice(0, 30); });
+      app.trusted_folders = cnt(pr.localAgentModeTrustedFolders);
+    }
+    const rc = readJson(r + "/remote-control-state.json");
+    if (rc && rc.identities) app.remote_control = Object.keys(rc.identities).length;
+    ls(r).filter((f) => /^artifact-apps-installed-.*\.json$/.test(f)).forEach((f) => {
+      const aa = readJson(r + "/" + f);
+      ((aa && aa.apps) || []).forEach((x) => { const n = x && (typeof x.title === "string" ? x.title : x.name); if (typeof n === "string" && n) app.artifact_apps.push(n.slice(0, 80)); });
+    });
+    ls(r + "/side-session-notes").forEach((d) => { app.side_notes += ls(r + "/side-session-notes/" + d).filter((f) => /\.md$/.test(f)).length; });
+    const lam = r + "/local-agent-mode-sessions";
+    ls(lam).filter((a) => isDir(lam + "/" + a)).forEach((a) => ls(lam + "/" + a).filter((o) => isDir(lam + "/" + a + "/" + o)).forEach((o) => {
+      const sj = readJson(lam + "/" + a + "/" + o + "/scheduled-tasks.json");
+      ((sj && sj.scheduledTasks) || []).forEach((s) => {
+        if (!s) return;
+        app.scheduled.push({ name: str(typeof s.name === "string" ? s.name : typeof s.title === "string" ? s.title : s.id, 80),
+                             schedule: typeof s.cron === "string" ? s.cron.slice(0, 60) : str(s.schedule, 60), enabled: s.enabled == null ? null : !!s.enabled });
+      });
+      const rs = readJson(lam + "/" + a + "/" + o + "/remote-session-spaces.json");
+      if (rs) app.remote_spaces += cnt(rs.entries);
+    }));
+  });
+  return { app: app, sessions: recs.sort((a, b) => b.last - a.last).slice(0, 300) };
 }
 // desktop ilovada hozir kirilgan akkaunt (config.json: lastKnownAccountUuid / lastActiveOrgUuid — faqat id'lar)
 function deskAccount(state, roots, orgAcct) {
@@ -325,6 +408,9 @@ function inventory(cj, state) {
     out.split("\r").join("\n").split("\n").filter(Boolean).forEach((f) => { const x = readJson(f); if (!x) return; tk.lists += 1;
       (Array.isArray(x) ? x : [x]).forEach((i) => { if (i && i.status in tk) tk[i.status] += 1; }); }); });
   inv.tasks = tk;
+  let dk = null;
+  try { dk = desktop(); state.desk_error = ""; } catch (e) { state.desk_error = String(e).slice(0, 200); }  // boshqa bo'limlar baribir yuboriladi
+  if (dk) { inv.desktop = dk.app; inv.desktop_sessions = dk.sessions; }
   return inv;
 }
 function hash(str) {  // FNV-1a (2×32 bit) — faqat o'zgarishni aniqlash uchun

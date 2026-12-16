@@ -11,7 +11,7 @@ param([switch]$Backfill, [switch]$Status, [switch]$Uninstall, [switch]$DryRun,
       [string]$Dir = "$env:LOCALAPPDATA\StarGroup\aiusage", [string]$ClaudeDir = "")
 if (-not $ClaudeDir) { $ClaudeDir = $(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$env:USERPROFILE\.claude" }) }
 $ErrorActionPreference = 'Stop'
-$Version = '1.4.1'
+$Version = '1.5.0'
 $TaskName = 'StarGroup AI sarfi'
 $KeepDays = 31
 
@@ -198,7 +198,7 @@ foreach ($r in @("$env:LOCALAPPDATA\Claude-Data", "$env:APPDATA\Claude")) {
   }
 }
 if (-not $state['ds'] -or $state['ds'].Count -gt 5000) { $state['ds'] = @{} }
-$dsess = @{}; $orgAcct = @{}
+$dsess = @{}; $orgAcct = @{}; $deskFiles = New-Object Collections.ArrayList
 foreach ($r in $deskRoots) {
   $sb = "$r\claude-code-sessions"
   if (-not (Test-Path -LiteralPath $sb)) { continue }
@@ -207,6 +207,7 @@ foreach ($r in $deskRoots) {
       if ($orgAcct.ContainsKey($o.Name) -and $orgAcct[$o.Name] -ne $a.Name) { $orgAcct[$o.Name] = '' } else { $orgAcct[$o.Name] = $a.Name }
       if (-not $state['accts'][$a.Name]) { $state['accts'][$a.Name] = @{ email = ''; account_uuid = $a.Name; organization_uuid = $o.Name; organization_name = '' } }
       foreach ($sf in @(Get-ChildItem -LiteralPath $o.FullName -Filter 'local_*.json' -File -ErrorAction SilentlyContinue)) {
+        $null = $deskFiles.Add(@($sf, $a.Name, $o.Name))
         $sid = "$($state['ds'][$sf.FullName])"
         if (-not $sid) {
           try { $sj = Read-Json $sf.FullName; $sid = "$($sj['cliSessionId'])" } catch { $sid = '' }
@@ -376,6 +377,108 @@ function PlanInfo {
   $oa = $cj['oauthAccount']
   return [ordered]@{ organization_type = "$($oa['organizationType'])"; rate_tier = "$(if ($oa['userRateLimitTier']) { $oa['userRateLimitTier'] } else { $oa['organizationRateLimitTier'] })"; seat_tier = "$($oa['seatTier'])" }
 }
+# ------------------------------------------------------------------ Claude desktop ilovasi (1.5.0): sessiyalar va ilova sozlamalari
+# local_*.json katta (~0.5 MB) — faqat o'zgargan fayl o'qiladi (desk-cache.json: fayl vaqti + qisqa yozuv), bir ishga tushishda ko'pi bilan 25 ta.
+# Yuboriladi: sarlavha, model, effort, vaqtlar, turn soni, rejalashtirilgan vazifa nomi, xato (masalan limit), holat toifasi, connector /
+# artifact / ilova nomlari. Yuborilmaydi: prompt, javob, xulosa matni, URL, fayl yo'li (faqat loyiha nomi), token (config.json dan faqat versiya va til).
+function Cnt($v) { if ($null -eq $v) { return 0 }; return @($v).Count }
+function Short($v, [int]$n) { $s = "$v"; if ($s.Length -gt $n) { $s = $s.Substring(0, $n) }; return $s }
+function Str($v, [int]$n) { if ($v -is [string]) { return (Short $v $n) }; return '' }
+function Names($list, $key, [int]$n, [int]$max) {
+  $o = @()
+  foreach ($c in @($list)) { if ($c -and ($c[$key] -is [string]) -and $c[$key] -and $o.Count -lt $max) { $s = Short $c[$key] $n; if ($o -notcontains $s) { $o += $s } } }
+  return ,$o
+}
+function ConnUsed($j) {  # ishlatilgan connector'lar: chaqiruv soni (uuid -> nom remoteMcpServersConfig dan)
+  $nm = @{}; foreach ($c in @($j['remoteMcpServersConfig'])) { if ($c -and ($c['uuid'] -is [string]) -and ($c['name'] -is [string])) { $nm[$c['uuid']] = Short $c['name'] 60 } }
+  $u = [ordered]@{}
+  foreach ($c in @($j['servedConnectorCalls'])) {
+    if (-not $c -or -not $c['connectorCall']) { continue }
+    $k = $(if ($nm[$c['connectorCall']['uuid']]) { $nm[$c['connectorCall']['uuid']] } else { '?' })
+    $u[$k] = 1 + [int]$u[$k]
+  }
+  return ,@($u.Keys | Select-Object -First 10 | ForEach-Object { [ordered]@{ name = $_; calls = $u[$_] } })
+}
+function DeskRec($j, $acct) {
+  $p = $j['postTurnSummary']; $t = $j['toolSurfaceSnapshot']; $sp = $j['spawnedFrom']
+  return [ordered]@{ id = (Str $j['sessionId'] 64); cli = (Str $j['cliSessionId'] 64); acct = $acct; kind = (Str $j['recordKind'] 20);
+    title = (Str $j['title'] 200); model = (Str $j['model'] 60); effort = (Str $j['effort'] 20); project = (Proj $j['cwd']);
+    created = (N $j['createdAt']); last = (N $j['lastActivityAt']); turns = (N $j['completedTurns']); sched = (Str $j['scheduledTaskId'] 80);
+    archived = [bool]$j['isArchived']; mode = (Str $j['permissionMode'] 30); error = (Str $j['error'] 120); error_at = (N $j['errorAt']);
+    crashes = (Cnt $j['queryCrashes']); status = $(if ($p) { Str $p['status_category'] 30 } else { '' }); needs = [bool]($p -and ($p['needs_action'] -is [string]) -and $p['needs_action']);
+    chrome = ($null -ne $j['chromeTabGroupId']); remote = [bool]$j['steeredByRemoteClient']; spawned = [bool]$sp; side = [bool]($sp -and $sp['sideSession']);
+    app = $(if ($t) { Str $t['appVersion'] 30 } else { '' }); cli_ver = $(if ($t) { Str $t['cliVersion'] 30 } else { '' });
+    conn_used = (ConnUsed $j); artifacts = (Names $j['publishedArtifacts'] 'title' 100 10); cu_apps = (Names $j['cuAllowedApps'] 'displayName' 60 20) }
+}
+function Desktop {
+  if (-not $deskRoots.Count) { return $null }
+  $cachePath = "$Dir\desk-cache.json"
+  $cache = $null; try { $cache = Read-Json $cachePath } catch {}
+  if (-not $cache) { $cache = @{} }
+  $since = (Get-Date).ToUniversalTime().AddDays(-30)
+  $next = @{}; $budget = 60; $recs = New-Object Collections.ArrayList; $conn = @()
+  foreach ($x in @($deskFiles | Where-Object { $_[0].LastWriteTimeUtc -gt $since } | Sort-Object { $_[0].LastWriteTimeUtc } -Descending)) {
+    $fp = $x[0].FullName; $m = "$($x[0].LastWriteTimeUtc.Ticks)"; $c = $cache[$fp]
+    if ($c -and "$($c['m'])" -eq $m) { $next[$fp] = $c }
+    elseif ($budget -gt 0) {
+      $budget--
+      try { $j = Read-Json $fp; if ($j -and $j['sessionId']) { $next[$fp] = @{ m = $m; r = (DeskRec $j $x[1]); c = (Names $j['remoteMcpServersConfig'] 'name' 60 40) } } } catch {}
+    }
+    elseif ($c) { $next[$fp] = $c }  # o'zgargan, lekin navbati keyingi safar: eski yozuv turadi
+    if ($next[$fp]) {
+      $null = $recs.Add($next[$fp]['r'])
+      if ($recs.Count -le 20) { foreach ($n in @($next[$fp]['c'])) { if ($n -and $conn -notcontains $n) { $conn += $n } } }
+    }
+  }
+  try { Write-Json $cachePath $next } catch {}
+  # ulangan connector'lar — oxirgi sessiyalardagi ro'yxat (har sessiyada takrorlanmaydi)
+  $app = [ordered]@{ version = ''; first_launch = $null; locale = ''; prefs = [ordered]@{}; trusted_folders = 0; remote_control = 0; remote_spaces = 0; side_notes = 0;
+                     scheduled = @(); artifact_apps = @(); connectors = @($conn | Sort-Object) }
+  foreach ($r in $deskRoots) {
+    $dc = Read-Json "$r\config.json"  # faqat versiya, til, birinchi ishga tushish (token keshi yuborilmaydi)
+    if ($dc) {
+      if ($dc['updaterLastSeenVersion']) { $app.version = Str $dc['updaterLastSeenVersion'] 30 }
+      if ($dc['first_launch_at']) { $app.first_launch = N $dc['first_launch_at'] }
+      if ($dc['locale']) { $app.locale = Str $dc['locale'] 20 }
+    }
+    $pc = Read-Json "$r\claude_desktop_config.json"
+    if ($pc -and $pc['preferences']) {
+      $pr = $pc['preferences']
+      foreach ($k in @('ccRemoteControlDefaultEnabled', 'ccdScheduledTasksEnabled', 'coworkScheduledTasksEnabled', 'coworkBrowserToolsEnabled', 'coworkWebSearchEnabled', 'coworkHipaaRestricted', 'orgWorkAcrossAppsDisabled')) {
+        if ($null -ne $pr[$k]) { $app.prefs[$k] = [bool]$pr[$k] }
+      }
+      foreach ($k in @('coworkPreferredBrowser', 'sidebarMode')) { if ($pr[$k]) { $app.prefs[$k] = Str $pr[$k] 30 } }
+      $app.trusted_folders = Cnt $pr['localAgentModeTrustedFolders']
+    }
+    $rc = Read-Json "$r\remote-control-state.json"
+    if ($rc -and $rc['identities']) { $app.remote_control = $rc['identities'].Count }
+    foreach ($af in @(Get-ChildItem -LiteralPath $r -Filter 'artifact-apps-installed-*.json' -File -ErrorAction SilentlyContinue)) {
+      $aa = Read-Json $af.FullName
+      if ($aa -and $aa['apps']) { foreach ($x in @($aa['apps'])) { if ($x) { $nm = $(if ($x['title'] -is [string]) { $x['title'] } else { $x['name'] }); if ($nm -is [string] -and $nm) { $app.artifact_apps += (Short $nm 80) } } } }
+    }
+    if (Test-Path -LiteralPath "$r\side-session-notes") { $app.side_notes += @(Get-ChildItem -LiteralPath "$r\side-session-notes" -Recurse -Filter *.md -File -ErrorAction SilentlyContinue).Count }
+    $lam = "$r\local-agent-mode-sessions"
+    if (Test-Path -LiteralPath $lam) {
+      foreach ($a in @(Get-ChildItem -LiteralPath $lam -Directory -ErrorAction SilentlyContinue)) {
+        foreach ($o in @(Get-ChildItem -LiteralPath $a.FullName -Directory -ErrorAction SilentlyContinue)) {
+          $sj = Read-Json "$($o.FullName)\scheduled-tasks.json"
+          if ($sj -and $sj['scheduledTasks']) {
+            foreach ($s in @($sj['scheduledTasks'])) {
+              if (-not $s) { continue }
+              $nm = $(if ($s['name'] -is [string]) { $s['name'] } elseif ($s['title'] -is [string]) { $s['title'] } else { $s['id'] })
+              $app.scheduled += [ordered]@{ name = (Str $nm 80); schedule = $(if ($s['cron'] -is [string]) { Short $s['cron'] 60 } else { Str $s['schedule'] 60 });
+                                            enabled = $(if ($null -ne $s['enabled']) { [bool]$s['enabled'] } else { $null }) }
+            }
+          }
+          $rs = Read-Json "$($o.FullName)\remote-session-spaces.json"
+          if ($rs) { $app.remote_spaces += Cnt $rs['entries'] }
+        }
+      }
+    }
+  }
+  $sess =@($recs | Sort-Object { [long](N $_['last']) } -Descending | Select-Object -First 300)
+  return @{ app = $app; sessions = $sess }
+}
 function Inventory {
   $inv = [ordered]@{}
   $st = Read-Json "$ClaudeDir\settings.json"
@@ -447,6 +550,9 @@ function Inventory {
     }
   }
   $inv.tasks = $tk
+  $dk = $null
+  try { $dk = Desktop; $state['desk_error'] = '' } catch { $state['desk_error'] = (Short $_.Exception.Message 200) }  # boshqa bo'limlar baribir yuboriladi
+  if ($dk) { $inv.desktop = $dk.app; $inv.desktop_sessions = $dk.sessions }
   return $inv
 }
 function Send-Inventory {

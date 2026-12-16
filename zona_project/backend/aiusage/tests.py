@@ -308,6 +308,35 @@ class AiUsageTests(TestCase):
         self.assertEqual(w.usage_breakdown[0]["key"], "claude_code")
         self.assertIsNone(ClaudeAccount.objects.get(account_uuid="acc-1").week_pct)
 
+    def test_desktop_app_sessions_joined_with_usage(self):
+        """1.5.0: Claude desktop ilovasi — sozlamalar va sessiyalar; token / $ Claude Code logidan (cli id), akkaunt uuid bo'yicha."""
+        _, token = self.enroll(machine_guid="G-D")
+        h = hour(2).isoformat()
+        self.post("/api/aiusage/ingest/", token, {"rows": [{"hour": h, "model": "claude-opus-5-5", "account": ACC, "output": 10}], "complete": True})
+        self.post("/api/aiusage/ingest/", token, {"sessions": [{"id": "cli-1", "project": "zona_project", "account": ACC, "first": h, "last": h,
+                                                                "requests": 4, "output": 300, "input": 20, "models": {"claude-opus-5-5": 320}}]})
+        now_ms = int(timezone.now().timestamp() * 1000)
+        app = {"version": "19.9903.1", "locale": "en-US", "prefs": {"ccdScheduledTasksEnabled": True}, "connectors": ["PRBC", "Gmail"], "scheduled": []}
+        ds = [{"id": "local_a", "cli": "cli-1", "acct": "acc-1", "title": "Hisobot", "model": "claude-opus-5-5", "turns": 12, "last": now_ms, "created": now_ms - 60000,
+               "sched": "foydali-tungi-qabul", "status": "completed", "conn_used": [{"name": "PRBC", "calls": 3}], "token_cache": "x"},
+              {"id": "local_b", "cli": "cli-x", "acct": "acc-zzz", "title": "Limit", "error": "You've hit your weekly limit", "last": now_ms - 3600000},
+              {"id": "local_old", "cli": "", "acct": "acc-1", "title": "Eski", "last": now_ms - 40 * 86400000}]
+        r = self.post("/api/aiusage/inventory/", token, {"sections": {"desktop": app, "desktop_sessions": ds}, "hashes": {"desktop": "d1", "desktop_sessions": "d2"}})
+        self.assertEqual(r.data["resend"], [])
+        dev = Device.objects.get()
+        p = self.admin.get(f"/api/aiusage/profile/?device={dev.pk}").data
+        inv = p["devices"][0]["inventory"]
+        self.assertEqual(inv["desktop"]["connectors"], ["PRBC", "Gmail"])
+        self.assertNotIn("desktop_sessions", inv)  # alohida ro'yxatda (token bilan)
+        d = {x["id"]: x for x in p["desktop"]}
+        self.assertEqual(list(d), ["local_a", "local_b"])  # 30 kundan eskisi chiqmaydi, oxirgisi tepada
+        a = d["local_a"]
+        self.assertEqual((a["account"], a["requests"], a["new_tokens"], a["turns"], a["sched"]), ("ali@star.uz", 4, 320, 12, "foydali-tungi-qabul"))
+        self.assertGreater(a["cost_usd"], 0)
+        self.assertNotIn("token_cache", a)
+        self.assertEqual((d["local_b"]["account"], d["local_b"]["requests"], d["local_b"]["error"]), (None, None, "You've hit your weekly limit"))
+        self.assertEqual(self.admin.get("/api/aiusage/people/").data[0]["desktop_7d"], 2)
+
     def test_owner_suggestion_assign_and_account_week_by_device(self):
         from django.contrib.auth import get_user_model
         _, t1 = self.enroll(machine_guid="G-A", hostname="BLACKTIGER", os_user="BlackTiger", serial="S-A")

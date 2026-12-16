@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Apple, Blocks, Gauge, CalendarClock, Circle, FolderGit2, MonitorSmartphone, Plug, Puzzle, Search, Server, Settings2, Sparkles, SquareTerminal, UserRound } from "lucide-react";
+import { AppWindow, Apple, Blocks, Gauge, CalendarClock, Circle, FolderGit2, MonitorSmartphone, Plug, Puzzle, Search, Server, Settings2, Sparkles, SquareTerminal, UserRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -32,9 +32,14 @@ interface PAccount { id: number; email: string; plan?: string; org_type: string;
   limits: { pct?: number | null; pct_source?: string | null; resets_at?: string; start?: string; known: boolean; used_usd?: number; new_tokens?: number; limit_usd?: number | null;
     real_pct?: number | null; real_at?: string | null; five_pct?: number | null; five_resets_at?: string | null; runs_out_at?: string | null; before_reset?: boolean };
   week_devices?: { device: number; hostname: string | null; mine: boolean; cost_usd: number; new_tokens: number; requests: number }[] }
-interface Profile { devices: PDevice[]; sessions: PSession[]; accounts: PAccount[] }
+/** Claude desktop ilovasi sessiyasi (agent 1.5.0). Token / $ — shu sessiyaning Claude Code logidan (bo'lmasa null). */
+interface PDesk { id: string; device: number; account: string | null; kind: string; title: string; model: string; effort: string; project: string; created: number; last: number;
+  turns: number; sched: string; archived: boolean; mode: string; error: string; error_at: number; crashes: number; status: string; needs: boolean; chrome: boolean;
+  remote: boolean; spawned: boolean; side: boolean; app: string; cli_ver: string; conn_used: { name: string; calls: number }[] | null; artifacts: string[] | null;
+  cu_apps: string[] | null; requests: number | null; new_tokens: number | null; cost_usd: number | null }
+interface Profile { devices: PDevice[]; sessions: PSession[]; accounts: PAccount[]; desktop?: PDesk[] }
 export interface PersonRow { key: number | "none"; owner: { id: number; full_name: string; email: string; telegram: string } | null; devices: { id: number; hostname: string; online: boolean; revoked?: boolean }[];
-  accounts: string[]; live: number; sessions_7d: number; skills: number; plugins: number; mcp: number; scheduled: number; last_seen: string | null;
+  accounts: string[]; live: number; sessions_7d: number; desktop_7d?: number; skills: number; plugins: number; mcp: number; scheduled: number; last_seen: string | null;
   week: { new_tokens: number; cache_read: number; requests: number; cost_usd: number } }
 
 /** Kim / nima: admin — xodim (owner) yoki qurilma; me — o'zi. */
@@ -200,6 +205,107 @@ function AccountWeek({ a }: { a: PAccount }) {
   );
 }
 
+const DSTATUS: Record<string, string> = { completed: "bajarildi", review_ready: "ko'rib chiqishga tayyor", blocked: "to'xtab qolgan" };
+type DKind = "all" | "manual" | "sched" | "err";
+type DAgg = { n: number; turns: number; cost: number; last: number; err: number };
+
+/** Claude desktop ilovasi: ilova sozlamalari va sessiyalar (sarlavha, model, turn, rejalashtirilgan vazifa, xato / limit). */
+function DesktopTab({ devs, rows, multi }: { devs: PDevice[]; rows: PDesk[]; multi: boolean }) {
+  const t = useT();
+  const [f, setF] = useState("");
+  const [kind, setKind] = useState<DKind>("all");
+  const apps = devs.filter((d) => d.inventory?.desktop);
+  if (!apps.length && !rows.length) return <p className="py-8 text-center text-sm text-muted-foreground">{t("Claude ilovasi ma'lumoti yo'q: agent 1.5.0 dan keladi (ilova o'rnatilmagan bo'lishi ham mumkin).")}</p>;
+  const turns = rows.reduce((s, x) => s + (x.turns || 0), 0);
+  const nSched = rows.filter((x) => x.sched).length;
+  const isErr = (x: PDesk) => !!(x.error || x.crashes);
+  const nErr = rows.filter(isErr).length;
+  const cost = rows.reduce((s, x) => s + (x.cost_usd || 0), 0);
+  const group = (key: (x: PDesk) => string) => {
+    const m = new Map<string, DAgg>();
+    rows.forEach((x) => { const k = key(x) || "—"; const g = m.get(k) ?? { n: 0, turns: 0, cost: 0, last: 0, err: 0 };
+      g.n += 1; g.turns += x.turns || 0; g.cost += x.cost_usd || 0; g.last = Math.max(g.last, x.last || 0); if (isErr(x)) g.err += 1; m.set(k, g); });
+    return [...m.entries()].sort((a, b) => b[1].n - a[1].n);
+  };
+  const byModel = group((x) => [x.model.replace(/^claude-/, ""), x.effort].filter(Boolean).join(" · "));
+  const bySched = group((x) => x.sched).filter(([k]) => k !== "—");
+  const conn = new Map<string, number>();
+  rows.forEach((x) => (x.conn_used ?? []).forEach((c) => conn.set(c.name, (conn.get(c.name) ?? 0) + (c.calls || 0))));
+  const shown = rows.filter((x) => (kind === "all" || (kind === "sched" ? !!x.sched : kind === "manual" ? !x.sched : isErr(x)))
+    && (!f || JSON.stringify(x).toLowerCase().includes(f.toLowerCase())));
+  const multiAcc = new Set(rows.map((x) => x.account).filter(Boolean)).size > 1;
+  const yes = (v: unknown) => (v == null ? "—" : v ? "✓" : "✗");
+  const aggTable = (head: string, list: [string, DAgg][]) => (
+    <Table head={[head, "Sessiya", "Turn", "$", "Oxirgi", "Xato"]} empty="Yo'q" rows={list.slice(0, 12).map(([k, g]) => [<span key="k" className="font-medium">{k}</span>,
+      <span key="n" className="font-mono text-xs">{g.n}</span>, <span key="t" className="font-mono text-xs">{fmtNum(g.turns)}</span>, <span key="c" className="font-mono text-xs">{g.cost ? USD(g.cost) : "—"}</span>,
+      <span key="l" className="text-xs">{dt(g.last)}</span>, <span key="e" className={cn("font-mono text-xs", g.err && "text-warning")}>{g.err || "—"}</span>])} />
+  );
+  return (
+    <div className="grid gap-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {([["Sessiya (30 kun)", fmtNum(rows.length)], ["Turn", fmtNum(turns)], ["Rejalashtirilgan", fmtNum(nSched)], ["Xato / limit", fmtNum(nErr)], ["$ (Claude Code logi)", USD(cost)]] as const).map(([l, v]) => (
+          <Card key={l} className="gap-1 px-4 py-3"><div className="text-[11px] text-muted-foreground">{t(l)}</div><div className="font-mono text-lg font-semibold">{v}</div></Card>))}
+      </div>
+      {apps.map((d) => {
+        const a = d.inventory.desktop ?? {}, pr = a.prefs ?? {};
+        const cli = rows.find((x) => x.device === d.id && x.cli_ver)?.cli_ver;
+        return (
+          <Card key={d.id} className="gap-2 p-4">
+            <div className="flex items-center gap-2 font-medium"><AppWindow className="size-4" />{t("Claude ilovasi")}{multi ? ` · ${d.hostname}` : ""}</div>
+            <div className="grid gap-x-6 sm:grid-cols-2">
+              <div>
+                <Kv k="Ilova versiyasi" v={a.version} /><Kv k="Ichidagi Claude Code" v={cli} /><Kv k="Til" v={a.locale} />
+                <Kv k="Birinchi ishga tushgan" v={dt(a.first_launch)} /><Kv k="Remote Control" v={a.remote_control ? `✓ (${a.remote_control})` : "—"} />
+                <Kv k="Rejalashtirilgan vazifalar (Code / Cowork)" v={`${yes(pr.ccdScheduledTasksEnabled)} / ${yes(pr.coworkScheduledTasksEnabled)}`} />
+              </div>
+              <div>
+                <Kv k="Cowork: brauzer / web qidiruv" v={`${yes(pr.coworkBrowserToolsEnabled)} / ${yes(pr.coworkWebSearchEnabled)}`} />
+                <Kv k="Ishonchli papkalar" v={fmtNum(a.trusted_folders ?? 0)} /><Kv k="Yon eslatmalar" v={fmtNum(a.side_notes ?? 0)} />
+                <Kv k="Masofaviy sessiya joylari" v={fmtNum(a.remote_spaces ?? 0)} />
+                <Kv k="Artifact ilovalari" v={(a.artifact_apps ?? []).join(", ")} />
+              </div>
+            </div>
+            {!!(a.connectors ?? []).length && <div className="flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted-foreground">{t("Ulangan connector'lar")}:</span>
+              {(a.connectors as string[]).map((n) => <Badge key={n} variant="secondary">{n}</Badge>)}</div>}
+            {!!(a.scheduled ?? []).length && <Kv k="Cowork rejalashtirilgan vazifalari" v={(a.scheduled as { name: string; schedule: string }[]).map((s) => [s.name, s.schedule].filter(Boolean).join(" — ")).join(", ")} />}
+          </Card>
+        );
+      })}
+      <div className="grid gap-4">
+        <div><h4 className="mb-2 text-sm font-semibold">{t("Model bo'yicha")}</h4>{aggTable("Model", byModel)}</div>
+        <div><h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><CalendarClock className="size-4" />{t("Rejalashtirilgan vazifa ishga tushishlari")}</h4>{aggTable("Vazifa", bySched)}</div>
+      </div>
+      {!!conn.size && <div className="flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted-foreground">{t("Ishlatilgan connector'lar")}:</span>
+        {[...conn.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => <Badge key={k} variant="outline">{k} · {v}</Badge>)}</div>}
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">{t("Ilovadagi sessiyalar")}</h4>
+          <Seg v={kind} set={setKind} items={[["all", "Hammasi"], ["manual", "Qo'lda"], ["sched", "Rejalashtirilgan"], ["err", "Xato / limit"]]} /></div>
+        <Filter value={f} onChange={setF} />
+        <Table head={["Sessiya", "Model", "Turn", "Vaqt", "Holat", "Token / $"]} empty="Sessiya yo'q"
+          rows={shown.slice(0, 200).map((x) => [
+            <div key="s" className="max-w-80"><div className="line-clamp-2 font-medium">{x.title || x.id}</div>
+              <div className="mt-0.5 flex flex-wrap gap-1 text-[11px] text-muted-foreground">
+                <span>{x.project || "—"}</span>
+                {x.sched && <Badge variant="outline" className="px-1 py-0 text-[10px]"><CalendarClock className="size-3" />{x.sched}</Badge>}
+                {x.side && <Badge variant="outline" className="px-1 py-0 text-[10px]">{t("yon sessiya")}</Badge>}
+                {x.remote && <Badge variant="outline" className="px-1 py-0 text-[10px]">{t("telefondan")}</Badge>}
+                {x.chrome && <Badge variant="outline" className="px-1 py-0 text-[10px]">Chrome</Badge>}
+                {!!x.cu_apps?.length && <Badge variant="outline" className="px-1 py-0 text-[10px]" title={x.cu_apps.join(", ")}>{t("kompyuter boshqaruvi")}</Badge>}
+                {!!x.artifacts?.length && <Badge variant="outline" className="px-1 py-0 text-[10px]" title={x.artifacts.join(", ")}>{t("artifact")} · {x.artifacts.length}</Badge>}
+                {x.archived && <Badge variant="outline" className="px-1 py-0 text-[10px]">{t("arxivda")}</Badge>}
+                {(multi || multiAcc) && <span>{[multi ? devs.find((d) => d.id === x.device)?.hostname : "", multiAcc ? x.account : ""].filter(Boolean).join(" · ")}</span>}
+              </div></div>,
+            <span key="m" className="whitespace-nowrap text-xs">{x.model.replace(/^claude-/, "")}{x.effort && <div className="text-muted-foreground">{x.effort}</div>}</span>,
+            <span key="t" className="font-mono text-xs">{fmtNum(x.turns || 0)}</span>,
+            <span key="v" className="whitespace-nowrap text-xs">{dt(x.created)} → {dt(x.last)}</span>,
+            isErr(x) ? <Badge key="h" variant="outline" className="border-warning/50 text-[10px] text-warning" title={x.error}>{/limit/i.test(x.error) ? t("limit tugagan") : t("xato")}</Badge>
+              : <span key="h" className="text-xs">{x.status ? t(DSTATUS[x.status] ?? x.status) : "—"}{x.needs && <div className="text-warning">{t("javob kutmoqda")}</div>}</span>,
+            <span key="c" className="font-mono text-xs">{x.new_tokens != null ? <>{M(x.new_tokens)}<div className="text-muted-foreground">{USD(x.cost_usd ?? 0)}</div></> : "—"}</span>])} />
+      </div>
+    </div>
+  );
+}
+
 export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null; onClose: () => void }) {
   const t = useT();
   const q = useProfile(target);
@@ -236,7 +342,7 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
             </div>
             <Tabs defaultValue="analytics">
               <TabsList className="mb-3 flex h-auto flex-wrap">
-                {[["analytics", "Analitika"], ["overview", "Umumiy"], ["sessions", "Sessiyalar"], ["skills", "Skillar"], ["plugins", "Pluginlar"], ["mcp", "MCP"], ["tasks", "Vazifalar"], ["projects", "Loyihalar"]].map(([k, l]) => <TabsTrigger key={k} value={k} className="text-xs">{t(l)}</TabsTrigger>)}
+                {[["analytics", "Analitika"], ["overview", "Umumiy"], ["sessions", "Sessiyalar"], ["desktop", "Claude ilovasi"], ["skills", "Skillar"], ["plugins", "Pluginlar"], ["mcp", "MCP"], ["tasks", "Vazifalar"], ["projects", "Loyihalar"]].map(([k, l]) => <TabsTrigger key={k} value={k} className="text-xs">{t(l)}</TabsTrigger>)}
               </TabsList>
               <TabsContent value="analytics" className="grid gap-4">
                 {target && <ProfileAnalytics target={target} />}
@@ -283,6 +389,9 @@ export function ProfileSheet({ target, onClose }: { target: ProfileTarget | null
                     <span key="a" className="text-xs">{x.account ?? "—"}</span>, ENTRY[x.entrypoint] ?? x.entrypoint, <span key="t" className="whitespace-nowrap text-xs">{dt(x.first_at)} → {dt(x.last_at)}</span>,
                     <span key="r" className="font-mono text-xs">{fmtNum(x.requests)}</span>, <span key="nt" className="font-mono text-xs">{M(x.new_tokens)}</span>, <span key="c" className="font-mono text-xs">{USD(x.cost_usd)}</span>,
                     <span key="tl" className="text-[11px] text-muted-foreground">{Object.entries(x.tools).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => (k === "chat" ? t("suhbat") : k)).join(", ")}</span>])} />
+              </TabsContent>
+              <TabsContent value="desktop">
+                <DesktopTab devs={devs} rows={q.data.desktop ?? []} multi={multi} />
               </TabsContent>
               <TabsContent value="skills">
                 <Filter value={f} onChange={setF} />
@@ -343,7 +452,7 @@ export function PeoplePanel({ onOpen }: { onOpen: (t: ProfileTarget) => void }) 
               <td className="px-4 py-3 text-xs">{p.devices.map((d) => <div key={d.id} className={cn("flex items-center gap-1.5", d.revoked && "text-muted-foreground")}><span className={cn("size-1.5 rounded-full", d.online ? "bg-success" : "bg-muted-foreground/40")} />{d.hostname}{d.revoked && <Badge variant="outline" className="px-1 py-0 text-[9px]">{t("bloklangan")}</Badge>}</div>)}</td>
               <td className="max-w-56 px-4 py-3 text-xs">{p.accounts.map((a) => <div key={a} className="truncate">{a}</div>)}</td>
               <td className="px-4 py-3">{p.live ? <Badge className="bg-success text-success-foreground">{p.live}</Badge> : <span className="text-muted-foreground">0</span>}</td>
-              <td className="px-4 py-3 font-mono text-xs">{p.sessions_7d}</td>
+              <td className="px-4 py-3 font-mono text-xs">{p.sessions_7d}{!!p.desktop_7d && <div className="text-muted-foreground">+{p.desktop_7d} {t("ilovada")}</div>}</td>
               <td className="px-4 py-3 font-mono text-xs"><span className="inline-flex items-center gap-1"><Sparkles className="size-3" />{p.skills}</span></td>
               <td className="px-4 py-3 font-mono text-xs"><span className="inline-flex items-center gap-1"><Puzzle className="size-3" />{p.plugins}</span></td>
               <td className="px-4 py-3 font-mono text-xs"><span className="inline-flex items-center gap-1"><Server className="size-3" />{p.mcp}</span></td>
