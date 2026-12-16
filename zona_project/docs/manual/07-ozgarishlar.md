@@ -4,6 +4,10 @@
 
 ## 2026-12-16
 
+- **Boshqa odamning «hali hal bo'lmadi» xabari — o'sha savolga.** Supervayzer yoki boshqa agent savol zanjiridagi xabarga reply qilib
+  «До сих пор не решили», «Кто-то может решить? Вопрос висит с утра», «javobsiz qoldi, hal qiberila» deb yozsa, bot endi «savolingiz
+  aniq emas» deb so'ramaydi. Shikoyat matni sarlavhali yangi vazifa ham ochilmaydi. Xabar o'sha savolga va uning vazifasiga qo'shiladi
+  (Done bo'lsa — qayta ochiladi), guruhda mas'ulga eslatma chiqadi. 16.12 da 4 ta shunday holat bo'lgan (TASK-4012, 4023, 4024, 4028).
 - **Qayta murojaat javobi aniqlashtirildi.** «🔁 TASK-… qayta ochildi — mas'ul …» javobida endi vazifa ijrochisi yoziladi (avval yangi
   savolga mos standart yozuvning mas'uli — «Pro-target» chiqib qolgan edi). ProTarget'dagi yangi nuqta moderatsiyasi skrinshoti
   («… отправлена на модерацию») zakaz deb emas, yangi nuqta deb aniqlanadi va boshqa mavzudagi vazifaga bog'lanmaydi.

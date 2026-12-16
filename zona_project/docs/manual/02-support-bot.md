@@ -194,6 +194,16 @@ faollashadi.
   («hal bo'lmadi», odam navbatida), vazifasi Done bo'lsa — qayta ochiladi, guruhda mas'ulga «⏰» eslatma. Boshqa nuqta / zakaz kodi,
   «другой клиент / boshqa nuqta», rasm, boshqa agent yoki 3 kundan eski — avvalgidek yangi savol. Hali ochiq, yangi savolga reply —
   avvalgi qoida (bot qayta javob beradi yoki mas'ulga).
+- **Boshqa odam ham qayta murojaat qila oladi (16.12).** Supervayzer yoki boshqa agent savol zanjiridagi xabarga reply qilib yozadi:
+  savolning o'zi, uning qo'shimchasi, xodim javobi yoki bot xabari (vazifa / eslatma xabari ham). Masalan: «До сих пор не решили
+  проблему», «Кто-то может это решить? Вопрос висит с утра», «Shu savol javobsiz qoldi, hal qiberila» yoki «Проверьте со своей
+  стороны». Bu yangi savol emas. Bot «savolingiz aniq emas» deb so'ramaydi va shikoyat matni sarlavhali yangi vazifa ochmaydi.
+  Xabar o'sha savolga qo'shiladi: vazifasi ochiq bo'lsa — vazifaga, Done bo'lsa — qayta ochiladi, vazifa yo'q bo'lsa — mas'ulga.
+  Guruhda «⏰» eslatma chiqadi. Quyidagi holatlarda xabar avvalgidek alohida savol bo'ladi:
+  - matnda yangi UZ-kod, zakaz yoki STIR bor;
+  - rasm yuborilgan;
+  - boshqa agent «у меня / menda» deb o'z muammosini yozgan;
+  - savol 3 kundan eski.
 - Ertalabki nazorat hisobotida: «Yopiq savolga qo'shilgan, javobsiz xabarlar: N» (havolalar bilan).
 
 ## Kunlik jonli audit (M7)

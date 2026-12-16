@@ -239,3 +239,89 @@ class ClarifyInfoTests(FlowBase):
         st.refresh_from_db()
         self.assertTrue(m.pk in st.duplicates or m.question_id == q528.pk, (m.kind, m.question_id, st.duplicates, m.answer_text))
         self.assertEqual(SupportTask.objects.count(), 1)
+
+
+class ReaskTests(FlowBase):
+    """16.12 jonli qabul: savol zanjiriga reply qilingan qayta murojaat yangi savol («savolingiz aniq emas») va yangi vazifa bo'lib
+    ketgan — 30867 (Татьяна → Irinaning 30850 qo'shimchasi, TASK-4018 ochiq), 30779 (Татьяна → Еленаning 30778 qo'shimchasi),
+    30844 (A'zam → botning saqlanmagan 1603-xabari, SHAVKATning 30766 savoli), 30838 (Vassiliy → botning 1383-xabari, 30785)."""
+
+    def setUp(self):
+        super().setUp()
+        s = Settings.load()
+        s.ai_enabled = s.ai_primary = False
+        s.tasks_enabled, s.task_all_escalated, s.task_mode, s.merge_window = True, True, "api", 0
+        s.save()
+        Member.objects.create(name="Saidabror", role="Operator", level="L1", telegram="StargroupSaid")
+        self.group = Group.objects.create(bot=self.bot, chat_id=-100, title="BIC-SILVER-СХЗ ROP")
+        self.irina = TgUser.objects.create(tg_id=501, name="Irina")
+        self.tanya = TgUser.objects.create(tg_id=502, name="Татьяна")
+        cache.clear()
+        self.addCleanup(cache.clear)  # tg:re / support:nudge kalitlari boshqa testlarga o'tmasin
+
+    def root(self, text="Здравствуйте безналичными не могу указать", minutes=100, task=None, mid=1097):
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=mid, kind=Message.QUESTION, user=self.irina,
+                                   status=Message.ESCALATED, text=text, category="payment", bot_reply_id=mid + 2)
+        Message.objects.filter(pk=q.pk).update(created_at=timezone.now() - timedelta(minutes=minutes))
+        q.refresh_from_db()
+        st = None
+        if task:
+            st = SupportTask.objects.create(message=q, assignee="StargroupSaid", title="Безналичными", status=SupportTask.SENT,
+                                            reason="entry")
+            PrbcTask.objects.create(prbc_id=task, code=f"TASK-{task}", title="x", kind=PrbcTask.OURS, status_category="in_progress",
+                                    support_task=st, assignee="Said Abror")
+        info = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=mid + 4, kind=Message.INFO, user=self.irina,
+                                      question=q, status=Message.CLOSED, text="Не могу закрыть визит")
+        return q, st, info
+
+    def send(self, mid, uid, text, reply_to, reply_from=None):
+        msg = group_msg(mid, uid, text, reply_to=reply_to)
+        if reply_from:
+            msg["message"]["reply_to_message"]["from"] = reply_from
+        runner.Handler._answered.clear()
+        self.h().handle(msg)
+        return Message.objects.get(message_id=mid, chat_id=-100)
+
+    def test_30867_other_agent_reask_goes_to_open_task(self):
+        q, st, info = self.root(task=4018)
+        m = self.send(1109, 502, "До сих пор не решили проблему", reply_to=info.message_id, reply_from={"id": 501, "first_name": "Irina"})
+        self.assertEqual((m.kind, m.question_id), (Message.INFO, q.pk))
+        self.assertEqual(SupportTask.objects.count(), 1)                                  # yangi vazifa yo'q
+        self.assertEqual(Message.objects.filter(kind=Message.QUESTION).count(), 1)        # yangi savol yo'q
+        self.assertFalse(any("аниқ эмас" in (x.get("text") or "") or "aniq emas" in (x.get("text") or "") for x in self.tg.sent))
+
+    def test_30779_reask_to_info_without_task(self):
+        q, _st, info = self.root(text="Клиент не выходит в 1С, не могу оформить заказ", minutes=300)
+        m = self.send(1059, 502, "Здравствуйте \nКто то может это решить?\nЭтот вопрос весит с утра", reply_to=info.message_id,
+                      reply_from={"id": 501, "first_name": "Irina"})
+        self.assertEqual((m.kind, m.question_id), (Message.INFO, q.pk))
+        q.refresh_from_db()
+        self.assertEqual(q.status, Message.ESCALATED)
+
+    def test_30844_reply_to_unsaved_bot_message(self):
+        q, _st, _info = self.root(text="Shu tochkaga zakaz urganman aperatorga boshqa nom bilan korinvoti qaraberila", mid=1597)
+        cache.set("tg:re:-100:1603", 1597, 600)                                           # botning 1603-xabari 1597 ga javob
+        m = self.send(1617, 503, "Shu savol javobsiz qoldi, hal qiberila", reply_to=1603, reply_from={"id": 9136836377, "is_bot": True})
+        self.assertEqual((m.kind, m.question_id), (Message.INFO, q.pk))
+
+    def test_30838_check_your_side_to_bot_reply(self):
+        q, _st, _info = self.root(text="Здравствуйте \nНе могу добавить новую точку", mid=1356)
+        cache.set("tg:re:-100:1383", 1356, 600)
+        m = self.send(1384, 504, "Дд! Это вопрос на стороне ДМС, к нему не уходит запрос. Проверьте со своей стороны", reply_to=1383,
+                      reply_from={"id": 9136836377, "is_bot": True})
+        self.assertEqual((m.kind, m.question_id), (Message.INFO, q.pk))
+
+    def test_own_problem_or_new_object_stays_question(self):
+        q, _st, info = self.root(task=4018)
+        m = self.send(1110, 502, "У меня тоже до сих пор не выходит безналичная оплата", reply_to=info.message_id,
+                      reply_from={"id": 501, "first_name": "Irina"})
+        self.assertNotEqual(m.question_id, q.pk)
+        h = self.h()
+        self.assertIsNone(runner.Handler._reask_root(h, -100, self.tanya, info, info.message_id, "UZ-00077777 до сих пор не решили", None,
+                                                     runner.MODE_LIVE))                   # boshqa nuqta — yangi holat
+        self.assertEqual(runner.Handler._reask_root(h, -100, self.tanya, info, info.message_id, "До сих пор не решили", None,
+                                                    runner.MODE_LIVE), q)
+        self.assertIsNone(runner.Handler._reask_root(h, -100, self.tanya, info, info.message_id, "До сих пор не решили", "ph",
+                                                     runner.MODE_LIVE))                   # rasm — avvalgi yo'l
+        self.assertIsNone(runner.Handler._reask_root(self.h(), -100, self.tanya, info, info.message_id, "Не могу закрыть визит", None,
+                                                     runner.MODE_LIVE))

@@ -802,6 +802,11 @@ class Handler:
         orig = None  # yangi savol bo'lmay qolsa (savol emas) — xabar yo'qolmasin: shu savolga qo'shimcha (PM 16:45)
         if reply_to:
             parent = Message.objects.filter(bot=self.bot, chat_id=chat["id"], message_id=reply_to).first()
+            reask = self._reask_root(chat["id"], user, parent, reply_to, text, photo, mode)
+            if reask is not None:
+                # 16.12: «До сих пор не решили проблему», «Кто то может это решить? Этот вопрос весит с утра», «Shu savol javobsiz
+                # qoldi, hal qiberila» — savol zanjiriga reply; yangi savol («savolingiz aniq emas») va yangi vazifa emas
+                return self._continue_case(msg, group, user, text, photo, reask, mode)
             q = None
             if parent and parent.kind == Message.CLARIFY and parent.question_id and parent.question.user_id != user.pk:
                 from . import levels
@@ -1327,6 +1332,44 @@ class Handler:
         if self.OTHER_OBJECT_RX.search(text):
             return False  # «у другого клиента», «boshqa nuqtada» — yangi muammo (AN1 / AN2 b)
         return bool(self.NOT_SOLVED_RX.search(text) or conversation.NOT_FIXED_RX.search(text))
+
+    # qayta murojaat: savol hali hal bo'lmagani / javobsiz qolgani haqida (yangi muammo tavsifi emas)
+    REASK_RX = re.compile(
+        r"(?i)(javobsiz\s+qol|жавобсиз\s+қол|javob\s+(yo.?q|bermad|berilmad)|hal\s+bo.?lmad|hali\s*ham|xali\s*ham|"
+        r"до\s+сих\s+пор|вс[её]\s+ещ[её]\s+не|кто[\s-]*(то|нибудь)\s+(может|сможет)\s+(это\s+)?(решить|помочь|ответить)|"
+        r"может\s+кто[\s-]*(то|нибудь)\s+(решить|помочь|ответить)|никто\s+не\s+(ответ|реш|помог|смотр)\w*|"
+        r"(вопрос|проблема)\s+(до\s+сих\s+пор\s+)?(висит|весит|не\s+решен\w*)|(висит|весит)\s+с\s+утра|"
+        r"(нет|нету)\s+ответа|ответа\s+(\w+\s+)?нет|со\s+своей\s+стороны)")
+    MINE_RX = re.compile(r"(?i)((?<!\w)у\s+(меня|нас)(?!\w)|(?<!\w)(menda|bizda|менда|бизда)(?!\w))")
+    REASK_MAX = 240
+
+    def _reask_root(self, chat_id, user, parent, reply_to, text, photo, mode):
+        """16.12 (30779, 30867, 30844, 30838): savol zanjiridagi xabarga — savolning o'ziga, qo'shimchasiga / aniqlashtirishga /
+        xodim javobiga yoki botning (saqlanmagan ham) xabariga — reply qilib «до сих пор не решили», «кто-то может решить? вопрос
+        висит с утра», «javobsiz qoldi, hal qiberila», «проверьте со своей стороны». Bu o'sha savolga qayta murojaat (AN67 d,
+        supervayzer / boshqa agent yozsa ham): savol qayta ochiladi / vazifasiga qo'shiladi. Avval yangi savol bo'lib, bot «savolingiz
+        aniq emas» deb so'rardi, AN78 esa shikoyat matni sarlavhali yangi vazifa ochardi. Yangi identifikator (UZ-kod, zakaz, STIR),
+        rasm, «у меня / menda» (boshqa agentning o'z muammosi) yoki boshqa obyekt — avvalgi yo'l."""
+        t = (text or "").strip()
+        if self.history or mode != MODE_LIVE or photo or not t or len(t) > self.REASK_MAX or not self.REASK_RX.search(t):
+            return None
+        if self.OTHER_OBJECT_RX.search(t):
+            return None
+        if parent is not None:
+            root = parent if parent.kind == Message.QUESTION else parent.question
+        else:
+            root = (Message.objects.filter(bot=self.bot, chat_id=chat_id, bot_reply_id=reply_to, kind=Message.QUESTION).first()
+                    or self._bot_message_question(chat_id, reply_to))
+        if root is None or root.kind != Message.QUESTION or root.status == Message.IGNORED or root.stage in ("dup", "ask"):
+            return None
+        if root.user_id != user.pk and self.MINE_RX.search(t):
+            return None  # «у меня тоже до сих пор не выходит» — boshqa agentning o'z holati
+        if resolution.is_final(root) or root.created_at < timezone.now() - timezone.timedelta(days=self.CONTINUE_DAYS):
+            return None
+        from .tasks import case_keys
+        if case_keys(t) - case_keys(f"{root.text or ''} {root.ocr_text or ''}") - conversation.root_keys(root):
+            return None
+        return root
 
     def _continue_case(self, msg, group, user, text, photo, root, mode):
         """AN42: davom — savolga qo'shimcha, savol qayta ochiladi (hal bo'ldi → hal bo'lmadi; vazifa Done bo'lsa — qayta ochiladi,
