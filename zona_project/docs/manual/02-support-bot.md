@@ -460,6 +460,9 @@ qayta ochildi — mas'ul … (@…). Yangi xabaringiz vazifaga qo'shildi». Savo
 ikkinchi vazifa ochilmaydi (ST348 / ST354). Toifa oilalari: to'lov / yetkazish / zakaz; PRBC yangi nuqta / kirish; klient / vizit /
 marshrut. Vazifa bajarilganda muallifning shu mavzuda keyin yozgan javobsiz savollari ham vazifa bilan birga yopiladi yoki «hal
 bo'ldimi?» so'raladi (30464).
+Javobdagi «mas'ul» — **vazifa ijrochisi** (masalan, Xusniddin yoki Saidabror), yangi savolga mos kelgan standart yozuvning mas'uli
+emas (16.12). ProTarget'ning «Новая торговая точка … отправлена на модерацию» skrinshoti zakaz emas, **yangi nuqta (klient)** toifasi —
+kechagi zakaz vazifasiga bog'lanmaydi.
 
 **Aniqlashtirishdan keyingi qisqa ma'lumot (AN54 i, 15.12).** Xodim guruhda aniqlashtirib so'ragandan («Можете дать инн…») keyin
 **15 daqiqa** ichida kelgan qisqa xabar (INN / kod / telefon + nom, 6 so'zgacha, savol emas — «311730201 Fast muno») yangi savol

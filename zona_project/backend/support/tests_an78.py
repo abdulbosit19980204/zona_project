@@ -151,6 +151,44 @@ class ClosedTaskFollowupTests(FlowBase):
         self.assertIn(f.pk, (self.t.sync or {}).get("await", {}).get("q", []))  # isbotsiz — savol egasidan tasdiq so'raladi
 
 
+class FollowupWhoTests(ClosedTaskFollowupTests):
+    """16.12 jonli qabul: 30727 → TASK-3931 «mas'ul Pro-target (@ganiyevxusniddin)» — nom yangi savol yozuvining mas'ulidan olingan edi;
+    30707 (ProTarget «Новая торговая точка … отправлена на модерацию» skrinshoti) kechagi zakaz vazifasi TASK-3938 ga bog'langan edi."""
+
+    OCR_30707 = ("08:134 al! LTE GD Новая торговая точка Торговая точка Nogdrang Food Trading отправлена на модерацию! "
+                 "После прохождения модерации вы сможете делать заказы для точки.")
+
+    def test_who_is_task_assignee(self):
+        from types import SimpleNamespace
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=30, kind=Message.QUESTION,
+                                   status=Message.NEW, user=self.user, text=T30649, category="client")
+        d = SimpleNamespace(mass=0, live=False, text="", needs_human=True, repeat=0, stage="faq", note="", followup="",
+                            entry=SimpleNamespace(responsible_id=1, responsible=SimpleNamespace(name="Pro-target")))
+        d = runner.task_followup(q, d)
+        self.assertEqual(d.mass, self.st.pk)
+        self.assertIn("Saidabror (@StargroupSaid)", d.text)
+        self.assertNotIn("Pro-target", d.text)
+
+    def test_moderation_screen_not_order(self):
+        from . import systems
+        from .conversation import topic_match
+        self.assertEqual(systems.detect("", self.OCR_30707)["category"], "client")
+        self.assertEqual(systems.detect("заказ не проходит", self.OCR_30707)["category"], "order")  # matn ustun
+        root = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=31, kind=Message.QUESTION,
+                                      user=self.user, text="визит ёпилватганда бошқа нуқта чиқвати", category="order")
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=32, kind=Message.QUESTION,
+                                   user=self.user, text="", ocr_text=self.OCR_30707)
+        self.assertFalse(topic_match(q, root))
+
+    def test_promo_typo_card(self):
+        """30728 «Котта акция чкмиябти манда корб берила» — «чкмиябти» aksiya chiqmayapti; karta: Alpen Gold (OCR «АЛЪПЕН ГОЛЬД»)."""
+        from . import promo
+        ocr = "Итог Проверьте товары в корзине перед оформлением заказа. АЛЪПЕН ГОЛЬД шоколад молочный А 24x80rp Со скидкой: 200 упак"
+        info = promo.analyse("Котта акция чкмиябти манда корб берила", ocr, True, None)
+        self.assertEqual(info.intent, "broken")
+        self.assertIn("Alpen Gold", promo.card_line(info))
+
+
 class ClarifyInfoTests(FlowBase):
     """AN54 (i): 30688 «311730201\\nFast muno» — xodim aniqlashtirishidan 5 daqiqa keyin; 30570 — ST348 ga takror (ikkinchi vazifa yo'q)."""
 

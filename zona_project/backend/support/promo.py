@@ -20,7 +20,7 @@ ADD_RX = re.compile(r"(yoq|qosh|kosh|kush|qush|och|qoy|koy|kuy|postav|podkly|dob
 # ma'lumot so'rovi (aksiya shartlari, ro'yxati, muddati, natijasi, yangi aksiya taklifi) — aniq holat emas, oddiy oqim
 INFO_RX = re.compile(r"shart|qanday|qachon|royxat|ro'yxat|spisok|uslovi|kakie|kakaya|kogda|srok|muddat|natij|hisobot|"
                      r"otchet|kpi|\byangi\b|\bnov\w*")
-NOT_WORK_RX = re.compile(r"chiqma|chikma|ishlama|ishlamay|bermay|bermit|bermat|ochilma|qoshilma|koshilma|kushilma|"
+NOT_WORK_RX = re.compile(r"chiqma|chikma|ch[kq]m[aiy]|chiqmi|chikmi|ishlama|ishlamay|bermay|bermit|bermat|ochilma|qoshilma|koshilma|kushilma|"
                          r"qushilma|tushma|ne vixod|ne rabota|ne otobraj|ne primen|ne poyav|ne vidn|\bnet\b|\bnetu\b|\byoq\b|"
                          r"otklyuch|propal|ne pokaz|ne prixod")
 # AN77 (30598): «−14.95%» — butun foiz («95%» emas)

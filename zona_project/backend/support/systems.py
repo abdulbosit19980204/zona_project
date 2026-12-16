@@ -168,6 +168,8 @@ WRONG_LOC_RX = re.compile(r"(?i)(lokats|lakats|lokac|lakac|локац|лакац
                           r"to.?g.?rila|т[уў][гғх]рила|измени|поменя|исправ)")
 # «промо на подарочные милка» (28648) — faqat savol matnidan: skrinshotdagi «Промо» bo'limi aksiya savoli emas
 PROMO_TEXT_RX = re.compile(r"(?i)(?<!\w)(?:промо|ma(?:x|ks)\s?f[au]n|макс\s?ф[ау]н)")  # «Alpengol maxfan?» (28848)
+# ProTarget'ning yangi nuqta moderatsiyasi ekrani (faqat skrinshot matnidan): «После прохождения модерации вы сможете делать заказы»
+MODERATION_SCREEN_RX = re.compile(r"(?i)торгов\w*\s+точк\w*[\s\S]{0,80}на\s+модерац|прохождени\w*\s+модерац")
 
 
 def detect(text="", ocr="", entry_title=""):
@@ -202,6 +204,8 @@ def detect(text="", ocr="", entry_title=""):
         cat = "visit"  # AN62 (d3): «лакатса нотухри узгатирип беринг» + nuqta kartasi (30226) — lokatsiya Pro-target'da, mijoz emas
     if not cat and PROMO_TEXT_RX.search(text or ""):
         cat = "promo"
+    if not cat and MODERATION_SCREEN_RX.search(ocr or "") and not any(rx.search(text or "") for _, rx in CAT_RX):
+        cat = "client"  # 16.12 (30707): ProTarget «Новая торговая точка … отправлена на модерацию» — yangi nuqta, «делать заказы» zakaz emas
     if not cat:
         src = " ".join(x for x in (entry_title, text) if x)
         # skrinshotdagi «Цена» (savatcha, tovar kartasi) narx savoli emas — narx toifasi faqat savol matnidan

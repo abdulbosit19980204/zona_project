@@ -2,6 +2,13 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-16
+
+- **Qayta murojaat javobi aniqlashtirildi.** «🔁 TASK-… qayta ochildi — mas'ul …» javobida endi vazifa ijrochisi yoziladi (avval yangi
+  savolga mos standart yozuvning mas'uli — «Pro-target» chiqib qolgan edi). ProTarget'dagi yangi nuqta moderatsiyasi skrinshoti
+  («… отправлена на модерацию») zakaz deb emas, yangi nuqta deb aniqlanadi va boshqa mavzudagi vazifaga bog'lanmaydi.
+  «Акция чкмиябти» kabi imlo bilan yozilgan «aksiya chiqmayapti» ham aksiya so'rovi deb tanilib, kartasi tuziladi (30728 → Alpen Gold).
+
 ## 2026-12-15
 
 - **Claude ilovasidan ma'lumot (AI sarfi, agent 1.5.0).** Agent desktop ilovaning o'zidan ham o'qiydi: ilova versiyasi va sozlamalari

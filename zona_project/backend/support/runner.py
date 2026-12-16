@@ -266,8 +266,9 @@ def task_followup(q, d):
         from zona.models import Member
         tg = (st.assignee or "").lstrip("@")
         m = Member.objects.filter(telegram__iexact=tg).first() if tg else None
-        name = ((d.entry.responsible.name if d.entry is not None and d.entry.responsible_id else "") or (m.name if m else "")
-                or t.assignee or tg or "mas'ul")
+        # vazifa ijrochisi — yangi savolga mos kelgan yozuv mas'uli emas (16.12: 30727 TASK-3931 «mas'ul Pro-target (@ganiyevxusniddin)»)
+        name = ((m.name if m else "") or t.assignee
+                or (d.entry.responsible.name if d.entry is not None and d.entry.responsible_id else "") or tg or "mas'ul")
         who = f"{name} (@{tg})" if closed and tg and tg.lower() not in name.lower() else name  # qayta ochildi — ijrochiga eslatma
         code = t.code or "PRBC"
         d.mass = st.pk  # savol o'sha vazifaga takror (maybe_create → _mass_task), yangi vazifa ochilmaydi
