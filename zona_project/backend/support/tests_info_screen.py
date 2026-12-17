@@ -42,6 +42,23 @@ class InfoScreenTests(TestCase):
         d = self.decide("Кушиб беринг Навоий СРЗ", ocr="", images=[(self.moder, 88, 0)])
         self.assertEqual((d.stage, d.entry), ("image", self.moder))
 
+    def test_dense_other_screen_not_trusted_by_hash(self):
+        """17.12, 30919: «urganch k3 iltimos korib baring» + buyurtma ekrani («Итог … Со скидкой … Акция применена», >15 so'z,
+        moderatsiya so'zi yo'q) — rasm xeshi moderatsiya yozuviga 97 bilan o'xshagan; endi bu ekran moderatsiya deb javob olmaydi."""
+        order = ("1217 4— B Le Sal му 832;\n< Итог\nSOLS ТТ\nСо скидкой: 455 упак (455 шт)\n10 254,75 UZS/ynak\nИтого\n"
+                 "4 665 911,25\nАЛЬПЕН ГОЛЬД шоколад молочный\nДА 24x8orp\nАртикул: 4331422\nАкция применена\nСкидка:\nупак = 1шт\n"
+                 "750 упак (750 шт)\nСо скидкой: 750 упак (750 шт)\nИтого\n7 691 062,5\nMILKA тофи фундук 11х27\nАртикул: 4312766\n"
+                 "100 упак (100 шт)\n69 551 UZS/ynak\nИтого\n6 955 100 UZS\nСкидка -9 562 173,2 UZS\nИтого 80 507 826,8 UZS")
+        self.assertTrue(engine.ocr_contradicts(self.moder, order))
+        self.assertFalse(engine.ocr_contradicts(self.moder, OCR))  # haqiqiy moderatsiya ekrani
+        self.assertFalse(engine.ocr_contradicts(self.moder, OCR + "\n" + order))  # uzun, lekin «на модерацию» bor
+        d = engine.decide("Assalamu alekum urganch k3 iltimos korib baring\n" + order, "uz",
+                          text="Assalamu alekum urganch k3 iltimos korib baring", ocr=order, images=[(self.moder, 97, 0)])
+        self.assertNotEqual(d.entry, self.moder)
+        Entry.objects.filter(pk=self.moder.pk).update(auto_close=0)
+        self.moder.refresh_from_db()
+        self.assertFalse(engine.ocr_contradicts(self.moder, order))  # faqat ma'lumot ekrani (auto_close) yozuvlari
+
     def test_clear_other_question_still_wins(self):
         d = self.decide("SR1 Navoi perechisleniya qo'shib bering")
         self.assertEqual(d.entry, self.cash)

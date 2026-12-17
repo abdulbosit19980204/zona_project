@@ -64,6 +64,7 @@ Qo'shimcha:
   so'ralmaydi) va «chiqmayapti» so'rovida **tovar** (nomi yoki zakaz skrinshoti).
   - Og'zaki imlo ham aksiya deb taniladi (17.12): «sikidka», «skitka», «сикидка», «скитка», «скидга». Avval «Zakaz ursak sikidka
     bermayapdi» kabi savol «Zakaz» toifasiga tushib, aksiya kartasi chiqmas edi.
+  - «iwlamayapti» (w = ш) ham «ishlamayapti» kabi «chiqmayapti» so'rovi deb tushuniladi (17.12).
   - Yetishmasa — bitta xabarda **faqat yetishmayotganini** so'raydi (bir marta). Agent javob yozgach savol qayta ishlanadi.
   - To'liq bo'lsa (yoki so'ralgandan keyin) — «🎁 Aksiya so'rovi — 1C'da tekshiriladi: nuqta …, aksiya …, hudud …» deb
     yozadi, toifa mas'uli (Saidabror) belgilanadi va unga shu ma'lumot bilan PRBC vazifa ochiladi (vazifa tavsifida
@@ -83,6 +84,9 @@ Qo'shimcha:
   javobini** beradi: nuqtani Pro-target tasdiqlaydi va u o'zi qo'shiladi. Matn bilim bazasidagi boshqa savolga aniq mos
   kelsa (masalan, "perechisleniya qo'shib bering"), shu javob beriladi. Qaysi yozuv ma'lumot ekrani hisoblanadi —
   bilim bazasida **Avto yopish (daqiqa)** 0 dan katta bo'lganlari (moderatsiya yozuvida 30).
+  Rasm faqat tashqi ko'rinishi bo'yicha moderatsiya ekraniga o'xshasa-yu, ekrandagi matn to'liq o'qilgan (15 so'zdan ko'p) va
+  unda «на модерацию» yo'q bo'lsa (masalan, «Итог» / «Заказы» / «Визиты» ekrani), moderatsiya javobi berilmaydi (17.12). Avval
+  shunday 6 ta noto'g'ri javob bo'lgan, ular 30 daqiqadan keyin o'zi «hal bo'ldi» deb yopilgan edi.
 - **OCR imlosi:** Tesseract ruscha qisqa so'zni ba'zan lotin harflari bilan o'qiydi ("Ha" — "На" o'rniga). Kirillcha so'z
   yonidagi bunday so'z avtomatik kirillchaga aylantiriladi.
 - **Imlo:** "qóshb bómayapti", kirill/lotin, ruscha — bir xil tushuniladi (normalizatsiya va savol ko'rinishlari).
@@ -424,7 +428,8 @@ yuborsa — u o'sha savolga qo'shilmaydi, alohida savol bo'ladi (masalan, modera
 «📎 Savol egasidan qo'shimcha» faqat savol muallifining xabarlaridan tushadi. Savol matni aniq boshqa mavzuni aytsa (masalan «не выходит
 акция …»), keyin kelgan moderatsiya ekrani uni «ma'lumot xabari» deb yopmaydi.
 **Ochiq savol haqida qayta so'rash (AN67, AN60, 15.12).** Agent «Мою проблему когда решите?», «Жавоб берилмади», «ответа нет», «qachon hal
-bo'ladi» deb yozsa va uning shu guruhda 48 soat ichida ochiq (uzatilgan, «hal bo'lmadi» yoki «xato» belgilangan) savoli bo'lsa — bu yangi
+bo'ladi», «Мани саволим нима булди?», «Что с моим вопросом?» deb yozsa (yoki xabar faqat «Нима килиш керак?» / «Что делать?» dan
+iborat bo'lsa — 17.12) va uning shu guruhda 48 soat ichida ochiq (uzatilgan, «hal bo'lmadi» yoki «xato» belgilangan) savoli bo'lsa — bu yangi
 savol emas: xabar o'sha savolga qo'shiladi (PRBC vazifasiga izoh bo'lib tushadi), mas'ulga bitta eslatma ketadi, vazifa yo'q bo'lsa —
 ochiladi (EXT emas), «tushunarsiz» so'rovi yuborilmaydi. «Hal bo'lmadi» bosilganidan keyin 30 daqiqa ichida o'sha mavzuda (umumiy so'z
 yoki toifa) qayta yozish ham shunday. Uzatilgan savol egasining keyingi **ma'lumot / chaqiriq** xabari («Aloo», ism va telefon, faqat

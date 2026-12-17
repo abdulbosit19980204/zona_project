@@ -338,3 +338,52 @@ class ReaskTests(FlowBase):
                                                      runner.MODE_LIVE))                   # rasm — avvalgi yo'l
         self.assertIsNone(runner.Handler._reask_root(self.h(), -100, self.tanya, info, info.message_id, "Не могу закрыть визит", None,
                                                      runner.MODE_LIVE))
+
+
+class PendingPleaTests(FlowBase):
+    """17.12: 30964 «Мани саволим нима булди?» (← 30885, escalated) va 30915 «Нима килиш керак айтинг лар??» (← 30900, escalated) —
+    bot «savolingiz mazmuni ko'rinmayapti» deb so'ragan, sarlavhasi shikoyat matni bo'lgan orphan vazifa (TASK-4072 / 4051) ochilgan."""
+
+    def setUp(self):
+        super().setUp()
+        s = Settings.load()
+        s.ai_enabled = s.ai_primary = False
+        s.tasks_enabled, s.task_all_escalated, s.task_mode, s.merge_window = True, True, "api", 0
+        s.save()
+        self.group = Group.objects.create(bot=self.bot, chat_id=-100, title="LOREAL ROP")
+        self.user = TgUser.objects.create(tg_id=601, name="Nurullaeva")
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def root(self, text="Активный клиентларни точкаси йуколиб колаяпти нега? Самарканд ср 2", minutes=120):
+        q = Message.objects.create(bot=self.bot, group=self.group, chat_id=-100, message_id=1544, kind=Message.QUESTION,
+                                   user=self.user, text=text, status=Message.ESCALATED, source="live", category="client")
+        Message.objects.filter(pk=q.pk).update(created_at=timezone.now() - timedelta(minutes=minutes))
+        q.refresh_from_db()
+        return q
+
+    def test_plea_goes_to_open_question(self):
+        from .conversation import pending_root
+        q = self.root()
+        for t in ("Мани саволим нима булди?", "Нима килиш керак айтинг лар??", "savolim nima bo'ldi", "Что с моим вопросом?",
+                  "И что мне делать?", "nima qilish kerak?"):
+            self.assertEqual(pending_root(self.bot, -100, self.user, t), q, t)
+        for t in ("Нима килиш керак клиент чикмаяпти", "Что делать если заказ не проходит", "Мани саволим"):
+            self.assertIsNone(pending_root(self.bot, -100, self.user, t), t)
+
+    def test_30964_flow_no_new_task(self):
+        q = self.root()
+        msg = group_msg(1589, 601, "Мани саволим нима булди?")
+        runner.Handler._answered.clear()
+        self.h().handle(msg)
+        m = Message.objects.get(message_id=1589, chat_id=-100)
+        self.assertNotEqual(m.kind, Message.QUESTION)
+        self.assertEqual(m.question_id, q.pk)
+        self.assertFalse(SupportTask.objects.filter(message=m).exists())
+        self.assertFalse(any("ko'rinmayapti" in (x.get("text") or "") or "не видно" in (x.get("text") or "") for x in self.tg.sent))
+
+    def test_iwlamayapti_is_broken_promo(self):
+        from . import promo
+        info = promo.analyse("Alpen gold skidka iwlamayapti namangan k3", "", False, None)
+        self.assertEqual(info.intent, "broken")
+        self.assertIn("Alpen Gold", promo.card_line(info))

@@ -4,6 +4,15 @@
 
 ## 2026-12-17
 
+- **«Мани саволим нима булди?», «Нима килиш керак?» — o'sha ochiq savolga.** Agent o'z savolining holatini so'rasa («Мани саволим нима
+  булди?», «Что с моим вопросом?») yoki faqat «Нима килиш керак айтинглар?» / «Что делать?» deb yozsa, bot endi «savolingiz mazmuni
+  ko'rinmayapti» deb so'ramaydi va shu matn sarlavhali yangi vazifa ochmaydi. Xabar agentning 48 soat ichidagi ochiq savoliga
+  qo'shiladi, mas'ulga eslatma ketadi. 17.12 da 2 ta shunday holat bo'lgan (TASK-4051, TASK-4072).
+- **Boshqa ekran moderatsiya deb javob olmaydi.** Skrinshot tashqi ko'rinishi bo'yicha «nuqta moderatsiyaga yuborildi» ekraniga
+  o'xshab qolsa-yu, ekrandagi matnda moderatsiya so'zi bo'lmasa (masalan, buyurtma «Итог», «Заказы», «Визиты» ekrani), endi
+  moderatsiya javobi berilmaydi. Oxirgi 60 kunda 6 ta shunday noto'g'ri javob bo'lgan (17.12 da 2 tasi — Urganch K3).
+- **«iwlamayapti» — «ishlamayapti».** «Alpen gold skidka iwlamayapti namangan k3» kabi savolda endi aksiya kartasi (aksiya / tovar /
+  hudud) chiqadi.
 - **«sikidka», «skitka» — aksiya savoli.** Agentlar «skidka» ni ko'pincha «sikidka», «skitka», «сикидка», «скитка» deb yozadi. Bunday
   savol avval «Zakaz» toifasiga tushib qolardi (masalan, 17.12 «kursanda sikidka bormmi?» + «Zakaz ursak sikidka bermayapdi»), aksiya
   kartasi (aksiya / tovar / hudud) chiqmas edi. Endi bu shakllar ham aksiya deb taniladi. Oxirgi 60 kunda shunday 8 ta savol bo'lgan,

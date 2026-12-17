@@ -2295,6 +2295,10 @@ def ocr_contradicts(e, ocr):
     if e.kind != Entry.TEMPLATE or not e.triggers:
         return False
     words = [w for w in meaningful(ocr) if w not in OCR_GENERIC]
+    if e.auto_close and len(words) > 15 and match_template(ocr, [e])[0] is None:
+        # 17.12 (30919 «Итог … Со скидкой», 30924 «Заказы»): ma'lumot ekrani («moderatsiyaga yuborildi») yozuvi rasm xeshi bo'yicha
+        # tanilgan, ekran esa to'la o'qilgan (>15 so'z) va unda yozuv sharti yo'q — boshqa ekran. 60 kunda 6 ta, hammasi noto'g'ri javob
+        return True
     if not (2 <= len(words) <= 15):
         return False
     if match_template(ocr, [e])[0] is not None:

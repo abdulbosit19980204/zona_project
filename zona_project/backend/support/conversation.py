@@ -285,8 +285,14 @@ def same_case_root(bot, chat_id, user, text, photo=False, now=None):
 # AN67 / AN60 (4) (PM 11.12–15.12): agent ochiq savoli haqida so'raydi — «Мою проблему когда решите?» (30403 ← 30318), «Жавоб берилмади»
 # (30129 ← 30098 / 30058). Yangi savol emas («tushunarsiz» so'rovi ham emas): o'sha savolga, mas'ulga eslatma
 PENDING_RX = re.compile(r"(?i)когда\s+(?:реш|сдела|будет|ответ|исправ)|(?<!\w)(?:qachon|қачон|качон)\s+(?:hal|ҳал|хал|bo.?ladi|бўлади|qil|қил)|"
-                        r"muammo\w*\s+nima\s+bo|мо[юя]\s+проблем|javob\s+(?:berilmadi|bermadi|yo.?q)|жавоб\s+(?:берилмади|бермади|йўқ|йук)|"
+                        r"(?:muammo|муаммо|savol|савол)\w*\s+(?:nima|нима)\s+(?:bo|бў|бу|бо)|мо[юя]\s+проблем|"
+                        r"что\s+с\s+(?:моим\s+|нашим\s+)?(?:вопрос|проблем|заявк)|"
+                        r"javob\s+(?:berilmadi|bermadi|yo.?q)|жавоб\s+(?:берилмади|бермади|йўқ|йук)|"
                         r"ответа\s+нет|не\s+ответил|никто\s+не\s+(?:ответ|отвеч)|до\s+сих\s+пор\s+не")
+# 17.12: 30964 «Мани саволим нима булди?» (← 30885), 30915 «Нима килиш керак айтинг лар??» (← 30900) — orphan vazifa bo'lib ketgan.
+# «nima qilish kerak / что делать» — faqat butun xabar shu bo'lsa (mazmunli savolning boshi bo'lishi mumkin)
+PLEA_RX = re.compile(r"(?i)^\s*(?:(?:нима|nima)\s+(?:қил|кил|qil)\w*\s+(?:керак|kerak|kere)\w*(?:\s+(?:айт|ayt)\w*)?(?:\s*(?:лар|lar))?|"
+                     r"(?:и\s+)?что\s+(?:мне\s+|нам\s+)?делать)\s*[?!.]*\s*$")
 PENDING_HOURS = 48
 NOT_SOLVED_MIN = 30
 # AN54 (d): uzatilgan savol egasining keyingi xabari — ma'lumot, chaqiriq: «aloo», ism / telefon, faqat @xodim (30021 → 29857, 29986 → 29831)
@@ -355,7 +361,7 @@ def pending_root(bot, chat_id, user, text, photo=False, now=None):
     t = (text or "").strip()
     base = (Message.objects.filter(bot=bot, chat_id=chat_id, user=user, kind=Message.QUESTION, created_at__lt=now)
             .exclude(stage="dup").exclude(status__in=[Message.IGNORED, Message.CLOSED]))
-    if t and PENDING_RX.search(t) and len(re.findall(r"\w+", t)) <= 12:
+    if t and (PENDING_RX.search(t) or PLEA_RX.match(t)) and len(re.findall(r"\w+", t)) <= 12:
         q = (base.filter(created_at__gte=now - timezone.timedelta(hours=PENDING_HOURS)).exclude(resolution=Message.YES)
              .filter(Q(status=Message.ESCALATED) | Q(review="wrong") | Q(resolution__in=[Message.NO, Message.WORK]))
              .order_by("-created_at").first())
