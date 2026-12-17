@@ -32,7 +32,8 @@ ORIGIN_RX = [
                         r"to.ldirilmagan|обязательное поле|majburiy maydon)", re.I)),
 ]
 CAT_RX = [
-    ("promo", r"aksiya|акци|skidka|скидк|bonus|бонус|promo"),
+    # 17.12 (30883): «sikidka», «skitka», «сикидка», «скитка» — og'zaki imlo ham skidka (60 kunda 8 tadan 3 tasi «order» bo'lib ketgan)
+    ("promo", r"aksiya|акци|s[iy]?kid[kg]|s[iy]?kitk|с[иы]?кид[кг]|с[иы]?китк|bonus|бонус|promo"),
     # «chek» faqat alohida so'z: korxona nomidagi «MAS'ULIYATI CHEKLANGAN JAMIYAT» to'lov emas (28.11 xato)
     ("payment", r"akt ?sver|акт ?свер|сверк|sverk|perechisl|перечисл|причисл|prichisl|рассроч|rassroch|rasroch|"
                 r"безнал|нақд|naqd|to.lov|оплат|kassa|касс|(?<!\w)chek(?!\w)|(?<!\w)чек(?!\w)"),

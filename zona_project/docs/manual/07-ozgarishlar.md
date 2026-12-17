@@ -2,6 +2,13 @@
 
 > Tizimga kiritilgan o'zgarishlar — eng yangisi tepada. Har deploy bilan shu yerga yoziladi.
 
+## 2026-12-17
+
+- **«sikidka», «skitka» — aksiya savoli.** Agentlar «skidka» ni ko'pincha «sikidka», «skitka», «сикидка», «скитка» deb yozadi. Bunday
+  savol avval «Zakaz» toifasiga tushib qolardi (masalan, 17.12 «kursanda sikidka bormmi?» + «Zakaz ursak sikidka bermayapdi»), aksiya
+  kartasi (aksiya / tovar / hudud) chiqmas edi. Endi bu shakllar ham aksiya deb taniladi. Oxirgi 60 kunda shunday 8 ta savol bo'lgan,
+  3 tasi noto'g'ri toifaga tushgan.
+
 ## 2026-12-16
 
 - **Boshqa odamning «hali hal bo'lmadi» xabari — o'sha savolga.** Supervayzer yoki boshqa agent savol zanjiridagi xabarga reply qilib

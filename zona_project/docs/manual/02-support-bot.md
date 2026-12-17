@@ -62,6 +62,8 @@ Qo'shimcha:
   ma'lumot bormi tekshiradi — **nuqta** (UZ-kod / STIR yoki do'kon skrinshoti), **qaysi aksiya** (nomi, turi yoki foizi:
   «Strong 13%», «Элит», «Max Fun 26+4»; tur kirillcha va qo'shimcha bilan ham taniladi — «соответствующую стронгу», «элита», «лояльный», «вип», «премиум» → Strong / Elit / Loyal / VIP / Premium, «qaysi aksiya» qayta so'ralmaydi), **hudud va pozivnoy** («Samarqand SR4»; agent kartasida hudud bo'lsa —
   so'ralmaydi) va «chiqmayapti» so'rovida **tovar** (nomi yoki zakaz skrinshoti).
+  - Og'zaki imlo ham aksiya deb taniladi (17.12): «sikidka», «skitka», «сикидка», «скитка», «скидга». Avval «Zakaz ursak sikidka
+    bermayapdi» kabi savol «Zakaz» toifasiga tushib, aksiya kartasi chiqmas edi.
   - Yetishmasa — bitta xabarda **faqat yetishmayotganini** so'raydi (bir marta). Agent javob yozgach savol qayta ishlanadi.
   - To'liq bo'lsa (yoki so'ralgandan keyin) — «🎁 Aksiya so'rovi — 1C'da tekshiriladi: nuqta …, aksiya …, hudud …» deb
     yozadi, toifa mas'uli (Saidabror) belgilanadi va unga shu ma'lumot bilan PRBC vazifa ochiladi (vazifa tavsifida

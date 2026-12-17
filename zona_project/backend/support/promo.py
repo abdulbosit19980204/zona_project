@@ -14,7 +14,8 @@ yoki «1C'da to'g'ri — ilovani sinxronlang» qaytaradi. Shungacha javob — «
 import re
 from dataclasses import dataclass, field
 
-PROMO_RX = re.compile(r"aktsi|aksi|akci|aktci|skid|chegirm|prom[oa]|bonus|\d{1,2}\s?%|\d{2,4}\s?\+\s?\d{1,4}")  # «25 % бермитти», «200+43»
+# «sikidka», «skitka» (fold: «сикидка», «скитка») — 17.12, 30883
+PROMO_RX = re.compile(r"aktsi|aksi|akci|aktci|s[iy]?kid|s[iy]?kitk|chegirm|prom[oa]|bonus|\d{1,2}\s?%|\d{2,4}\s?\+\s?\d{1,4}")  # «25 % бермитти», «200+43»
 ADD_RX = re.compile(r"(yoq|qosh|kosh|kush|qush|och|qoy|koy|kuy|postav|podkly|dobav|vklyuch|otkro|nastro|ulab|ula)\w*|"
                     r"\b(mojno|nujn\w*|kerak|kere|bering\w*|berin\w*|ber|dayte|daite|proshu|prosim)\b")
 # ma'lumot so'rovi (aksiya shartlari, ro'yxati, muddati, natijasi, yangi aksiya taklifi) — aniq holat emas, oddiy oqim

@@ -188,6 +188,19 @@ class FollowupWhoTests(ClosedTaskFollowupTests):
         self.assertEqual(info.intent, "broken")
         self.assertIn("Alpen Gold", promo.card_line(info))
 
+    def test_skidka_spellings_are_promo(self):
+        """17.12, 30883 «kursanda sikidka bormmi ?» + «Zakaz ursak sikidka bermayapdi» — «order» emas, aksiya (60 kunda 8 ta shunday)."""
+        from . import promo, systems
+        for t in ("Assalomu alaykum  kursanda sikidka bormmi ?", "Zakaz ursak sikidka bermayapdi", "Скитка бермаябти",
+                  "Namangan sr1 jonson\nApteka skitka yoqib bering", "aptek skitkasi", "Кукон к5 скиткаси бермаябти",
+                  "8 донага скидга бермати", "skidka chiqmayapti", "скидку дайте"):
+            self.assertEqual(systems.detect(t)["category"], "promo", t)
+        self.assertEqual(promo.analyse("Zakaz ursak sikidka bermayapdi", "", False, None).intent, "broken")
+        self.assertEqual(promo.analyse("Apteka skitka yoqib bering", "", False, None).intent, "add")
+        self.assertEqual(promo.analyse("8 донага скидга бермати", "", False, None).intent, "broken")
+        for t in ("заказ не проходит", "отписки нет", "Ski Ski", "Zakaz ursak chiqmayapti"):
+            self.assertNotEqual(systems.detect(t)["category"], "promo", t)
+
 
 class ClarifyInfoTests(FlowBase):
     """AN54 (i): 30688 «311730201\\nFast muno» — xodim aniqlashtirishidan 5 daqiqa keyin; 30570 — ST348 ga takror (ikkinchi vazifa yo'q)."""
